@@ -29,6 +29,7 @@ import { Underwater, REEF, WRECK } from './underwater.js';
 import { Police } from './police.js';
 import { loadAvatar, Avatar , loadClips } from './avatars.js';
 import { NPCs } from './npc.js';
+import { Cockpit } from './cockpit.js';
 import { Interiors } from './interiors.js';
 import { Weather, SEASONS } from './weather.js';
 import { Missions } from './missions.js';
@@ -115,7 +116,8 @@ export class Game {
     this.rift = new Rift(this);
     { const rm = this.missions.list.find((m) => m.rift); if (rm && !this.missions.done.has('rift') && !this.missions.locked(rm)) this.rift.omen(this.missions.riftSite, true); }
     await progress('Warming up the graphics', 0.995);
-    await this.precompile();
+    this.cockpit = new Cockpit(this.scene); this.cockpit.root.visible = true;   // visible through precompile so its materials are built now
+    await this.precompile(); this.cockpit.root.visible = false;
     this.renderer.shadowMap.autoUpdate = false; this.frameNo = 0;
     this.rig.yaw = this.player.yaw + Math.PI;
     this.hud.stars(0);
@@ -663,7 +665,15 @@ export class Game {
     // action / prompt
     const act = this.findAction(); this.curAction = act;
     if (pr('interact') && act) this.doAction(act);
-    if (pr('camera')) this.rig.zoom = this.rig.zoom > 1.2 ? 0.75 : this.rig.zoom > 0.9 ? 1.5 : 1;
+    if (pr('camera')) {
+      // V: behind, further back, close behind, then (in anything you drive) from the driver's seat
+      const v = p.vehicle, z = this.rig.zoom, canIn = v && v.driver === p && p.state === 'seated';
+      if (this.fpv) { this.fpv = false; this.rig.zoom = 1; this.hud.toast('Chase view', 1.2, '#fff'); }
+      else if (z > 1.2) this.rig.zoom = 0.75;
+      else if (z > 0.9) this.rig.zoom = 1.5;
+      else if (canIn) { this.fpv = true; this.hud.toast("Driver's view", 1.2, '#fff'); }
+      else this.rig.zoom = 1;
+    }
     if (I.wheel && (p.vehicle || !desk)) this.rig.zoom = clamp(this.rig.zoom + I.wheel * 0.1, 0.6, 2.2);
     if (pr('horn')) sfx('horn', 0.8);
     // weapons & powers ("tools"): Tab / GUN button cycles through what this hero has
@@ -790,6 +800,11 @@ export class Game {
     if (this.finCam > 0 && mode === 'foot') { this.finCam -= dt; opts.zoomK = 0.62; }
     this.rig.update(dt, look, focus, mode, opts);
     if (!p.vehicle && (p.state === 'swim' || p.state === 'dive')) { const cp = this.cam.position, wl = M.waterLevelAt(cp.x, cp.z); if (p.state === 'swim' && cp.y < wl + 0.35) cp.y = wl + 0.35; if (p.state === 'dive' && cp.y > wl - 0.35) cp.y = wl - 0.35; }
+    // the driver's-eye view: the cockpit moves into the vehicle, the hero's own body is hidden, the lens sits at his eyes
+    { const inV = this.fpv && v && p.state === 'seated' && !this.cine && !this.photo;
+      if (inV) { this.cockpit.enter(v); const fov = this.cockpit.update(dt, this.cam, look, U.uNight.value); if (Math.abs(this.cam.fov - fov) > 0.05) { this.cam.fov = fov; this.cam.near = 0.07; this.cam.updateProjectionMatrix(); } this.rig.fov = fov; }
+      else if (this.cockpit.v) { this.cockpit.leave(); this.cam.near = 0.4; this.cam.updateProjectionMatrix(); if (!v) this.fpv = false; }
+      const hide = !!this.cockpit.v; if (hide !== !!this.fpvHid) { this.fpvHid = hide; p.setVisible(!hide); } if (hide && p.avatar && p.avatar.obj.visible) p.avatar.setVisible(false); else if (!hide && p.avatar && this.fpvAv) p.avatar.setVisible(true); this.fpvAv = hide; }
     if (this.camOverride) { const o = this.camOverride(); this.cam.position.copy(o.pos); this.cam.lookAt(o.look); }
     if (this.cine) {
       const c = this.cine; c.t += dt; const T = c.target(), P = this.playerPos();

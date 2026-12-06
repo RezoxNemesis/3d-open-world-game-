@@ -466,7 +466,7 @@ function rasterRoads() {
 // ---------- buildings ----------
 export const buildings = []; // {x0,z0,x1,z1,y,h,style,color,seed,roof}
 const PAL = { warm: [0xf2e3c6, 0xe9d59a, 0xf4f1e8, 0xd9e6ef, 0xf0c8b4, 0xe8b9c9, 0xc9e4ca, 0xf3d36b, 0xe6a86c, 0xb8d0e8, 0xffffff, 0xddd5c8, 0xc4b49a, 0xa8d8d0, 0xf5b971],
-  glass: [0x6f9bb8, 0x4d7f9c, 0x8fb7c9, 0x3d5f78, 0x9cc2b4, 0x7a8fa8, 0x2f4a5e, 0xb8cdd6, 0x5c8d86, 0x86a3c4], stone: [0xd8cdb8, 0xc9bda4, 0xe4dccb, 0xb8ad99, 0xcfc6b6, 0xa89c8a, 0xe9e2d2],
+  glass: [0x6f9bb8, 0x4d7f9c, 0x8fb7c9, 0x3d5f78, 0x9cc2b4, 0x7a8fa8, 0x2f4a5e, 0xb8cdd6, 0x5c8d86, 0x86a3c4], stone: [0xe6dfd0, 0xd9d2c4, 0xf0ebe0, 0xc9c4ba, 0xdcd8d0, 0xb9b6b0, 0xf4f0e6, 0xcfd3d6],
   brick: [0xb5523a, 0x9c4a3c, 0xc46a4a, 0x8a4a3a, 0xa86048, 0x7d3f33, 0xc9a27e, 0x6e4a3e], neon: [0x1c2030, 0x241a2c, 0x14222a, 0x2a1820, 0x101820, 0x2c2416],
   colonial: [0xf3d36b, 0xf6e7b0, 0xffffff, 0xf2c36b, 0xe8e2d0, 0x9fc5e8], ind: [0x9aa3a8, 0xb8b8b0, 0x8fa0b5, 0xc0b8a8, 0xa9b7a0], hotel: [0xffffff, 0xe8eef2, 0xd6e2ea, 0xf0e6d8, 0xc7d6e0] };
 export function addBuilding(x0, z0, x1, z1, h, style, color, roof = 0) {
@@ -488,7 +488,7 @@ export function addBuilding(x0, z0, x1, z1, h, style, color, roof = 0) {
 }
 function zoneSpec(zone, nearMajor) {
   switch (zone) {
-    case 'nani': { const k = R(), st = k < 0.5 ? 10 : k < 0.78 ? 6 : 7; return { bw: st === 7 ? [14, 24] : [26, 44], bd: st === 7 ? [16, 24] : [26, 40], fl: st === 7 ? [5, 9] : nearMajor ? [22, 62] : [12, 38], style: st, pal: st === 10 ? PAL.glass : st === 6 ? PAL.stone : PAL.brick, roof: 0, gap: [0, 3] }; }
+    case 'nani': { const k = R(), st = k < 0.58 ? 10 : k < 0.84 ? 6 : 7; return { bw: st === 7 ? [14, 24] : [26, 44], bd: st === 7 ? [16, 24] : [26, 40], fl: st === 7 ? [5, 9] : nearMajor ? [22, 62] : [12, 38], style: st, pal: st === 10 ? PAL.glass : st === 6 ? PAL.stone : PAL.brick, roof: 0, gap: [0, 3] }; }
     case 'moti': { const k = R(), st = k < 0.72 ? 7 : k < 0.86 ? 6 : 4; return { bw: st === 6 ? [18, 28] : [7, 14], bd: [14, 20], fl: st === 6 ? [8, 16] : [3, 6], style: st, pal: st === 7 ? PAL.brick : st === 6 ? PAL.stone : PAL.colonial, roof: 0, gap: [0, 0.5] }; }
     case 'devka': { const k = R(), st = k < 0.5 ? 8 : k < 0.8 ? 10 : 2; return { bw: [30, 58], bd: [26, 44], fl: st === 2 ? [6, 14] : nearMajor ? [14, 44] : [8, 28], style: st, pal: st === 8 ? PAL.neon : st === 10 ? PAL.glass : PAL.hotel, roof: 0, gap: [4, 12] }; }
     case 'jampore': return { bw: [8, 18], bd: [8, 16], fl: [1, 3], style: 0, pal: PAL.warm, roof: 0.5, gap: [2, 9] };

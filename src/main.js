@@ -96,7 +96,10 @@ function setupTests(game) {
   const at = (x, z, yaw) => { const p = game.player; game.transit = null; p.busy = null; if (p.vehicle) game.exitVehicle(); if (p.mount) game.dismountHorse(); if (game.inside) game.leaveInterior(); p.pos.set(x, M.groundAt(x, z), z); p.state = 'ground'; p.vel.set(0, 0, 0); p.yaw = yaw ?? p.yaw; game.rig.yaw = p.yaw + Math.PI; game.rig.target.set(x, p.pos.y + 1.5, z); game.companion.pos.set(x + 1.5, M.groundAt(x + 1.5, z - 1.5), z - 1.5); };
   const S = {
     spawn: () => { game.sky.hour = 17.2; step(8); },
-    lumen_street: () => { at(-2020, -1500, 0.4); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
+    cockpit: () => { S.seat_check(); game.camOverride = null; game.fpv = true; game.sky.hour = 16.5; step(6); undo.push(() => { game.fpv = false; }); },
+    cockpit_drive: () => { S.seat_check(); game.camOverride = null; game.fpv = true; game.sky.hour = 20.8; const v = game.player.vehicle; if (v) { v.speed = 22; v.steer = 0.25; } step(4); undo.push(() => { game.fpv = false; }); },
+    cockpit_bike: () => { S.bike_ride(); game.fpv = true; step(6); undo.push(() => { game.fpv = false; }); },
+    lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_strip: () => { at(-2300, -3900, 0); game.sky.hour = 20.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2255, 9, -4300), look: new THREE.Vector3(-2300, 40, -3700) }); step(6); undo.push(() => { game.camOverride = null; }); },

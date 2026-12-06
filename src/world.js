@@ -463,6 +463,8 @@ function buildBuildings(scene, q) {
                 col = mix(col, vec3(0.12,0.02,0.03), mq); bEm += mix(vec3(1.,0.75,0.3), neon, 0.4)*mq*bulbs*(0.4 + uNight*2.0);
                 winA *= (1. - tube)*(1. - mq);
               }
+              // glass shows the sky whatever light falls on the wall: add the reflection as light, not as paint
+              bEm += skyR*mix(vec3(1.), tint*1.4, 0.5)*(0.3 + 0.35*fres)*(winA + span*0.6)*(1. - crown)*(1. - uNight);
               diffuseColor.rgb = col; bWin = winA*(1. - crown)*0.9 + span*(1. - crown)*0.6;
             } else if (style < 6.5) {
               // stone tower: limestone piers running the full height, paired steel windows between them, bronze spandrels, a carved crown
