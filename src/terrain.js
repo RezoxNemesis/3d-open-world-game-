@@ -63,7 +63,8 @@ export function buildSplat(S = 1024) {
       const nearSea = h < 2.6 && dRiv > 25 && dKol > 15 && M.waterLevelAt(x, z) === 0;
       if (nearSea) sa = 1;
       else if (dRiv < 45 || dKol < 25) ur = 0.75;
-      else if (zone === 'nani' || zone === 'moti' || zone === 'devka' || zone === 'jampore') ur = n2 > 0.55 && n > 0.45 ? 0.15 : 0.8;
+      else if (zone === 'nani' || zone === 'moti' || zone === 'devka') ur = n2 > 0.6 && n > 0.5 ? 0.15 : 0.99;   // the city: paved from wall to wall, with a few pocket parks
+      else if (zone === 'jampore') ur = n2 > 0.55 && n > 0.45 ? 0.15 : 0.8;
       else if (zone === 'industry' || zone === 'dabhel') ur = 0.9;
       else if (zone === 'fort') ur = n > 0.5 ? 0.1 : 0.55;
       else {
@@ -159,7 +160,8 @@ export function terrainMaterial(TX, splat, q) {
         float hT = fract(h21(ci) + (nm - 0.5)*0.6), hV = h21(ci + 17.3);
         float lw = max(0.16, camD*0.002);
         float edge = 1. - smoothstep(lw, lw*1.8, min(ed.x, ed.y));             // kerb round each plot
-        float garden = step(0.52, hT)*step(hT, 0.80)*(1. - edge), paved = max(step(hT, 0.52), edge);
+        float plaza = smoothstep(0.93, 0.97, sp.a);
+        float garden = step(0.52, hT)*step(hT, 0.80)*(1. - edge)*(1. - plaza), paved = max(max(step(hT, 0.52), edge), plaza);
         float kUg = kU*plotK*garden; kUp = kU*plotK*paved*(1. - garden); kUe = max(0., kU - kUg - kUp); kG += kUg;
         vec3 conc = vec3(0.60, 0.59, 0.56)*(0.82 + 0.3*hV);
         vec3 tile = mix(vec3(0.60, 0.40, 0.31), vec3(0.50, 0.47, 0.44), step(0.5, hV))*(0.85 + 0.3*fract(hV*7.));

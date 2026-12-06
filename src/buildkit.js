@@ -204,7 +204,7 @@ export async function buildKitCity(scene, q, H) {
   KIT.R = R; KIT.uR.value = R;
   const tiles = new Map();
   M.buildings.forEach((b, i) => {
-    if (b.hidden || b.style === 3 || b.style === 5) return;
+    if (b.hidden || b.style === 3 || b.style > 4) return;
     const w = b.x1 - b.x0, d = b.z1 - b.z0; if (w < 4 || d < 4 || b.h < 3.5) return;
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, k = Math.floor((cx + M.HALF) / T) + Math.floor((cz + M.HALF) / T) * 1000;
     if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push({ b, i });

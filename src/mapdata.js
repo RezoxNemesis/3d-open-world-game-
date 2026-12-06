@@ -466,20 +466,34 @@ function rasterRoads() {
 // ---------- buildings ----------
 export const buildings = []; // {x0,z0,x1,z1,y,h,style,color,seed,roof}
 const PAL = { warm: [0xf2e3c6, 0xe9d59a, 0xf4f1e8, 0xd9e6ef, 0xf0c8b4, 0xe8b9c9, 0xc9e4ca, 0xf3d36b, 0xe6a86c, 0xb8d0e8, 0xffffff, 0xddd5c8, 0xc4b49a, 0xa8d8d0, 0xf5b971],
+  glass: [0x6f9bb8, 0x4d7f9c, 0x8fb7c9, 0x3d5f78, 0x9cc2b4, 0x7a8fa8, 0x2f4a5e, 0xb8cdd6, 0x5c8d86, 0x86a3c4], stone: [0xd8cdb8, 0xc9bda4, 0xe4dccb, 0xb8ad99, 0xcfc6b6, 0xa89c8a, 0xe9e2d2],
+  brick: [0xb5523a, 0x9c4a3c, 0xc46a4a, 0x8a4a3a, 0xa86048, 0x7d3f33, 0xc9a27e, 0x6e4a3e], neon: [0x1c2030, 0x241a2c, 0x14222a, 0x2a1820, 0x101820, 0x2c2416],
   colonial: [0xf3d36b, 0xf6e7b0, 0xffffff, 0xf2c36b, 0xe8e2d0, 0x9fc5e8], ind: [0x9aa3a8, 0xb8b8b0, 0x8fa0b5, 0xc0b8a8, 0xa9b7a0], hotel: [0xffffff, 0xe8eef2, 0xd6e2ea, 0xf0e6d8, 0xc7d6e0] };
 export function addBuilding(x0, z0, x1, z1, h, style, color, roof = 0) {
   const y = Math.min(terrainH(x0, z0), terrainH(x1, z0), terrainH(x0, z1), terrainH(x1, z1), terrainH((x0 + x1) / 2, (z0 + z1) / 2)) - 0.4;
-  buildings.push({ x0, z0, x1, z1, y, h, style, color, seed: R(), roof });
   occMark(x0, z0, x1, z1, 1);
+  const seed = R(), w = x1 - x0, d = z1 - z0;
+  if (style < 6 || style === 9 || h < 55 || Math.min(w, d) < 18) { buildings.push({ x0, z0, x1, z1, y, h, style, color, seed, roof }); return; }
+  // towers: a podium or shaft, one or two setbacks (stone towers always, glass ones sometimes), roof plant, and on the tallest a spire
+  const tiers = style === 6 ? (h > 110 ? 3 : 2) : R() < 0.45 ? 2 : 1, fr = [[1], [0.62, 0.38], [0.5, 0.3, 0.2]][tiers - 1];
+  let by = y, ax0 = x0, az0 = z0, ax1 = x1, az1 = z1;
+  for (let k = 0; k < tiers; k++) {
+    const th = Math.round(h * fr[k] / 3.3) * 3.3 + (k ? -0.4 : 0.6);
+    buildings.push({ x0: ax0, z0: az0, x1: ax1, z1: az1, y: by, h: th, style, color, seed, roof: 0, tier: k });
+    by += th + 0.4; const ix = (ax1 - ax0) * rr(0.1, 0.17), iz = (az1 - az0) * rr(0.1, 0.17); ax0 += ix; ax1 -= ix; az0 += iz; az1 -= iz;
+  }
+  const cx = (ax0 + ax1) / 2, cz = (az0 + az1) / 2, pw = Math.max(4, (ax1 - ax0) * 0.45), pd = Math.max(4, (az1 - az0) * 0.45);
+  buildings.push({ x0: cx - pw / 2, z0: cz - pd / 2, x1: cx + pw / 2, z1: cz + pd / 2, y: by, h: 4.2, style: 9, color: 0x33363a, seed, roof: 0, tier: 9 });
+  if (h > 120 || style === 6 && h > 90) buildings.push({ x0: cx - 0.9, z0: cz - 0.9, x1: cx + 0.9, z1: cz + 0.9, y: by + 4.6, h: rr(18, 46), style: 9, color: 0x33363a, seed, roof: 0, tier: 9 });
 }
 function zoneSpec(zone, nearMajor) {
   switch (zone) {
-    case 'nani': return { bw: [8, 18], bd: [10, 18], fl: nearMajor ? [2, 6] : [1, 4], style: R() < 0.35 ? 1 : 0, pal: PAL.warm, roof: 0.12, gap: [0, 2] };
-    case 'moti': return { bw: [9, 20], bd: [10, 18], fl: [1, 3], style: R() < 0.5 ? 4 : 0, pal: R() < 0.6 ? PAL.colonial : PAL.warm, roof: 0.45, gap: [0, 4] };
-    case 'devka': return { bw: [12, 30], bd: [12, 24], fl: [2, 8], style: R() < 0.5 ? 2 : 0, pal: R() < 0.5 ? PAL.hotel : PAL.warm, roof: 0.1, gap: [2, 8] };
+    case 'nani': { const k = R(), st = k < 0.5 ? 10 : k < 0.78 ? 6 : 7; return { bw: st === 7 ? [14, 24] : [26, 44], bd: st === 7 ? [16, 24] : [26, 40], fl: st === 7 ? [5, 9] : nearMajor ? [22, 62] : [12, 38], style: st, pal: st === 10 ? PAL.glass : st === 6 ? PAL.stone : PAL.brick, roof: 0, gap: [0, 3] }; }
+    case 'moti': { const k = R(), st = k < 0.72 ? 7 : k < 0.86 ? 6 : 4; return { bw: st === 6 ? [18, 28] : [7, 14], bd: [14, 20], fl: st === 6 ? [8, 16] : [3, 6], style: st, pal: st === 7 ? PAL.brick : st === 6 ? PAL.stone : PAL.colonial, roof: 0, gap: [0, 0.5] }; }
+    case 'devka': { const k = R(), st = k < 0.5 ? 8 : k < 0.8 ? 10 : 2; return { bw: [30, 58], bd: [26, 44], fl: st === 2 ? [6, 14] : nearMajor ? [14, 44] : [8, 28], style: st, pal: st === 8 ? PAL.neon : st === 10 ? PAL.glass : PAL.hotel, roof: 0, gap: [4, 12] }; }
     case 'jampore': return { bw: [8, 18], bd: [8, 16], fl: [1, 3], style: 0, pal: PAL.warm, roof: 0.5, gap: [2, 9] };
     case 'industry': return { bw: [30, 70], bd: [25, 55], fl: [3, 4], style: 3, pal: PAL.ind, roof: 0, gap: [6, 20] };
-    case 'dabhel': return { bw: [14, 40], bd: [14, 35], fl: [1, 4], style: R() < 0.5 ? 3 : 0, pal: R() < 0.5 ? PAL.ind : PAL.warm, roof: 0.1, gap: [4, 14] };
+    case 'dabhel': { const st = R() < 0.7 ? 10 : 3; return { bw: [30, 60], bd: [24, 44], fl: [3, 9], style: st, pal: st === 10 ? PAL.glass : PAL.ind, roof: 0, gap: [8, 22] }; }
     case 'fort': return { bw: [12, 26], bd: [12, 20], fl: [1, 3], style: 4, pal: PAL.colonial, roof: 0.6, gap: [3, 10] };
     default: return { bw: [7, 13], bd: [7, 12], fl: [1, 2], style: 0, pal: PAL.warm, roof: 0.7, gap: [3, 14] };
   }
@@ -503,7 +517,7 @@ function lotsAlong(e) {
       if (occFree(x0, z0, x1, z1) && terrainH(x0, z0) > 1.2 && terrainH(x1, z1) > 1.2 && terrainH(x0, z1) > 1.2 && terrainH(x1, z0) > 1.2 && !excluded((x0 + x1) / 2, (z0 + z1) / 2, 4)) {
         let fl = ri(sp.fl[0], sp.fl[1]); if (R() < 0.35) fl = Math.max(sp.fl[0], fl - 1);
         const h = sp.style === 3 ? rr(8, 15) : fl * 3.3 + 0.6;
-        addBuilding(x0, z0, x1, z1, h, sp.style, pick(sp.pal), sp.style !== 3 && sp.style !== 2 && R() < sp.roof ? 1 : 0);
+        addBuilding(x0, z0, x1, z1, h, sp.style, pick(sp.pal), sp.style !== 3 && sp.style !== 2 && sp.style < 5 && R() < sp.roof ? 1 : 0);
       }
       t += bw + rr(sp.gap[0], sp.gap[1]);
     }
@@ -517,7 +531,7 @@ function fillZone(Z, tries, zone) {
     const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
     if (!occFree(x0 - 2, z0 - 2, x1 + 2, z1 + 2) || terrainH(x, z) < 1.5 || excluded(x, z, 8)) continue;
     const fl = ri(sp.fl[0], Math.max(sp.fl[0], sp.fl[1] - 1));
-    addBuilding(x0, z0, x1, z1, sp.style === 3 ? rr(7, 12) : fl * 3.3 + 0.6, sp.style, pick(sp.pal), sp.style === 3 ? 0 : R() < sp.roof + 0.15 ? 1 : 0);
+    addBuilding(x0, z0, x1, z1, sp.style === 3 ? rr(7, 12) : fl * 3.3 + 0.6, sp.style, pick(sp.pal), sp.style === 3 || sp.style > 4 ? 0 : R() < sp.roof + 0.15 ? 1 : 0);
   }
 }
 // ---------- Jampore Villa Colony: walled estates (one grand mansion or four villas per block) ----------

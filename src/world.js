@@ -405,6 +405,147 @@ function buildBuildings(scene, q) {
         float hb = h21(vec2(seed, 0.37));
         vec3 paint = diffuseColor.rgb;
         if (vFac.z < 0.5) {
+          if (style > 5.5) {
+            // ---- Lumen City towers: 10 glass curtain wall, 6 stone setback tower, 7 brick walk-up, 8 casino / neon hotel, 9 bare steel (spires, roof plant)
+            float fh = 3.3, y = vFac.y - 0.4, fl = floor(y/fh);
+            vec3 V = normalize(vBW - cameraPosition);
+            vec3 Rf = reflect(V, vBN);
+            float fres = pow(1.0 - clamp(dot(-V, vBN), 0., 1.), 3.0);
+            vec3 skyR = mix(uHorizon, uZenith, clamp(Rf.y*1.4 + 0.25, 0., 1.));
+            // the city mirrored in the glass: a dark broken band below the horizon line
+            float ang = atan(Rf.x, Rf.z);
+            float cityRef = smoothstep(0.1, -0.04, Rf.y - 0.1*vn(vec2(ang*9., 2.3)) - 0.06*vn(vec2(ang*31., 7.1)));
+            skyR = mix(skyR, skyR*vec3(0.34,0.36,0.4), cityRef) * (1.0 - uNight*0.82);
+            float sunG = pow(max(dot(Rf, uSunDir), 0.), 180.)*3.0*(1.0 - uNight);
+            if (style > 9.5 || (style > 7.5 && style < 8.5)) {
+              bool casino = style < 9.0;
+              float cw = 1.65, cl = floor(vFac.x/cw);
+              vec2 f = vec2(fract(vFac.x/cw), fract(y/fh));
+              float bay = floor(cl/2.), wseed = seed + fl*13.1 + bay*7.7;
+              float hh = h31(vec3(seed, fl, bay)), lit = step(casino ? 0.35 : 0.62, hh);
+              vec3 tint = mix(vec3(0.42,0.56,0.66), paint, 0.7);
+              float e = 0.;
+              vec3 inside = detail ? room(vec2(fract(vFac.x/(cw*2.)), clamp((f.y - 0.2)/0.8, 0., 1.)), cw*2., fh, wseed, lit, e) : vec3(0.12,0.14,0.16);
+              vec3 glass = mix(inside*tint*1.2, skyR*mix(vec3(1.), tint*1.5, 0.55)*1.15 + sunG, clamp(0.74 + 0.24*fres, 0., 0.97)*(1.0 - lit*uNight*0.8));
+              float mull = max(step(f.x, 0.045), step(0.955, f.x)*step(0.5, fract(cl*0.5)));
+              float span = step(f.y, 0.2);                                   // floor slab behind dark spandrel glass
+              vec3 spanC = mix(tint*0.3, skyR*tint*1.1, 0.55 + 0.4*fres);
+              vec3 frameC = casino ? vec3(0.05,0.045,0.05) : mix(vec3(0.62,0.64,0.66), vec3(0.12,0.13,0.14), step(0.5, hb));
+              vec3 col = mix(glass, spanC, span);
+              col = mix(col, frameC, mull);
+              float winA = (1. - span)*(1. - mull);
+              bEm += (detail ? inside*0.9 : mix(vec3(1.,0.8,0.55), vec3(0.8,0.9,1.), step(0.7, h31(vec3(seed, bay, 9.))))*(0.35 + 0.6*hh)) * winA * lit * uNight * (casino ? 0.55 : 0.8);
+              // lobby: a double-height glass ground floor, warm inside, with a stone base and entrance canopy line
+              if (y < fh*1.6) {
+                float lb = step(0.06, fract(vFac.x/6.6))*step(fract(vFac.x/6.6), 0.94)*step(0.5, y)*step(y, fh*1.45);
+                vec3 lobIn = vec3(0.95,0.82,0.62)*(0.25 + 0.5*vn(vec2(vFac.x*0.6, y*1.4) + seed));
+                col = mix(vec3(0.16,0.16,0.17), mix(lobIn*0.5, skyR*0.6, 0.35 + 0.4*fres), lb);
+                bEm += lobIn*lb*(0.1 + uNight*0.7); winA = lb; span = 0.;
+                float canopy = step(fh*1.45, y)*step(y, fh*1.6); col = mix(col, vec3(0.08), canopy);
+              }
+              // crown: louvred plant floor and a light band that outlines the top at night
+              float crown = step(vHt - 3.4, vFac.y);
+              col = mix(col, vec3(0.2,0.21,0.23)*(0.7 + 0.3*step(0.5, fract(vFac.y*3.))), crown);
+              vec3 crownC = 0.55 + 0.45*cos(6.2831*(hb + vec3(0.,0.33,0.67))); crownC = mix(vec3(1.,0.95,0.85), crownC, casino ? 1.0 : 0.45);
+              float band = step(vHt - 3.4, vFac.y)*step(vFac.y, vHt - 2.9);
+              bEm += crownC*band*uNight*1.6;
+              if (casino) {
+                // neon: vertical tubes up the corners and every few bays, a marquee of chasing bulbs over the door, a tall sign blade
+                vec3 neon = 0.5 + 0.5*cos(6.2831*(hb*3. + vec3(0.,0.33,0.67)));
+                vec3 neon2 = 0.5 + 0.5*cos(6.2831*(hb*3. + 0.45 + vec3(0.,0.33,0.67)));
+                float tube = step(0.92, fract(vFac.x/(cw*6.)))*step(fh*1.6, y)*(1. - crown);
+                float pulse = 0.65 + 0.35*sin(uTime*1.6 + hb*40. + vFac.y*0.05);
+                col = mix(col, neon*0.5, tube); bEm += neon*tube*(0.25 + uNight*2.2)*pulse;
+                float hband = step(0.82, fract(y/(fh*5.)))*step(fh*1.6, y)*(1. - crown);
+                col = mix(col, neon2*0.4, hband*0.8); bEm += neon2*hband*(0.15 + uNight*1.3);
+                float mq = step(fh*1.05, y)*step(y, fh*1.6);
+                float bulbs = step(0.55, fract(vFac.x*1.4 - uTime*1.5))*step(0.4, fract(y*2.2));
+                col = mix(col, vec3(0.12,0.02,0.03), mq); bEm += mix(vec3(1.,0.75,0.3), neon, 0.4)*mq*bulbs*(0.4 + uNight*2.0);
+                winA *= (1. - tube)*(1. - mq);
+              }
+              diffuseColor.rgb = col; bWin = winA*(1. - crown)*0.9 + span*(1. - crown)*0.6;
+            } else if (style < 6.5) {
+              // stone tower: limestone piers running the full height, paired steel windows between them, bronze spandrels, a carved crown
+              float cw = 2.5, cl = floor(vFac.x/cw);
+              vec2 f = vec2(fract(vFac.x/cw), fract(y/fh));
+              vec3 st = texture2D(uPlD, vFac.xy*0.22 + seed).rgb;
+              vec3 stone = paint*st*1.5*(0.9 + 0.1*vn(vFac.xy*vec2(0.6, 0.08) + seed));
+              stone *= 1.0 - 0.3*smoothstep(0.35, 0.9, vn(vec2(vFac.x*0.3, vFac.y*0.04) + seed*3.))*0.5;   // soot runs
+              if (bNearK > 0.) bTN = unpackN(texture2D(uPlN, vFac.xy*0.22 + seed), 0.8);
+              float pier = step(f.x, 0.16) + step(0.84, f.x);
+              float isW = step(0.2, f.x)*step(f.x, 0.8)*step(0.3, f.y)*step(f.y, 0.9);
+              float mid = step(abs(f.x - 0.5), 0.025);
+              float span = step(0.2, f.x)*step(f.x, 0.8)*step(f.y, 0.3);
+              vec3 bronze = vec3(0.2,0.14,0.08)*(0.7 + 0.5*step(0.5, fract(f.x*9.)));
+              float hh = h31(vec3(seed, fl, cl)), lit = step(0.6, hh), e = 0.;
+              vec3 col = stone*(1.0 - 0.12*(1. - pier));
+              col = mix(col, bronze, span);
+              vec3 glass = detail ? room(vec2((f.x - 0.2)/0.6, (f.y - 0.3)/0.6), cw*0.6*1.6, fh*0.9, seed + fl*13.1 + cl*7.7, lit, e) : mix(vec3(0.14,0.17,0.2), skyR, 0.35);
+              glass = mix(glass, skyR + sunG, 0.25 + 0.5*fres*(1. - lit*uNight));
+              col = mix(col, glass, isW*(1. - mid)); col = mix(col, vec3(0.1), isW*mid);
+              bEm += (detail ? glass*0.85 : vec3(1.,0.78,0.5)*(0.4 + 0.6*hh))*isW*(1. - mid)*lit*uNight*0.8;
+              bWin = isW*(1. - mid);
+              // base: two storeys of rusticated stone with tall arched shopfronts
+              if (y < fh*2.0) {
+                float bx = fract(vFac.x/5.0), by = y/(fh*2.0);
+                float arch = step(abs(bx - 0.5), 0.34)*step(0.04, by)*step(by, 0.72) + step(length(vec2((bx - 0.5)/0.34, (by - 0.72)/0.2)), 1.0)*step(0.72, by);
+                arch = clamp(arch, 0., 1.);
+                vec3 rust = stone*(0.82 + 0.18*step(0.08, fract(y*1.6)))*0.9;
+                vec3 shop = vec3(1.,0.86,0.66)*(0.2 + 0.5*vn(vec2(vFac.x*0.7, y*1.2) + seed*5.));
+                col = mix(rust, mix(shop*0.55, skyR*0.6, 0.3 + 0.4*fres), arch);
+                bEm += shop*arch*(0.08 + uNight*0.75); bWin = arch;
+              }
+              // crown: a cornice, then a band of carved panels lit from below at night
+              float cor = step(vHt - 1.6, vFac.y);
+              col = mix(col, stone*(0.7 + 0.3*step(0.5, fract(vFac.x*1.2))), cor);
+              float up = step(vHt - 5.0, vFac.y)*(1. - cor);
+              bEm += vec3(1.,0.8,0.5)*up*uNight*0.35*(1. - isW);
+              if (cor > 0.) bWin = 0.;
+              diffuseColor.rgb = col;
+            } else if (style < 7.5) {
+              // brick walk-up / brownstone: real brick, stone lintels and sills, a shopfront or a stoop at street level, a bracketed cornice
+              float cw = 2.9, cl = floor(vFac.x/cw);
+              vec2 f = vec2(fract(vFac.x/cw), fract(y/fh));
+              vec3 br = texture2D(uBrD, vFac.xy*0.42).rgb;
+              vec3 col = mix(br*1.05, br*paint*1.9, 0.55);
+              if (bNearK > 0.) bTN = unpackN(texture2D(uBrN, vFac.xy*0.42), 1.0);
+              float isW = step(0.3, f.x)*step(f.x, 0.7)*step(0.26, f.y)*step(f.y, 0.8);
+              float lint = step(0.26, f.x)*step(f.x, 0.74)*(step(0.8, f.y)*step(f.y, 0.88) + step(0.2, f.y)*step(f.y, 0.26));
+              col = mix(col, vec3(0.8,0.77,0.7)*(0.85 + 0.15*vn(vFac.xy*3.)), lint);
+              float sash = isW*step(abs(f.y - 0.53), 0.012) + isW*step(abs(f.x - 0.5), 0.01);
+              float hh = h31(vec3(seed, fl, cl)), lit = step(0.55, hh), e = 0.;
+              vec3 glass = detail ? room(vec2((f.x - 0.3)/0.4, (f.y - 0.26)/0.54), cw*0.4*1.6, fh*0.9, seed + fl*13.1 + cl*7.7, lit, e) : mix(vec3(0.14,0.17,0.2), skyR, 0.3);
+              col = mix(col, glass, isW); col = mix(col, vec3(0.9,0.88,0.84), clamp(sash, 0., 1.));
+              bEm += (detail ? glass*0.9 : vec3(1.,0.76,0.48)*(0.4 + 0.6*hh))*isW*lit*uNight*0.85;
+              bWin = isW*(1. - clamp(sash, 0., 1.));
+              // fire escape: black iron landings and a zig-zag stair down one bay of the wider fronts
+              float feBay = step(0.5, h21(vec2(seed, 6.2)))*step(abs(vFac.x - 4.35 - floor(hb*3.)*cw), cw*0.5)*step(fh, y)*step(vFac.y, vHt - 2.);
+              float land = step(f.y, 0.07) + step(0.93, fract(vFac.x*2.2))*step(f.y, 0.36);
+              float zig = step(abs(fract(f.y + (fract(fl*0.5) > 0.25 ? f.x : 1. - f.x)) - 0.5), 0.02);
+              col = mix(col, vec3(0.05,0.05,0.055), feBay*clamp(land + zig, 0., 1.)); bWin *= 1. - feBay*clamp(land + zig, 0., 1.);
+              if (fl < 0.5) {
+                float shopK = step(0.45, hb);
+                float gw = step(0.06, f.x)*step(f.x, 0.94)*step(0.08, f.y)*step(f.y, 0.72);
+                vec3 awn = 0.45 + 0.4*cos(6.2831*(h31(vec3(seed, 3., cl)) + vec3(0.,0.33,0.67)));
+                float aw = step(0.72, f.y)*step(f.y, 0.92);
+                vec3 shopIn = detail ? room(vec2(f.x, f.y*1.3), cw*0.9, fh, seed + cl*7.7, 1.0, e)*0.75 : vec3(0.3,0.25,0.2);
+                vec3 g2 = mix(col, shopIn, gw*shopK);
+                g2 = mix(g2, awn*(0.75 + 0.25*step(0.5, fract(vFac.x*2.5))), aw*shopK);
+                // no shop: a stoop door in dark painted wood with a transom light
+                float door = (1. - shopK)*step(abs(f.x - 0.5), 0.17)*step(f.y, 0.78)*step(0.5, h31(vec3(seed, cl, 4.)));
+                g2 = mix(g2, vec3(0.12,0.16,0.14)*(0.8 + 0.2*step(0.5, fract(f.x*10.))), door);
+                col = g2; bEm += vec3(1.,0.85,0.6)*gw*shopK*(0.06 + uNight*0.5)*(detail ? 0.5 : 1.0); bWin = gw*shopK*0.6;
+              }
+              float cor = step(vHt - 1.3, vFac.y);
+              col = mix(col, vec3(0.3,0.2,0.14)*(0.7 + 0.4*step(0.6, fract(vFac.x*1.6)))*(0.8 + 0.4*step(vHt - 0.5, vFac.y)), cor); if (cor > 0.) bWin = 0.;
+              diffuseColor.rgb = col;
+            } else {
+              vec3 steel = vec3(0.2,0.215,0.235)*(0.8 + 0.2*step(0.12, fract(vFac.y*0.5)));
+              diffuseColor.rgb = mix(steel, skyR*0.5, 0.2 + 0.3*fres);
+              float beacon = step(vHt - 0.8, vFac.y)*step(0.5, fract(uTime*0.7 + hb));
+              bEm += vec3(1.,0.1,0.05)*beacon*uNight*3.0;
+            }
+          } else {
           vec2 wuv = vFac.xy*0.3 + vec2(seed*3.7, 0.);
           // ---- wall material
           vec3 wall;
@@ -499,6 +640,7 @@ function buildBuildings(scene, q) {
               if (isW > 0.) bTN = vec3(0.,0.,1.);
               diffuseColor.rgb *= 1. - 0.25*smoothstep(0.05,0.,f.y)*(1.-isW);
             }
+          }
           }
           diffuseColor.rgb *= (0.8 + 0.2*smoothstep(0., 2.5, vFac.y));
           float parapet = step(vHt-0.9, vFac.y); diffuseColor.rgb *= 1. - 0.12*parapet;

@@ -96,6 +96,11 @@ function setupTests(game) {
   const at = (x, z, yaw) => { const p = game.player; game.transit = null; p.busy = null; if (p.vehicle) game.exitVehicle(); if (p.mount) game.dismountHorse(); if (game.inside) game.leaveInterior(); p.pos.set(x, M.groundAt(x, z), z); p.state = 'ground'; p.vel.set(0, 0, 0); p.yaw = yaw ?? p.yaw; game.rig.yaw = p.yaw + Math.PI; game.rig.target.set(x, p.pos.y + 1.5, z); game.companion.pos.set(x + 1.5, M.groundAt(x + 1.5, z - 1.5), z - 1.5); };
   const S = {
     spawn: () => { game.sky.hour = 17.2; step(8); },
+    lumen_street: () => { at(-2020, -1500, 0.4); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
+    lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
+    lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
+    lumen_strip: () => { at(-2300, -3900, 0); game.sky.hour = 20.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2255, 9, -4300), look: new THREE.Vector3(-2300, 40, -3700) }); step(6); undo.push(() => { game.camOverride = null; }); },
+    lumen_oldtown: () => { at(-1500, 900, 0.4); game.sky.hour = 10.5; game.rig.pitch = -0.2; step(10); },
     duo_closeup: () => { const p = game.player; at(p.pos.x, p.pos.z, 0.6); game.rig.pitch = 0.05; game.rig.zoom = 0.55; game.sky.hour = 16.4; step(10); game.rig.zoom = 1; },
     hero_face: () => { const p = game.player; at(M.coastX(-3900) + 90, -3900, 1.2); const c = game.companion; c.pos.set(p.pos.x - Math.cos(p.yaw) * 1.1, p.pos.y, p.pos.z + Math.sin(p.yaw) * 1.1); c.yaw = p.yaw; game.sky.hour = 16.6;
       game.camOverride = () => { const f = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), r = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); return { pos: p.pos.clone().add(new THREE.Vector3(0, 1.55, 0)).addScaledVector(f, 2.1).addScaledVector(r, -0.5), look: p.pos.clone().add(new THREE.Vector3(0, 1.35, 0)).addScaledVector(r, -0.45) }; }; step(8); },
