@@ -26,27 +26,27 @@ export class Interiors {
   // ----- building interiors -----
   enter(b, idx, kind) {
     const lux = kind === 'mansion'; if (lux) kind = 'home'; this.lux = lux;
-    const w = clamp(b.x1 - b.x0, 7, lux ? 26 : 18), d = clamp(b.z1 - b.z0, 7, lux ? 20 : 16), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    const w = kind === 'lab' ? 11 : clamp(b.x1 - b.x0, 7, lux ? 26 : 18), d = kind === 'lab' ? 9 : clamp(b.z1 - b.z0, 7, lux ? 20 : 16), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
     const ox = cx, oz = cz, H = lux ? 4.8 : 3.2, rng = mulberry32(idx * 7 + 3);
     this.exitPos = this.doorOutside(b);
     this.origin = new THREE.Vector3(ox, Y0, oz); this.kind = kind; this.w = w; this.d = d;
     const parts = [], glow = [], cols = [];
     const box = (sx, sy, sz, x, y, z, col, collide = true, ry = 0) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.rotateY(ry); g.translate(ox + x, Y0 + y, oz + z); parts.push(colored(g, col)); if (collide) cols.push({ x0: ox + x - (ry ? sz : sx) / 2, x1: ox + x + (ry ? sz : sx) / 2, z0: oz + z - (ry ? sx : sz) / 2, z1: oz + z + (ry ? sx : sz) / 2, y1: Y0 + y + sy / 2 }); };
     const cyl = (r, h, x, y, z, col) => { const g = new THREE.CylinderGeometry(r, r, h, 14); g.translate(ox + x, Y0 + y, oz + z); parts.push(colored(g, col)); };
-    const wallC = [0xf3e5c0, 0xd8ecf0, 0xf5d6c6, 0xe3f0d6, 0xfff3d6, 0xe6dcf2][Math.floor(rng() * 6)];
+    const wallC = kind === 'lab' ? 0x6b7480 : [0xf3e5c0, 0xd8ecf0, 0xf5d6c6, 0xe3f0d6, 0xfff3d6, 0xe6dcf2][Math.floor(rng() * 6)];
     // floor (tiles) + ceiling + outer walls
-    for (let i = 0; i < Math.ceil(w / 0.8); i++) for (let j = 0; j < Math.ceil(d / 0.8); j++) { const g = new THREE.PlaneGeometry(0.78, 0.78); g.rotateX(-Math.PI / 2); g.translate(ox - w / 2 + 0.4 + i * 0.8, Y0 + 0.01, oz - d / 2 + 0.4 + j * 0.8); parts.push(colored(g, lux ? ((i + j) % 2 ? 0xf3efe7 : 0xe2dbcf) : kind === 'home' ? ((i + j) % 2 ? 0xd7ccc8 : 0xbcaaa4) : (i + j) % 2 ? 0xeeeeee : 0x9e9e9e)); }
+    for (let i = 0; i < Math.ceil(w / 0.8); i++) for (let j = 0; j < Math.ceil(d / 0.8); j++) { const g = new THREE.PlaneGeometry(0.78, 0.78); g.rotateX(-Math.PI / 2); g.translate(ox - w / 2 + 0.4 + i * 0.8, Y0 + 0.01, oz - d / 2 + 0.4 + j * 0.8); parts.push(colored(g, lux ? ((i + j) % 2 ? 0xf3efe7 : 0xe2dbcf) : kind === 'lab' ? ((i + j) % 2 ? 0x4a4f57 : 0x43484f) : kind === 'home' ? ((i + j) % 2 ? 0xd7ccc8 : 0xbcaaa4) : (i + j) % 2 ? 0xeeeeee : 0x9e9e9e)); }
     const T = 0.2;
     // outer shell = inward-facing planes (camera can look in from outside, like a cutaway)
     const plane = (pw, ph, x, y, z, ry, rx, col) => { const g = new THREE.PlaneGeometry(pw, ph); g.rotateX(rx || 0); g.rotateY(ry); g.translate(ox + x, Y0 + y, oz + z); parts.push(colored(g, col)); };
-    plane(w, d, 0, H, 0, 0, Math.PI / 2, 0xfafafa);
+    plane(w, d, 0, H, 0, 0, Math.PI / 2, kind === 'lab' ? 0x2b2f35 : 0xfafafa);
     plane(w, H, 0, H / 2, -d / 2, 0, 0, wallC); plane(d, H, -w / 2, H / 2, 0, Math.PI / 2, 0, wallC); plane(d, H, w / 2, H / 2, 0, -Math.PI / 2, 0, wallC);
     plane(w / 2 - 0.7, H, -w / 4 - 0.35, H / 2, d / 2, Math.PI, 0, wallC); plane(w / 2 - 0.7, H, w / 4 + 0.35, H / 2, d / 2, Math.PI, 0, wallC); plane(1.4, H - 2.2, 0, 2.2 + (H - 2.2) / 2, d / 2, Math.PI, 0, wallC);
     glow.push(colored(new THREE.PlaneGeometry(1.3, 2.15).rotateY(Math.PI).translate(ox, Y0 + 1.08, oz + d / 2 + 0.11), 0xfff4d0));
     this.door = new THREE.Vector3(ox, Y0, oz + d / 2 - 0.7);
     // windows (bright panels)
     for (const sx of [-1, 1]) { glow.push(colored(new THREE.PlaneGeometry(1.4, 1.1).rotateY(sx * Math.PI / 2).translate(ox - sx * (w / 2 - 0.11), Y0 + 1.7, oz - d / 4), U.uNight.value > 0.5 ? 0x1a2340 : 0xcfe8ff)); }
-    this.stove = null; this.counter = null;
+    this.stove = null; this.counter = null; this.bench = null; this.locker = null;
     if (kind === 'home') {
       // partition: back third = kitchen (left) + bedroom (right)
       const zp = -d / 2 + d * 0.42;
@@ -88,6 +88,33 @@ export class Interiors {
         for (let k = 0; k < 4; k++) box(1.4, 1.0, 0.05, -w / 2 + 3 + k * 2.4, 2.4, -d / 2 + 0.13, [0x1a5276, 0xb9770e, 0x6c3483, 0x117864][k], false);
         for (const [px, pz] of [[-w / 2 + 0.7, d / 2 - 0.7], [w / 2 - 0.7, -d / 2 + 0.7], [-w / 2 + 0.7, -d / 2 + 0.7]]) { cyl(0.3, 0.6, px, 0.3, pz, 0xece6da); const pp = new THREE.ConeGeometry(0.7, 1.6, 7); pp.translate(ox + px, Y0 + 1.4, oz + pz); parts.push(colored(pp, 0x2e7d32)); }
       }
+    } else if (kind === 'lab') {
+      // Vikas's lab: a long steel bench with the launcher on its stand, monitors, a 3D printer, a server rack, a whiteboard of sketches, his locker
+      const bz = -d / 2 + 0.6;
+      box(w - 2.4, 0.06, 0.95, -0.4, 0.92, bz, 0x9aa3ad); for (const lx of [-w / 2 + 1.2, -0.4, w / 2 - 2.0]) box(0.08, 0.9, 0.85, lx, 0.45, bz, 0x39424d, false);
+      box(w - 2.6, 0.05, 0.8, -0.4, 0.3, bz, 0x39424d, false);
+      for (let k = 0; k < 3; k++) { box(0.72, 0.44, 0.04, -w / 2 + 1.5 + k * 0.8, 1.42, bz - 0.25, 0x0c0e12, false); glow.push(colored(new THREE.PlaneGeometry(0.66, 0.38).translate(ox - w / 2 + 1.5 + k * 0.8, Y0 + 1.42, oz + bz - 0.225), [0x2a6fb0, 0x1f9d8a, 0x7a4fd0][k])); box(0.06, 0.24, 0.06, -w / 2 + 1.5 + k * 0.8, 1.08, bz - 0.25, 0x222222, false); }
+      box(0.5, 0.03, 0.18, -w / 2 + 2.3, 0.97, bz + 0.2, 0x1a1c20, false);                                             // keyboard
+      box(0.55, 0.6, 0.55, 0.9, 1.25, bz - 0.05, 0x23272e, false); glow.push(colored(new THREE.BoxGeometry(0.36, 0.02, 0.36).translate(ox + 0.9, Y0 + 1.06, oz + bz - 0.05), 0xff9d3c));   // 3D printer and its hot bed
+      // the launcher on its stand, under a work lamp
+      cyl(0.02, 0.26, 2.0, 1.08, bz + 0.05, 0xb0bec5); cyl(0.05, 0.075, 2.0, 1.25, bz + 0.05, 0x17191d); glow.push(colored(new THREE.TorusGeometry(0.052, 0.006, 6, 24).rotateX(Math.PI / 2).translate(ox + 2.0, Y0 + 1.275, oz + bz + 0.05), 0x66e6ff));
+      cyl(0.05, 0.075, 2.3, 0.99, bz + 0.12, 0x17191d);
+      for (let k = 0; k < 5; k++) cyl(0.012, 0.07, 2.55 + k * 0.05, 0.985, bz + 0.25, 0xaab2bd);                           // spare cartridges
+      box(0.3, 0.02, 0.22, 2.9, 0.96, bz + 0.1, 0xf2f2ee, false);                                                       // drawings
+      this.bench = new THREE.Vector3(ox + 2.0, Y0, oz + bz + 1.0);
+      // whiteboard with the swing sketch
+      box(2.4, 1.3, 0.04, -w / 2 + 0.14, 1.7, 0.6, 0xf4f6f8, false, Math.PI / 2);
+      for (let k = 0; k < 7; k++) box(0.02, 0.5 + (k % 3) * 0.2, 0.02, -w / 2 + 0.17, 1.6 + (k % 2) * 0.2, -0.3 + k * 0.28, [0x1565c0, 0xc62828, 0x2e7d32][k % 3], false);
+      // server rack with running lights, and a tall tool cabinet
+      box(0.7, 2.0, 0.8, w / 2 - 0.55, 1.0, -d / 2 + 2.4, 0x15171b); for (let k = 0; k < 14; k++) glow.push(colored(new THREE.PlaneGeometry(0.05, 0.03).rotateY(-Math.PI / 2).translate(ox + w / 2 - 0.905, Y0 + 0.4 + k * 0.11, oz - d / 2 + 2.15 + (k % 4) * 0.14), k % 3 ? 0x40ff80 : 0xffb030));
+      box(1.1, 1.9, 0.5, w / 2 - 0.75, 0.95, -d / 2 + 0.45, 0xb23a2e);
+      // the locker with his clothes, a bench press of a sofa, a rug, the chai corner
+      box(1.3, 2.0, 0.55, w / 2 - 0.45, 1.0, d / 2 - 1.6, 0x4a5563, true, Math.PI / 2); box(0.03, 1.8, 0.04, w / 2 - 0.74, 1.0, d / 2 - 1.6, 0xd0d5db, false);
+      this.locker = new THREE.Vector3(ox + w / 2 - 1.5, Y0, oz + d / 2 - 1.6);
+      box(2.0, 0.42, 0.85, -w / 2 + 1.5, 0.22, d / 2 - 1.0, 0x2f3b4a); box(2.0, 0.5, 0.2, -w / 2 + 1.5, 0.62, d / 2 - 0.6, 0x2f3b4a, false);
+      const rug = new THREE.PlaneGeometry(3, 2); rug.rotateX(-Math.PI / 2); rug.translate(ox, Y0 + 0.02, oz + 0.6); parts.push(colored(rug, 0x263238));
+      box(0.7, 0.9, 0.5, -w / 2 + 0.5, 0.45, -d / 2 + 2.2, 0xeceff1); cyl(0.12, 0.2, -w / 2 + 0.5, 1.0, -d / 2 + 2.2, 0x9e9e9e);
+      this.stove = new THREE.Vector3(ox - w / 2 + 1.3, Y0, oz - d / 2 + 2.2); this.stoveTop = new THREE.Vector3(ox - w / 2 + 0.5, Y0 + 1.15, oz - d / 2 + 2.2);
     } else {
       // shop / cafe: counter + shelves + tables
       box(w * 0.55, 1.0, 0.7, 0, 0.5, -d / 2 + 2.0, 0x8d6e63); this.counter = new THREE.Vector3(ox, Y0, oz - d / 2 + 2.9);
@@ -100,9 +127,9 @@ export class Interiors {
     this.group = new THREE.Group(); this.group.add(mesh, gm); if (this.fan && kind === 'home') this.group.add(this.fan);
     this.game.scene.add(this.group); this.cols = cols;
     this.lights[0].position.set(ox - w / 4, Y0 + H - 0.4, oz + d / 4); this.lights[1].position.set(ox + w / 4, Y0 + H - 0.4, oz - d / 4);
-    for (const l of this.lights) { l.intensity = 70; l.distance = 26; }
+    for (const l of this.lights) { l.intensity = kind === 'lab' ? 34 : 70; l.distance = 26; l.color.setHex(kind === 'lab' ? 0xdfeaff : 0xffd9a0); }
     this.bounds = { x0: ox - w / 2 + 0.25, x1: ox + w / 2 - 0.25, z0: oz - d / 2 + 0.25, z1: oz + d / 2 - 0.25 };
-    if (kind !== 'home') { const k = new Character(this.game, randomLook(rng), { team: 'civ', x: ox + 0.5, z: oz - d / 2 + 1.2, yaw: 0 }); k.pos.y = Y0; k.sync(); this.npcs.push(k); setTimeout(() => say('NPC', kind === 'cafe' ? 'Aaiye! Garam chai, fresh samosa!' : 'Welcome! What can I get you?'), 600); }
+    if (kind !== 'home' && kind !== 'lab') { const k = new Character(this.game, randomLook(rng), { team: 'civ', x: ox + 0.5, z: oz - d / 2 + 1.2, yaw: 0 }); k.pos.y = Y0; k.sync(); this.npcs.push(k); setTimeout(() => say('NPC', kind === 'cafe' ? 'Come in! Hot chai, fresh samosas. Best in Lumen City.' : 'Welcome! What can I get you?'), 600); }
     this.active = true; this.floorY = Y0; this.type = 'room';
     return new THREE.Vector3(ox, Y0, oz + d / 2 - 1.2);
   }
@@ -186,6 +213,8 @@ export class Interiors {
     if (!this.active) return null;
     if (pos.distanceTo(this.door) < 2.2) return { label: this.type === 'cave' ? 'Leave cave' : 'Go outside', id: 'exit' };
     if (this.stove && Math.hypot(pos.x - this.stove.x, pos.z - this.stove.z) < 1.8) return { label: 'Make masala chai ☕', id: 'chai', at: this.stoveTop };
+    if (this.bench && Math.hypot(pos.x - this.bench.x, pos.z - this.bench.z) < 1.6) return { label: 'Look at the Arc-Line launcher', id: 'launcher' };
+    if (this.locker && Math.hypot(pos.x - this.locker.x, pos.z - this.locker.z) < 1.7) return { label: 'Change clothes', id: 'outfit' };
     if (this.shrine && pos.distanceTo(this.shrine) < 4) return { label: 'Touch the serpent shrine', id: 'shrine' };
     if (this.chest && pos.distanceTo(this.chest) < 2) return { label: 'Open treasure chest', id: 'chest' };
     if (this.counter && this.kind === 'shop' && pos.distanceTo(this.counter) < 2) return { label: 'Buy armour ($500)', id: 'buy' };

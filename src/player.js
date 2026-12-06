@@ -64,6 +64,7 @@ export class Character {
     this.vehicle = null; this.mount = null; this.anchor = null; this.ropeL = 0; this.webCd = 0; this.wall = null; this.busy = null;
     this.guns = { pistol: gunMesh('pistol', opts.team !== 'hero' && !opts.hero), rifle: gunMesh('rifle', opts.team !== 'hero' && !opts.hero) };
     this.chute = chuteMesh(); this.chute.visible = false; this.obj.add(this.chute);
+    if (opts.launcher) { this.gad = [launcherCuff(), launcherCuff()]; for (const g of this.gad) game.scene.add(g); }
     this.lastStep = 0; this.dmgMul = opts.dmgMul || 1; this.radius = 0.35;
     this.sync();
   }
@@ -512,8 +513,27 @@ export class Character {
       const S = this.avatar && this.avatar.cal ? this.avatar.rigBones() : this.procRig || (this.procRig = { upR: H.bones.armR, loR: H.bones.foreR, handR: H.bones.handR, upL: H.bones.armL, loL: H.bones.foreL, handL: H.bones.handL });
       if (S) this.rig.update(S, { gun: this.h.held, rifle: this.weapon === 2, held: gunOut, aim: aimNow, yaw: this.yaw, dir: aimDir, since, dt });
     }
+    if (this.gad) { this.obj.updateMatrixWorld(true); placeCuffs(this); }
   }
   remove() { this.game.scene.remove(this.obj); }
+}
+// The Arc-Line launcher Vikas built in his lab: a cuff on each wrist. A carbon band, four gas cartridges round it, a ring of
+// status light and the nozzle the line leaves from. It is the same all the way round, so it sits right whichever way the arm rolls.
+const _ga = new THREE.Vector3(), _gb = new THREE.Vector3();
+function launcherCuff() {
+  const g = new THREE.Group(), carbon = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.45, metalness: 0.6 }), steel = new THREE.MeshStandardMaterial({ color: 0xaab2bd, roughness: 0.25, metalness: 1 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.044, 0.075, 20, 1, true), carbon); band.rotation.x = Math.PI / 2; band.material.side = THREE.DoubleSide; g.add(band);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.004, 6, 28), new THREE.MeshBasicMaterial({ color: 0x66e6ff })); ring.position.z = 0.02; g.add(ring); g.userData.ring = ring;
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.78, c = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.06, 8), steel); c.rotation.x = Math.PI / 2; c.position.set(Math.cos(a) * 0.054, Math.sin(a) * 0.054, -0.004); g.add(c); }
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 10), steel); noz.rotation.x = Math.PI / 2; noz.position.set(0, -0.05, 0.045); g.add(noz);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+export function placeCuffs(ch) {
+  if (!ch.gad) return; const H = ch.h, S = ch.avatar && ch.avatar.cal ? ch.avatar.rigBones() : { loR: H.bones.foreR, handR: H.bones.handR, loL: H.bones.foreL, handL: H.bones.handL };
+  const vis = ch.obj.visible && ch.alive && (!ch.avatar || ch.avatar.obj.visible);
+  [[S.loR, S.handR], [S.loL, S.handL]].forEach(([lo, hd], i) => { const g = ch.gad[i]; g.visible = vis; if (!vis || !lo || !hd) return; lo.getWorldPosition(_ga); hd.getWorldPosition(_gb); g.position.lerpVectors(_ga, _gb, 0.86); g.lookAt(_gb);
+    const live = ch.state === 'web'; g.userData.ring.material.color.setHex(live ? 0xffffff : 0x66e6ff); g.userData.ring.scale.setScalar(live ? 1.12 : 1); });
 }
 
 function angDelta(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }

@@ -61,7 +61,7 @@ export class Vehicle {
     this.tint = new THREE.Color(color);
     const g = this.mat;
     if (kind === 'car' || kind === 'boat') {
-      const spec = kind === 'boat' ? { name: 'Machhli Speedboat', top: 40, acc: 9, grip: 0.5, sound: 'car' } : CARS[key];
+      const spec = kind === 'boat' ? { name: 'Marlin 28 Speedboat', top: 40, acc: 9, grip: 0.5, sound: 'car' } : CARS[key];
       this.spec = spec;
       if (kind === 'boat') { const m = new THREE.Mesh(boatGeometry(), g); m.castShadow = true; this.obj.add(m); this.len = 6; this.wid = 2.2; }
       else {

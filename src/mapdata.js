@@ -732,7 +732,7 @@ export const poles = [], wires = [];
 function placePoles() {
   edges.forEach((e, ei) => {
     if (e.elev || e.len < 30 || !(e.type === 'street' || e.type === 'village' || (e.type === 'major' && e.zone !== 'rural'))) return;
-    if (e.zone === 'villa' || e.zone === 'fort') return;
+    if (e.zone === 'villa' || e.zone === 'fort' || e.zone === 'nani' || e.zone === 'devka' || e.zone === 'moti' || e.zone === 'dabhel') return;   // the city's cables run underground
     const A = nodes[e.a], B = nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, s = ei % 2 ? 1 : -1, off = e.w / 2 + 1.7;
     let prev = -1;
     for (let t = 6; t < e.len - 4; t += 31) {

@@ -97,7 +97,7 @@ function makeMaterials(name, fbx) {
 export class Avatar {
   constructor(name, fbxSrc, human, height = 1.78) {
     const fbx = cloneSkinned(fbxSrc); this.obj = fbx; this.h = human; this.name = name;
-    const mats = makeMaterials(name, fbx);
+    const mats = this.mats = makeMaterials(name, fbx);
     fbx.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map((m) => mats.pick(m.name)) : mats.pick(o.material.name); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     fbx.traverse((o) => { if (o.isMesh && Array.isArray(o.material)) { if (!o.geometry.userData.stripped) oneGroupPerMaterial(o.geometry); stripHidden(o); } });
     // scale to the hero's height, feet on the ground
@@ -250,6 +250,12 @@ export class Avatar {
     }
   }
   setVisible(v) { this.obj.visible = v; }
+  // wardrobe: outfit 0 is the scanned original, 1.. are recoloured body textures (tools/outfits.py)
+  setOutfit(i) {   // the new cloth is swapped in only once its picture has loaded (no black frames), and each one is loaded once
+    const url = BASE + this.name + '/' + (i ? `outfit_${i}.jpg` : 'body_c.jpg'), C = this.outfitCache || (this.outfitCache = new Map()), put = (t) => { if (this.outfitWant === i) { this.mats.body.map = t; this.mats.body.needsUpdate = true; } };
+    this.outfitWant = i; if (C.has(url)) { put(C.get(url)); return; }
+    texL.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; C.set(url, t); put(t); });
+  }
 }
 
 const damp1 = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));

@@ -30,6 +30,7 @@ import { Police } from './police.js';
 import { loadAvatar, Avatar , loadClips } from './avatars.js';
 import { NPCs } from './npc.js';
 import { Cockpit } from './cockpit.js';
+const OUTFITS = ['Black shirt, olive cargos', 'White tee, blue jeans', 'Red jacket, black jeans', 'Grey hoodie, charcoal joggers', 'Navy shirt, sand chinos', 'Teal bomber, dark denim'];
 import { Interiors } from './interiors.js';
 import { Weather, SEASONS } from './weather.js';
 import { Missions } from './missions.js';
@@ -77,6 +78,9 @@ export class Game {
     this.serpent = new Serpent(this); this.makara = new Makara(this); this.rakshasa = new Rakshasa(this);
     this.bosses = [this.serpent, this.makara, this.rakshasa];
     this.uw = new Underwater(this); this.police = new Police(this);
+    // Vikas's lab: the walk-in building nearest to where he lives. The Arc-Line launcher was built on its bench, and his clothes hang in its locker
+    { const sp = M.spawns.start; let best = null, bd = 1e9; for (const b of M.buildings) { if (b.hidden || b.tier || b.style === 3 || b.h > 40) continue; const d = Math.hypot((b.x0 + b.x1) / 2 - sp.x, (b.z0 + b.z1) / 2 - sp.z); if (d < bd) { bd = d; best = b; } }
+      if (best) { best.lab = true; this.labB = best; world.labels.push({ name: "Vikas's Lab · launcher bench, wardrobe", x: (best.x0 + best.x1) / 2, z: (best.z0 + best.z1) / 2 }); } }
     world.labels.push({ name: 'Palm Reef · São Jerónimo wreck (dive!)', x: WRECK.x, z: WRECK.z });
     for (const [b, nm] of [[this.serpent, 'BOSS · Kaala Naag Lair'], [this.makara, 'BOSS · Makara Bay'], [this.rakshasa, 'BOSS · Rakshasa Peak']]) { const h = b.home(); world.labels.push({ name: nm, x: h.x, z: h.z, boss: true }); }
     // put world content under one group so interiors can hide it without changing the light count (no shader recompiles)
@@ -89,7 +93,7 @@ export class Game {
     this.rain = initRain(S, q.desktop ? 9000 : 3500);
     // heroes
     const sp = M.spawns.start;
-    this.vikas = new Character(this, { skin: 0xc68642, top: 0x5f6a70, bottom: 0x1f3550, shoes: 0x3a2a20, sole: 0x2a221c, hair: 0x0e0a08, hairStyle: 'spiky', beard: true, jacket: 0x151515, sleeves: 'long', eyes: 0x2a1a0e }, { name: 'Vikas', detail: 2, team: 'hero', x: sp.x, z: sp.z, yaw: sp.ang, hp: 230, runSpeed: 5.7, sprintSpeed: 9.4, jumpV: 7.2, climbSpeed: 3.8, powers: true, dmgMul: 1.35 });
+    this.vikas = new Character(this, { skin: 0xc68642, top: 0x5f6a70, bottom: 0x1f3550, shoes: 0x3a2a20, sole: 0x2a221c, hair: 0x0e0a08, hairStyle: 'spiky', beard: true, jacket: 0x151515, sleeves: 'long', eyes: 0x2a1a0e }, { name: 'Vikas', detail: 2, team: 'hero', x: sp.x, z: sp.z, yaw: sp.ang, hp: 230, runSpeed: 5.7, sprintSpeed: 9.4, jumpV: 7.2, climbSpeed: 3.8, powers: true, dmgMul: 1.35, launcher: true });
     this.mira = new Character(this, { female: true, skin: 0xd29b67, top: 0xb71c1c, bottom: 0x1c2733, shoes: 0xf0f0f0, sole: 0xffffff, hair: 0x120c08, hairStyle: 'pony', midriff: false, sleeves: 'short', jacket: null, eyes: 0x3b2314 }, { name: 'Mira', detail: 2, team: 'hero', x: sp.x + 1.5, z: sp.z - 1.5, yaw: sp.ang, hp: 190, runSpeed: 6.0, sprintSpeed: 10.2, jumpV: 7.8, climbSpeed: 4.6, powers: true, dmgMul: 1.0 });
     this.arjun = new Character(this, { skin: 0xa86b3c, top: 0x1f3a5f, bottom: 0x2b2b2b, shoes: 0x5d4037, sole: 0x2a221c, hair: 0x0a0806, hairStyle: 'short', beard: true, jacket: null, sleeves: 'short', eyes: 0x24160c, build: 1.08 }, { name: 'Arjun', detail: 2, team: 'hero', x: sp.x - 1.5, z: sp.z + 1.5, yaw: sp.ang, hp: 210, runSpeed: 5.8, sprintSpeed: 9.6, jumpV: 7.0, climbSpeed: 3.6, powers: false, dmgMul: 1.15 });
     this.heroes = [this.vikas, this.mira, this.arjun]; this.player = this.vikas; this.companion = this.mira; this.friends = [this.mira, this.arjun];
@@ -478,7 +482,7 @@ export class Game {
   hijack(c) {
     const spec = CARS[c.key]; this.traffic.remove(c);
     const v = this.addVehicle('car', c.key, c.tint.getHex(), c.x, c.z, c.yaw); v.hijacked = true; this.enterVehicle(v);
-    if (c.key !== 'scooter' && c.key !== 'auto' && Math.random() < 0.7) say('NPC', ['Arre! My car!', 'Hey! Chor! Thief!', 'Police! Somebody stole my gaadi!'][Math.floor(Math.random() * 3)]);
+    if (c.key !== 'scooter' && c.key !== 'auto' && Math.random() < 0.7) say('NPC', ['Hey! That is my car!', 'Stop! Thief!', 'Police! Somebody just took my car!'][Math.floor(Math.random() * 3)]);
     this.npcs.crime(1);
   }
   spawnMissionCar(key) { const p = this.player.pos, nr = M.nearestRoad(p.x, p.z); const x = nr ? nr.x : p.x + 4, z = nr ? nr.z : p.z; const v = this.addVehicle('car', key, CARS[key].paints[0], x, z, nr ? nr.ang : 0); this.missionCar = v; return v; }
@@ -569,7 +573,7 @@ export class Game {
     if (world.skyTop && p.pos.distanceTo(new V3(world.skyTop.x, world.skyTop.y, world.skyTop.z)) < 6) return { label: 'Elevator down', id: 'elevdown' };
     for (const c of world.caves) if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 9) return { label: 'Enter ' + c.name, id: 'cave', c };
     // buildings
-    for (const ci of M.collidersNear(p.pos.x, p.pos.z)) { const c = M.colliders[ci]; if (c.bld === undefined) continue; const b = M.buildings[c.bld]; if (!b || b.style === 3 || b.h > 70) continue; const dx = Math.max(c.x0 - p.pos.x, 0, p.pos.x - c.x1), dz = Math.max(c.z0 - p.pos.z, 0, p.pos.z - c.z1); if (Math.hypot(dx, dz) < 0.9 && p.pos.y < b.y + 3) return { label: b.style === 1 ? 'Enter shop' : b.style === 2 ? 'Enter café' : b.style === 5 ? 'Enter mansion' : 'Enter house', id: 'building', b, idx: c.bld }; }
+    for (const ci of M.collidersNear(p.pos.x, p.pos.z)) { const c = M.colliders[ci]; if (c.bld === undefined) continue; const b = M.buildings[c.bld]; if (!b || b.style === 3 || b.h > 70) continue; const dx = Math.max(c.x0 - p.pos.x, 0, p.pos.x - c.x1), dz = Math.max(c.z0 - p.pos.z, 0, p.pos.z - c.z1); if (Math.hypot(dx, dz) < 0.9 && p.pos.y < b.y + 3) return { label: b.lab ? 'Enter your lab' : b.style === 1 ? 'Enter shop' : b.style === 2 ? 'Enter café' : b.style === 5 ? 'Enter mansion' : b.style > 5 ? 'Enter building' : 'Enter house', id: 'building', b, idx: c.bld }; }
     return null;
   }
   doAction(a) {
@@ -581,11 +585,13 @@ export class Game {
       case 'elevator': { const t = world.skyTop; p.pos.set(t.x + 12, t.y, t.z); p.state = 'ground'; this.hud.toast('Lumen Spire · 224 m', 2, '#fff'); this.missions.event('top'); say(this.player.name, 'What a view! The whole coast of Lumen City.'); break; }
       case 'elevdown': { const b = world.skyBase; p.pos.set(b.x, M.groundAt(b.x, b.z), b.z); p.state = 'ground'; break; }
       case 'cave': this.enterInterior(this.interior.enterCave(a.c)); this.missions.event('cave:' + a.c.id); break;
-      case 'building': this.enterInterior(this.interior.enter(a.b, a.idx, a.b.style === 1 ? 'shop' : a.b.style === 2 ? 'cafe' : a.b.style === 5 ? 'mansion' : 'home')); break;
+      case 'building': this.enterInterior(this.interior.enter(a.b, a.idx, a.b.lab ? 'lab' : a.b.style === 1 ? 'shop' : a.b.style === 2 ? 'cafe' : a.b.style === 5 ? 'mansion' : 'home')); break;
       case 'exit': this.leaveInterior(); break;
       case 'shrine': { this.leaveInterior(); this.missions.event('shrine'); const s = this.serpent; p.pos.set(M.PLAT.lx - 330, 0, M.PLAT.lz - 120); p.pos.y = M.groundAt(p.pos.x, p.pos.z); if (!this.missions.cur) s.awaken(); this.hud.toast('NAAG SAROVAR', 2, '#e040fb'); break; }
       case 'seachest': this.uw.open(a.c); break;
       case 'mission': this.missions.start(a.m.id); break;
+      case 'launcher': { const L = [['Vikas', 'The Arc-Line. Two winch motors out of a delivery drone, a spool of polymer line I spun on this bench, and gas cartridges for the kick.'], ['Vikas', 'The line holds nine hundred kilos. The cuff reads my wrist: flick, and it fires where I am looking. Let go, and it cuts.'], ['Vikas', 'Took me eleven months and one broken arm. Worth it.']]; L.forEach(([n, t], i) => setTimeout(() => say(n, t), i * 5200)); this.hud.toast('ARC-LINE LAUNCHER · hold R in the air to swing', 4, '#7fe3ff'); break; }
+      case 'outfit': this.setOutfit(((this.outfit || 0) + 1) % OUTFITS.length, true); break;
       case 'chest': this.money += 15000; sfx('coin'); this.hud.toast('Treasure! + $15,000', 2.5, '#ffd54f'); this.interior.chest = null; break;
       case 'buy': if (this.money >= 500) { this.money -= 500; for (const h of this.heroes) h.armor = 100; for (const h of this.heroes) { h.ammo.pistol += 60; h.ammo.rifle += 120; } sfx('coin'); this.hud.toast('Armour + ammo', 2, '#4fc3f7'); } break;
     }
@@ -595,7 +601,7 @@ export class Game {
     if (this.q.avatars === false) return;
     const list = [[this.vikas, 'vikas', 1.79], [this.mira, 'mira', 1.67], [this.arjun, 'arjun', 1.8]];
     await Promise.all(list.map(async ([c, n, h]) => {
-      try { const fbx = await loadAvatar(n); const av = new Avatar(n, fbx, c.h, h); if (!av.ok) return; av.calibrate(); av.attachMocap(await loadClips(n === 'mira' ? 'f' : 'm')); c.avatar = av; c.sync(); }
+      try { const fbx = await loadAvatar(n); const av = new Avatar(n, fbx, c.h, h); if (!av.ok) return; av.calibrate(); av.attachMocap(await loadClips(n === 'mira' ? 'f' : 'm')); c.avatar = av; c.sync(); if (n === 'vikas' && this.outfit) av.setOutfit(this.outfit); }
       catch (e) { console.warn('avatar ' + n + ' unavailable, using the procedural body', e && e.message); }
     }));
   }
@@ -835,17 +841,20 @@ export class Game {
     sm.needsUpdate = !this.inside && (this.frameNo++ % every === 0);
     if (this.up) this.up.render(this.scene, this.cam); else if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.cam);
   }
+  // wardrobe (the locker in the lab): the avatar's body texture is swapped; the choice is saved
+  setOutfit(i, tell) { this.outfit = i; const av = this.vikas.avatar; if (av) av.setOutfit(i); if (tell) { sfx('coin', 0.4); this.hud.toast(OUTFITS[i], 2.2, '#ffd79a'); } }
   // ---------------- save / load ----------------
   save() {
     try {
       const p = this.player, P = this.playerPos();
-      localStorage.setItem('lumencity.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
+      localStorage.setItem('lumencity.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', outfit: this.outfit || 0, chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
     } catch (e) {}
   }
   load() {
     let s = null; try { s = JSON.parse(localStorage.getItem('lumencity.save') || 'null'); } catch (e) {}
     if (!s || this.newGame) return;
     this.money = s.money ?? this.money; for (const d of s.done || []) this.missions.done.add(d); if (s.choices) this.choices = { ...s.choices };
+    if (s.outfit) this.setOutfit(s.outfit);
     if (s.season) this.weather.setSeason(s.season); if (s.hour !== undefined) this.sky.hour = s.hour;
     if (s.pos) { const [x, z] = s.pos; if (Math.abs(x) < M.HALF && Math.abs(z) < M.HALF && M.terrainH(x, z) > 0.5) { this.vikas.pos.set(x, M.groundAt(x, z), z); this.mira.pos.set(x + 1.5, M.groundAt(x + 1.5, z), z); } }
     if (s.chests && this.uw) this.uw.restore(s.chests);

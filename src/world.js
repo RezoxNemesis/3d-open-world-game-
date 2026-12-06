@@ -455,9 +455,10 @@ function buildBuildings(scene, q) {
                 vec3 neon2 = 0.5 + 0.5*cos(6.2831*(hb*3. + 0.45 + vec3(0.,0.33,0.67)));
                 float tube = step(0.92, fract(vFac.x/(cw*6.)))*step(fh*1.6, y)*(1. - crown);
                 float pulse = 0.65 + 0.35*sin(uTime*1.6 + hb*40. + vFac.y*0.05);
-                col = mix(col, neon*0.5, tube); bEm += neon*tube*(0.25 + uNight*2.2)*pulse;
+                float dayK = 0.3 + 0.7*uNight;   // by day the tubes are unlit glass, by night they carry the street
+                col = mix(col, neon*0.5, tube*dayK); bEm += neon*tube*(0.05 + uNight*2.2)*pulse;
                 float hband = step(0.82, fract(y/(fh*5.)))*step(fh*1.6, y)*(1. - crown);
-                col = mix(col, neon2*0.4, hband*0.8); bEm += neon2*hband*(0.15 + uNight*1.3);
+                col = mix(col, neon2*0.4, hband*0.8*dayK); bEm += neon2*hband*(0.03 + uNight*1.3);
                 float mq = step(fh*1.05, y)*step(y, fh*1.6);
                 float bulbs = step(0.55, fract(vFac.x*1.4 - uTime*1.5))*step(0.4, fract(y*2.2));
                 col = mix(col, vec3(0.12,0.02,0.03), mq); bEm += mix(vec3(1.,0.75,0.3), neon, 0.4)*mq*bulbs*(0.4 + uNight*2.0);

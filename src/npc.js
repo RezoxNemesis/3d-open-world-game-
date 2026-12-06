@@ -43,7 +43,7 @@ export class NPCs {
     const look = lookOf(p.i), c = new Character(this.game, look, { team: 'civ', x: p.x, z: p.z, yaw: p.yaw, detail: 0, hp: 60 });
     c.h.mesh.scale.setScalar(look.scale || 1);
     c.crowdIdx = p.i; c.state = 'down'; c.downT = 2.2; c.vel.copy(vel || new THREE.Vector3()); c.vel.y = Math.max(c.vel.y, 3); c.fleeFrom = from.clone(); c.life = 18;
-    if (Math.random() < 0.4) say('NPC', ['Arre baap re!', 'Bachao!', 'Hey! Watch it!', 'Ouch! Kya kar rahe ho?'][Math.floor(Math.random() * 4)]);
+    if (Math.random() < 0.4) say('NPC', ['Whoa! Easy!', 'Help! Somebody!', 'Hey! Watch it!', 'Ouch! What is wrong with you?'][Math.floor(Math.random() * 4)]);
     this.civs.push(c); return c;
   }
   despawnCiv(c) { c.remove(); if (c.crowdIdx !== undefined) setAlive(c.crowdIdx, true); }
