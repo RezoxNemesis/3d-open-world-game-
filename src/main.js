@@ -131,6 +131,9 @@ function setupTests(game) {
       game.camOverride = () => ({ pos: new THREE.Vector3(base.x - 6.2, gy + 1.5, base.z + 4.6), look: new THREE.Vector3(base.x - 0.6, gy + 0.75, base.z + 0.6) }); step(6); undo.push(() => { game.camOverride = null; game.exitVehicle(); }); },
     crosswalk: () => { const nd = M.nodes.find((n) => n.e.length > 3 && !n.elev && M.edges[n.e[0]].zone === 'nani' && n.e.every((i) => M.edges[i].len > 60)); at(nd.x + 9, nd.z + 9, 0.6); game.sky.hour = 13; const gy = M.groundAt(nd.x, nd.z);
       game.camOverride = () => ({ pos: new THREE.Vector3(nd.x + 16, gy + 17, nd.z + 20), look: new THREE.Vector3(nd.x, gy, nd.z) }); step(8); undo.push(() => { game.camOverride = null; }); },
+    heli_closeup: (ax = 7.5, az = 5) => { const h = game.vehicles.find((v) => v.kind === 'heli'); at(h.pos.x + 14, h.pos.z - 14, 0); game.sky.hour = 15.5;
+      game.camOverride = () => ({ pos: new THREE.Vector3(h.pos.x - ax * Math.cos(h.yaw) + az * Math.sin(h.yaw), h.pos.y + 2.6, h.pos.z + ax * Math.sin(h.yaw) + az * Math.cos(h.yaw)), look: new THREE.Vector3(h.pos.x, h.pos.y + 1.7, h.pos.z) }); step(6); undo.push(() => { game.camOverride = null; }); },
+    heli_closeup2: () => S.heli_closeup(-6.5, -6.5),
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },

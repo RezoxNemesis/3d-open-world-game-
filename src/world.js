@@ -231,6 +231,8 @@ function buildRoads(scene, stoneMat, q) {
   ribbon(rp, 46, 3, 4, rl, 0);
   const tp = []; for (let k = 0; k <= 30; k++) { const s = rl * 0.8 * k / 30; tp.push({ x: ap.runX0 + 100 + s, z: ap.runZ + 120, y: M.terrainH(ap.runX0 + 100 + s, ap.runZ + 120) + 0.13, s }); }
   ribbon(tp, 22, 0, 5, rl * 0.8, 0);
+  M.addSurface(ap.runX0, ap.runZ - 23, ap.runX1, ap.runZ + 23, (x) => M.terrainH(x, ap.runZ) + 0.13);
+  M.addSurface(ap.runX0 + 100, ap.runZ + 109, ap.runX0 + 100 + rl * 0.8, ap.runZ + 131, (x) => M.terrainH(x, ap.runZ + 120) + 0.13);
   const ap2 = []; for (let k = 0; k <= 10; k++) { const s = 400 * k / 10; ap2.push({ x: -500 + s * 0 + 0, z: 0, y: 0, s }); }
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 });
   patch(mat, (s) => {
@@ -1225,12 +1227,14 @@ function buildLandmarks(scene, mats) {
     addCol(416, 2516, 424, 2524, y, y + 35.8);
     world.labels.push({ name: 'Lumen International Airport (Coast Guard Air Station)', x: 400, z: 2300 });
     const hp = M.L.helipad, hy = ty(hp.x, hp.z) + 0.25;
+    M.addSurface(hp.x - 14, hp.z - 14, hp.x + 14, hp.z + 14, hy, 14);
     const hc = new THREE.CircleGeometry(14, 32); hc.rotateX(-Math.PI / 2);
     K.add('concrete', T(hc, hp.x, hy, hp.z), 0x555a5f);
     K.add('white', T(new THREE.RingGeometry(11, 12, 32).rotateX(-Math.PI / 2), hp.x, hy + 0.03, hp.z), 0xffffff);
     K.add('white', T(new THREE.BoxGeometry(1.2, 0.05, 9), hp.x - 2.8, hy + 0.03, hp.z), 0xffffff); K.add('white', T(new THREE.BoxGeometry(1.2, 0.05, 9), hp.x + 2.8, hy + 0.03, hp.z), 0xffffff); K.add('white', T(new THREE.BoxGeometry(4.5, 0.05, 1.2), hp.x, hy + 0.03, hp.z), 0xffffff);
     const apron = new THREE.PlaneGeometry(1200, 140); apron.rotateX(-Math.PI / 2);
     K.add('concrete', T(apron, 500, ty(500, 2600) + 0.1, 2600), 0x5b5f63);
+    M.addSurface(-100, 2530, 1100, 2670, ty(500, 2600) + 0.1);
     // terminal as building
     M.addBuilding(80, 2470, 300, 2530, 14, 2, 0xf0f4f8, 0);
   }
@@ -1500,6 +1504,7 @@ export async function buildWorld(scene, q, progress, renderer) {
   AUTO.d = q.desktop ? (q.treeDensity >= 1 ? 150 : 120) : 60; AUTO.near = q.desktop ? 320 : 220; AUTO.shadow = q.shadowRange || 80;
   M.setRes(q.terrainN);
   await M.buildMap(progress);
+  M.surfaces.length = 0;
   await progress('Painting the land', 0.8);
   const splat = TR.buildSplat(q.splatSize);
   await progress('Loading photo textures', 0.81);

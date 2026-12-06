@@ -128,6 +128,13 @@ function carModel(P, low = false) {
 // wheel: lathed tyre with rounded sidewalls, spoked rim with lip, brake disc (+ caliper on sports cars)
 function wheelGeo(r, w, rimCol, segs = 18, caliper = null, low = false) {
   if (low) { const t = tr(new THREE.CylinderGeometry(r, r, w, 8, 1), 0, 0, 0, 0, 0, Math.PI / 2); const h = tr(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w + 0.02, 8, 1), 0, 0, 0, 0, 0, Math.PI / 2); return mergeGeometries([finish(t, 0x141414), finish(h, rimCol, 0, 6)]); }
+  if (w < 0.07) {
+    // bicycle wheel: a thin tyre on an alloy rim, a hub and wire spokes
+    const P2 = [finish(new THREE.TorusGeometry(r - w / 2, w / 2, 8, 28).rotateY(Math.PI / 2), 0x141414), finish(new THREE.TorusGeometry(r - w - 0.006, 0.011, 6, 28).rotateY(Math.PI / 2), rimCol, 0, 6)];
+    P2.push(finish(new THREE.CylinderGeometry(0.022, 0.022, 0.09, 8).rotateZ(Math.PI / 2), 0x8a8a8a));
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, sx = k % 2 ? 0.03 : -0.03, R2 = r - w - 0.01; P2.push(tube([sx, 0, 0], [0, Math.sin(a) * R2, Math.cos(a) * R2], 0.0035, 0xcfcfcf)); }
+    return mergeGeometries(P2);
+  }
   const prof = [[r * 0.62, -w / 2], [r * 0.9, -w / 2 - 0.006], [r * 0.98, -w / 2 + 0.02], [r, -w / 2 + 0.05], [r, w / 2 - 0.05], [r * 0.98, w / 2 - 0.02], [r * 0.9, w / 2 + 0.006], [r * 0.62, w / 2]];
   const tire = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), segs); tire.rotateZ(Math.PI / 2);
   const parts = [finish(tire, 0x141414)];
@@ -329,16 +336,34 @@ export function vehicleGeometry(key) {
 
 // ---- aircraft & boat ----
 export function heliGeometry() {
+  // a light twin helicopter: one smooth lofted fuselage (cabin into tail boom), glass nose, engine cowl, fin and skids
   const parts = [];
-  const body = new THREE.SphereGeometry(1.4, 18, 12); body.scale(1, 0.95, 2.0); parts.push(finish(tr(body, 0, 1.75, 0.6), 0xffffff, 1));
-  parts.push(finish(tr(new THREE.SphereGeometry(1.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.2).scale(1, 0.9, 1.3), 0, 1.75, 1.6, -1.1), 0x1a2128));
-  parts.push(finish(tr(new THREE.CylinderGeometry(0.25, 0.45, 5.2, 10), 0, 2.15, -3.4, Math.PI / 2 - 0.06), 0xffffff, 1));
-  parts.push(finish(tr(new THREE.BoxGeometry(0.12, 1.5, 0.9), 0, 2.85, -5.85, 0, 0, 0), 0xff6f00));
-  parts.push(finish(tr(new THREE.BoxGeometry(1.6, 0.08, 0.5), 0, 2.2, -5.4), 0xffffff, 1));
-  parts.push(finish(tr(new THREE.BoxGeometry(2.85, 0.18, 4.4), 0, 1.45, 0.4), 0xff6f00));
-  parts.push(finish(tr(new THREE.CylinderGeometry(0.22, 0.32, 0.6, 10), 0, 3.05, 0.3), 0x333333));
-  for (const sx of [-1, 1]) { parts.push(finish(tr(new THREE.CylinderGeometry(0.06, 0.06, 3.8, 6), sx * 1.1, 0.12, 0.4, Math.PI / 2), 0x333333)); for (const z of [-0.6, 1.4]) parts.push(finish(tr(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), sx * 1.0, 0.55, z, 0, 0, sx * 0.3), 0x333333)); }
-  parts.push(finish(tr(new THREE.BoxGeometry(0.2, 0.12, 0.08), 0, 1.0, 3.35), 0xfff6e0, 0, 1));
+  const KEY = [[3.35, 0.12, 1.3, 1.5], [3.0, 0.62, 0.95, 1.95], [2.3, 1.0, 0.68, 2.4], [1.3, 1.16, 0.56, 2.66], [0.2, 1.18, 0.55, 2.74], [-0.9, 1.08, 0.66, 2.7], [-1.8, 0.78, 1.0, 2.58], [-2.5, 0.42, 1.55, 2.44], [-3.2, 0.24, 1.9, 2.36], [-4.6, 0.17, 2.0, 2.32], [-6.0, 0.12, 2.06, 2.28]];
+  const cr = (p0, p1, p2, p3, t) => 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  const ST = [];
+  for (let i = 0; i < KEY.length - 1; i++) for (let j = 0; j < (i === KEY.length - 2 ? 5 : 4); j++) { const t = j / 4, K = (n) => KEY[Math.max(0, Math.min(KEY.length - 1, n))]; ST.push([0, 1, 2, 3].map((c) => (c === 0 ? KEY[i][0] + (KEY[i + 1][0] - KEY[i][0]) * t : Math.max(0.05, cr(K(i - 1)[c], K(i)[c], K(i + 1)[c], K(i + 2)[c], t))))); }
+  const NK = 20, ring = (st) => { const [z, w, y0, y1] = st, m = (y0 + y1) / 2, h = (y1 - y0) / 2, pts = []; for (let k = 0; k <= NK; k++) { const a = -Math.PI / 2 + (k / NK) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); pts.push([w * Math.sign(c) * Math.abs(c) ** 0.75, m + h * Math.sign(sn) * Math.abs(sn) ** 0.8, z]); } return pts; };
+  const R = ST.map(ring), gz = ST.findIndex((st) => st[0] < 0.75), arc = (rows, k0, k1) => rows.map((r) => r.slice(k0, k1 + 1));
+  // belly in dark blue, upper body in the paint colour, the whole nose above the belt in glass
+  parts.push(finish(loft(arc(R, 0, 4)), 0x16263f), finish(loft(arc(R, 16, NK)), 0x16263f));
+  parts.push(finish(loft(arc(R.slice(gz), 4, 16)), 0xffffff, 1), finish(loft(arc(R.slice(0, gz + 1), 6, 14)), 0x10181f, 0, 5), finish(loft(arc(R.slice(0, gz + 1), 4, 6)), 0xffffff, 1), finish(loft(arc(R.slice(0, gz + 1), 14, 16)), 0xffffff, 1));
+  // windscreen centre post, door frames, side windows behind the doors
+  parts.push(tube([0, R[0][10][1], 3.33], [0, 2.66, 1.3], 0.03, 0xffffff, 1));
+  for (const sx of [-1, 1]) { parts.push(finish(tr(new THREE.BoxGeometry(0.03, 0.62, 0.9), sx * 1.13, 2.02, -0.25), 0x10181f, 0, 5)); parts.push(finish(tr(new THREE.BoxGeometry(0.035, 1.5, 0.05), sx * 1.15, 1.6, 0.74), 0xffffff, 1)); parts.push(finish(tr(new THREE.BoxGeometry(0.04, 0.05, 2.6), sx * 1.17, 1.32, 0.3), 0xff6f00)); }
+  // engine cowl and exhausts, rotor mast and hub
+  parts.push(finish(tr(new THREE.SphereGeometry(1, 16, 10).scale(0.72, 0.42, 1.7), 0, 2.72, -0.75), 0xffffff, 1));
+  for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.CylinderGeometry(0.11, 0.13, 0.5, 10).rotateX(Math.PI / 2), sx * 0.42, 2.78, -2.1), 0x2a2a2a));
+  parts.push(finish(tr(new THREE.CylinderGeometry(0.09, 0.13, 0.55, 10), 0, 3.15, 0.3), 0x3a3a3a), finish(tr(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12), 0, 3.4, 0.3), 0x555555));
+  // tail: swept fin, horizontal stabiliser with end plates, tail-rotor gearbox, skid
+  const fin = new THREE.BufferGeometry(); fin.setAttribute('position', new THREE.Float32BufferAttribute([0, 2.2, -5.2, 0, 3.5, -6.3, 0, 3.5, -5.9, 0, 2.2, -5.2, 0, 2.2, -6.15, 0, 3.5, -6.3, 0, 2.2, -5.2, 0, 3.5, -5.9, 0, 3.5, -6.3, 0, 2.2, -5.2, 0, 3.5, -6.3, 0, 2.2, -6.15, 0, 2.05, -5.3, 0, 1.35, -6.0, 0, 2.05, -6.1, 0, 2.05, -5.3, 0, 2.05, -6.1, 0, 1.35, -6.0], 3)); fin.computeVertexNormals();
+  parts.push(finish(fin, 0xff6f00));
+  parts.push(finish(tr(new THREE.BoxGeometry(2.3, 0.06, 0.5), 0, 2.2, -4.7), 0xffffff, 1));
+  for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.BoxGeometry(0.05, 0.6, 0.55), sx * 1.15, 2.25, -4.72), 0xff6f00));
+  parts.push(finish(tr(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8).rotateZ(Math.PI / 2), 0.1, 2.85, -5.8), 0x3a3a3a));
+  // skids: two long tubes turned up at the front, on two bowed cross tubes
+  for (const sx of [-1, 1]) { parts.push(tube([sx * 1.22, 0.1, -1.9], [sx * 1.22, 0.1, 2.2], 0.06, 0x8a8f96), tube([sx * 1.22, 0.1, 2.2], [sx * 1.22, 0.34, 2.75], 0.06, 0x8a8f96)); for (const z of [-0.9, 1.5]) parts.push(tube([sx * 1.22, 0.1, z], [sx * 0.7, 0.62, z], 0.05, 0x2b2b2b), tube([sx * 0.7, 0.62, z], [0, 0.7, z], 0.05, 0x2b2b2b)); }
+  // lights: landing lamp under the nose, red/green on the stabiliser tips, white tail, red beacon
+  parts.push(finish(tr(new THREE.SphereGeometry(0.1, 8, 6), 0, 0.98, 2.95), 0xfff6e0, 0, 1), finish(tr(new THREE.SphereGeometry(0.05, 6, 5), 0, 3.55, -6.1), 0xff2a2a, 0, 2));
   const rotor = mergeGeometries([0, 1, 2, 3].map((k) => finish(tr(new THREE.BoxGeometry(0.32, 0.05, 11), 0, 0, 0, 0, (k * Math.PI) / 2), 0x222222)));
   const tail = mergeGeometries([0, 1].map((k) => finish(tr(new THREE.BoxGeometry(0.06, 1.8, 0.18), 0, 0, 0, (k * Math.PI) / 2), 0x222222)));
   return { body: mergeGeometries(parts), rotor, tail, rotorY: 3.4, tailPos: [0.18, 2.85, -5.8] };

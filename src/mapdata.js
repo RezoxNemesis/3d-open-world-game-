@@ -896,6 +896,14 @@ export function rampHeight(x, z) {
   }
   return best;
 }
+// paved slabs drawn above the terrain (helipad, runway, taxiway, apron): registered by the world builder so feet and wheels rest on them
+export const surfaces = [];
+export function addSurface(x0, z0, x1, z1, y, r = 0) { surfaces.push({ x0, z0, x1, z1, y, r }); }
+function surfY(x, z) {
+  let g = -1e9;
+  for (const s of surfaces) { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; if (s.r && Math.hypot(x - (s.x0 + s.x1) / 2, z - (s.z0 + s.z1) / 2) > s.r) continue; const yy = typeof s.y === 'function' ? s.y(x, z) : s.y; if (yy > g) g = yy; }
+  return g;
+}
 // ---------- the drawn road surface ----------
 // One definition of where the asphalt is, shared by the road mesh, the player, traffic and the crowd,
 // so nothing stands in the road or floats over it. Stations every <= 8 m, three heights across (left, centre, right).
@@ -950,6 +958,7 @@ export function walkY(x, z) {
     if (s > -0.3 && s < e.len + 0.3 && Math.abs(u) < st.hw + 0.2) { const yy = roadY(e, s, u); if (yy > g) g = yy; }
     const pa = padY(A, x, z), pb = padY(B, x, z); if (pa > g) g = pa; if (pb > g) g = pb;
   }
+  if (surfaces.length) { const sy = surfY(x, z); if (sy > g) g = sy; }
   if (z > SEA.z0 && z < SEA.z1) { const ph = promAt(x, z); if (ph > g && ph < g + 3) g = ph; }
   return g;
 }
@@ -968,6 +977,7 @@ export function groundAt(x, z, y = 1e9, step = 0.7) {
       if (pa <= y + step && pa > g) g = pa; if (pb <= y + step && pb > g) g = pb;
     }
   }
+  if (surfaces.length) { const sy = surfY(x, z); if (sy > g && sy <= y + step) g = sy; }
   const rh = rampHeight(x, z); if (rh > g && rh <= y + step + 0.6) g = rh;
   if (z > SEA.z0 && z < SEA.z1) { const ph = promAt(x, z); if (ph > g && ph <= y + step) g = ph; }
   for (const ci of collidersNear(x, z)) {
