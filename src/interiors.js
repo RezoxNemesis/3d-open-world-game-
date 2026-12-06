@@ -46,6 +46,18 @@ export class Interiors {
     this.door = new THREE.Vector3(ox, Y0, oz + d / 2 - 0.7);
     // windows (bright panels)
     for (const sx of [-1, 1]) { glow.push(colored(new THREE.PlaneGeometry(1.4, 1.1).rotateY(sx * Math.PI / 2).translate(ox - sx * (w / 2 - 0.11), Y0 + 1.7, oz - d / 4), U.uNight.value > 0.5 ? 0x1a2340 : 0xcfe8ff)); }
+    // room dressing shared by every interior: skirting, window frames with sills and curtains, a door frame,
+    // ceiling light panels, pictures and a plant, so a room reads as lived in rather than as a painted box
+    { const lab = kind === 'lab', trim = lab ? 0x3a4048 : 0x6d4c41, frame = lab ? 0x9aa3ad : 0xfafafa;
+      box(w, 0.12, 0.03, 0, 0.06, -d / 2 + 0.02, trim, false); for (const sx of [-1, 1]) box(0.03, 0.12, d, sx * (w / 2 - 0.02), 0.06, 0, trim, false);
+      for (const sx of [-1, 1]) { const wx = -sx * (w / 2 - 0.06), wz = -d / 4;
+        box(0.06, 0.07, 1.56, wx, 2.28, wz, frame, false); box(0.06, 0.07, 1.56, wx, 1.12, wz, frame, false); for (const e of [-0.74, 0, 0.74]) box(0.06, 1.16, e ? 0.07 : 0.04, wx, 1.7, wz + e, frame, false);
+        box(0.2, 0.04, 1.7, wx + sx * 0.06, 1.08, wz, frame, false);
+        if (!lab) { box(0.04, 0.04, 2.1, wx + sx * 0.08, 2.42, wz, 0x8d6e63, false); for (const e of [-0.92, 0.92]) box(0.05, 1.5, 0.3, wx + sx * 0.08, 1.66, wz + e, [0xb39ddb, 0x80cbc4, 0xffcc80, 0xef9a9a][Math.floor(rng() * 4)], false); } }
+      for (const e of [-0.74, 0.74]) box(0.1, 2.25, 0.1, e, 1.12, d / 2 - 0.05, trim, false); box(1.58, 0.1, 0.1, 0, 2.25, d / 2 - 0.05, trim, false);
+      for (let lx = -w / 2 + 2; lx < w / 2 - 1; lx += 3.2) for (let lz = -d / 2 + 2; lz < d / 2 - 1; lz += 3.2) { glow.push(colored(new THREE.PlaneGeometry(lab ? 1.6 : 0.7, lab ? 0.3 : 0.7).rotateX(Math.PI / 2).translate(ox + lx, Y0 + H - 0.03, oz + lz), lab ? 0xdff3ff : 0xfff1d6)); }
+      if (!lab) { for (const [px, pw2, pc] of [[-w / 4, 0.9, 0x4f7896], [w / 4, 0.7, 0xc0763a]]) { box(pw2 + 0.1, pw2 * 0.75 + 0.1, 0.04, px, 1.75, -d / 2 + 0.04, 0x3e2723, false); parts.push(colored(new THREE.PlaneGeometry(pw2, pw2 * 0.75).translate(ox + px, Y0 + 1.75, oz - d / 2 + 0.07), pc)); parts.push(colored(new THREE.PlaneGeometry(pw2 * 0.5, pw2 * 0.25).translate(ox + px - pw2 * 0.1, Y0 + 1.66, oz - d / 2 + 0.075), 0xf2e3b3)); }
+        cyl(0.2, 0.4, w / 2 - 0.5, 0.2, d / 2 - 0.6, 0x8d5a3a); parts.push(colored(new THREE.SphereGeometry(0.42, 8, 6).scale(1, 1.5, 1).translate(ox + w / 2 - 0.5, Y0 + 0.95, oz + d / 2 - 0.6), 0x2e7d32)); } }
     this.stove = null; this.counter = null; this.bench = null; this.locker = null; this.sofa = null;
     if (kind === 'home') {
       // partition: back third = kitchen (left) + bedroom (right)

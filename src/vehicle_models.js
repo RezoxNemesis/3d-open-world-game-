@@ -68,12 +68,16 @@ function carModel(P, low = false) {
   const bp = body.attributes.position, nf = bp.count / 3, C = new Float32Array(bp.count * 3), PA = new Float32Array(bp.count), EM = new Float32Array(bp.count);
   const dark = lin(0x0c0c0c), glass = lin(0x0e1418), head = lin(0xfff6e0), tail = lin(0xd01010), grille = lin(P.grille ?? 0x121212), white = [1, 1, 1];
   for (let f = 0; f < nf; f++) {
-    let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += bp.getX(f * 3 + k) / 3; cy += bp.getY(f * 3 + k) / 3; cz += bp.getZ(f * 3 + k) / 3; }
+    // classify by quad (both triangles of a body panel together), so glass and trim edges run straight instead of in saw teeth
+    const f0 = (f & ~1) * 3, nq = Math.min(6, nf * 3 - f0); let cx = 0, cy = 0, cz = 0; for (let k = 0; k < nq; k++) { cx += bp.getX(f0 + k) / nq; cy += bp.getY(f0 + k) / nq; cz += bp.getZ(f0 + k) / nq; }
     const ax = Math.abs(cx), belt = beltAt(cz), top = topAt(cz), w = halfW(cz);
     let col = white, paint = 1, emit = 0;
+    // the roof panel (faces that look up, between the windscreen header and the rear header) is body, not glass
+    const ax1 = bp.getX(f * 3 + 1) - bp.getX(f * 3), ay1 = bp.getY(f * 3 + 1) - bp.getY(f * 3), az1 = bp.getZ(f * 3 + 1) - bp.getZ(f * 3), ax2 = bp.getX(f * 3 + 2) - bp.getX(f * 3), ay2 = bp.getY(f * 3 + 2) - bp.getY(f * 3), az2 = bp.getZ(f * 3 + 2) - bp.getZ(f * 3);
+    const fnx = ay1 * az2 - az1 * ay2, fny = az1 * ax2 - ax1 * az2, fnz = ax1 * ay2 - ay1 * ax2, roofFace = cz < rf + 0.03 && cz > rr - 0.03 && Math.abs(fny) > 0.72 * Math.hypot(fnx, fny, fnz) && cy > belt + 0.1;
     const inCabinZ = cz < ws - 0.02 && cz > rw + 0.02 && top - belt > 0.06;
     const pillar = (cz > ws - 0.075 && cz < ws) || (cz < rw + 0.075 && cz > rw) || (P.bpillar && cz > (rf + rr) / 2 - 0.06 && cz < (rf + rr) / 2 + 0.03);
-    if (inCabinZ && cy > belt + 0.02 && cy < top - 0.035 && !pillar) { col = glass; paint = 0; emit = 5; }
+    if (inCabinZ && cy > belt + 0.02 && cy < top - 0.035 && !pillar && !roofFace) { col = glass; paint = 0; emit = 5; }
     else if (inCabinZ && cy > belt + 0.02 && cy < top - 0.035 && pillar && !P.bodyPillars) { col = dark; paint = 0; }
     if (cz > ws && cy > hoodY - 0.02 && cz < ws + 0.05) { col = glass; paint = 0; emit = 5; } // wiper cowl
     if (seams.some((s) => Math.abs(cz - s) < 0.006) && cy < belt - 0.01 && cy > botAt(cz) + 0.04) { col = dark; paint = 0; }
@@ -281,9 +285,9 @@ function bikeModel(type) {
 // ---- spec table ----
 export const CARS = {
   rakshas: { name: 'Vayu Rakshas', cls: 'Hypercar', top: 105, acc: 15, grip: 1.25, nitro: true, mass: 1.5, sound: 'super', paints: [0xff6a00, 0x9bff00, 0xffd400, 0xffffff],
-    P: { L: 4.7, W: 2.05, ground: 0.12, noseY: 0.55, hoodY: 0.86, ws: 0.95, rf: 0.15, rr: -0.55, rw: -1.45, roofY: 1.16, deckY: 0.98, tailY: 0.93, r: 0.36, zf: 1.45, zr: -1.5, track: 0.86, nr: 0.35, spoiler: true, intake: true, round: 0.18, tumble: 0.7, caliper: 0xd32f2f, quadExhaust: true, rim: 0x2a2a2a, grilleW: 0.28, lampW: 0.42, tailBar: true } },
+    P: { L: 4.7, W: 2.05, ground: 0.12, noseY: 0.5, hoodY: 0.76, ws: 0.95, rf: 0.1, rr: -0.6, rw: -1.5, roofY: 1.17, deckY: 0.93, tailY: 0.93, r: 0.36, zf: 1.45, zr: -1.5, track: 0.86, nr: 0.35, spoiler: true, intake: true, round: 0.18, tumble: 0.7, caliper: 0xd32f2f, quadExhaust: true, rim: 0x2a2a2a, grilleW: 0.28, lampW: 0.42, tailBar: true } },
   agni: { name: 'Agni GT', cls: 'Supercar', top: 95, acc: 13, grip: 1.2, nitro: true, mass: 1.5, sound: 'super', paints: [0xd01020, 0xfafafa, 0x111111, 0xffd600],
-    P: { L: 4.6, W: 1.98, ground: 0.13, noseY: 0.62, hoodY: 0.95, ws: 0.55, rf: -0.15, rr: -0.75, rw: -1.6, roofY: 1.22, deckY: 1.0, tailY: 0.98, r: 0.35, zf: 1.4, zr: -1.4, track: 0.84, nr: 0.4, round: 0.2, tumble: 0.72, caliper: 0xffc107, quadExhaust: true, grilleW: 0.26, lampW: 0.4 } },
+    P: { L: 4.6, W: 1.98, ground: 0.13, noseY: 0.56, hoodY: 0.82, ws: 0.6, rf: -0.12, rr: -0.8, rw: -1.6, roofY: 1.23, deckY: 0.96, tailY: 0.98, r: 0.35, zf: 1.4, zr: -1.4, track: 0.84, nr: 0.4, round: 0.2, tumble: 0.72, caliper: 0xffc107, quadExhaust: true, grilleW: 0.26, lampW: 0.4 } },
   shera: { name: 'Shera S9', cls: 'Sports', top: 88, acc: 12, grip: 1.15, nitro: true, mass: 1.4, sound: 'super', paints: [0x0b4fb3, 0x9e9e9e, 0x1b5e20, 0xfafafa, 0xe8b800],
     P: { seat: [-0.37, 0.36, -0.42], L: 4.72, W: 1.88, ground: 0.15, noseY: 0.64, hoodY: 0.93, ws: 0.92, rf: 0.15, rr: -0.6, rw: -1.72, roofY: 1.385, deckY: 0.99, tailY: 0.93, r: 0.345, zf: 1.42, zr: -1.43, track: 0.775, nr: 0.3, round: 0.22, tumble: 0.76, caliper: 0xd32f2f, quadExhaust: true } },
   gajraj: { name: 'Gajraj G6', cls: 'Luxury 4x4', top: 72, acc: 9.5, grip: 1.1, nitro: false, mass: 2.4, sound: 'car', paints: [0x0b0b0b, 0xf2f2f2, 0x4b5320, 0x8e9196, 0x5b0f12],

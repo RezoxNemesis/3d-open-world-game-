@@ -159,7 +159,7 @@ function setupTests(game) {
       const base = new THREE.Vector3(M.coastX(-3300) + 90, 0, -3300);
       vs.forEach((v, i) => { v.pos.set(base.x + i * 4.2, M.groundAt(base.x + i * 4.2, base.z), base.z); v.yaw = 0.5; if (v.obj) { v.obj.position.copy(v.pos); v.obj.rotation.set(0, v.yaw, 0); } });
       at(base.x - 6, base.z - 8, 0); game.sky.hour = 16.5;
-      game.camOverride = () => ({ pos: new THREE.Vector3(base.x + 3, base.y + M.groundAt(base.x, base.z) + 1.6, base.z + 7.5), look: new THREE.Vector3(base.x + 5, M.groundAt(base.x, base.z) + 0.6, base.z) });
+      game.camOverride = () => ({ pos: new THREE.Vector3(base.x - 1.5, base.y + M.groundAt(base.x, base.z) + 1.05, base.z + 5.5), look: new THREE.Vector3(base.x + 3.5, M.groundAt(base.x, base.z) + 0.6, base.z) });
       step(6);
     },
     hero_cars: (hour = 16.6, view = 'wide') => {

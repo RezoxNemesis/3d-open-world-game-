@@ -1,3 +1,10 @@
+## Lumen City — v0.3.1 "Showroom"
+
+- **Supercars:** the Vayu Rakshas and Agni GT have a lower nose and bonnet, so the cabin stands out as a wedge; on every coded car the roof panel is now body colour (it was glass), the glass is darker, and glass and trim edges are straight (they ran in saw teeth).
+- **Rooms:** skirting boards, window frames with sills and curtains, a door frame, ceiling lights, pictures and a plant in every interior.
+
+---
+
 ## Lumen City — v0.3 "Rubber and Bone"
 
 - **Driving feel:** tyres squeal, smoke and leave black marks on the road in handbrake slides, locked braking, big slides and hard launches (powerful cars).

@@ -12,7 +12,7 @@ import { sfx, engineLoop, updateEngine, stopLoop } from './audio.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 // shared material for vehicle "statics" (vertex coloured, paint tinted)
-const GLASS = new THREE.MeshPhysicalMaterial({ color: 0x10161c, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false, envMapIntensity: 1.4 });
+const GLASS = new THREE.MeshPhysicalMaterial({ color: 0x10161c, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.66, depthWrite: false, envMapIntensity: 1.4 });
 // split a car body into opaque parts and its glass (aEmit == 5), cached on the geometry set
 function splitGlass(vg) {
   if (vg.split) return vg.split;
