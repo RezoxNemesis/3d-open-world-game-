@@ -316,7 +316,7 @@ export class Serpent {
     const mul = part === 'gem' ? 4 : part === 'head' ? 2 : 1;
     this.hp -= n * mul;
     if (part === 'gem' && Math.random() < 0.08 && this.state !== 'stunned') { this.state = 'stunned'; this.t = 0; sfx('roar', 0.8); }
-    if (this.hp <= 0) { this.hp = 0; this.state = 'dying'; this.t = 0; sfx('roar', 1); say('Naag', 'Impossible... the waters will remember you, duo of Daman.'); }
+    if (this.hp <= 0) { this.hp = 0; this.state = 'dying'; this.t = 0; sfx('roar', 1); say('Naag', 'Impossible... the waters will remember you, duo of Lumen City.'); }
   }
   nearPlayer() { if (!this.active) return 1e9; return this.head.distanceTo(this.game.playerPos()); }
   nearestSeg(P) { let bi = 0, bd = 1e9; for (let i = 0; i < NSEG; i += 2) { const d = Math.hypot(P.x - this.spine[i].x, P.z - this.spine[i].z); if (d < bd) { bd = d; bi = i; } } return bi; }

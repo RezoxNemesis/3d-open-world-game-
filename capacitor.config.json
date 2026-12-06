@@ -1,6 +1,6 @@
 {
-  "appId": "com.rezoxnemesis.damanduo",
-  "appName": "Daman Duo",
+  "appId": "com.rezoxnemesis.lumencity",
+  "appName": "Lumen City",
   "webDir": "dist",
   "android": { "backgroundColor": "#000000", "allowMixedContent": false, "webContentsDebuggingEnabled": false },
   "plugins": { "SplashScreen": { "launchShowDuration": 0 } }

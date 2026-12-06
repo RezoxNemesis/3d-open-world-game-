@@ -272,7 +272,7 @@ function buildRoads(scene, stoneMat, q) {
           float curb = 1. - step(w*0.5 + 0.28, a);
           pave = mix(pave, vec3(0.72,0.72,0.68), curb);
           if (curb > 0.5) rN = vec3(0.,0.,1.);
-          if (curb > 0.5) pave = fract(v/1.8) < 0.5 ? vec3(0.06,0.06,0.065) : vec3(0.86,0.85,0.82);   // black-and-white painted curbs, as on the Daman seafront
+          if (curb > 0.5) pave = fract(v/1.8) < 0.5 ? vec3(0.06,0.06,0.065) : vec3(0.86,0.85,0.82);   // black-and-white painted curbs, as on the Lumen City seafront
           pave = mix(pave, vec3(0.42,0.37,0.3), smoothstep(w*0.5+2.0, w*0.5+2.6, a)*0.6);
           diffuseColor.rgb = pave;
         }
@@ -1047,7 +1047,7 @@ function buildStreetLights(scene, q) {
 function buildLandmarks(scene, mats) {
   const K = new Kit();
   const ty = (x, z) => M.terrainH(x, z);
-  // ---- Moti Daman fort walls ----
+  // ---- Fort Halcyon walls ----
   function fortWalls(F, wallH, thick, bast, gateList) {
     const y0 = Math.min(ty(F.x0, F.z0), ty(F.x1, F.z1), ty(F.x0, F.z1), ty(F.x1, F.z0)) - 1;
     const segs = [[F.x0, F.z0, F.x1, F.z0], [F.x1, F.z0, F.x1, F.z1], [F.x1, F.z1, F.x0, F.z1], [F.x0, F.z1, F.x0, F.z0]];
@@ -1158,7 +1158,7 @@ function buildLandmarks(scene, mats) {
     addCol(x - 7, z - 7, x + 7, z + 7, y, y + 210);
     addCol(x - 18, z - 18, x + 18, z + 18, y + 210, y + 224.3);
     world.skyTop = { x, z, y: y + 224.3 }; world.skyBase = { x, z: z + 10, y: ty(x, z + 10) };
-    world.labels.push({ name: 'Daman Sky Tower', x, z });
+    world.labels.push({ name: 'Lumen Spire', x, z });
   }
   // ---- Ferris wheel ----
   {
@@ -1180,7 +1180,7 @@ function buildLandmarks(scene, mats) {
     world.animated.push((t) => { const r = t * 0.06; wheel.rotation.z = r; for (let k = 0; k < 16; k++) { const a = r + k / 16 * Math.PI * 2; _m.makeTranslation(x + Math.cos(a) * 22, y + 28 + Math.sin(a) * 22, z); gond.setMatrixAt(k, _m); } gond.instanceMatrix.needsUpdate = true; });
     addCol(x - 9, z - 4, x + 9, z + 4, y, y + 4, { noTop: true });
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, sx = x + Math.cos(a) * 40, sz = z + Math.sin(a) * 40; K.box('plain', 4, 3, 3, sx, ty(sx, sz), sz, [0xff7043, 0xffca28, 0x26c6da, 0xab47bc][k % 4]); K.box('red', 4.6, 0.3, 3.6, sx, ty(sx, sz) + 3, sz, [0xffffff, 0xd32f2f][k % 2]); }
-    world.labels.push({ name: 'Devka Amusement Park', x, z });
+    world.labels.push({ name: 'the Strip Amusement Park', x, z });
   }
   // ---- Stadium ----
   {
@@ -1193,7 +1193,7 @@ function buildLandmarks(scene, mats) {
     K.add('concrete', T(st, x, y, z), 0xc9c3b8);
     for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const lx = x + ax * 82, lz = z + az * 66; K.add('metal', T(new THREE.CylinderGeometry(0.5, 0.8, 34, 6), lx, y + 17, lz), 0x999999); K.add('glow', T(new THREE.BoxGeometry(5, 3, 1), lx, y + 34, lz, Math.atan2(-ax, -az)), 0xffffff); }
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, cx = x + Math.cos(a) * 82, cz = z + Math.sin(a) * 66; addCol(cx - 9, cz - 9, cx + 9, cz + 9, y, y + 14); }
-    world.labels.push({ name: 'Daman Stadium', x, z });
+    world.labels.push({ name: 'Lumen City Stadium', x, z });
   }
   // ---- Airport ----
   {
@@ -1207,7 +1207,7 @@ function buildLandmarks(scene, mats) {
     K.add('glass', T(new THREE.CylinderGeometry(6, 4.5, 5, 12), 420, y + 32.5, 2520), 0x4f7896);
     K.add('concrete', T(new THREE.CylinderGeometry(6.5, 6.5, 0.8, 12), 420, y + 35.4, 2520), 0xf0f0f0);
     addCol(416, 2516, 424, 2524, y, y + 35.8);
-    world.labels.push({ name: 'Daman Airport (Coast Guard Air Station)', x: 400, z: 2300 });
+    world.labels.push({ name: 'Lumen International Airport (Coast Guard Air Station)', x: 400, z: 2300 });
     const hp = M.L.helipad, hy = ty(hp.x, hp.z) + 0.25;
     const hc = new THREE.CircleGeometry(14, 32); hc.rotateX(-Math.PI / 2);
     K.add('concrete', T(hc, hp.x, hy, hp.z), 0x555a5f);
@@ -1234,7 +1234,7 @@ function buildLandmarks(scene, mats) {
       }
     }
     M.addBuilding(x + 20, z + 25, x + 75, z + 65, 11, 3, 0x7f8c8d, 0); M.addBuilding(x - 85, z + 30, x - 30, z + 68, 10, 3, 0x95a5a6, 0);
-    world.labels.push({ name: 'Kachigam Docks (Kaala Naag gang)', x, z });
+    world.labels.push({ name: 'Ironside Docks (Kaala Naag gang)', x, z });
   }
   // ---- Jetty + boats ----
   {
@@ -1242,7 +1242,7 @@ function buildLandmarks(scene, mats) {
     K.add('wood', T(boxUV(6, 0.6, 70), jx, 1.2, jz + 35), 0x7a5a3a);
     for (let k = 0; k < 10; k++) for (const sd of [-1, 1]) K.add('wood', T(new THREE.CylinderGeometry(0.25, 0.25, 6, 6), jx + sd * 2.6, -1.5, jz + 4 + k * 7), 0x5a3f28);
     addCol(jx - 3, jz, jx + 3, jz + 70, -3, 1.5);
-    world.labels.push({ name: 'Nani Daman Jetty', x: jx, z: jz });
+    world.labels.push({ name: 'Midtown Pier', x: jx, z: jz });
   }
   // ---- beach umbrellas & stalls ----
   for (const [z0, z1, dens] of [[-4700, -3100, 0.5], [2600, 4200, 0.35], [-2900, -600, 0.08], [900, 2400, 0.08]]) {
@@ -1285,12 +1285,12 @@ function buildLandmarks(scene, mats) {
   }
   K.build(mats, scene);
   // Moti fort label etc
-  world.labels.push({ name: 'Moti Daman Fort', x: (M.L.motiFort.x0 + M.L.motiFort.x1) / 2, z: M.L.motiFort.z0 + 40 });
-  world.labels.push({ name: 'Nani Daman Fort (St. Jerome)', x: (M.L.naniFort.x0 + M.L.naniFort.x1) / 2, z: M.L.naniFort.z0 - 10 });
-  world.labels.push({ name: 'Devka Beach', x: M.L.devkaBeach.x, z: M.L.devkaBeach.z });
-  world.labels.push({ name: 'Jampore Beach', x: M.L.jamporeBeach.x, z: M.L.jamporeBeach.z });
+  world.labels.push({ name: 'Fort Halcyon', x: (M.L.motiFort.x0 + M.L.motiFort.x1) / 2, z: M.L.motiFort.z0 + 40 });
+  world.labels.push({ name: 'Harbor Battery (St. Jerome)', x: (M.L.naniFort.x0 + M.L.naniFort.x1) / 2, z: M.L.naniFort.z0 - 10 });
+  world.labels.push({ name: 'Aurora Beach', x: M.L.devkaBeach.x, z: M.L.devkaBeach.z });
+  world.labels.push({ name: 'Palm Shore Beach', x: M.L.jamporeBeach.x, z: M.L.jamporeBeach.z });
   world.labels.push({ name: 'Mirasol Lake Garden', x: M.LAKE.x, z: M.LAKE.z });
-  world.labels.push({ name: 'Daman Ganga River', x: 0, z: M.rivZ(0) });
+  world.labels.push({ name: 'Halcyon River River', x: 0, z: M.rivZ(0) });
 }
 
 // fishing boats (animated bobbing)
@@ -1361,7 +1361,7 @@ function buildNature(scene, mats) {
     for (let k = 0; k < 26; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 8, 10, 8), mm); sp.position.set(world.falls.bot - Math.random() * 30, 2 + Math.random() * 10, z + (Math.random() - 0.5) * 50); mist.add(sp); puffs.push({ m: sp, p: Math.random() * 6, y0: sp.position.y }); }
     scene.add(mist);
     world.animated.push((t) => { for (const f of puffs) { f.m.position.y = f.y0 + Math.sin(t * 0.7 + f.p) * 3; f.m.scale.setScalar(1 + 0.25 * Math.sin(t * 0.9 + f.p * 2)); } });
-    world.labels.push({ name: 'Ganga Dhara Falls', x: top, z });
+    world.labels.push({ name: 'Silverveil Falls', x: top, z });
     world.fallsSound = { x: world.falls.bot, y: 20, z };
   }
   // ---- cave mouths (entrances to underground caves) ----
@@ -1377,15 +1377,15 @@ function buildNature(scene, mats) {
   };
   { const zc = M.PLAT.z + 48; let xc = world.falls.bot; for (let x = world.falls.bot - 40; x < world.falls.top; x += 1) if (ty(x, zc) > 3) { xc = x - 2; break; } caveMouth(xc, zc, -Math.PI / 2, 'Cave behind the Falls', 'falls'); }
   { const c = M.L.caveNaag, gx = ty(c.x + 5, c.z) - ty(c.x - 5, c.z), gz = ty(c.x, c.z + 5) - ty(c.x, c.z - 5); caveMouth(c.x, c.z, Math.atan2(-gx, -gz), 'Naag Gufa (Serpent Cave)', 'naag'); }
-  // ---- Pani Kotha island fort ----
+  // ---- Sea Fort island fort ----
   {
     const { x, z } = M.L.pani, y = 2.2;
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, a2 = (k + 1) / 12 * Math.PI * 2, r = 28; const mx = x + Math.cos((a + a2) / 2) * r, mz = z + Math.sin((a + a2) / 2) * r; K.add('stone', T(boxUV(2 * r * Math.sin(Math.PI / 12) + 0.6, 7, 3), mx, y + 3.5 - 1, mz, -((a + a2) / 2) + Math.PI / 2), 0xffffff); addCol(mx - 3, mz - 3, mx + 3, mz + 3, y - 1, y + 6); }
     K.add('stone', T(new THREE.CylinderGeometry(6, 7, 12, 10), x, y + 5, z), 0xffffff); addCol(x - 6, z - 6, x + 6, z + 6, y - 1, y + 11);
     K.add('white', T(new THREE.ConeGeometry(4, 4, 10), x, y + 13, z), 0xece4d4);
-    world.labels.push({ name: 'Pani Kotha (island fort)', x, z });
+    world.labels.push({ name: 'Sea Fort (island fort)', x, z });
   }
-  // ---- Kalpa Island resort + lighthouse ----
+  // ---- Coral Key resort + lighthouse ----
   {
     const I = M.ISLAND;
     for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 1.4 + 0.6, r = 230, bx = I.x + Math.cos(a) * r, bz = I.z + Math.sin(a) * r; M.addBuilding(bx - 12, bz - 9, bx + 12, bz + 9, 6.9 + (k % 3) * 3.3, 2, 0xffffff, k % 2); }
@@ -1394,7 +1394,7 @@ function buildNature(scene, mats) {
     K.add('red', T(new THREE.CylinderGeometry(2.7, 2.8, 4, 16), lx, ly + 22, lz), 0xc62828);
     K.add('glow', T(new THREE.SphereGeometry(1.8, 10, 8), lx, ly + 31.5, lz), 0xfff3c0);
     addCol(lx - 3.6, lz - 3.6, lx + 3.6, lz + 3.6, ly, ly + 30);
-    world.labels.push({ name: 'Kalpa Island Resort', x: I.x, z: I.z });
+    world.labels.push({ name: 'Coral Key Resort', x: I.x, z: I.z });
   }
   // ---- Naag temple on the plateau ----
   {
@@ -1439,7 +1439,7 @@ function buildNature(scene, mats) {
       const rotor = new THREE.Mesh(bg, bm); rotor.position.set(x, y + 81.5, z + 2.8); rotor.castShadow = true; scene.add(rotor); blades.push(rotor);
     }
     world.animated.push((t) => { blades.forEach((b, i) => { b.rotation.z = t * 1.1 + i; }); });
-    world.labels.push({ name: 'Umbergaon Wind Farm', x: M.coastX(7600) + 150, z: 7600 });
+    world.labels.push({ name: 'Southwind Wind Farm', x: M.coastX(7600) + 150, z: 7600 });
   }
   // ---- jungle camp + peak viewpoint ----
   {
@@ -1520,7 +1520,7 @@ export async function buildWorld(scene, q, progress, renderer) {
   world.models = MD;
   world.promenade = buildPromenade(scene, q, TX, { regLod, fadeLod, instTiles, addCol, labels: world.labels, animated: world.animated, pillars: [], models: MD });
   buildPoles(scene, q);
-  world.labels.push({ name: 'Jampore Villa Colony', x: M.L.villas.x, z: M.L.villas.z });
+  world.labels.push({ name: 'Palm Estates', x: M.L.villas.x, z: M.L.villas.z });
   { const p = M.estates.find((e) => e.name); if (p) world.labels.push({ name: 'Sagar Mahal (palace estate)', x: p.cx, z: p.cz }); }
   buildNature(scene, mats);
   buildBuildings(scene, q);

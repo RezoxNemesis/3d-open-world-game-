@@ -277,7 +277,7 @@ async function nextLine() {
   const finish = () => { const wait = Math.max(0, minT - (performance.now() - t0)); setTimeout(() => { l.onDone && l.onDone(); nextLine(); }, wait); };
   if (!audio.voiceOn) return finish();
   try {
-    await Promise.race([TextToSpeech.speak({ text: l.text, lang: 'en-IN', rate: v.rate, pitch: v.pitch, volume: 1.0, category: 'playback' }), new Promise((r) => setTimeout(r, 9000))]);
+    await Promise.race([TextToSpeech.speak({ text: l.text, lang: 'en-US', rate: v.rate, pitch: v.pitch, volume: 1.0, category: 'playback' }), new Promise((r) => setTimeout(r, 9000))]);
   } catch (e) { /* no TTS available: subtitles only */ }
   finish();
 }

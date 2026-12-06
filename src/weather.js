@@ -7,8 +7,8 @@ import { sfx } from './audio.js';
 
 export const SEASONS = {
   summer: { name: 'Summer', lush: 0.0, dry: 0.85, rainChance: 0.0, fog: 1.15, clouds: 0.62, snow: 0, tint: [1.0, 0.97, 0.9] },
-  monsoon: { name: 'Monsoon', lush: 1.0, dry: 0.0, rainChance: 0.75, fog: 1.6, clouds: 0.3, snow: 0, tint: [0.9, 0.95, 1.0] },
-  postmonsoon: { name: 'Post-Monsoon', lush: 0.85, dry: 0.1, rainChance: 0.08, fog: 0.9, clouds: 0.45, snow: 0, tint: [1, 1, 1] },
+  monsoon: { name: 'Storm Season', lush: 1.0, dry: 0.0, rainChance: 0.75, fog: 1.6, clouds: 0.3, snow: 0, tint: [0.9, 0.95, 1.0] },
+  postmonsoon: { name: 'Spring', lush: 0.85, dry: 0.1, rainChance: 0.08, fog: 0.9, clouds: 0.45, snow: 0, tint: [1, 1, 1] },
   winter: { name: 'Winter', lush: 0.4, dry: 0.35, rainChance: 0.0, fog: 1.7, clouds: 0.55, snow: 1, tint: [0.95, 0.97, 1.03] },
 };
 export class Weather {

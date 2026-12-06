@@ -1,4 +1,4 @@
-// The Rift: a portal outbreak over Daman. A tear opens in the sky, shades pour out of it, and the heroes close it by holding
+// The Rift: a portal outbreak over Lumen City. A tear opens in the sky, shades pour out of it, and the heroes close it by holding
 // the anchors that pin it to the ground. Everything is built once at start-up and kept hidden (see Game.precompile()).
 import * as THREE from 'three';
 import * as M from './mapdata.js';
@@ -122,7 +122,7 @@ export class Rift {
   omen(site, quiet) {
     if (this.state !== 'idle') return;
     this.place(site, {}); this.state = 'omen'; for (const a of this.anchors) { a.grp.visible = false; a.tether.visible = false; }
-    if (!quiet) { sfx('rift', 1); this.g.shake(0.6); this.g.hud.cinematic('THE SKY TEARS OPEN', 'Something is coming through over Moti Daman', 5); }
+    if (!quiet) { sfx('rift', 1); this.g.shake(0.6); this.g.hud.cinematic('THE SKY TEARS OPEN', 'Something is coming through over the Old Quarter', 5); }
   }
   place(site, o) {
     const mini = !!o.mini, gy = M.groundAt(site.x, site.z);
@@ -155,7 +155,7 @@ export class Rift {
     const S = this.site; this.state = 'closing'; sfx('riftclose', 1); this.g.shake(1);
     for (const c of this.shades) if (c.alive) { c.damage(1e5, null); }
     for (const a of this.anchors) { a.grp.visible = false; a.tether.visible = false; }
-    if (S.reward) { this.g.money += S.reward; this.g.hud.toast(`RIFT SEALED  + ₹${S.reward.toLocaleString('en-IN')}`, 4, '#e040fb'); }
+    if (S.reward) { this.g.money += S.reward; this.g.hud.toast(`RIFT SEALED  + $${S.reward.toLocaleString('en-US')}`, 4, '#e040fb'); }
     if (S.onSealed) S.onSealed();
   }
   // back to nothing (or to the waiting tear when the story still needs it)

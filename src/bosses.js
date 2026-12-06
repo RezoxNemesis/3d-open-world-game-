@@ -1,4 +1,4 @@
-// Mythological bosses beyond Kaala Naag: the Makara (sea monster of Devka) and the Rakshasa (giant of the Ghats).
+// Mythological bosses beyond Kaala Naag: the Makara (sea monster of the Strip) and the Rakshasa (giant of the Ghats).
 // Every boss shares one interface with the serpent: awaken, update, ray, hurt, meleeTest, slamHit, distTo, target, home.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -90,11 +90,11 @@ class BossBase {
   target() { return this.head.clone(); }
 }
 
-// ================= MAKARA: sea monster of Devka (crocodile head, curled trunk, armoured back, fish tail) =================
+// ================= MAKARA: sea monster of the Strip (crocodile head, curled trunk, armoured back, fish tail) =================
 export class Makara extends BossBase {
   constructor(game) {
     const cz = -3600, cx = M.coastX(cz) - 170;
-    super(game, { name: 'Makara', title: 'MAKARA — GUARDIAN OF THE ARABIAN SEA', subtitle: 'The sea monster of Devka', hpMax: 4800, color: '#26c6da', voice: 'Makara',
+    super(game, { name: 'Makara', title: 'MAKARA — GUARDIAN OF THE ARABIAN SEA', subtitle: 'The sea monster of the Strip', hpMax: 4800, color: '#26c6da', voice: 'Makara',
       wakeLine: 'You stand on my shore, little ones. The sea takes everything back.', deathLine: 'The tide... turns...', reward: 'slam',
       phase2Hint: 'The Makara dives — watch for the bubbles!', mul: { pearl: 3.5, head: 1.8, body: 1 }, weak: 'pearl', center: new THREE.Vector3(cx, 0, cz) });
     this.pos = this.center.clone(); this.pos.y = -14; this.yaw = 0; this.speed = 0; this.ang = 0; this.pitch = 0;

@@ -9,7 +9,7 @@ import { sfx, say } from './audio.js';
 import { SHADE_LOOK, dressShade } from './rift.js';
 
 const GANG_LINES = ['Arre! Who are these two?', 'Get them!', 'This is Kaala Naag territory!', 'You picked the wrong dock, hero!', 'Boss said no visitors!'];
-const POLICE_LINES = ['Daman Police! Stop right there!', 'Hands up!', 'Rukk jao! Stop!', 'Backup requested near your location!'];
+const POLICE_LINES = ['Lumen City Police! Stop right there!', 'Hands up!', 'Rukk jao! Stop!', 'Backup requested near your location!'];
 export class NPCs {
   constructor(game) { this.game = game; this.enemies = []; this.civs = []; this.wanted = 0; this.calm = 0; this.rng = mulberry32(55); this.gangRespawn = 0; }
   spawnEnemy(team, x, z, opts = {}) {

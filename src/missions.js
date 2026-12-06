@@ -13,80 +13,80 @@ export class Missions {
     const fort = L.motiFort;
     this.riftSite = { x: fort.x1 + 85, z: (fort.z0 + fort.z1) / 2 };   // open ground east of the fort gate
     this.list = [
-      { id: 'fort', name: 'Fort Run', desc: 'Parkour race over Moti Daman Fort to the lighthouse', reward: 5000, steps: [
-        { goto: { x: fort.x1 + 22, z: (fort.z0 + fort.z1) / 2 }, r: 12, text: 'Go to the east gate of Moti Daman Fort' },
+      { id: 'fort', name: 'Fort Run', desc: 'Parkour race over Fort Halcyon to the lighthouse', reward: 5000, steps: [
+        { goto: { x: fort.x1 + 22, z: (fort.z0 + fort.z1) / 2 }, r: 12, text: 'Go to the east gate of Fort Halcyon' },
         { say: [['Mira', 'Race you to the lighthouse — over the walls, not around them!']] },
         { cps: [{ x: fort.x1, z: fort.z0 + 60, y: 1 }, { x: (fort.x0 + fort.x1) / 2, z: fort.z0, y: 1 }, { x: fort.x0 + 30, z: fort.z0, y: 1 }, { x: L.lighthouse.x, z: L.lighthouse.z, y: 0 }], time: 110, r: 9, text: 'Reach the checkpoints' }] },
-      { id: 'gang', name: 'Kaala Naag Gang', desc: 'Clear the gang from Kachigam Docks', reward: 10000, steps: [
-        { goto: { x: L.hideout.x - 120, z: L.hideout.z - 100 }, r: 20, text: 'Drive to Kachigam Docks' },
+      { id: 'gang', name: 'Kaala Naag Gang', desc: 'Clear the gang from Ironside Docks', reward: 10000, steps: [
+        { goto: { x: L.hideout.x - 120, z: L.hideout.z - 100 }, r: 20, text: 'Drive to Ironside Docks' },
         { say: [['Vikas', 'There they are. Ten of them... and their boss.'], ['Mira', 'Stay close. I will cover you.']] },
         { kill: { n: 10, boss: true }, text: 'Defeat the Kaala Naag gang' }, { say: [['Mira', 'Docks are clear. But that boss kept talking about a serpent...']] },
         { choice: { id: 'gang', title: 'The gang boss is at your feet', text: 'He is beaten and the docks are quiet. Mira looks at you. What happens to him is your call.', options: [
-          { key: 'police', label: 'Hand him to the Daman Police', sub: 'A ₹5,000 reward, and the police go easier on you from now on: wanted stars fade twice as fast.', money: 5000, say: [['Mira', 'Clean. Inspector Desai owes us one now.']] },
-          { key: 'cash', label: 'Take his cash and let him run', sub: '₹20,000 now. But the Kaala Naag gang will come looking for you in town.', money: 20000, say: [['Vikas', 'Run. And tell your friends who sent you.'], ['Mira', 'They will come back for that money, you know.']] }] } }] },
-      { id: 'dash', name: 'Devka Dash', desc: 'Supercar race up the coast to Devka', reward: 8000, steps: [
+          { key: 'police', label: 'Hand him to the Lumen City Police', sub: 'A $5,000 reward, and the police go easier on you from now on: wanted stars fade twice as fast.', money: 5000, say: [['Mira', 'Clean. Inspector Desai owes us one now.']] },
+          { key: 'cash', label: 'Take his cash and let him run', sub: '$20,000 now. But the Kaala Naag gang will come looking for you in town.', money: 20000, say: [['Vikas', 'Run. And tell your friends who sent you.'], ['Mira', 'They will come back for that money, you know.']] }] } }] },
+      { id: 'dash', name: 'the Strip Dash', desc: 'Supercar race up the coast to the Strip', reward: 8000, steps: [
         { spawnCar: 'rakshas', text: 'Get in the Vayu Rakshas' }, { inCar: true, text: 'Get in the Vayu Rakshas' },
-        { cps: [{ x: M.coastRoadX(-900), z: -900 }, { x: M.coastRoadX(-1800), z: -1800 }, { x: M.coastRoadX(-2700), z: -2700 }, { x: M.coastRoadX(-3600), z: -3600 }, { x: M.coastRoadX(-4300), z: -4300 }], time: 95, r: 16, text: 'Race to Devka!' }] },
-      { id: 'sky', name: 'Sky Tower Dive', desc: 'Skydive from the 260 m tower onto Devka beach', reward: 8000, steps: [
-        { goto: 'skybase', r: 8, text: 'Go to the Daman Sky Tower' }, { top: true, text: 'Take the elevator to the top (F)' },
+        { cps: [{ x: M.coastRoadX(-900), z: -900 }, { x: M.coastRoadX(-1800), z: -1800 }, { x: M.coastRoadX(-2700), z: -2700 }, { x: M.coastRoadX(-3600), z: -3600 }, { x: M.coastRoadX(-4300), z: -4300 }], time: 95, r: 16, text: 'Race to the Strip!' }] },
+      { id: 'sky', name: 'Sky Tower Dive', desc: 'Skydive from the 260 m tower onto Aurora Beach', reward: 8000, steps: [
+        { goto: 'skybase', r: 8, text: 'Go to the Lumen Spire' }, { top: true, text: 'Take the elevator to the top (F)' },
         { say: [['Mira', 'Jump, dive, then open the chute. Land on the beach marker!']] },
-        { land: { x: M.coastX(-3550) + 50, z: -3550 }, r: 30, text: 'Land on the marker on Devka beach' }] },
-      { id: 'wings', name: 'Wings Over Daman', desc: 'Fly the Vajra fighter through the sky rings', reward: 12000, steps: [
-        { goto: { x: ap.runX0 + 140, z: ap.runZ + 70 }, r: 25, text: 'Go to the fighter jet at Daman Airport' }, { inJet: true, text: 'Board the Vajra F1 (F)' },
+        { land: { x: M.coastX(-3550) + 50, z: -3550 }, r: 30, text: 'Land on the marker on Aurora Beach' }] },
+      { id: 'wings', name: 'Wings Over Lumen City', desc: 'Fly the Vajra fighter through the sky rings', reward: 12000, steps: [
+        { goto: { x: ap.runX0 + 140, z: ap.runZ + 70 }, r: 25, text: 'Go to the fighter jet at Lumen International Airport' }, { inJet: true, text: 'Board the Vajra F1 (F)' },
         { rings: [[400, 120, 2300], [1800, 200, 1500], [800, 260, -400], [-3000, 180, -800], [-4200, 300, 1500], [-2700, 140, 2600]], time: 240, text: 'Fly through the rings' }] },
-      { id: 'jungle', name: 'Into the Jungle', desc: 'Ride a horse from Jungle Camp to Ganga Dhara Falls', reward: 8000, steps: [
+      { id: 'jungle', name: 'Into the Jungle', desc: 'Ride a horse from Jungle Camp to Silverveil Falls', reward: 8000, steps: [
         { goto: { x: L.jungleCamp.x, z: L.jungleCamp.z }, r: 30, text: 'Go to the Jungle Camp' }, { onHorse: true, text: 'Mount a horse (F)' },
-        { goto: { x: (this.game.world.falls ? this.game.world.falls.bot : 5900) - 90, z: M.PLAT.z - 60 }, r: 25, text: 'Ride to the Ganga Dhara Falls' },
+        { goto: { x: (this.game.world.falls ? this.game.world.falls.bot : 5900) - 90, z: M.PLAT.z - 60 }, r: 25, text: 'Ride to the Silverveil Falls' },
         { say: [['Mira', 'Look at that waterfall... and those claw marks. Something enormous lives up there.'], ['Vikas', 'Naag Gufa is in the mountains. That is where we go next.']] }] },
       { id: 'naag', name: 'The Serpent Awakens', desc: 'Enter Naag Gufa and defeat Kaala Naag', reward: 100000, steps: [
         { goto: 'naagcave', r: 10, text: 'Find Naag Gufa (Serpent Cave) in the Ghats' }, { cave: 'naag', text: 'Enter the cave (F)' }, { shrine: true, text: 'Touch the serpent shrine' },
         { boss: true, text: 'Defeat Kaala Naag at Naag Sarovar — aim for the glowing gem!' },
-        { say: [['Vikas', 'It is over. Daman is safe.'], ['Mira', 'Chai on me. Let us go home, partner.']] }] },
+        { say: [['Vikas', 'It is over. Lumen City is safe.'], ['Mira', 'Chai on me. Let us go home, partner.']] }] },
       { id: 'sunken', name: 'Sunken Gold', desc: 'Dive to the São Jerónimo galleon and recover its treasure', reward: 30000, steps: [
-        { say: [['Arjun', 'Vikas, the old fishermen say a Portuguese galleon sank off Jampore in 1640. Full of gold.'], ['Vikas', 'Then let us go swimming.']] },
-        { goto: { x: M.coastX(3320) - 300, z: 3320 }, r: 30, text: 'Swim out to the wreck buoy off Jampore (look down + swim to dive)' },
+        { say: [['Arjun', 'Vikas, the old fishermen say a Portuguese galleon sank off Palm Shore in 1640. Full of gold.'], ['Vikas', 'Then let us go swimming.']] },
+        { goto: { x: M.coastX(3320) - 300, z: 3320 }, r: 30, text: 'Swim out to the wreck buoy off Palm Shore (look down + swim to dive)' },
         { chests: 3, text: 'Dive down and open 3 treasure chests (Enter)' },
         { say: [['Mira', 'Gold coins with the Portuguese crown! Arjun, your fishermen were right.'], ['Arjun', 'There are more down there. We will come back.']] }] },
-      { id: 'bulletrun', name: 'Bullet Run', desc: 'Race a Thunder 350 down the coast to Moti Daman Fort', reward: 20000, steps: [
+      { id: 'bulletrun', name: 'Bullet Run', desc: 'Race a Thunder 350 down the coast to Fort Halcyon', reward: 20000, steps: [
         { say: [['Arjun', 'My cousin bet me his Thunder 350 cannot reach the fort in two minutes. Prove him wrong.']] },
         { spawnCar: 'thunder', text: 'Get on the Amba Thunder 350' }, { inBike: true, text: 'Get on the Amba Thunder 350 (Enter)' },
-        { cps: [3300, 2800, 2300, 1800, 1300, 800].map((z) => ({ x: M.coastRoadX(z), z })).concat([{ x: fort.x1 + 22, z: (fort.z0 + fort.z1) / 2 }]), time: 135, r: 14, text: 'Ride to Moti Daman Fort!' },
+        { cps: [3300, 2800, 2300, 1800, 1300, 800].map((z) => ({ x: M.coastRoadX(z), z })).concat([{ x: fort.x1 + 22, z: (fort.z0 + fort.z1) / 2 }]), time: 135, r: 14, text: 'Ride to Fort Halcyon!' },
         { say: [['Arjun', 'Ha! He owes me a full thali now.']] }] },
       { id: 'pursuit', name: 'Hot Pursuit', desc: 'Steal a police interceptor bike and lose a three-star chase', reward: 25000, steps: [
-        { say: [['Arjun', 'The inspector at Nani Daman is on the gang payroll. Let us borrow his bike — and give his boys a workout.']] },
+        { say: [['Arjun', 'The inspector at Midtown is on the gang payroll. Let us borrow his bike — and give his boys a workout.']] },
         { spawnCar: 'policebike', text: 'Steal the police bike' }, { inBike: true, text: 'Steal the police bike (Enter)' },
         { wanted: 3, lose: true, text: 'Lose the police! Get out of their sight' },
         { say: [['Mira', 'You two are insane. I love it.']] }] },
-      { id: 'streetkings', name: 'Street Kings of Devka', desc: 'Win the underground fight on Devka beach', reward: 30000, steps: [
-        { goto: { x: M.L.devkaBeach.x + 30, z: M.L.devkaBeach.z }, r: 16, text: 'Go to the fight ring on Devka beach' },
+      { id: 'streetkings', name: 'Street Kings of the Strip', desc: 'Win the underground fight on Aurora Beach', reward: 30000, steps: [
+        { goto: { x: M.L.devkaBeach.x + 30, z: M.L.devkaBeach.z }, r: 16, text: 'Go to the fight ring on Aurora Beach' },
         { say: [['NPC', 'Fresh meat! Three rounds. Last one standing takes the purse.'], ['Vikas', 'Counter when they flash. Mira, Arjun — stay out of the ring.']] },
         { fight: { n: 3, at: M.L.devkaBeach, solo: true }, text: 'Round 1 — beat 3 fighters' },
         { fight: { n: 4, at: M.L.devkaBeach, solo: true }, text: 'Round 2 — beat 4 fighters' },
         { fight: { n: 5, at: M.L.devkaBeach, boss: true, solo: true, combo: 10 }, text: 'Final round — beat the champion and land a 10-hit combo' },
-        { say: [['NPC', 'A new Street King of Devka! Take your purse.'], ['Mira', 'Show-off.']] }] },
+        { say: [['NPC', 'A new Street King of the Strip! Take your purse.'], ['Mira', 'Show-off.']] }] },
       { id: 'mahal', name: 'The Sagar Mahal Job', desc: 'Storm the palace estate and recover the gang ledger', reward: 50000, steps: [
         { say: [['Mira', 'The Kaala Naag gang launders money through Sagar Mahal. Their ledger is inside.'], ['Vikas', 'Then we walk in through the front gate.']] },
-        { goto: 'palace', r: 40, text: 'Go to Sagar Mahal in Jampore Villa Colony' },
+        { goto: 'palace', r: 40, text: 'Go to Sagar Mahal in Palm Estates' },
         { fight: { n: 7, at: 'palace', armed: true }, text: 'Defeat the palace guards' },
         { mansion: true, text: 'Enter the palace (Enter at the front door)' },
         { say: [['Vikas', 'Got the ledger. Every bribe, every name.'], ['Arjun', 'The commissioner will want to read this.']] }] },
-      { id: 'makara', name: 'Makara Rising', desc: 'Defeat the Makara, sea monster of Devka', reward: 40000, steps: [
-        { say: [['Mira', 'Fishermen at Devka are missing boats. Something huge with a crocodile head...'], ['Vikas', 'The Makara. Aim for the pearl on its head.']] },
+      { id: 'makara', name: 'Makara Rising', desc: 'Defeat the Makara, sea monster of the Strip', reward: 40000, steps: [
+        { say: [['Mira', 'Fishermen at the Strip are missing boats. Something huge with a crocodile head...'], ['Vikas', 'The Makara. Aim for the pearl on its head.']] },
         { bossFight: 'makara', text: 'Defeat the Makara — hit the glowing pearl!' },
-        { say: [['Arjun', 'The sea is calm again. Devka owes you one.']] }] },
+        { say: [['Arjun', 'The sea is calm again. The Strip owes you one.']] }] },
       { id: 'rakshasa', name: 'Demon of the Ghats', desc: 'Climb the Ghats and defeat the Maha Rakshasa', reward: 60000, steps: [
         { say: [['Arjun', 'Herders in the Ghats saw a giant with horns and a golden mace.'], ['Vikas', 'Then we climb. The gem on his chest — that is his heart.']] },
         { bossFight: 'rakshasa', text: 'Defeat the Maha Rakshasa — strike the gem on his chest!' },
-        { say: [['Mira', 'Vikas... you are flying.'], ['Vikas', 'Daman has a new guardian now.']] }] },
-      { id: 'rift', name: 'The Sky Tears Open', desc: 'A rift has opened over Moti Daman. Break its three anchors', reward: 75000, needs: 3, rift: true, steps: [
+        { say: [['Mira', 'Vikas... you are flying.'], ['Vikas', 'Lumen City has a new guardian now.']] }] },
+      { id: 'rift', name: 'The Sky Tears Open', desc: 'A rift has opened over the Old Quarter. Break its three anchors', reward: 75000, needs: 3, rift: true, steps: [
         { say: [['Mira', 'Vikas... the sky over the fort. It is tearing.'], ['Arjun', 'Things are walking out of it. Shades. They are not from here.'], ['Vikas', 'Three anchors hold it open. We break them, it closes.']] },
         { rift: 'open' },
         { seal: true, text: 'Stand inside an anchor ring until it breaks' },
         { say: [['Arjun', 'It is shut. All that is left is this shard. It is still warm.'], ['Mira', 'It hums. Like it wants to open again.']] },
-        { choice: { id: 'rift', title: 'The rift shard', text: 'The tear is closed. One shard of it fell at your feet, still alive with whatever is on the other side. Daman will live with what you do next.', options: [
-          { key: 'shatter', label: 'Shatter it', sub: 'The rifts end here. Daman is safe, and the town rewards its guardians: + ₹50,000.', money: 50000, say: [['Vikas', 'Whatever is on the other side stays there.'], ['Mira', 'Good. I did not like how it looked at us.']] },
+        { choice: { id: 'rift', title: 'The rift shard', text: 'The tear is closed. One shard of it fell at your feet, still alive with whatever is on the other side. Lumen City will live with what you do next.', options: [
+          { key: 'shatter', label: 'Shatter it', sub: 'The rifts end here. Lumen City is safe, and the town rewards its guardians: + $50,000.', money: 50000, say: [['Vikas', 'Whatever is on the other side stays there.'], ['Mira', 'Good. I did not like how it looked at us.']] },
           { key: 'keep', label: 'Keep it', sub: 'New power: Rift Step, a short jump through the tear. But the shard pulls small rifts open around you from time to time.', power: 'blink', say: [['Vikas', 'If it can open doors, I want the key.'], ['Arjun', 'Then be ready. Doors open both ways.']] },
-          { key: 'lab', label: 'Give it to Arjun for the Navy lab', sub: '₹20,000 now and rift-forged rounds: your rifle and pistol hit 60% harder.', money: 20000, say: [['Arjun', 'The lab will learn more from this in a week than in ten years.'], ['Vikas', 'Just make sure they keep the lid on it.']] }] } }] },
+          { key: 'lab', label: 'Give it to Arjun for the Navy lab', sub: '$20,000 now and rift-forged rounds: your rifle and pistol hit 60% harder.', money: 20000, say: [['Arjun', 'The lab will learn more from this in a week than in ten years.'], ['Vikas', 'Just make sure they keep the lid on it.']] }] } }] },
     ];
   }
   // where each mission is picked up in the world
@@ -156,12 +156,12 @@ export class Missions {
   next() { this.step++; this.stepInit = false; this.timer = 0; this.cleanup(); sfx('coin', 0.6); if (this.step >= this.cur.steps.length) this.complete(); }
   complete() {
     const m = this.cur; this.done.add(m.id); this.game.money += m.reward; this.cur = null; sfx('mission');
-    this.game.hud.toast(`MISSION PASSED<br><span style="font-size:20px;color:#9dff8a">+ ₹${m.reward.toLocaleString('en-IN')}</span>`, 4);
+    this.game.hud.toast(`MISSION PASSED<br><span style="font-size:20px;color:#9dff8a">+ $${m.reward.toLocaleString('en-US')}</span>`, 4);
     this.game.save();
-    const rm = this.list.find((x) => x.rift); if (rm && !this.done.has('rift') && !this.locked(rm) && this.game.rift.state === 'idle') setTimeout(() => { this.game.rift.omen(this.riftSite); say('Mira', 'Vikas! Look at the sky over Moti Daman!'); }, 9000);
+    const rm = this.list.find((x) => x.rift); if (rm && !this.done.has('rift') && !this.locked(rm) && this.game.rift.state === 'idle') setTimeout(() => { this.game.rift.omen(this.riftSite); say('Mira', 'Vikas! Look at the sky over the Old Quarter!'); }, 9000);
     const nxt = this.list.find((x) => !this.done.has(x.id) && !this.locked(x));
     if (nxt) setTimeout(() => this.game.hud.toast(`Next: ${nxt.name}<br><span style="font-size:15px">Open the menu ❚❚ → Missions</span>`, 4, '#fff'), 4500);
-    else setTimeout(() => this.game.hud.toast('ALL MISSIONS COMPLETE!<br><span style="font-size:16px">Daman is yours to explore.</span>', 6), 4500);
+    else setTimeout(() => this.game.hud.toast('ALL MISSIONS COMPLETE!<br><span style="font-size:16px">Lumen City is yours to explore.</span>', 6), 4500);
   }
   fail(why) { this.game.hud.toast('MISSION FAILED<br><span style="font-size:16px">' + why + '</span>', 3.5, '#ff5252'); const id = this.cur.id; if (this.cur.rift) this.game.rift.reset(true); this.cleanup(); this.cur = null; setTimeout(() => this.game.hud.toast('Retry from the menu ❚❚', 2.5, '#fff'), 3600); }
   update(dt) {
@@ -181,7 +181,7 @@ export class Missions {
       if (s.choice) {
         const c = s.choice;
         showChoice(g, c, (o) => {
-          g.choices[c.id] = o.key; if (o.money) { g.money += o.money; g.hud.toast(`+ ₹${o.money.toLocaleString('en-IN')}`, 2.5, '#9dff8a'); } if (o.power) g.unlockPower(o.power);
+          g.choices[c.id] = o.key; if (o.money) { g.money += o.money; g.hud.toast(`+ $${o.money.toLocaleString('en-US')}`, 2.5, '#9dff8a'); } if (o.power) g.unlockPower(o.power);
           g.save(); if (o.say) for (const [w, t] of o.say) say(w, t);
           if (this.cur && this.cur.steps[this.step] === s) this.next();
         });

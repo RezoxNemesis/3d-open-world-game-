@@ -1,4 +1,4 @@
-"""Headless smoke + render test for Daman Duo.
+"""Headless smoke + render test for Lumen City.
 Boots the built game (dist/index.html) in headless Chrome (software WebGL), runs the in-game test
 scenarios exposed on window.__TEST, saves screenshots to test-out/ and fails on any JavaScript error.
 Usage: python3 tools/render_test.py [--ci] [--only name1,name2] [--quality low|high|ultra]

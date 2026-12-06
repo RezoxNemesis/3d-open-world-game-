@@ -266,7 +266,7 @@ export const CARS = {
     P: { L: 4.6, W: 1.9, ground: 0.3, noseY: 1.08, hoodY: 1.2, ws: 1.15, rf: 0.6, rr: -2.1, rw: -2.2, roofY: 1.82, deckY: 1.25, tailY: 1.22, r: 0.4, zf: 1.4, zr: -1.4, track: 0.82, nr: 0.15, bpillar: true, rack: true, round: 0.1 } },
   jeep: { name: 'Kesari 4x4', cls: 'Off-road', top: 50, acc: 8, grip: 1.15, nitro: false, mass: 1.8, sound: 'car', paints: [0x556b2f, 0xd84315, 0x000000, 0xf9a825],
     P: { L: 3.95, W: 1.82, ground: 0.38, noseY: 1.15, hoodY: 1.2, ws: 0.75, rf: 0.6, rr: -1.6, rw: -1.75, roofY: 1.9, deckY: 1.22, tailY: 1.2, r: 0.42, zf: 1.25, zr: -1.2, track: 0.8, nr: 0.05, spare: true, rack: true, round: 0.04 } },
-  police: { name: 'Daman Police SUV', cls: 'Police', top: 62, acc: 8, grip: 1.05, nitro: false, mass: 2.0, sound: 'car', paints: [0xfafafa],
+  police: { name: 'Lumen City Police SUV', cls: 'Police', top: 62, acc: 8, grip: 1.05, nitro: false, mass: 2.0, sound: 'car', paints: [0xfafafa],
     P: { L: 4.6, W: 1.9, ground: 0.3, noseY: 1.08, hoodY: 1.2, ws: 1.15, rf: 0.6, rr: -2.1, rw: -2.2, roofY: 1.82, deckY: 1.25, tailY: 1.22, r: 0.4, zf: 1.4, zr: -1.4, track: 0.82, nr: 0.15, bpillar: true, lightbar: true, round: 0.1, livery: 'police' } },
   chhota: { name: 'Chhota Hatch', cls: 'Hatchback', top: 45, acc: 6, grip: 0.95, nitro: false, mass: 1.0, sound: 'car', paints: [0xffffff, 0xd32f2f, 0x9e9e9e, 0x1976d2, 0xfbc02d, 0x6d4c41, 0x2e7d32],
     P: { L: 3.65, W: 1.62, ground: 0.17, noseY: 0.82, hoodY: 0.98, ws: 0.95, rf: 0.45, rr: -1.4, rw: -1.75, roofY: 1.52, deckY: 1.05, tailY: 1.05, r: 0.3, zf: 1.15, zr: -1.15, track: 0.7, nr: 0.25, bpillar: true, round: 0.2 } },

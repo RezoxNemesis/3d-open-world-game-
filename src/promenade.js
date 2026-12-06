@@ -1,4 +1,4 @@
-// Devka Sea Face: the seafront promenade from the Daman references. A paver walkway with granite borders and
+// Aurora Boardwalk: the seafront promenade from the Lumen City references. A paver walkway with granite borders and
 // terracotta bands, a planting strip of bougainvillea behind black-and-white curbs, Victorian triple-lantern lamp
 // posts, benches facing the sea, palms in stone planters, yellow gate pillars, a welcome arch, and a stone sea wall
 // with iron bollards and sagging chains above a basalt riprap shore. Geometry is merged per 200 m chunk.
@@ -307,7 +307,7 @@ export function buildPromenade(scene, q, TX, H) {
         G.push({ g, c: 0xffffff });
       }
       P.push({ g: boxUV(span - 1.2, 1.25, 0.58).translate(0, 3.85, 0).rotateY(mid.ang).translate(mid.x, mid.y, mid.z), c: 0x1b3a6b });
-      H.labels.push({ name: 'Devka Sea Face', x: mid.x, z: mid.z });
+      H.labels.push({ name: 'Aurora Boardwalk', x: mid.x, z: mid.z });
     }
     const a = new THREE.Mesh(merge(P), pillarMat); a.castShadow = true; a.receiveShadow = true; scene.add(a);
     const sm = new THREE.Mesh(merge(G), signMat); scene.add(sm);

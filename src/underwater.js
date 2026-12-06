@@ -1,4 +1,4 @@
-// The sea below the surface: underwater fog + tint, light shafts, bubbles, Jampore Reef (corals, sea fans,
+// The sea below the surface: underwater fog + tint, light shafts, bubbles, Palm Reef (corals, sea fans,
 // kelp, rocks), fish schools, sea turtles, a manta ray, the wreck of the Portuguese galleon São Jerónimo,
 // and ten treasure chests to find. Everything near the reef is only updated when the camera is close.
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { tube } from './serpent.js';
 import { sfx, say } from './audio.js';
 
 const V3 = THREE.Vector3;
-export const REEF = { z0: 2750, z1: 3850, off0: 70, off1: 560 };     // along the Jampore coast, 70–560 m offshore
+export const REEF = { z0: 2750, z1: 3850, off0: 70, off1: 560 };     // along the Palm Shore coast, 70–560 m offshore
 const reefPt = (rng) => { const z = lerp(REEF.z0, REEF.z1, rng()), off = lerp(REEF.off0, REEF.off1, Math.pow(rng(), 0.8)); return { x: M.coastX(z) - off, z }; };
 export const WRECK = { get x() { return M.coastX(3320) - 300; }, z: 3320 };
 
@@ -234,8 +234,8 @@ export class Underwater {
   }
   open(c) {
     c.done = true; this.found.add(c.id); c.g.visible = false; const g = this.game; g.money += 5000; sfx('coin', 1);
-    const n = this.found.size; g.hud.toast(`Sunken treasure ${n}/${this.count} · + ₹5,000`, 3, '#ffd54f');
-    if (n === this.count) { g.money += 50000; setTimeout(() => { g.hud.toast('ALL TREASURE FOUND!  + ₹50,000', 5, '#ffd54f'); say('Mira', 'Every chest of the São Jerónimo! We are rich, Vikas!'); }, 1500); }
+    const n = this.found.size; g.hud.toast(`Sunken treasure ${n}/${this.count} · + $5,000`, 3, '#ffd54f');
+    if (n === this.count) { g.money += 50000; setTimeout(() => { g.hud.toast('ALL TREASURE FOUND!  + $50,000', 5, '#ffd54f'); say('Mira', 'Every chest of the São Jerónimo! We are rich, Vikas!'); }, 1500); }
     g.save && g.save();
   }
   restore(ids) { for (const id of ids || []) { const c = this.chests[id]; if (c) { c.done = true; c.g.visible = false; this.found.add(id); } } }

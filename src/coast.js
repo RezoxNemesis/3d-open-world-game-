@@ -1,4 +1,4 @@
-// Daman fishing fleet: painted wooden boats hauled up on Devka and Jampore beaches (resting on their keels, bows to
+// Lumen City fishing fleet: painted wooden boats hauled up on the Strip and Palm Shore beaches (resting on their keels, bows to
 // the sea, flags flying, nets piled inside) and a few more riding at anchor beyond the surf.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -120,7 +120,7 @@ export function buildCoast(scene, q, H) {
   H.animated.push((t) => {
     for (const S of sets) { if (!S.m.visible) continue; S.a.forEach((o, i) => { _m.compose(_p.set(o.x, Math.sin(t * 1.1 + o.p) * 0.18 - 0.35, o.z), _q.setFromEuler(_e.set(Math.sin(t * 0.9 + o.p) * 0.05, o.yaw + Math.sin(t * 0.13 + o.p) * 0.2, Math.cos(t * 1.05 + o.p) * 0.07)), _s.set(1, 1, 1)); S.m.setMatrixAt(i, _m); }); S.m.instanceMatrix.needsUpdate = true; }
   });
-  // photo-scanned rocky shelves in the surf (Devka, Jampore, below the forts) and stones scattered up the beach
+  // photo-scanned rocky shelves in the surf (the Strip, Palm Shore, below the forts) and stones scattered up the beach
   const MD = H.models || {};
   if (MD.coast_rocks_01 && MD.coast_rocks_02) {
     const shelves = [[-4470, 0], [-3330, 1], [-405, 0], [520, 1], [2860, 1], [3960, 0], [-6100, 0], [6200, 1]].map(([z, k]) => ({ x: M.coastX(z) + 6 + rnd() * 6, z, y: -2.05 - rnd() * 0.4, s: 0.85 + rnd() * 0.3, r: rnd() * 6.28, k }));

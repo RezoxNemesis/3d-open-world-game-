@@ -1,7 +1,7 @@
-// Daman geography + road network + building lots (all procedural, seeded)
+// Lumen City geography + road network + building lots (all procedural, seeded)
 import { fbm, vnoise, smooth, clamp, lerp, R, rr, ri, pick, mulberry32 } from './util.js';
 
-// 20 km x 20 km island world. Daman city on the west coast, jungle + Ghats mountains to the east.
+// 20 km x 20 km island world. Lumen City city on the west coast, jungle + Ghats mountains to the east.
 export const HALF = 10000;
 export let N = 1024, CELL = (2 * HALF) / N, W1 = N + 1;
 export let H = null;
@@ -12,7 +12,7 @@ export function coastX(z) {
   return -3150 + 140 * Math.sin(z / 1500 + 0.6) + 55 * Math.sin(z / 530 + 2.0) + (fbm(z * 0.004, 7.3, 3) - 0.5) * 50;
 }
 export const coastRoadX = (z) => coastX(z) + 200;
-// Devka Sea Face: a two-lane seafront drive 92 m inland of the waterline with a wide promenade on its sea side
+// Aurora Boardwalk: a two-lane seafront drive 92 m inland of the waterline with a wide promenade on its sea side
 // (planting strip with Victorian lamps, paver walkway, stone sea wall with bollards and chains). Built in promenade.js.
 export const SEA = { z0: -4660, z1: -3060, step: 40, off: 92, road: 5, walk0: 7.6, plant1: 9.6, walk1: 21.0, wall1: 21.6, pts: [] };
 // road centre + local frame at z (null outside the promenade)
@@ -205,7 +205,7 @@ export const ZONES = {
   jampore: { x0: -2900, z0: 2620, x1: -1860, z1: 4180, sp: 130 },
   industry: { x0: 1000, z0: -2650, x1: 4250, z1: -400, sp: 250 },
   dabhel: { x0: 0, z0: -4400, x1: 2400, z1: -2800, sp: 200 },
-  villa: { x0: -1800, z0: 2800, x1: -600, z1: 4000, sp: 200 },   // Jampore Villa Colony: mansions + villas on big walled lots
+  villa: { x0: -1800, z0: 2800, x1: -600, z1: 4000, sp: 200 },   // Palm Estates: mansions + villas on big walled lots
 };
 export function zoneAt(x, z) {
   for (const k in ZONES) { const Z = ZONES[k]; if (x >= Z.x0 - 20 && x <= Z.x1 + 20 && z >= Z.z0 - 20 && z <= Z.z1 + 20) return k; }
@@ -214,17 +214,17 @@ export function zoneAt(x, z) {
 }
 
 const MAJ = [
-  { axis: 'x', v: -2250, a: -9000, b: 9000, w: 14, lanes: 2, bridge: true, name: 'Rajiv Gandhi Setu Road' },
-  { axis: 'z', v: -1150, a: -2250, b: 4600, w: 14, lanes: 2, name: 'Vapi Road' },
-  { axis: 'z', v: 900, a: -2250, b: 4500, w: 11, lanes: 1, name: 'Dalwada Road' },
-  { axis: 'x', v: 1000, a: -8800, b: 8800, w: 11, lanes: 1, bridge: true, name: 'Kachigam Bridge Road' },
+  { axis: 'x', v: -2250, a: -9000, b: 9000, w: 14, lanes: 2, bridge: true, name: 'Liberty Bridge Road' },
+  { axis: 'z', v: -1150, a: -2250, b: 4600, w: 14, lanes: 2, name: 'Grand Avenue' },
+  { axis: 'z', v: 900, a: -2250, b: 4500, w: 11, lanes: 1, name: 'Lincoln Road' },
+  { axis: 'x', v: 1000, a: -8800, b: 8800, w: 11, lanes: 1, bridge: true, name: 'Ironside Bridge Road' },
   { axis: 'x', v: 3500, a: -8800, b: 8800, w: 14, lanes: 2, bridge: true, name: 'Ring Road' },
-  { axis: 'z', v: -3600, a: -2250, b: 4500, w: 10, lanes: 1, name: 'Devka-Dabhel Road' },
-  { axis: 'z', v: -6000, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Kolak Road' },
-  { axis: 'z', v: 6000, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Umbergaon Road' },
+  { axis: 'z', v: -3600, a: -2250, b: 4500, w: 10, lanes: 1, name: 'Sunset Boulevard' },
+  { axis: 'z', v: -6000, a: -2250, b: 3500, w: 10, lanes: 1, name: 'North River Road' },
+  { axis: 'z', v: 6000, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Southwind Road' },
   { axis: 'z', v: -8400, a: -2250, b: 3500, w: 9, lanes: 1, name: 'North Farm Road' },
   { axis: 'z', v: 8200, a: -2250, b: 3500, w: 9, lanes: 1, name: 'South Farm Road' },
-  { axis: 'z', v: 3400, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Jampore Road' },
+  { axis: 'z', v: 3400, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Palm Shore Road' },
   { axis: 'z', v: 1800, a: -2250, b: 3500, w: 10, lanes: 1, name: 'Airport Road' },
 ];
 function onMajor(A, B) {
@@ -534,7 +534,7 @@ function fillZone(Z, tries, zone) {
     addBuilding(x0, z0, x1, z1, sp.style === 3 ? rr(7, 12) : fl * 3.3 + 0.6, sp.style, pick(sp.pal), sp.style === 3 || sp.style > 4 ? 0 : R() < sp.roof + 0.15 ? 1 : 0);
   }
 }
-// ---------- Jampore Villa Colony: walled estates (one grand mansion or four villas per block) ----------
+// ---------- Palm Estates: walled estates (one grand mansion or four villas per block) ----------
 // ---------- farmsteads around villages + a horse ranch (Blender props, placed by farm.js) ----------
 export const farms = [];      // {x, z, y, yaw, kind: 'farm'|'ranch', parts: [{n, x, z, y, yaw, s}]}
 const FARM_PARTS = [['farmhouse', 0, 0, 0], ['cowshed', 13, -1, 0], ['watertank', -7.5, -4.5, 0], ['well', -8.5, 7.5, 0], ['haystack', -12.5, -6, 0], ['haystack', -15.5, 0, 1.3],
@@ -704,7 +704,7 @@ function plantTrees() {
     for (let t = 10; t < e.len - 10; t += 24) for (const sg of [-1, 1]) if (R() < 0.5) tryAdd(trees.round, A.x + dx * t + dz * sg * (e.w / 2 + 4.5), A.z + dz * t - dx * sg * (e.w / 2 + 4.5), 0.7, 1.1);
   }
 }
-// palms in stone planters down the middle of the Devka promenade walkway
+// palms in stone planters down the middle of the Strip promenade walkway
 export const seaPalms = [];
 function placeSeaPalms() {
   for (let z = SEA.z0 + 9.5; z < SEA.z1 - 5; z += 38) {
@@ -753,7 +753,7 @@ export const spawns = {};
 export async function buildMap(progress) {
   if (!H) setRes(1024);
   computeLandmarks();
-  for (let j = 0; j <= N; j++) { for (let i = 0; i <= N; i++) H[i + j * W1] = rawHeight(-HALF + i * CELL, -HALF + j * CELL); if (j % 64 === 0) await progress('Shaping Daman coastline', j / N); }
+  for (let j = 0; j <= N; j++) { for (let i = 0; i <= N; i++) H[i + j * W1] = rawHeight(-HALF + i * CELL, -HALF + j * CELL); if (j % 64 === 0) await progress('Shaping Lumen City coastline', j / N); }
   // grids
   grid(ZONES.nani, 9, 1, 'street', 0.08);
   grid(ZONES.moti, 9, 1, 'street', 0.06);
@@ -770,7 +770,7 @@ export async function buildMap(progress) {
   for (let z = -8900; z <= -300; z += 55) cn.push({ x: coastRoadX(z), z });
   for (let z = 330; z <= 8900; z += 55) cs.push({ x: coastRoadX(z), z });
   const coastChains = [...chainBuild(cn, 12, 1, 'coast', true), ...chainBuild(cs, 12, 1, 'coast', true)];
-  // Devka seafront drive, linked to the coastal highway every ~400 m
+  // the Strip seafront drive, linked to the coastal highway every ~400 m
   {
     const pts = []; for (let z = SEA.z0; z <= SEA.z1 + 0.1; z += SEA.step) pts.push({ x: coastX(z) + SEA.off, z });
     SEA.pts = pts.map((p) => ({ x: p.x, z: p.z, y: terrainH(p.x, p.z) + 0.17 }));
@@ -851,7 +851,7 @@ export async function buildMap(progress) {
     { x: 1250, z: 2440, ang: Math.PI / 2, kind: 'muscle', color: 0xffffff },
   ];
   spawns.cars.push(...estateCars.slice(0, 14));
-  // parked motorbikes: by the start, at Devka and Jampore beaches, outside the villa colony
+  // parked motorbikes: by the start, at the Strip and Palm Shore beaches, outside the villa colony
   spawns.bikes = [{ key: 'thunder', x: -2244.6, z: -838, ang: Math.PI, paint: 0 }, { key: 'vayurr', x: -2244.6, z: -850, ang: Math.PI, paint: 0 }, { key: 'shera220', x: -2244.6, z: -862, ang: Math.PI, paint: 1 },
     { key: 'thunder', x: coastRoadX(-3780) + 9, z: -3780, ang: 0, paint: 3 }, { key: 'vayurr', x: coastRoadX(-3800) + 9, z: -3800, ang: 0, paint: 1 },
     { key: 'shera220', x: coastRoadX(3260) + 9, z: 3260, ang: 0, paint: 2 }, { key: 'thunder', x: ZONES.villa.x0 - 8, z: 3420, ang: Math.PI / 2, paint: 4 }, { key: 'vayurr', x: ZONES.villa.x0 - 8, z: 3435, ang: Math.PI / 2, paint: 3 }];

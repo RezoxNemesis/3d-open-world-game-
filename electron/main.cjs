@@ -1,4 +1,4 @@
-// Daman Duo desktop shell (Electron). Loads the same game build in "desktop" mode with max graphics.
+// Lumen City desktop shell (Electron). Loads the same game build in "desktop" mode with max graphics.
 const { app, BrowserWindow, Menu, globalShortcut } = require('electron');
 const path = require('path');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -9,7 +9,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 function create() {
   const win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 540, backgroundColor: '#000000', show: false,
-    title: 'Daman Duo', autoHideMenuBar: true, icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    title: 'Lumen City', autoHideMenuBar: true, icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
   });
   Menu.setApplicationMenu(null);

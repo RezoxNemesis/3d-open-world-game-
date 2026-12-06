@@ -188,7 +188,7 @@ export class Interiors {
     if (this.stove && Math.hypot(pos.x - this.stove.x, pos.z - this.stove.z) < 1.8) return { label: 'Make masala chai ☕', id: 'chai', at: this.stoveTop };
     if (this.shrine && pos.distanceTo(this.shrine) < 4) return { label: 'Touch the serpent shrine', id: 'shrine' };
     if (this.chest && pos.distanceTo(this.chest) < 2) return { label: 'Open treasure chest', id: 'chest' };
-    if (this.counter && this.kind === 'shop' && pos.distanceTo(this.counter) < 2) return { label: 'Buy armour (₹500)', id: 'buy' };
+    if (this.counter && this.kind === 'shop' && pos.distanceTo(this.counter) < 2) return { label: 'Buy armour ($500)', id: 'buy' };
     return null;
   }
 }

@@ -66,7 +66,7 @@ export class Game {
     this.sky = new SkySystem(S, this.renderer); this.sky.setShadowQuality(q.shadowMap, q.shadowRange);
     initFx(S);
     await buildWorld(S, q, progress, this.renderer);
-    await progress('Populating Daman with people', 0.95);
+    await progress('Populating Lumen City with people', 0.95);
     crowd.renderer = this.renderer; this.crowdN = buildCrowd(S, q);
     await progress('Starting traffic', 0.96);
     await Promise.all([loadCarModels(q), loadHorseModel(q)]); refreshGuns();
@@ -76,7 +76,7 @@ export class Game {
     this.serpent = new Serpent(this); this.makara = new Makara(this); this.rakshasa = new Rakshasa(this);
     this.bosses = [this.serpent, this.makara, this.rakshasa];
     this.uw = new Underwater(this); this.police = new Police(this);
-    world.labels.push({ name: 'Jampore Reef · São Jerónimo wreck (dive!)', x: WRECK.x, z: WRECK.z });
+    world.labels.push({ name: 'Palm Reef · São Jerónimo wreck (dive!)', x: WRECK.x, z: WRECK.z });
     for (const [b, nm] of [[this.serpent, 'BOSS · Kaala Naag Lair'], [this.makara, 'BOSS · Makara Bay'], [this.rakshasa, 'BOSS · Rakshasa Peak']]) { const h = b.home(); world.labels.push({ name: nm, x: h.x, z: h.z, boss: true }); }
     // put world content under one group so interiors can hide it without changing the light count (no shader recompiles)
     this.worldRoot = new THREE.Group(); this.worldRoot.name = 'worldRoot';
@@ -166,7 +166,7 @@ export class Game {
     b.onStage = (s, i, n) => this.hud.toast(`STRESS TEST ${i + 1}/${n} · ${s.name}`, 3, '#ffd54f');
     b.onStage(b.s, 0, b.stages.length);
   }
-  applyUpscale(k) { try { localStorage.setItem('damanduo.upscale', k); } catch (e) {} this.save(); location.reload(); }
+  applyUpscale(k) { try { localStorage.setItem('lumencity.upscale', k); } catch (e) {} this.save(); location.reload(); }
   resize() {
     const w = innerWidth, h = innerHeight; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.renderer.setSize(w, h);
     if (this.composer) this.composer.setSize(w, h);
@@ -327,14 +327,14 @@ export class Game {
     if (c.team === 'gang' || c.team === 'police') { this.money += c.ai && c.ai.boss ? 2000 : 60; if (c.team === 'police') this.npcs.crime(Math.min(5, this.npcs.wanted + 1)); }
     if (c === this.player) {
       this.hud.toast('KNOCKED OUT', 3, '#ff5252'); sfx('boom', 0.4);
-      setTimeout(() => { this.money = Math.max(0, this.money - 500); for (const h of this.heroes) { const s = M.spawns.hospital; h.revive(s.x + (h === this.mira ? 1.5 : 0), s.z); } this.npcs.wanted = 0; this.hud.stars(0); this.hud.toast('Govt. Hospital Marwad · −₹500', 2.5, '#fff'); if (!this.missions.cur) for (const b of this.bosses) if (b.active) { if (b === this.serpent) { b.active = false; b.setVisible(false); this.hud.boss(null, 0); } else b.sleep(); } }, 3500);
+      setTimeout(() => { this.money = Math.max(0, this.money - 500); for (const h of this.heroes) { const s = M.spawns.hospital; h.revive(s.x + (h === this.mira ? 1.5 : 0), s.z); } this.npcs.wanted = 0; this.hud.stars(0); this.hud.toast('Govt. Hospital Marwad · −$500', 2.5, '#fff'); if (!this.missions.cur) for (const b of this.bosses) if (b.active) { if (b === this.serpent) { b.active = false; b.setVisible(false); this.hud.boss(null, 0); } else b.sleep(); } }, 3500);
     } else if (c === this.arjun) setTimeout(() => { if (!c.alive) { const p = this.player.pos; c.revive(p.x + 2, p.z - 2); say('Arjun', 'Back on my feet. Let us finish this!'); } }, 20000);
     else if (c === this.companion) setTimeout(() => { if (!c.alive) { const p = this.player.pos; c.revive(p.x - 2, p.z - 2); say(c.name, 'I am back! That one hurt.'); } }, 20000);
   }
-  onSerpentDefeated() { this.money += 25000; this.hud.toast('KAALA NAAG DEFEATED!  + ₹25,000', 5, '#e040fb'); setMood('day'); setTimeout(() => this.unlockPower('flash'), 2500); }
+  onSerpentDefeated() { this.money += 25000; this.hud.toast('KAALA NAAG DEFEATED!  + $25,000', 5, '#e040fb'); setMood('day'); setTimeout(() => this.unlockPower('flash'), 2500); }
   onBossDefeated(b) {
     const cash = b === this.makara ? 40000 : 60000; this.money += cash; this.save();
-    this.hud.toast(`${b.name.toUpperCase()} DEFEATED!  + ₹${cash.toLocaleString('en-IN')}`, 5, b.color); setMood('day');
+    this.hud.toast(`${b.name.toUpperCase()} DEFEATED!  + $${cash.toLocaleString('en-US')}`, 5, b.color); setMood('day');
     setTimeout(() => this.unlockPower(b.reward), 2500);
   }
   // short boss intro: letterbox, title card, camera framing the boss
@@ -576,7 +576,7 @@ export class Game {
       case 'exitv': this.beginExit(); break; case 'dismount': this.beginDismount(); break;
       case 'enterv': this.beginEnter(a.v); break; case 'hijack': this.hijack(a.c); break; case 'mount': this.beginMount(a.a); break;
       case 'chai': this.makeChai(a.at); break;
-      case 'elevator': { const t = world.skyTop; p.pos.set(t.x + 12, t.y, t.z); p.state = 'ground'; this.hud.toast('Daman Sky Tower · 224 m', 2, '#fff'); this.missions.event('top'); say(this.player.name, 'What a view! The whole coast of Daman.'); break; }
+      case 'elevator': { const t = world.skyTop; p.pos.set(t.x + 12, t.y, t.z); p.state = 'ground'; this.hud.toast('Lumen Spire · 224 m', 2, '#fff'); this.missions.event('top'); say(this.player.name, 'What a view! The whole coast of Lumen City.'); break; }
       case 'elevdown': { const b = world.skyBase; p.pos.set(b.x, M.groundAt(b.x, b.z), b.z); p.state = 'ground'; break; }
       case 'cave': this.enterInterior(this.interior.enterCave(a.c)); this.missions.event('cave:' + a.c.id); break;
       case 'building': this.enterInterior(this.interior.enter(a.b, a.idx, a.b.style === 1 ? 'shop' : a.b.style === 2 ? 'cafe' : a.b.style === 5 ? 'mansion' : 'home')); break;
@@ -584,7 +584,7 @@ export class Game {
       case 'shrine': { this.leaveInterior(); this.missions.event('shrine'); const s = this.serpent; p.pos.set(M.PLAT.lx - 330, 0, M.PLAT.lz - 120); p.pos.y = M.groundAt(p.pos.x, p.pos.z); if (!this.missions.cur) s.awaken(); this.hud.toast('NAAG SAROVAR', 2, '#e040fb'); break; }
       case 'seachest': this.uw.open(a.c); break;
       case 'mission': this.missions.start(a.m.id); break;
-      case 'chest': this.money += 15000; sfx('coin'); this.hud.toast('Treasure! + ₹15,000', 2.5, '#ffd54f'); this.interior.chest = null; break;
+      case 'chest': this.money += 15000; sfx('coin'); this.hud.toast('Treasure! + $15,000', 2.5, '#ffd54f'); this.interior.chest = null; break;
       case 'buy': if (this.money >= 500) { this.money -= 500; for (const h of this.heroes) h.armor = 100; for (const h of this.heroes) { h.ammo.pistol += 60; h.ammo.rifle += 120; } sfx('coin'); this.hud.toast('Armour + ammo', 2, '#4fc3f7'); } break;
     }
   }
@@ -824,11 +824,11 @@ export class Game {
   save() {
     try {
       const p = this.player, P = this.playerPos();
-      localStorage.setItem('damanduo.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
+      localStorage.setItem('lumencity.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
     } catch (e) {}
   }
   load() {
-    let s = null; try { s = JSON.parse(localStorage.getItem('damanduo.save') || 'null'); } catch (e) {}
+    let s = null; try { s = JSON.parse(localStorage.getItem('lumencity.save') || 'null'); } catch (e) {}
     if (!s || this.newGame) return;
     this.money = s.money ?? this.money; for (const d of s.done || []) this.missions.done.add(d); if (s.choices) this.choices = { ...s.choices };
     if (s.season) this.weather.setSeason(s.season); if (s.hour !== undefined) this.sky.hour = s.hour;
@@ -838,6 +838,6 @@ export class Game {
     if (s.music !== undefined) setVolumes(s.music, audio.sfxVol); if (s.voices !== undefined) audio.voiceOn = s.voices; if (s.sens) input.sens = s.sens;
   }
   setMusic(v) { setVolumes(v, audio.sfxVol); this.save(); }
-  applyPreset(k) { try { localStorage.setItem('damanduo.preset', k); } catch (e) {} this.save(); location.reload(); }
-  applyCrowd(k) { try { localStorage.setItem('damanduo.crowd', String(k)); } catch (e) {} this.save(); location.reload(); }
+  applyPreset(k) { try { localStorage.setItem('lumencity.preset', k); } catch (e) {} this.save(); location.reload(); }
+  applyCrowd(k) { try { localStorage.setItem('lumencity.crowd', String(k)); } catch (e) {} this.save(); location.reload(); }
 }

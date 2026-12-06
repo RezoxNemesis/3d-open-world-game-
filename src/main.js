@@ -1,4 +1,4 @@
-// Daman Duo — bootstrap: platform detection, graphics preset, title screen, main loop, test hooks.
+// Lumen City — bootstrap: platform detection, graphics preset, title screen, main loop, test hooks.
 import * as THREE from 'three';
 import { PRESETS, detectPlatform, defaultPreset, FPS_CAPS } from './quality.js';
 import { Governor, gpuInfo, autoPreset, requestRefresh } from './perf.js';
@@ -26,14 +26,14 @@ const ls = (k) => { try { return localStorage.getItem(k); } catch (e) { return n
 // first launch: pick a preset from the GPU (Adreno/Mali/Apple/NVIDIA/AMD/Intel tiers)
 let gpu = { tier: 2, renderer: '' };
 try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'); if (gl) { gpu = gpuInfo(gl); const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } } catch (e) {}
-let presetKey = qs.get('quality') || ls('damanduo.preset') || (gpu.renderer ? autoPreset(platform, gpu.tier) : defaultPreset(platform));
+let presetKey = qs.get('quality') || ls('lumencity.preset') || (gpu.renderer ? autoPreset(platform, gpu.tier) : defaultPreset(platform));
 if (!PRESETS[presetKey]) presetKey = 'mobile';
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 const canvas = document.getElementById('gl');
 const hud = new HUD({});
 
 async function start(opts) {
-  presetKey = opts.preset; try { localStorage.setItem('damanduo.preset', presetKey); localStorage.setItem('damanduo.crowd', String(opts.crowd)); } catch (e) {}
+  presetKey = opts.preset; try { localStorage.setItem('lumencity.preset', presetKey); localStorage.setItem('lumencity.crowd', String(opts.crowd)); } catch (e) {}
   const q = { ...PRESETS[presetKey], crowd: TEST ? Math.min(opts.crowd, 60000) : opts.crowd };
   if (!TEST) { initAudio(); if (platform !== 'desktop' && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
   // cinematic colour grade baked into the ACES tone mapper: costs nothing extra (no post pass) and applies on every
@@ -52,7 +52,7 @@ async function start(opts) {
     '{ vec2 se = abs( shadowCoord.xy - 0.5 ) * 2.0; shadow = mix( shadow, 1.0, smoothstep( 0.78, 0.98, max( se.x, se.y ) ) ); }\n\t\treturn mix( 1.0, shadow, shadowIntensity );');
   // upscaling: desktop presets reconstruct through the upscaler by default (native = same resolution, used when the
   // dynamic resolution drops); phones keep the direct path unless the player turns it on
-  let upMode = qs.get('upscale') || ls('damanduo.upscale') || (q.desktop && !TEST ? 'native' : 'off'); if (!(upMode in UPSCALE_MODES)) upMode = 'off';
+  let upMode = qs.get('upscale') || ls('lumencity.upscale') || (q.desktop && !TEST ? 'native' : 'off'); if (!(upMode in UPSCALE_MODES)) upMode = 'off';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !q.bloom && !q.ao && !TEST && upMode === 'off', powerPreference: 'high-performance', stencil: false });
   const basePR = TEST ? 1 : Math.min(devicePixelRatio || 1, q.pixelRatio);
   renderer.setPixelRatio(basePR); renderer.setSize(innerWidth, innerHeight);
@@ -60,7 +60,7 @@ async function start(opts) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   hud.loading(true);
   const game = new Game(renderer, q, presetKey, hud); game.newGame = !!opts.newGame; game.upModeWanted = upMode; window.__game = game; window.__M = M; window.__avatarInfo = async (n) => describeAvatar(await loadAvatar(n)); window.__RC = THREE.Raycaster; window.__press = (a) => { input.pressed.add(a); input.held.add(a); setTimeout(() => input.held.delete(a), 0); };
-  if (opts.newGame) try { localStorage.removeItem('damanduo.save'); } catch (e) {}
+  if (opts.newGame) try { localStorage.removeItem('lumencity.save'); } catch (e) {}
   const t0 = performance.now();
   await game.init(async (msg, p) => { hud.progress(msg, p); await nextFrame(); });
   console.log('world ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(world.stats), 'people', crowd.n);
@@ -69,8 +69,8 @@ async function start(opts) {
   addEventListener('resize', () => game.resize());
   hud.loading(false); hud.show();
   if (!TEST) {
-    const cap = parseInt(ls('damanduo.fps') || '60', 10);
-    const gov = new Governor({ cap: FPS_CAPS.includes(cap) ? cap : 60, basePR, minScale: q.minScale, drs: ls('damanduo.drs') !== '0', onScale: () => { if (game.up) game.up.setDrs(gov.scale); else { renderer.setPixelRatio(gov.pixelRatio); game.resize(); } } });
+    const cap = parseInt(ls('lumencity.fps') || '60', 10);
+    const gov = new Governor({ cap: FPS_CAPS.includes(cap) ? cap : 60, basePR, minScale: q.minScale, drs: ls('lumencity.drs') !== '0', onScale: () => { if (game.up) game.up.setDrs(gov.scale); else { renderer.setPixelRatio(gov.pixelRatio); game.resize(); } } });
     game.gov = gov; game.gpu = gpu; requestRefresh(gov.cap);
     let last = performance.now(), fpsAcc = 0, fpsN = 0;
     const loop = (now) => {
@@ -83,7 +83,7 @@ async function start(opts) {
     };
     requestAnimationFrame(loop);
     // no mission is forced on the player: Mira says hello and the work waits in the menu and on the map
-    setTimeout(() => { if (!game.missions.done.size && !game.missions.cur) { say('Mira', 'Vikas! Welcome back to Daman. The Kaala Naag gang is back at the docks, whenever you are ready.'); game.hud.toast('Missions are in the menu · chai is at any stall, whenever you want a break', 6, '#ffcc80'); } }, 1500);
+    setTimeout(() => { if (!game.missions.done.size && !game.missions.cur) { say('Mira', 'Vikas! Welcome back to Lumen City. The Kaala Naag gang is back at the docks, whenever you are ready.'); game.hud.toast('Missions are in the menu · chai is at any stall, whenever you want a break', 6, '#ffcc80'); } }, 1500);
     document.addEventListener('visibilitychange', () => { if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
   } else setupTests(game);
 }
@@ -267,7 +267,7 @@ function setupTests(game) {
     aim_pistol: () => S.gun_test('pistol', true),
     // the built-in stress test, a short pass through all six stages (bench.js)
     stress_test: () => { const b = new Benchmark(game, { dur: 0.6, warm: 0.2 }); let guard = 0; while (!b.done && guard++ < 400) { b.frame(33, 0.1); if (b.done) break; for (let k = 0; k < 3; k++) game.update(1 / 30); game.render(); } game.paused = false; step(2); return b.results.length; },
-    // Devka Sea Face promenade at different times of day (wet = just after rain)
+    // Aurora Boardwalk promenade at different times of day (wet = just after rain)
     prom_aerial: () => { const z = -3880, F = M.seaFrame(z); at(F.x - 13, z, -0.6); game.weather.rain = 0; game.weather.targetRain = 0; U.uWet.value = 0; game.sky.hour = 10.5;
       game.camOverride = () => ({ pos: new THREE.Vector3(F.x + 30, F.y + 34, z - 52), look: new THREE.Vector3(F.x - 30, F.y, z + 30) }); step(6); },
     prom_golden: () => { const z = -3905, F = M.seaFrame(z), x = F.x - 13; at(x, z, -0.55); game.weather.rain = 0; game.weather.targetRain = 0; U.uWet.value = 0; game.sky.hour = 17.85;
@@ -366,8 +366,8 @@ function setupTests(game) {
 }
 
 // ---------------- entry ----------------
-let hasSave = false; try { hasSave = !!localStorage.getItem('damanduo.save'); } catch (e) {}
-const crowdPref = parseInt(ls('damanduo.crowd') || '0', 10) || (platform === 'desktop' ? 300000 : platform === 'web' ? 200000 : 100000);
+let hasSave = false; try { hasSave = !!localStorage.getItem('lumencity.save'); } catch (e) {}
+const crowdPref = parseInt(ls('lumencity.crowd') || '0', 10) || (platform === 'desktop' ? 300000 : platform === 'web' ? 200000 : 100000);
 const platformLabel = { desktop: 'Desktop', android: 'Android', 'mobile-web': 'Mobile browser', web: 'Browser' }[platform];
 if (TEST) start({ preset: presetKey, crowd: 60000 });
 else hud.title({ preset: presetKey, crowd: crowdPref, hasSave, version: VERSION, platformLabel }, start);

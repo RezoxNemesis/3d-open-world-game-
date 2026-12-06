@@ -9,8 +9,8 @@ s = s.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n   
 if 'android:largeHeap' not in s:
     s = s.replace('<application', '<application\n        android:largeHeap="true"', 1)
 man.write_text(s)
-pkg_dir = root / 'java' / 'com' / 'rezoxnemesis' / 'damanduo'
-(pkg_dir / 'MainActivity.java').write_text('''package com.rezoxnemesis.damanduo;
+pkg_dir = root / 'java' / 'com' / 'rezoxnemesis' / 'lumencity'
+(pkg_dir / 'MainActivity.java').write_text('''package com.rezoxnemesis.lumencity;
 
 import android.os.Bundle;
 import android.view.WindowManager;

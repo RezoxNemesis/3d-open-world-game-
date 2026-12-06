@@ -1,4 +1,4 @@
-"""HDR robustness test for Daman Duo.
+"""HDR robustness test for Lumen City.
 Boots the desktop (post-processing) path in headless Chrome, puts one over-range pixel source and one NaN source in view
 (window.__TEST.hdr) and fails if either blacks out more than 1% of the frame. Guards against the bloom black-rectangle bug.
 Usage: python3 tools/hdr_test.py

@@ -17,7 +17,7 @@ function stages() {
   const pz = -3905, F = M.seaFrame(pz), jc = M.L.jungleCamp;
   return [
     { name: 'Market streets', hour: 11, x: n.x + 6, z: n.z + 6, path: orbit(n.x, n.z, 46, 7, 2, 0.8) },
-    { name: 'Devka sea face', hour: 17.85, x: F.x - 13, z: pz,
+    { name: 'the Strip sea face', hour: 17.85, x: F.x - 13, z: pz,
       path: (k) => { const z = pz + k * 190, f = M.seaFrame(z) || F; return { pos: new V3(f.x - 12, f.y + 2.4, z), look: new V3(f.x - 16 + Math.sin(k * 5) * 14, f.y + 1.6, z + 60) }; } },
     { name: 'Low flight over the city', hour: 18, x: -2400, z: -1500, follow: true,
       path: (k) => { const x = -2400 + k * 950, z = -1500 + k * 700; return { pos: new V3(x, 190, z), look: new V3(x + 260, 20, z + 190) }; } },
@@ -126,9 +126,9 @@ export function showBenchResults(b, g) {
   const btn = (t, fn, main) => { const e = document.createElement('button'); e.textContent = t; e.style.cssText = `padding:10px 16px;border-radius:9px;border:1px solid ${main ? '#ffd54f' : '#3a4a60'};background:${main ? '#ffd54f' : 'transparent'};color:${main ? '#111' : '#e9eef5'};font-weight:600;font-size:13px`; e.onclick = fn; bar.appendChild(e); };
   const close = () => { el.remove(); g.paused = false; };
   if (S.preset !== g.presetKey) btn(`USE ${PRESET_NAME[S.preset].toUpperCase()} GRAPHICS`, () => g.applyPreset(S.preset), true);
-  else if (g.gov && g.gov.cap !== S.cap) btn(`SET ${S.cap} FPS`, () => { g.gov.cap = S.cap; g.gov.enabled = true; requestRefresh(S.cap); try { localStorage.setItem('damanduo.fps', String(S.cap)); localStorage.setItem('damanduo.drs', '1'); } catch (e) {} close(); }, true);
+  else if (g.gov && g.gov.cap !== S.cap) btn(`SET ${S.cap} FPS`, () => { g.gov.cap = S.cap; g.gov.enabled = true; requestRefresh(S.cap); try { localStorage.setItem('lumencity.fps', String(S.cap)); localStorage.setItem('lumencity.drs', '1'); } catch (e) {} close(); }, true);
   btn('CLOSE', close, false);
   document.body.appendChild(el);
-  try { localStorage.setItem('damanduo.bench', JSON.stringify({ at: Date.now(), preset: g.presetKey, fps: Math.round(S.fps), low: Math.round(S.low) })); } catch (e) {}
+  try { localStorage.setItem('lumencity.bench', JSON.stringify({ at: Date.now(), preset: g.presetKey, fps: Math.round(S.fps), low: Math.round(S.low) })); } catch (e) {}
   return el;
 }

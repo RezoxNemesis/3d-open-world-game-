@@ -1,4 +1,4 @@
-// Jampore Villa Colony: walled estates with grand mansions (modern glass villas and Portuguese-colonial
+// Palm Estates: walled estates with grand mansions (modern glass villas and Portuguese-colonial
 // mansions), the Sagar Mahal palace, pools, lawns, driveways, tennis courts, fountains and gate lamps.
 // Geometry is merged per material per map tile and hidden by distance (same LOD registry as the rest of the world).
 import * as THREE from 'three';
