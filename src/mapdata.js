@@ -868,7 +868,8 @@ export async function buildMap(progress) {
   spawns.horses.push({ x: 4900, z: -2600 }, { x: 4950, z: -2650 });
   spawns.heli.push({ x: ISLAND.x + 60, z: ISLAND.z - 80 }, { x: PLAT.x - 200, z: PLAT.z - 300 });
   spawns.jet = [{ x: L.airport.runX0 + 140, z: L.airport.runZ + 70, ang: Math.PI / 2 }];
-  spawns.boats = [{ x: L.jetty.x + 10, z: L.jetty.z + 80 }, { x: coastX(-3800) - 60, z: -3800 }];
+  spawns.boats = [{ x: L.jetty.x + 10, z: L.jetty.z + 80, c: 0xffffff }, { x: L.jetty.x + 22, z: L.jetty.z + 84, c: 0x1a3a6a }, { x: L.jetty.x - 4, z: L.jetty.z + 86, c: 0xb3261e }, { x: L.jetty.x + 34, z: L.jetty.z + 80, c: 0x101418 },
+    { x: coastX(-3800) - 60, z: -3800, c: 0xffffff }, { x: coastX(-4200) - 70, z: -4200, c: 0xf2c230 }, { x: coastX(-1800) - 70, z: -1800, c: 0x0f6e6a }, { x: coastX(3300) - 70, z: 3300, c: 0xffffff }, { x: ISLAND.x + 620, z: ISLAND.z, c: 0x1a3a6a }];
 }
 
 // ---------- surface query (terrain + elevated roads + ramps + roofs) ----------

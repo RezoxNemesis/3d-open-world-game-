@@ -109,7 +109,7 @@ export class Game {
     this.addVehicle('plane', 'jet', 0xffffff, M.spawns.plane[0].x, M.spawns.plane[0].z, Math.PI / 2);
     for (const j of M.spawns.jet) this.addVehicle('jet', 'fighter', 0xd0d4d8, j.x, j.z, j.ang);
     this.addVehicle('jet', 'fighter', 0xb0bec5, M.spawns.jet[0].x + 40, M.spawns.jet[0].z + 10, Math.PI / 2);
-    for (const b of M.spawns.boats) this.addVehicle('boat', 'boat', 0xffffff, b.x, b.z, 0);
+    for (const b of M.spawns.boats) this.addVehicle('boat', 'boat', b.c ?? 0xffffff, b.x, b.z, 0);
     this.load();
     this.setupPost(); this.setupUpscale(this.upModeWanted);
     await progress('Lighting the sky', 0.99);

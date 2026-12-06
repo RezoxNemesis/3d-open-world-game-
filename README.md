@@ -1,6 +1,8 @@
-# Daman Duo
+# Lumen City
 
-An open-world 3D action game set in a 20 km × 20 km island version of **Daman, India**. You play as **Vikas**, with your friends Mira and Arjun fighting and riding alongside you. The world is built in code with Three.js and WebGL2: terrain, buildings, people, cars, animals, bosses, sky, music and sound. Surfaces use CC0 photo-scanned textures from Poly Haven. The three heroes are realistic scanned avatars from the Microsoft Rocketbox library (MIT).
+An open-world 3D action game in a city of glass towers, brick streets and a neon strip, on a 20 km × 20 km island with beaches, a river, jungle and mountains. You play as **Vikas**, an engineer who built his own swing-line launcher, with your friends Mira and Arjun beside you. The world is built in code with Three.js and WebGL2. It grew out of **Daman Duo** (still on the `main` branch) and keeps its engine and systems.
+
+See `docs/RELEASE_NOTES.md` for what is new and what is still to come.
 
 ## Download
 
@@ -8,14 +10,14 @@ Get the latest build from the **[Releases page](../../releases/latest)**:
 
 | Device | File | How to install |
 |---|---|---|
-| Android phone | `DamanDuo-Android.apk` | Open the file on your phone. If asked, allow "Install unknown apps" for your browser or file manager. |
-| Windows PC | `DamanDuo-Windows-Setup.exe` | Run the installer. Windows SmartScreen may warn because the app is unsigned: click **More info → Run anyway**. |
-| Windows (no install) | `DamanDuo-Windows-Portable.exe` | Double-click to play. |
-| Linux | `DamanDuo-Linux.AppImage` | `chmod +x DamanDuo-Linux.AppImage`, then run it. |
-| macOS | `DamanDuo-macOS.dmg` | Drag to Applications. The app is unsigned: the first time, right-click it and choose **Open**. |
-| Any browser | `DamanDuo-Web.html` | Open it in Chrome or Edge. |
+| Android phone | `LumenCity-Android.apk` | Open the file on your phone. If asked, allow "Install unknown apps" for your browser or file manager. |
+| Windows PC | `LumenCity-Windows-Setup.exe` | Run the installer. Windows SmartScreen may warn because the app is unsigned: click **More info → Run anyway**. |
+| Windows (no install) | `LumenCity-Windows-Portable.exe` | Double-click to play. |
+| Linux | `LumenCity-Linux.AppImage` | `chmod +x LumenCity-Linux.AppImage`, then run it. |
+| macOS | `LumenCity-macOS.dmg` | Drag to Applications. The app is unsigned: the first time, right-click it and choose **Open**. |
+| Any browser | `LumenCity-Web.html` | Open it in Chrome or Edge. |
 
-Every push also builds these files as workflow artifacts under **Actions → Build Daman Duo**.
+Every push also builds these files as workflow artifacts under **Actions → Build Lumen City**.
 
 The **desktop** builds start on the **Ultra** preset: 2048² terrain, 4K shadows, ambient occlusion, bloom, MSAA, dense grass and the full crowd. The **phone** build starts on the **Mobile** preset with touch controls. You can switch presets (Low / Mobile / High / Ultra) and the crowd size (50K – 3 lakh) on the title screen or in the pause menu.
 

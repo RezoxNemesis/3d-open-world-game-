@@ -87,7 +87,7 @@ export class Vehicle {
         }
       }
       const P = this.spec.P;
-      if (kind === 'boat') this.seat = new THREE.Vector3(-0.4, 0.75, 0);
+      if (kind === 'boat') this.seat = new THREE.Vector3(-0.4, 0.84, -0.08);
       else if (P) this.seat = P.seat ? new THREE.Vector3(...P.seat) : new THREE.Vector3(-0.38, P.roofY - 1.1, (P.rf + P.rr) / 2 - 0.22);
       else if (spec.bike) this.seat = new THREE.Vector3(0, key === 'vayurr' ? 0.66 : 0.6, key === 'vayurr' ? -0.16 : -0.28);
       else this.seat = new THREE.Vector3(0, key === 'scooter' ? 0.62 : 0.55, key === 'scooter' ? -0.25 : 0.4);

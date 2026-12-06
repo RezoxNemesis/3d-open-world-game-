@@ -344,13 +344,54 @@ export function jetGeometry(fighter) {
   for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.SphereGeometry(0.12, 6, 4), sx * (fighter ? 5.2 : 7.4), 1.7, fighter ? -2.4 : -0.9), sx > 0 ? 0x00ff44 : 0xff2222, 0, 1));
   return mergeGeometries(parts);
 }
+// The Marlin 28: a deep-V sports boat. The hull is lofted through stations from the transom to a flared bow (chine, keel and
+// gunwale each on their own curve), with a teak foredeck, a sunken cockpit (helm with a wheel, two bucket seats, a stern bench),
+// a wrap-round windscreen, a stainless bow rail, twin outboards and a swim platform.
+function loft(rows, flip = false) {
+  // rows: stations, each an array of [x, y, z] points; quads between neighbouring stations
+  const pos = [];
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < rows[i].length - 1; k++) {
+    const a = rows[i][k], b = rows[i][k + 1], c = rows[i + 1][k + 1], d = rows[i + 1][k];
+    if (flip) pos.push(...a, ...c, ...b, ...a, ...d, ...c); else pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
 export function boatGeometry() {
-  const parts = [];
-  const sh = [[3.2, 0.9], [2.4, 0.2], [-2.6, 0.15], [-2.8, 0.95]];
-  parts.push(finish(prism(sh, 2.1, 0.12), 0xffffff, 1));
-  parts.push(finish(tr(new THREE.BoxGeometry(2.0, 0.12, 4.8), 0, 0.95, -0.2), 0x8d6e63));
-  parts.push(finish(tr(new THREE.BoxGeometry(1.6, 0.5, 0.06), 0, 1.25, 0.9, -0.5), 0x1a2128));
-  parts.push(finish(tr(new THREE.BoxGeometry(0.6, 0.5, 0.6), 0, 1.25, -1.0), 0xeeeeee));
-  parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.6, 0.4), 0, 0.9, -2.9), 0x222222));
+  const parts = [], N = 22, z0 = -2.9, z1 = 3.5;
+  const st = (i) => { const u = i / N, z = z0 + (z1 - z0) * u, bow = Math.max(0, (u - 0.55) / 0.45);
+    const b = 1.12 * (1 - bow ** 2.3) * (0.93 + 0.07 * Math.min(1, u * 5)) + 0.02, gy = 0.98 + 0.42 * bow ** 1.8, ky = -0.18 + 0.75 * bow ** 3.2, cy = 0.2 + 0.5 * bow ** 2.4;
+    return { z, b, gy, ky, cy }; };
+  const S = []; for (let i = 0; i <= N; i++) S.push(st(i));
+  // hull skin: gunwale, a rounded topside, the chine, down to the keel, and back up the other side
+  parts.push(finish(loft(S.map((s) => [[-s.b, s.gy, s.z], [-s.b * 1.02, (s.gy + s.cy) / 2 + 0.06, s.z], [-s.b * 0.9, s.cy, s.z], [-s.b * 0.45, (s.cy + s.ky) / 2 - 0.03, s.z], [0, s.ky, s.z], [s.b * 0.45, (s.cy + s.ky) / 2 - 0.03, s.z], [s.b * 0.9, s.cy, s.z], [s.b * 1.02, (s.gy + s.cy) / 2 + 0.06, s.z], [s.b, s.gy, s.z]])), 0xffffff, 1));
+  // boot stripe along the chine, transom, rub rail
+  parts.push(finish(loft(S.map((s) => [[-s.b * 1.025, (s.gy + s.cy) / 2 + 0.02, s.z], [-s.b * 0.915, s.cy - 0.005, s.z]]).concat()), 0x10141a));
+  parts.push(finish(loft(S.map((s) => [[s.b * 0.915, s.cy - 0.005, s.z], [s.b * 1.025, (s.gy + s.cy) / 2 + 0.02, s.z]])), 0x10141a));
+  { const s = S[0]; parts.push(finish(loft([[[-s.b, s.gy, s.z], [-s.b * 0.9, s.cy, s.z], [0, s.ky, s.z]], [[s.b, s.gy, s.z], [s.b * 0.9, s.cy, s.z], [0, s.ky, s.z]]], true), 0xffffff, 1)); }
+  // decks: the foredeck in teak from the windscreen forward, side decks and the aft deck round the cockpit
+  const CK = { z0: -2.0, z1: 0.9, hw: 0.82, floor: 0.4 };
+  parts.push(finish(loft(S.filter((s) => s.z >= CK.z1 - 0.01).map((s) => [[-s.b, s.gy, s.z], [-s.b * 0.5, s.gy + 0.07, s.z], [0, s.gy + 0.09, s.z], [s.b * 0.5, s.gy + 0.07, s.z], [s.b, s.gy, s.z]]), true), 0x9c6b3f));
+  for (const sx of [-1, 1]) parts.push(finish(loft(S.filter((s) => s.z <= CK.z1 + 0.3 && s.z >= CK.z0 - 0.01).map((s) => [[sx * s.b, s.gy, s.z], [sx * CK.hw, s.gy + 0.02, s.z]]), sx < 0), 0xf2f0ea));
+  parts.push(finish(loft(S.filter((s) => s.z <= CK.z0 + 0.3).map((s) => [[-s.b, s.gy, s.z], [0, s.gy + 0.02, s.z], [s.b, s.gy, s.z]]), true), 0xf2f0ea));
+  // cockpit: floor, coamings, helm console and wheel, seats
+  parts.push(finish(tr(new THREE.BoxGeometry(CK.hw * 2, 0.05, CK.z1 - CK.z0), 0, CK.floor, (CK.z0 + CK.z1) / 2), 0x8a6a4a));
+  for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.BoxGeometry(0.04, 0.62, CK.z1 - CK.z0), sx * CK.hw, CK.floor + 0.3, (CK.z0 + CK.z1) / 2), 0xe9e6de));
+  parts.push(finish(tr(new THREE.BoxGeometry(CK.hw * 2, 0.62, 0.04), 0, CK.floor + 0.3, CK.z0), 0xe9e6de)); parts.push(finish(tr(new THREE.BoxGeometry(CK.hw * 2, 0.62, 0.04), 0, CK.floor + 0.3, CK.z1), 0xe9e6de));
+  parts.push(finish(tr(new THREE.BoxGeometry(0.7, 0.5, 0.3), -0.4, CK.floor + 0.42, 0.7, -0.25), 0x1c2026));                       // helm console
+  parts.push(finish(tr(new THREE.TorusGeometry(0.17, 0.018, 8, 22), -0.4, CK.floor + 0.62, 0.5, -0.5), 0x111111));
+  parts.push(finish(tr(new THREE.BoxGeometry(0.06, 0.16, 0.04), -0.08, CK.floor + 0.72, 0.6, -0.4), 0xc9ccd2));                 // throttle
+  for (const sx of [-1, 1]) { parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.12, 0.5), sx * 0.4, CK.floor + 0.36, -0.05), 0xf4ead8)); parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.6, 0.12), sx * 0.4, CK.floor + 0.66, -0.3, 0.14), 0xf4ead8)); parts.push(finish(tr(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 8), sx * 0.4, CK.floor + 0.16, -0.08), 0xc9ccd2)); }
+  parts.push(finish(tr(new THREE.BoxGeometry(CK.hw * 2 - 0.1, 0.14, 0.5), 0, CK.floor + 0.3, CK.z0 + 0.3), 0xf4ead8)); parts.push(finish(tr(new THREE.BoxGeometry(CK.hw * 2 - 0.1, 0.5, 0.12), 0, CK.floor + 0.55, CK.z0 + 0.09, -0.1), 0xf4ead8));
+  // wrap-round windscreen: five raked panes in a dark tint with a stainless top rail
+  { const gyw = 1.02; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.42, w = 0.5, x = Math.sin(a) * 0.86, z = CK.z1 + 0.12 + Math.cos(a) * 0.3 - 0.3; const pane = new THREE.BoxGeometry(w, 0.46, 0.02); pane.rotateX(-0.55); pane.rotateY(a); pane.translate(x, gyw + 0.26, z); parts.push(finish(pane, 0x16242e)); const rail = new THREE.BoxGeometry(w + 0.02, 0.025, 0.03); rail.rotateX(-0.55); rail.rotateY(a); rail.translate(x, gyw + 0.26 + 0.2, z - 0.125); parts.push(finish(rail, 0xc9ccd2)); } }
+  // bow rail: a stainless tube on stanchions round the foredeck
+  { const pts = []; for (let i = N; i >= Math.round(N * 0.6); i--) pts.push(new THREE.Vector3(-S[i].b * 0.93, S[i].gy + 0.34, S[i].z)); for (let i = Math.round(N * 0.6); i <= N; i++) pts.push(new THREE.Vector3(S[i].b * 0.93, S[i].gy + 0.34, S[i].z));
+    parts.push(finish(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.016, 6, false), 0xd6dadf));
+    for (let i = Math.round(N * 0.62); i < N; i += 2) for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 5), sx * S[i].b * 0.93, S[i].gy + 0.17, S[i].z), 0xd6dadf)); }
+  // stern: swim platform, twin outboards (cowl, leg, propeller hub), a navigation light on a short mast
+  parts.push(finish(tr(new THREE.BoxGeometry(1.9, 0.06, 0.55), 0, 0.42, z0 - 0.25), 0x9c6b3f));
+  for (const sx of [-0.42, 0.42]) { parts.push(finish(tr(new THREE.BoxGeometry(0.34, 0.5, 0.52), sx, 1.02, z0 - 0.2, 0.12), 0x15171a)); parts.push(finish(tr(new THREE.BoxGeometry(0.36, 0.06, 0.54), sx, 0.9, z0 - 0.2, 0.12), 0xc62828)); parts.push(finish(tr(new THREE.BoxGeometry(0.12, 0.95, 0.2), sx, 0.3, z0 - 0.25), 0x2a2d31)); parts.push(finish(tr(new THREE.CylinderGeometry(0.07, 0.03, 0.3, 8).rotateX(Math.PI / 2), sx, -0.14, z0 - 0.3), 0x2a2d31)); }
+  parts.push(finish(tr(new THREE.CylinderGeometry(0.015, 0.015, 0.7, 5), 0, 1.75, CK.z0 - 0.3), 0xd6dadf)); parts.push(finish(tr(new THREE.SphereGeometry(0.05, 8, 6), 0, 2.12, CK.z0 - 0.3), 0xffffff, 0, 1));
+  for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.SphereGeometry(0.04, 6, 4), sx * 0.5, S[N - 3].gy + 0.12, S[N - 3].z), sx > 0 ? 0x00ff44 : 0xff2222, 0, 1));
   return mergeGeometries(parts);
 }
