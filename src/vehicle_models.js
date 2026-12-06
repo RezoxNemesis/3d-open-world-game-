@@ -119,6 +119,7 @@ function carModel(P, low = false) {
   if (P.spoiler) { parts.push(finish(tr(new THREE.BoxGeometry(W * 0.86, 0.04, 0.32), 0, deckY + 0.28, -L / 2 + 0.25), 0x111111)); for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.BoxGeometry(0.05, 0.28, 0.1), sx * W * 0.33, deckY + 0.13, -L / 2 + 0.3), 0x111111)); }
   if (P.intake) for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.BoxGeometry(0.03, 0.16, 0.55), sx * (halfW(-0.6) * 1.01), (botAt(-0.6) + beltAt(-0.6)) / 2, -0.6), 0x0a0a0a));
   if (P.chrome) { parts.push(finish(tr(new THREE.BoxGeometry(W * 0.95, 0.06, 0.06), 0, g0 + 0.27, L / 2 + 0.02), 0xdedede, 0, 6)); parts.push(finish(tr(new THREE.BoxGeometry(W * 0.95, 0.06, 0.06), 0, g0 + 0.27, -L / 2 - 0.02), 0xdedede, 0, 6)); }
+  if (P.taxi) { parts.push(finish(tr(new THREE.BoxGeometry(0.46, 0.13, 0.16), 0, roofY + 0.085, (rf + rr) / 2 + 0.1), 0xfff3b0, 0, 1)); parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.03, 0.2), 0, roofY + 0.015, (rf + rr) / 2 + 0.1), 0x1a1a1a)); }
   if (P.lightbar) { parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.1, 0.22), -0.28, roofY + 0.08, rf - 0.25), 0xe53935, 0, 3)); parts.push(finish(tr(new THREE.BoxGeometry(0.5, 0.1, 0.22), 0.28, roofY + 0.08, rf - 0.25), 0x1e88e5, 0, 4)); parts.push(finish(tr(new THREE.BoxGeometry(1.2, 0.05, 0.28), 0, roofY + 0.03, rf - 0.25), 0x222222)); }
   if (P.rack) { for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.BoxGeometry(0.04, 0.05, (rf - rr) * 0.9), sx * halfW(0) * 0.62, roofY + 0.06, (rf + rr) / 2), 0x222222)); }
   if (P.spare) parts.push(finish(tr(new THREE.CylinderGeometry(r, r, 0.25, 16), 0, deckY - 0.1, -L / 2 - 0.12, Math.PI / 2), 0x111111));
@@ -181,6 +182,30 @@ function scooter() {
   parts.push(finish(tr(new THREE.SphereGeometry(0.15, 10, 8), 0, 1.72, -0.28), 0x212121));
   for (const sx of [-1, 1]) { parts.push(finish(tr(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 6), sx * 0.13, 0.95, -0.1, 1.3), 0x263238)); parts.push(finish(tr(new THREE.CylinderGeometry(0.045, 0.045, 0.55, 6), sx * 0.2, 1.3, 0.12, -1.0, 0, sx * 0.3), 0x8d5524)); }
   return { parts, wheels: [[0, 0.24, 0.62], [0, 0.24, -0.62]], r: 0.24, rimCol: 0x999999, narrow: true };
+}
+
+// ---- bicycle: a diamond frame of thin tubes, drop saddle, flat bars. rider = the traffic cyclist ----
+function tube(a, b, r, col, paint = 0) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(r, r, d.length(), 7);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  return finish(g, col, paint);
+}
+function cycle() {
+  const parts = [], R = 0.34, bb = [0, 0.3, -0.08], seat = [0, 0.86, -0.3], head = [0, 0.9, 0.42], headLo = [0, 0.66, 0.5], fr = [0, R, 0.56], rr = [0, R, -0.52];
+  parts.push(tube(bb, seat, 0.02, 0xffffff, 1), tube(seat, head, 0.02, 0xffffff, 1), tube(bb, headLo, 0.024, 0xffffff, 1), tube(head, headLo, 0.022, 0xffffff, 1));
+  for (const sx of [-1, 1]) { const o = sx * 0.05; parts.push(tube([o, bb[1], bb[2]], [o, rr[1], rr[2]], 0.012, 0xffffff, 1), tube([o * 0.5, seat[1] - 0.04, seat[2]], [o, rr[1], rr[2]], 0.011, 0xffffff, 1), tube([o * 0.6, headLo[1], headLo[2]], [o, fr[1], fr[2]], 0.013, 0x2a2a2a)); }
+  parts.push(tube(seat, [0, 0.98, -0.33], 0.014, 0xbdbdbd), finish(tr(new THREE.BoxGeometry(0.15, 0.04, 0.27), 0, 1.0, -0.34), 0x151515));
+  parts.push(tube(head, [0, 1.02, 0.4], 0.014, 0xbdbdbd), tube([-0.27, 1.03, 0.38], [0.27, 1.03, 0.38], 0.013, 0x1a1a1a));
+  for (const sx of [-1, 1]) parts.push(finish(tr(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 6), sx * 0.24, 1.03, 0.38, 0, 0, Math.PI / 2), 0x111111));
+  // chainring, cranks, pedals
+  parts.push(finish(tr(new THREE.CylinderGeometry(0.09, 0.09, 0.008, 14), 0.05, 0.3, -0.08, 0, 0, Math.PI / 2), 0x9e9e9e));
+  parts.push(tube([-0.09, 0.3, -0.08], [-0.09, 0.14, -0.02], 0.009, 0x9e9e9e), tube([0.09, 0.3, -0.08], [0.09, 0.46, -0.14], 0.009, 0x9e9e9e));
+  parts.push(finish(tr(new THREE.BoxGeometry(0.09, 0.02, 0.06), -0.14, 0.14, -0.02), 0x111111), finish(tr(new THREE.BoxGeometry(0.09, 0.02, 0.06), 0.14, 0.46, -0.14), 0x111111));
+  parts.push(finish(tr(new THREE.BoxGeometry(0.03, 0.03, 0.02), 0, 0.82, -0.47), 0xb71c1c, 0, 2));
+  const rider = [];
+  rider.push(finish(tr(new THREE.CylinderGeometry(0.15, 0.17, 0.56, 8), 0, 1.3, -0.14, 0.62), 0x1e88e5, 1), finish(tr(new THREE.SphereGeometry(0.125, 10, 8), 0, 1.66, 0.12), 0xc68642), finish(tr(new THREE.SphereGeometry(0.14, 10, 6, 0, 6.3, 0, 1.6), 0, 1.69, 0.11), 0xfdd835));
+  for (const sx of [-1, 1]) { rider.push(tube([sx * 0.09, 1.02, -0.3], [sx * 0.13, 0.62, -0.02], 0.06, 0x263238), tube([sx * 0.13, 0.62, -0.02], [sx * 0.14, sx < 0 ? 0.17 : 0.49, sx < 0 ? -0.02 : -0.14], 0.045, 0xc68642), tube([sx * 0.17, 1.5, -0.02], [sx * 0.24, 1.06, 0.36], 0.04, 0xc68642)); }
+  return { parts, rider, wheels: [fr, rr], r: R, rimCol: 0xcfcfcf, narrow: true, tyreW: 0.045 };
 }
 
 // ---- motorbikes: classic thumper, street bike, superbike, police patrol bike ----
@@ -277,6 +302,9 @@ const SPECIAL = {
   auto: { name: 'Auto-rickshaw', cls: 'Auto', top: 18, acc: 3, grip: 0.9, mass: 0.6, sound: 'auto', paints: [0x2e7d32, 0xfdd835], build: autoRickshaw },
   bus: { name: 'State Bus', cls: 'Bus', top: 24, acc: 2.5, grip: 0.8, mass: 6, sound: 'car', paints: [0xc62828, 0x1565c0, 0xef6c00], build: () => bus(0) },
   truck: { name: 'Goods Truck', cls: 'Truck', top: 26, acc: 2.5, grip: 0.8, mass: 7, sound: 'car', paints: [0xffffff], build: truck },
+  taxi: { name: 'Lumen Yellow Cab', cls: 'Taxi', top: 54, acc: 7.5, grip: 1.0, nitro: false, mass: 1.25, sound: 'car', paints: [0xf7b500],
+    P: { L: 4.3, W: 1.72, ground: 0.16, noseY: 0.78, hoodY: 0.96, ws: 0.85, rf: 0.25, rr: -0.95, rw: -1.45, roofY: 1.46, deckY: 1.0, tailY: 0.98, r: 0.31, zf: 1.35, zr: -1.3, track: 0.74, nr: 0.3, bpillar: true, round: 0.18, taxi: true } },
+  cycle: { name: 'City Bicycle', cls: 'Bicycle', top: 11, acc: 3.2, grip: 1.0, mass: 0.12, quiet: true, bike: true, paints: [0xd32f2f, 0x1565c0, 0x111111, 0x2e7d32, 0xf5f5f5], build: cycle },
   scooter: { name: 'Chetak Scooter', cls: 'Scooter', top: 24, acc: 5, grip: 0.9, mass: 0.3, sound: 'auto', paints: [0x1e88e5, 0xfafafa, 0xd32f2f, 0x43a047, 0x212121], build: scooter },
   thunder: { name: 'Amba Thunder 350', cls: 'Classic bike', top: 36, acc: 7, grip: 1.05, mass: 0.4, sound: 'bike', bike: true, paints: [0x111111, 0x6d1b1b, 0x1b3d2f, 0x0d2a4a, 0xbfa76a], build: () => bikeModel('thunder') },
   shera220: { name: 'Shera 220', cls: 'Street bike', top: 40, acc: 8.5, grip: 1.05, mass: 0.35, sound: 'bike', bike: true, paints: [0x111111, 0xc62828, 0x1565c0, 0xf5f5f5, 0xff6f00], build: () => bikeModel('shera220') },
@@ -290,12 +318,12 @@ export function vehicleGeometry(key) {
   const bm = CAR_MODELS[key];
   if (bm) { const res = { body: bm.body, wheel: bm.wheel, wheels: bm.wheels, r: bm.r, len: bm.len, wid: bm.wid, all: bm.all, low: bm.low, mirrorLeft: true }; cache.set(key, res); return res; }
   const spec = CARS[key], m = spec.build ? spec.build() : carModel(spec.P);
-  const wg = wheelGeo(m.r, m.narrow ? 0.12 : 0.26, m.rimCol, 14, m.caliper);
+  const wg = wheelGeo(m.r, m.tyreW || (m.narrow ? 0.12 : 0.26), m.rimCol, 14, m.caliper);
   const statics = [...m.parts, ...(m.rider || [])];
   for (const [x, r, z] of m.wheels) { const w = wg.clone(); w.translate(x, r, z); statics.push(w); }
   let lowAll = null;
   if (spec.P) { const ml = carModel(spec.P, true), wl = wheelGeo(ml.r, 0.26, ml.rimCol, 8, null, true), st = [...ml.parts]; for (const [x, r, z] of ml.wheels) { const w = wl.clone(); w.translate(x, r, z); st.push(w); } lowAll = mergeGeometries(st); }
-  const res = { low: lowAll, all: mergeGeometries(statics), body: mergeGeometries(m.parts), wheel: wheelGeo(m.r, m.narrow ? 0.12 : 0.26, m.rimCol, 22, m.caliper), wheels: m.wheels, r: m.r, len: spec.P ? spec.P.L : key === 'bus' ? 10.5 : key === 'truck' ? 7.8 : key === 'scooter' ? 1.8 : spec.bike ? 2.1 : 2.6, wid: spec.P ? spec.P.W : key === 'scooter' ? 0.7 : spec.bike ? 0.75 : key === 'auto' ? 1.4 : 2.5 };
+  const res = { low: lowAll, all: mergeGeometries(statics), body: mergeGeometries(m.parts), wheel: wheelGeo(m.r, m.tyreW || (m.narrow ? 0.12 : 0.26), m.rimCol, 22, m.caliper), wheels: m.wheels, r: m.r, len: spec.P ? spec.P.L : key === 'bus' ? 10.5 : key === 'truck' ? 7.8 : key === 'scooter' ? 1.8 : spec.bike ? 2.1 : 2.6, wid: spec.P ? spec.P.W : key === 'scooter' ? 0.7 : spec.bike ? 0.75 : key === 'auto' ? 1.4 : 2.5 };
   cache.set(key, res); return res;
 }
 

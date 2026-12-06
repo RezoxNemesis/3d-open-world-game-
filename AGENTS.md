@@ -19,3 +19,9 @@
 - Story: `src/rift.js` (portal outbreak: tear, anchors, shades, surges), `src/choice.js` (choice card). Mission steps `{ rift }`, `{ seal }`, `{ choice: { id, title, text, options: [{ key, label, sub, money, power, say }] } }`; picks are stored in `game.choices` and saved. A mission with `needs: n` stays locked until n others are done. Every choice must change something real in play.
 - Performance budget for the Mobile preset (measure with a draw-call profile like `/tmp/prof/draws.py` in the agent sandbox): about 600k triangles and under 300 draw calls in town; the sandbox has no GPU, so real fps comes from the owner running the in-game stress test.
 
+
+## Road surface, doors, music (v0.2)
+- **One road surface.** `M.roadY(e, s, u)`, `M.padY(node, x, z)`, `M.edgeSurfY(e, x, z)` and `M.walkY(x, z)` in `src/mapdata.js` are the only definition of where the asphalt is. The road mesh (`buildRoads`), `groundAt`, traffic (`lanePos`) and the crowd all call them. Never place anything on a road with `terrainH + constant`. Check: scenarios `feet_road`, `feet_junction`, `wheels_traffic`, `crowd_feet`.
+- **Doors.** `doorOf()` in `src/vehicles.js` clips the driver's door out of a car body (`clipGeo`, plane clipping) and hangs it on `v.doorG`; set `v.doorWant` 0/1, `updDoor(dt)` animates (parked cars too). Scenarios `car_door*`, `hijack`.
+- **Music.** `assets/music/*.ogg` + `TRACK_OF` in `src/audio.js`; `setMood()` cross-fades. Chrome tests and ACE-Step cannot run at the same time in a 7 GB workspace (OOM).
+- **Upgrades.** `UPGRADES` in `src/game.js`, bought at the lab bench, applied by `applyUpgrades()`.

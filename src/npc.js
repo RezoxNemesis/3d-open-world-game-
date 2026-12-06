@@ -46,6 +46,13 @@ export class NPCs {
     if (Math.random() < 0.4) say('NPC', ['Whoa! Easy!', 'Help! Somebody!', 'Hey! Watch it!', 'Ouch! What is wrong with you?'][Math.floor(Math.random() * 4)]);
     this.civs.push(c); return c;
   }
+  // a driver dragged out of his car: lands on the road, gets up and runs
+  ejectDriver(x, z, yaw, from, vel) {
+    if (this.civs.length > 24) { const old = this.civs.shift(); this.despawnCiv(old); }
+    const c = new Character(this.game, randomLook(this.rng), { team: 'civ', x, z, yaw, detail: 0, hp: 60 });
+    c.state = 'down'; c.downT = 1.7; c.vel.copy(vel); c.vel.y = 2.4; c.fleeFrom = from.clone(); c.life = 16;
+    this.civs.push(c); return c;
+  }
   despawnCiv(c) { c.remove(); if (c.crowdIdx !== undefined) setAlive(c.crowdIdx, true); }
   update(dt) {
     const g = this.game, P = g.player;

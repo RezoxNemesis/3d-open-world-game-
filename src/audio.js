@@ -78,6 +78,7 @@ const MOODS = {
   combat: { raga: 'kafi', bpm: 138, perc: 'dhol', lead: 'sitar', density: 0.7, drone: 0.5, pad: 0.6, bass: 1 },
   boss: { raga: 'bhairavi', bpm: 120, perc: 'dhol', lead: 'flute', density: 0.6, drone: 0.8, pad: 1, bass: 1 },
   rift: { raga: 'todi', bpm: 104, perc: 'dhol', lead: 'flute', density: 0.5, drone: 1, pad: 1, bass: 1 },
+  strip: { raga: 'kafi', bpm: 104, perc: 'electro', lead: 'sitar', density: 0.5, drone: 0.3, pad: 0.6, bass: 1 },
   interior: { raga: 'desh', bpm: 70, perc: 'tabla', lead: 'sitar', density: 0.35, drone: 0.6, pad: 0 },
 };
 const M = { step: 0, next: 0, deg: 0, phrase: [], cur: null, drone: null, pad: null };
@@ -96,9 +97,35 @@ function musicStart() {
   M.pad = pg;
   setInterval(schedule, 60);
 }
+// ---------- recorded score ----------
+// Four studio tracks made for the game (assets/music, see CREDITS there) carry the city: each mood maps to one of them and the
+// tracks cross-fade. Where a mood has no track (the jungle, interiors) or a file fails to load, the generative music above plays.
+const TRACK_OF = { title: 'night', day: 'day', morning: 'day', evening: 'night', night: 'night', strip: 'strip', drive: 'strip', fly: 'strip', combat: 'action', boss: 'action', rift: 'action' };
+const REC = { on: null, tr: {} };
+function recTrack(name) {
+  if (REC.tr[name]) return REC.tr[name];
+  const t = REC.tr[name] = { el: null, g: null, ok: false };
+  try {
+    const el = new Audio((window.__DD_ASSETS && window.__DD_ASSETS[`assets/music/${name}.ogg`]) || `assets/music/${name}.ogg`); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g); g.connect(musicBus);
+    el.addEventListener('canplaythrough', () => { t.ok = true; if (REC.on === name) recPlay(name); }, { once: true });
+    el.addEventListener('error', () => { t.ok = false; t.dead = true; if (REC.on === name) REC.on = null; });
+    t.el = el; t.g = g;
+  } catch (e) { t.dead = true; }
+  return t;
+}
+function recPlay(name) {
+  const now = ctx.currentTime;
+  for (const k in REC.tr) { const t = REC.tr[k]; if (!t.g) continue; const on = k === name && t.ok;
+    t.g.gain.cancelScheduledValues(now); t.g.gain.setTargetAtTime(on ? 0.85 : 0, now, on ? 0.9 : 0.6);
+    if (on) { const pr = t.el.play(); if (pr && pr.catch) pr.catch(() => {}); } else if (t.el && !t.el.paused) { clearTimeout(t.stopT); t.stopT = setTimeout(() => { if (REC.on !== k) t.el.pause(); }, 3500); } }
+}
+export function musicPlaying() { const t = REC.on && REC.tr[REC.on]; return !!(t && t.ok && !t.dead); }
 export function setMood(name) {
   if (!ctx || !MOODS[name] || audio.mood === name) return;
   audio.mood = name; M.cur = MOODS[name]; M.deg = 0; M.phrase = [];
+  const tr = TRACK_OF[name] || null; if (tr === REC.on) return;
+  REC.on = tr; if (tr) { const t = recTrack(tr); if (t.dead) REC.on = null; } recPlay(REC.on);
 }
 function flute(f, t, dur, gain) {
   const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain();
@@ -121,6 +148,8 @@ function schedule() {
   if (!ctx || ctx.state !== 'running') return;
   const mood = M.cur, spb = 60 / mood.bpm / 2; // eighth notes
   const now = ctx.currentTime;
+  // a recorded track is playing: the generative band rests
+  if (musicPlaying()) { M.drone.gain.setTargetAtTime(0, now, 0.8); M.pad.gain.setTargetAtTime(0, now, 0.8); M.next = now + 0.3; return; }
   M.drone.gain.setTargetAtTime(mood.drone * 0.5, now, 1.5);
   M.pad.gain.setTargetAtTime(mood.pad * 0.5, now, 2);
   while (M.next < now + 0.25) {

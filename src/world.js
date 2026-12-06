@@ -174,6 +174,14 @@ function buildRoads(scene, stoneMat, q) {
       const p = pts[k], q = pts[Math.min(k + 1, pts.length - 1)], o = pts[Math.max(k - 1, 0)];
       let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       const nx = dz * w / 2, nz = -dx * w / 2;
+      if (p.yl !== undefined) {
+        // three heights across, so the road lies on a cross slope instead of cutting into it
+        P.push(p.x - nx, p.yl, p.z - nz, p.x, p.y, p.z, p.x + nx, p.yr, p.z + nz);
+        UV.push(0, p.s, 0.5, p.s, 1, p.s);
+        for (let j = 0; j < 3; j++) A.push(cw ?? w, lanes, len, t + lit * 10);
+        if (k < pts.length - 1) I.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 4, vi + 1, vi + 4, vi + 2, vi + 2, vi + 4, vi + 5);
+        vi += 3; continue;
+      }
       P.push(p.x - nx, p.y, p.z - nz, p.x + nx, p.y, p.z + nz);
       UV.push(0, p.s, 1, p.s);
       A.push(cw ?? w, lanes, len, t + lit * 10, cw ?? w, lanes, len, t + lit * 10);
@@ -189,8 +197,8 @@ function buildRoads(scene, stoneMat, q) {
     const n = Math.max(1, Math.ceil(e.len / 8)), pts = [];
     for (let k = 0; k <= n; k++) {
       const s = -ext + (e.len + 2 * ext) * k / n, x = Aa.x + dx * s, z = Aa.z + dz * s;
-      const y = e.elev ? lerp(Aa.y, B.y, clamp(s / e.len, 0, 1)) : M.terrainH(x, z) + 0.17;
-      pts.push({ x, z, y, s });
+      if (e.elev) pts.push({ x, z, y: lerp(Aa.y, B.y, clamp(s / e.len, 0, 1)), s });
+      else { const hw = M.roadHalf(e); pts.push({ x, z, y: M.roadY(e, s, 0), yl: M.roadY(e, s, -hw), yr: M.roadY(e, s, hw), s }); }
     }
     cur = use((Aa.x + B.x) / 2, (Aa.z + B.z) / 2);
     const lit = e.sea ? 2 : e.type === 'major' || e.type === 'coast' || e.type === 'fort' ? 1 : 0;
@@ -210,13 +218,11 @@ function buildRoads(scene, stoneMat, q) {
   }
   // junction pads
   for (const nd of M.nodes) {
-    if (nd.e.length < 3 || nd.elev) continue;
-    let w = 0, side = 0; for (const ei of nd.e) { const E = M.edges[ei]; w = Math.max(w, E.w); if (['nani', 'moti', 'devka', 'jampore'].includes(E.zone) && E.type !== 'fort' && E.type !== 'village') side = 1; }
-    w += side * 5.2;
-    // follow the terrain every 2 m and sit 8 cm above the road ribbons, so the pad never z-fights with them
-    const pts = []; for (let k = 0, n = Math.max(2, Math.ceil((w + 2) / 2)); k <= n; k++) { const zz = nd.z - w / 2 - 1 + (w + 2) * k / n; pts.push({ x: nd.x, z: zz, y: M.terrainH(nd.x, zz) + 0.25, s: (w + 2) * k / n }); }
+    const pd = M.padOf(nd); if (!pd) continue;
+    // the pad follows the terrain every 2 m, three heights across, 8 cm above the road ribbons so it never z-fights with them
+    const pts = []; for (let k = 0; k <= pd.n; k++) pts.push({ x: nd.x, z: nd.z - pd.w / 2 + pd.w * k / pd.n, y: pd.yc[k], yl: pd.yl[k], yr: pd.yr[k], s: pd.w * k / pd.n });
     cur = use(nd.x, nd.z);
-    ribbon(pts, w + 2, -1, 9, w + 2, 0);
+    ribbon(pts, pd.w, -1, 9, pd.w, 0);
   }
   // runway + taxiway
   const ap = M.L.airport, rl = ap.runX1 - ap.runX0;
@@ -266,6 +272,13 @@ function buildRoads(scene, stoneMat, q) {
         if (tcode > 4.5 && tcode < 5.5) { mk += smoothstep(0.15,0.05,a); mc = vec3(0.95,0.8,0.1); }
         mk *= fade*(0.55+0.45*wear)*step(tcode, 8.);
         diffuseColor.rgb = mix(asph, mc, clamp(mk,0.,1.)*0.85);
+        // city streets: zebra crossings and stop lines where a street meets a junction
+        if (tcode < 1.5 && side > 0.5 && lanes > 0.5) {
+          float hp = w*0.5 + 3.8, ve = min(v, len - v), inL = step(a, w*0.5 - 0.35)*step(2.*hp + 14., len);
+          float zb = step(hp + 0.5, ve)*step(ve, hp + 3.3)*step(0.5, fract(across/1.2 + 0.25));
+          float sl = step(hp + 4.4, ve)*step(ve, hp + 4.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86,0.86,0.84), max(zb, sl)*inL*(0.5 + 0.4*wear));
+        }
         if (a > w*0.5 && side > 0.5) {
           vec3 pave = texture2D(uPaveD, vWP.xz*0.42).rgb*(0.9 + 0.2*grain);
           rN = nearR > 0. ? unpackN(texture2D(uPaveN, vWP.xz*0.42), 1.0) : vec3(0.,0.,1.);

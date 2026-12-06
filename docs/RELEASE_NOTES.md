@@ -1,3 +1,21 @@
+## Lumen City — v0.2 "Street Level"
+
+**Fixed**
+- **Feet and wheels in the road.** The crowd stood on the bare ground, 17 cm under the pavement; traffic drove 7 cm inside the asphalt (15 cm at junctions); the hero sank 8 cm on junctions. The road mesh, the hero, traffic and the crowd now read one shared road surface (`roadY` / `padY` in `mapdata.js`), and roads follow a cross slope instead of cutting into it.
+- **Taking a car from traffic** put the car (and you) far outside the map. It now works.
+
+**New**
+- **Doors.** The driver's door of every car with a body profile is cut from the body and hung on a hinge: it swings open as Vikas reaches it and shuts behind him, and again when he gets out.
+- **Carjacking.** Walk up to a car in traffic: the door opens, the driver is pulled out onto the road, gets up and runs, and Vikas gets in.
+- **Yellow cabs** in traffic (roof sign lit at night) and **bicycles** (parked near the start and on the Strip, cyclists in traffic).
+- **Gear upgrades at the lab bench:** Arc-Line Mk II / Mk III (longer line), Impact Gloves I / II (harder hits), Kevlar Weave I / II (more health). Paid for with what you earn; saved.
+- **Recorded score:** four tracks (day, night, the Strip / driving, action) that cross-fade with what you are doing. The old generative music still plays in the jungle and indoors.
+- **Zebra crossings and stop lines** on city streets.
+
+**Not in this version (asked for, still to do):** new bodies for the planes, helicopter and supercars; rebuilt interiors; sea, jungle and mountain passes; new fighting moves; shadows under the crowd.
+
+---
+
 ## Lumen City — v0.1 "First Light"
 
 A new game built on the Daman Duo engine: the same island, coast, mountains and systems, with the towns replaced by a city of towers, brick streets and a neon strip.

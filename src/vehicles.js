@@ -1,6 +1,7 @@
 // Drivable vehicles: cars, helicopter, private jet, fighter jet, speedboat.
 import * as THREE from 'three';
 import { lodBand, fadeable } from './fade.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './mapdata.js';
 import { CARS, vehicleGeometry, heliGeometry, jetGeometry, boatGeometry } from './vehicle_models.js';
 import { STATIC_MODELS } from './carmodels.js';
@@ -24,6 +25,60 @@ function splitGlass(vg) {
   if (!keepG.length) return (vg.split = { opaque: src, glass: null });
   const mk = (ids) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(ids); g.computeBoundingSphere(); return g; };
   return (vg.split = { opaque: mk(keepO), glass: mk(keepG) });
+}
+// ---- a real door: the driver's door is cut out of the body along clean planes and hung on a hinge ----
+// planes: [nx, ny, nz, d] keeps n.p > d. Triangles are clipped, so the cut edges are straight whatever the mesh looks like.
+function clipGeo(src, planes) {
+  const names = Object.keys(src.attributes).filter((k) => k !== 'aLodBand'), at = names.map((k) => src.attributes[k]), sz = at.map((a) => a.itemSize);
+  const idx = src.index ? src.index.array : null, n = idx ? idx.length : src.attributes.position.count;
+  const stride = sz.reduce((a, b) => a + b, 0), inside = [], outside = [];
+  const vert = (i) => { const v = new Float32Array(stride); let o = 0; for (let k = 0; k < at.length; k++) { const a = at[k].array, s = sz[k]; for (let j = 0; j < s; j++) v[o++] = a[i * s + j]; } return v; };
+  const mix = (a, b, t) => { const v = new Float32Array(stride); for (let j = 0; j < stride; j++) v[j] = a[j] + (b[j] - a[j]) * t; return v; };
+  const emit = (dst, poly) => { for (let k = 1; k < poly.length - 1; k++) dst.push(poly[0], poly[k], poly[k + 1]); };
+  const po = names.indexOf('position'); let off = 0; for (let k = 0; k < po; k++) off += sz[k];
+  for (let t = 0; t < n; t += 3) {
+    let poly = [vert(idx ? idx[t] : t), vert(idx ? idx[t + 1] : t + 1), vert(idx ? idx[t + 2] : t + 2)];
+    for (const pl of planes) {
+      if (!poly.length) break;
+      const dist = poly.map((v) => v[off] * pl[0] + v[off + 1] * pl[1] + v[off + 2] * pl[2] - pl[3]);
+      if (dist.every((d) => d >= 0)) continue;
+      if (dist.every((d) => d <= 0)) { emit(outside, poly); poly = []; break; }
+      const inP = [], outP = [];
+      for (let k = 0; k < poly.length; k++) {
+        const a = poly[k], b = poly[(k + 1) % poly.length], da = dist[k], db = dist[(k + 1) % poly.length];
+        (da >= 0 ? inP : outP).push(a);
+        if ((da >= 0) !== (db >= 0)) { const m = mix(a, b, da / (da - db)); inP.push(m); outP.push(m); }
+      }
+      emit(outside, outP); poly = inP;
+    }
+    if (poly.length) emit(inside, poly);
+  }
+  const mk = (vs) => {
+    if (!vs.length) return null;
+    const g = new THREE.BufferGeometry(); let o = 0;
+    for (let k = 0; k < names.length; k++) { const s = sz[k], a = new Float32Array(vs.length * s); for (let i = 0; i < vs.length; i++) for (let j = 0; j < s; j++) a[i * s + j] = vs[i][o + j]; g.setAttribute(names[k], new THREE.BufferAttribute(a, s)); o += s; }
+    g.computeBoundingSphere(); return g;
+  };
+  return { inside: mk(inside), outside: mk(outside) };
+}
+// the driver's door of a car: from the front wheel arch / windscreen base back to behind the seat, sill to roof edge
+function doorOf(vg, P, seat) {
+  if (vg.door !== undefined) return vg.door;
+  const sg = splitGlass(vg), sx = seat.x > 0.05 ? 1 : -1, hw = (P.W || vg.wid) / 2, r = P.r || vg.r;
+  const z1 = Math.min((P.ws ?? 0.9) - 0.02, (P.zf ?? 1.4) - r - 0.14, seat.z + 0.9), z0 = Math.max(seat.z - 0.42, (P.zr ?? -1.4) + r + 0.16);
+  const y0 = (P.ground ?? 0.15) + 0.1, y1 = P.roofY - 0.045, belt = (P.hoodY ?? 0.9) + 0.06, tum = P.tumble ?? 0.8;
+  if (z1 - z0 < 0.7) return (vg.door = null);
+  // below the belt line the door is the outer 24 cm of the body side; above it the inner limit leans in with the glass
+  const xa = hw - 0.26, xb = hw * tum - 0.3, dy = y1 - belt, nl = Math.hypot(dy, xa - xb), nx = dy / nl, ny = (xa - xb) / nl;
+  const low = [[0, 0, 1, z0], [0, 0, -1, -z1], [0, 1, 0, y0], [0, -1, 0, -belt], [sx, 0, 0, hw - 0.24]];
+  const up = [[0, 0, 1, z0], [0, 0, -1, -z1], [0, 1, 0, belt], [0, -1, 0, -y1], [sx * nx, ny, 0, nx * xa + ny * belt]];
+  const cut = (src) => { if (!src) return { inside: null, outside: null }; const a = clipGeo(src, low); if (!a.outside) return a; const b = clipGeo(a.outside, up);
+    return { inside: a.inside && b.inside ? mergeGeometries([a.inside, b.inside]) : a.inside || b.inside, outside: b.outside }; };
+  const o = cut(sg.opaque), g = cut(sg.glass);
+  if (!o.inside || !o.outside) return (vg.door = null);
+  const hinge = new THREE.Vector3(sx * (hw - 0.06), 0, z1);
+  o.inside.translate(-hinge.x, 0, -hinge.z); if (g.inside) g.inside.translate(-hinge.x, 0, -hinge.z);
+  return (vg.door = { body: o.outside, glass: g.outside, door: o.inside, doorGlass: g.inside, hinge, sx, len: z1 - z0 });
 }
 export function vehicleMaterial(instanced, lite = false) {
   // player/parked cars get a clear-coated paint (MeshPhysical) on PC; traffic and phones use the cheaper standard material
@@ -65,10 +120,18 @@ export class Vehicle {
       this.spec = spec;
       if (kind === 'boat') { const m = new THREE.Mesh(boatGeometry(), g); m.castShadow = true; this.obj.add(m); this.len = 6; this.wid = 2.2; }
       else {
-        const vg = vehicleGeometry(key), sg = splitGlass(vg);
+        const vg = vehicleGeometry(key), sg0 = splitGlass(vg), P0 = spec.P;
+        // four-wheelers with a profile get a driver's door that really opens
+        const seat0 = P0 ? (P0.seat ? new THREE.Vector3(...P0.seat) : new THREE.Vector3(-0.38, P0.roofY - 1.1, (P0.rf + P0.rr) / 2 - 0.22)) : null;
+        const dr = P0 && !globalThis.__NODOOR ? doorOf(vg, P0, seat0) : null, sg = dr ? { opaque: dr.body, glass: dr.glass } : sg0;
         const body = new THREE.Mesh(sg.opaque, g); body.castShadow = true; body.receiveShadow = true; this.obj.add(body);
         // see-through tinted glass so the driver and the interior show (one extra draw for the cars you can drive)
         if (sg.glass) { const gm = new THREE.Mesh(sg.glass, GLASS); gm.renderOrder = 2; this.obj.add(gm); this.glassM = gm; }
+        if (dr) {
+          const dg = new THREE.Group(); dg.position.copy(dr.hinge); const dm = new THREE.Mesh(dr.door, g); dm.castShadow = true; dg.add(dm);
+          if (dr.doorGlass) { const gm2 = new THREE.Mesh(dr.doorGlass, GLASS); gm2.renderOrder = 2; dg.add(gm2); }
+          this.obj.add(dg); this.doorG = dg; this.doorSx = dr.sx; this.doorK = 0; this.doorWant = 0; this.doorGeo = [dr.door, dr.doorGlass];
+        }
         for (const [wx, r, wz] of vg.wheels) { const w = new THREE.Mesh(vg.wheel, g); w.position.set(wx, r, wz); if (vg.mirrorLeft && wx < 0) w.scale.x = -1; w.castShadow = true; this.obj.add(w); this.wheels.push({ m: w, front: wz > 0, r }); }
         this.len = vg.len; this.wid = vg.wid; this.wheelBase = Math.max(1.2, Math.abs(vg.wheels[0][2] - vg.wheels[vg.wheels.length - 1][2]));
         // parked-car LODs: full detail near the camera, one merged mesh at mid range (the model phones drive anyway) and a
@@ -78,17 +141,18 @@ export class Vehicle {
           const B = game.q.desktop ? { a: 70, w: 12, b: 250, w2: 30, gone: 1200 } : { a: 38, w: 8, b: 130, w2: 16, gone: 600 }; this.lodB = B;
           const mid = vg.all || vg.low, farG = vg.all && vg.low ? vg.low : null;
           const band = (geo, ...v) => { if (geo && !geo.attributes.aLodBand) geo.setAttribute('aLodBand', lodBand(...v)); };
-          band(sg.opaque, 0, 0, B.a - B.w, B.a + B.w); band(sg.glass, 0, 0, B.a - B.w, B.a + B.w); band(vg.wheel, 0, 0, B.a - B.w, B.a + B.w);
+          band(sg.opaque, 0, 0, B.a - B.w, B.a + B.w); band(sg.glass, 0, 0, B.a - B.w, B.a + B.w); if (this.doorGeo) for (const dgeo of this.doorGeo) band(dgeo, 0, 0, B.a - B.w, B.a + B.w); band(vg.wheel, 0, 0, B.a - B.w, B.a + B.w);
           if (farG) { band(mid, B.a - B.w, B.a + B.w, B.b - B.w2, B.b + B.w2); band(farG, B.b - B.w2, B.b + B.w2, B.gone * 0.8, B.gone); }
           else band(mid, B.a - B.w, B.a + B.w, B.gone * 0.8, B.gone);
           fadeable(GLASS);
           this.lodM = mk(mid, true); this.lodF = farG ? mk(farG, !!game.q.desktop) : null;
-          this.detail = [body, ...(this.glassM ? [this.glassM] : []), ...this.wheels.map((w) => w.m)]; this.detailOn = true;
+          this.detail = [body, ...(this.glassM ? [this.glassM] : []), ...(this.doorG ? [this.doorG] : []), ...this.wheels.map((w) => w.m)]; this.detailOn = true;
         }
       }
       const P = this.spec.P;
       if (kind === 'boat') this.seat = new THREE.Vector3(-0.4, 0.84, -0.08);
       else if (P) this.seat = P.seat ? new THREE.Vector3(...P.seat) : new THREE.Vector3(-0.38, P.roofY - 1.1, (P.rf + P.rr) / 2 - 0.22);
+      else if (key === 'cycle') this.seat = new THREE.Vector3(0, 0.74, -0.3);
       else if (spec.bike) this.seat = new THREE.Vector3(0, key === 'vayurr' ? 0.66 : 0.6, key === 'vayurr' ? -0.16 : -0.28);
       else this.seat = new THREE.Vector3(0, key === 'scooter' ? 0.62 : 0.55, key === 'scooter' ? -0.25 : 0.4);
       if (key === 'bus') this.seat.set(-0.8, 1.15, 4.2); if (key === 'truck') this.seat.set(-0.55, 1.2, 3.0);
@@ -121,7 +185,7 @@ export class Vehicle {
     else this.obj.quaternion.copy(this.q);
     this.obj.position.copy(this.pos);
   }
-  startEngine() { if (!this.loop) this.loop = engineLoop(this.kind === 'heli' ? 'heli' : this.kind === 'jet' || this.kind === 'plane' ? 'jet' : this.spec.sound || 'car'); }
+  startEngine() { if (this.spec && this.spec.quiet) return; if (!this.loop) this.loop = engineLoop(this.kind === 'heli' ? 'heli' : this.kind === 'jet' || this.kind === 'plane' ? 'jet' : this.spec.sound || 'car'); }
   stopEngine() { stopLoop(this.loop); this.loop = null; }
   damage(n, src) {
     if (this.dead) return; this.hp -= n;
@@ -138,8 +202,18 @@ export class Vehicle {
   update(dt, c) {
     if (this.burn > 0) { this.burn -= dt; if (Math.random() < 0.6) burst('fire', this.pos.x, this.pos.y + 1, this.pos.z, 1, 0.8); if (Math.random() < 0.5) burst('smoke', this.pos.x, this.pos.y + 2, this.pos.z, 1, 1); }
     if (this.kind === 'car') this.updCar(dt, c); else if (this.kind === 'boat') this.updBoat(dt, c); else if (this.kind === 'heli') this.updHeli(dt, c); else this.updPlane(dt, c);
+    this.updDoor(dt);
     this.sync();
     if (this.loop) { const rpm = this.kind === 'heli' ? this.rotor : this.kind === 'car' || this.kind === 'boat' ? clamp(Math.abs(this.speed) / (this.spec.top * 0.35), 0, 1) % 1 * 0.7 + clamp(Math.abs(this.speed) / this.spec.top, 0, 1) * 0.5 : clamp(this.throttle + this.after * 0.5, 0, 1.5); updateEngine(this.loop, rpm, c ? Math.max(0, c.my) : 0, this.driver === this.game.player ? 0.5 : 0); }
+  }
+  updDoor(dt) {
+    if (!this.doorG) return; {
+      // the door swings on its hinge: quick to open, a firm pull to shut, and it will not stay open at speed
+      if (Math.abs(this.speed || 0) > 6) this.doorWant = 0;
+      const k0 = this.doorK; this.doorK += clamp(this.doorWant - this.doorK, -dt * 3.6, dt * 3.0);
+      if (k0 > 0.02 && this.doorK <= 0.02 && this.doorWant === 0) sfx('door', 0.55, this.game.camDist(this.pos));
+      const e = this.doorK * this.doorK * (3 - 2 * this.doorK); this.doorG.rotation.y = -this.doorSx * e * 1.12;
+    }
   }
   collide(radius, ox = 0, oz = 0) {
     // circle vs AABB colliders, returns impact speed

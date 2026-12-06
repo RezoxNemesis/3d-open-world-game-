@@ -204,9 +204,9 @@ export function buildCrowd(scene, q) {
   let n = 0;
   const add = (x, z, ang, L, spd, standing = false) => {
     if (n >= target) return;
-    const h0 = M.terrainH(x, z); if (h0 < 0.25) return;
-    const x1 = x + Math.sin(ang) * L, z1 = z + Math.cos(ang) * L; const h1 = spd > 0 ? M.terrainH(x1, z1) : h0;
-    if (h1 < 0.25 && spd > 0) return;
+    if (M.terrainH(x, z) < 0.25) return; const h0 = M.walkY(x, z);
+    const x1 = x + Math.sin(ang) * L, z1 = z + Math.cos(ang) * L; if (spd > 0 && M.terrainH(x1, z1) < 0.25) return;
+    const h1 = spd > 0 ? M.walkY(x1, z1) : h0;
     const r = rng(), kid = r < 0.07, look = randomLook(rng), top = hexRGB(look.top), bot = hexRGB(look.bottom), sk = hexRGB(look.skin);
     A_PATH.set([x, z, ang, Math.max(0.5, L)], n * 4);
     A_MOVE.set([spd, rng(), kid ? 0.62 + rng() * 0.12 : 0.9 + rng() * 0.16, h0], n * 4);

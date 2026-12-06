@@ -388,7 +388,7 @@ export class Character {
         const d = Math.hypot(ax - this.pos.x, ay - this.pos.y, az - this.pos.z); if (d > 75 || d < 7) continue;
         const ahead = (ax - this.pos.x) * f.x + (az - this.pos.z) * f.z; if (ahead < 4) continue;
         // a roof edge ahead that is too low to swing from can still be zipped to
-        if (cc.y1 < this.pos.y + 5) { if (cc.y1 > this.pos.y - 14 && cc.y1 - M.groundAt(ax, az) > 3 && d < 48) { const z = ahead - Math.abs(d - 24) * 0.6 + (cc.y1 - this.pos.y) * 0.5; if (z > zs) { zs = z; zip = new THREE.Vector3(ax, cc.y1 + 0.3, az); } } continue; }
+        if (cc.y1 < this.pos.y + 5) { if (cc.y1 > this.pos.y - 14 && cc.y1 - M.groundAt(ax, az) > 3 && d < (this.webRange || 48)) { const z = ahead - Math.abs(d - (this.webRange || 48) / 2) * 0.6 + (cc.y1 - this.pos.y) * 0.5; if (z > zs) { zs = z; zip = new THREE.Vector3(ax, cc.y1 + 0.3, az); } } continue; }
         const lat = (ax - this.pos.x) * rx + (az - this.pos.z) * rz;
         const s = ahead * 0.9 + (ay - this.pos.y) * 0.7 - Math.abs(d - 34) * 0.5 + clamp(lat, -6, 12) * 0.5;
         if (s > bs) { bs = s; best = new THREE.Vector3(ax, ay, az); }

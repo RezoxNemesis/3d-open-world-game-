@@ -14,6 +14,8 @@ if (existsSync('assets/avatars')) cpSync('assets/avatars', 'dist/assets/avatars'
 // photo skies (Poly Haven CC0 HDRIs, prepared by tools/blender/prep_skies.py) and Blender-processed models
 if (existsSync('assets/sky')) cpSync('assets/sky', 'dist/assets/sky', { recursive: true });
 if (existsSync('assets/models')) cpSync('assets/models', 'dist/assets/models', { recursive: true });
+// the recorded score (four looping tracks)
+if (existsSync('assets/music')) cpSync('assets/music', 'dist/assets/music', { recursive: true });
 // motion-capture locomotion clips (Microsoft Rocketbox animations, MIT; converted by tools/anim)
 if (existsSync('assets/anim')) cpSync('assets/anim', 'dist/assets/anim', { recursive: true });
 // single-file build: embed the 1K textures as data URLs so it still works from one HTML file

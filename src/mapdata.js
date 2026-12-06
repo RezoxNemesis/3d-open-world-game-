@@ -421,7 +421,8 @@ function hashEdges() {
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const k = gx * 100000 + gz; if (!edgeHash.has(k)) edgeHash.set(k, []); edgeHash.get(k).push(i); }
   });
 }
-export function markSidewalks() { for (const e of edges) e.side = !!e.sea || !e.elev && ['nani', 'moti', 'devka', 'jampore'].includes(e.zone) && (e.type === 'street' || e.type === 'major' || e.type === 'link'); }
+export function resetRoadSurface() { for (const e of edges) e.st = undefined; for (const n of nodes) n.pad = undefined; }
+export function markSidewalks() { resetRoadSurface(); for (const e of edges) e.side = !!e.sea || !e.elev && ['nani', 'moti', 'devka', 'jampore'].includes(e.zone) && (e.type === 'street' || e.type === 'major' || e.type === 'link'); }
 export function edgesNear(x, z) { return edgeHash.get(Math.floor(x / EH) * 100000 + Math.floor(z / EH)) || []; }
 // is (x, z) on tarmac: a road (to its kerb) or the airport runway and taxiway?
 export function pavedAt(x, z) {
@@ -852,7 +853,7 @@ export async function buildMap(progress) {
   ];
   spawns.cars.push(...estateCars.slice(0, 14));
   // parked motorbikes: by the start, at the Strip and Palm Shore beaches, outside the villa colony
-  spawns.bikes = [{ key: 'thunder', x: -2244.6, z: -838, ang: Math.PI, paint: 0 }, { key: 'vayurr', x: -2244.6, z: -850, ang: Math.PI, paint: 0 }, { key: 'shera220', x: -2244.6, z: -862, ang: Math.PI, paint: 1 },
+  spawns.bikes = [{ key: 'cycle', x: -2244.6, z: -830, ang: Math.PI, paint: 0 }, { key: 'cycle', x: -2244.6, z: -828, ang: Math.PI, paint: 1 }, { key: 'cycle', x: coastRoadX(-3790) + 9, z: -3790, ang: 0, paint: 3 }, { key: 'thunder', x: -2244.6, z: -838, ang: Math.PI, paint: 0 }, { key: 'vayurr', x: -2244.6, z: -850, ang: Math.PI, paint: 0 }, { key: 'shera220', x: -2244.6, z: -862, ang: Math.PI, paint: 1 },
     { key: 'thunder', x: coastRoadX(-3780) + 9, z: -3780, ang: 0, paint: 3 }, { key: 'vayurr', x: coastRoadX(-3800) + 9, z: -3800, ang: 0, paint: 1 },
     { key: 'shera220', x: coastRoadX(3260) + 9, z: 3260, ang: 0, paint: 2 }, { key: 'thunder', x: ZONES.villa.x0 - 8, z: 3420, ang: Math.PI / 2, paint: 4 }, { key: 'vayurr', x: ZONES.villa.x0 - 8, z: 3435, ang: Math.PI / 2, paint: 3 }];
   spawns.heli = [{ x: L.helipad.x, z: L.helipad.z }, { x: -2420, z: -3080 }];
@@ -870,6 +871,7 @@ export async function buildMap(progress) {
   spawns.jet = [{ x: L.airport.runX0 + 140, z: L.airport.runZ + 70, ang: Math.PI / 2 }];
   spawns.boats = [{ x: L.jetty.x + 10, z: L.jetty.z + 80, c: 0xffffff }, { x: L.jetty.x + 22, z: L.jetty.z + 84, c: 0x1a3a6a }, { x: L.jetty.x - 4, z: L.jetty.z + 86, c: 0xb3261e }, { x: L.jetty.x + 34, z: L.jetty.z + 80, c: 0x101418 },
     { x: coastX(-3800) - 60, z: -3800, c: 0xffffff }, { x: coastX(-4200) - 70, z: -4200, c: 0xf2c230 }, { x: coastX(-1800) - 70, z: -1800, c: 0x0f6e6a }, { x: coastX(3300) - 70, z: 3300, c: 0xffffff }, { x: ISLAND.x + 620, z: ISLAND.z, c: 0x1a3a6a }];
+  resetRoadSurface(); // every terrain edit is done: the road surface is read fresh from the final ground
 }
 
 // ---------- surface query (terrain + elevated roads + ramps + roofs) ----------
@@ -894,6 +896,63 @@ export function rampHeight(x, z) {
   }
   return best;
 }
+// ---------- the drawn road surface ----------
+// One definition of where the asphalt is, shared by the road mesh, the player, traffic and the crowd,
+// so nothing stands in the road or floats over it. Stations every <= 8 m, three heights across (left, centre, right).
+export const ROAD_LIFT = 0.17, PAD_LIFT = 0.25;
+export function roadHalf(e) { return (e.w + (e.side ? 5.2 : 0)) / 2; }
+function roadSt(e) {
+  if (e.st) return e.st;
+  const A = nodes[e.a], B = nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, hw = roadHalf(e);
+  const n = Math.max(1, Math.ceil(e.len / 8)), yl = new Float32Array(n + 1), yc = new Float32Array(n + 1), yr = new Float32Array(n + 1);
+  for (let k = 0; k <= n; k++) {
+    const s = e.len * k / n, x = A.x + dx * s, z = A.z + dz * s;
+    yc[k] = terrainH(x, z) + ROAD_LIFT; yl[k] = terrainH(x - dz * hw, z + dx * hw) + ROAD_LIFT; yr[k] = terrainH(x + dz * hw, z - dx * hw) + ROAD_LIFT;
+  }
+  return e.st = { n, yl, yc, yr, hw, dx, dz };
+}
+// s = distance from node a, u = offset to the right of a->b (the (dz,-dx) side)
+export function roadY(e, s, u) {
+  const st = roadSt(e), f = clamp(s / e.len, 0, 1) * st.n, i = Math.min(st.n - 1, f | 0), k = f - i;
+  const c = st.yc[i] + (st.yc[i + 1] - st.yc[i]) * k;
+  if (u < 0) { const l = st.yl[i] + (st.yl[i + 1] - st.yl[i]) * k; return c + (l - c) * Math.min(1, -u / st.hw); }
+  const r = st.yr[i] + (st.yr[i + 1] - st.yr[i]) * k; return c + (r - c) * Math.min(1, u / st.hw);
+}
+function padSt(nd) {
+  if (nd.pad !== undefined) return nd.pad;
+  if (nd.e.length < 3 || nd.elev) return nd.pad = null;
+  let w = 0, side = 0; for (const ei of nd.e) { const E = edges[ei]; w = Math.max(w, E.w); if (E.side && E.type !== 'fort' && E.type !== 'village') side = 1; }
+  w += side * 5.2 + 2;
+  const n = Math.max(2, Math.ceil(w / 2)), yl = new Float32Array(n + 1), yc = new Float32Array(n + 1), yr = new Float32Array(n + 1);
+  for (let k = 0; k <= n; k++) { const z = nd.z - w / 2 + w * k / n; yc[k] = terrainH(nd.x, z) + PAD_LIFT; yl[k] = terrainH(nd.x - w / 2, z) + PAD_LIFT; yr[k] = terrainH(nd.x + w / 2, z) + PAD_LIFT; }
+  return nd.pad = { w, n, yl, yc, yr };
+}
+export function padOf(nd) { return padSt(nd); }
+// height of a junction pad at (x, z), or -1e9 outside it
+export function padY(nd, x, z) {
+  const p = padSt(nd); if (!p) return -1e9;
+  const h = p.w / 2, ux = x - nd.x, uz = z - nd.z; if (ux < -h || ux > h || uz < -h || uz > h) return -1e9;
+  const f = (uz + h) / p.w * p.n, i = Math.min(p.n - 1, f | 0), k = f - i, c = p.yc[i] + (p.yc[i + 1] - p.yc[i]) * k;
+  if (ux < 0) { const l = p.yl[i] + (p.yl[i + 1] - p.yl[i]) * k; return c + (l - c) * (-ux / h); }
+  const r = p.yr[i] + (p.yr[i + 1] - p.yr[i]) * k; return c + (r - c) * (ux / h);
+}
+// top of the drawn surface of one ordinary road at a world point (its junction pads included)
+export function edgeSurfY(e, x, z) {
+  const A = nodes[e.a], st = roadSt(e), rx = x - A.x, rz = z - A.z;
+  return Math.max(roadY(e, rx * st.dx + rz * st.dz, rx * st.dz - rz * st.dx), padY(A, x, z), padY(nodes[e.b], x, z));
+}
+// where feet go: terrain, road, junction pad or promenade (no roofs, cars or ramps)
+export function walkY(x, z) {
+  let g = terrainH(x, z);
+  for (const ei of edgesNear(x, z)) {
+    const e = edges[ei]; if (e.elev) continue;
+    const A = nodes[e.a], B = nodes[e.b], st = roadSt(e), rx = x - A.x, rz = z - A.z, s = rx * st.dx + rz * st.dz, u = rx * st.dz - rz * st.dx;
+    if (s > -0.3 && s < e.len + 0.3 && Math.abs(u) < st.hw + 0.2) { const yy = roadY(e, s, u); if (yy > g) g = yy; }
+    const pa = padY(A, x, z), pb = padY(B, x, z); if (pa > g) g = pa; if (pb > g) g = pb;
+  }
+  if (z > SEA.z0 && z < SEA.z1) { const ph = promAt(x, z); if (ph > g && ph < g + 3) g = ph; }
+  return g;
+}
 export function groundAt(x, z, y = 1e9, step = 0.7) {
   let g = terrainH(x, z);
   const t0 = g;
@@ -902,8 +961,12 @@ export function groundAt(x, z, y = 1e9, step = 0.7) {
     const A = nodes[e.a], B = nodes[e.b], dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz;
     const t = clamp(((x - A.x) * dx + (z - A.z) * dz) / l2, 0, 1), d = Math.hypot(A.x + dx * t - x, A.z + dz * t - z);
     if (e.elev) { if (d < e.w / 2 + 1.2) { const yy = lerp(A.y, B.y, t) + 0.05; if (yy <= y + step && yy > g) g = yy; } }
-    // ordinary roads are drawn 17 cm above the terrain (20 cm on junction pads): stand and drive on the asphalt, not in it
-    else if (d < e.w / 2 + (e.side ? 2.8 : 0.3)) { const yy = t0 + ((t < 0.02 && A.e.length > 2) || (t > 0.98 && B.e.length > 2) ? 0.25 : 0.17); if (yy <= y + step && yy > g) g = yy; }
+    // ordinary roads and junction pads: stand and drive on the drawn surface (roadY / padY), not in it
+    else {
+      if (d < e.w / 2 + (e.side ? 2.8 : 0.3)) { const st = roadSt(e), rx = x - A.x, rz = z - A.z, yy = roadY(e, rx * st.dx + rz * st.dz, rx * st.dz - rz * st.dx); if (yy <= y + step && yy > g) g = yy; }
+      const pa = padY(A, x, z), pb = padY(B, x, z);
+      if (pa <= y + step && pa > g) g = pa; if (pb <= y + step && pb > g) g = pb;
+    }
   }
   const rh = rampHeight(x, z); if (rh > g && rh <= y + step + 0.6) g = rh;
   if (z > SEA.z0 && z < SEA.z1) { const ph = promAt(x, z); if (ph > g && ph <= y + step) g = ph; }

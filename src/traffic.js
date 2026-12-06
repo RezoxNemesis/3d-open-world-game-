@@ -8,7 +8,7 @@ import { mulberry32, clamp, lerp, damp, dampAngle, hexRGB } from './util.js';
 import { burst, explosion } from './fx.js';
 import { sfx } from './audio.js';
 
-const MIX = [['chhota', 18], ['sedan', 30], ['auto', 2], ['scooter', 5], ['thunder', 7], ['shera220', 9], ['vayurr', 0.7], ['policebike', 0.8], ['kaveri', 7], ['bus', 4], ['truck', 5], ['amba', 3], ['regent', 2], ['police', 1], ['jeep', 2], ['bison', 0.8], ['agni', 0.4], ['shera', 0.8], ['gajraj', 1.2]];
+const MIX = [['chhota', 18], ['sedan', 24], ['taxi', 14], ['cycle', 4], ['auto', 2], ['scooter', 5], ['thunder', 7], ['shera220', 9], ['vayurr', 0.7], ['policebike', 0.8], ['kaveri', 7], ['bus', 4], ['truck', 5], ['amba', 3], ['regent', 2], ['police', 1], ['jeep', 2], ['bison', 0.8], ['agni', 0.4], ['shera', 0.8], ['gajraj', 1.2]];
 const VMAX = { scooter: 13, auto: 10, bus: 13, truck: 13, amba: 13, police: 18, thunder: 15, shera220: 16, vayurr: 21, policebike: 18 };
 const _pm = new THREE.Matrix4(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 export class Traffic {
@@ -51,7 +51,7 @@ export class Traffic {
     const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, lw = e.w / (2 * e.lanes), off = lw * (0.5 + c.lane);
     const t = clamp(c.s / e.len, 0, 1);
     out.x = A.x + dx * c.s + dz * off; out.z = A.z + dz * c.s - dx * off; out.yaw = Math.atan2(dx, dz);
-    out.y = e.elev ? lerp(A.y, B.y, t) : M.terrainH(out.x, out.z) + 0.1;
+    out.y = e.elev ? lerp(A.y, B.y, t) : M.edgeSurfY(e, out.x, out.z);
     return out;
   }
   place(c, snap) { const o = {}; this.lanePos(c, o); if (snap || !c.init) { c.x = o.x; c.y = o.y; c.z = o.z; c.yaw = o.yaw; c.init = true; } return o; }

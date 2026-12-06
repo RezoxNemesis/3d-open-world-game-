@@ -31,6 +31,15 @@ import { loadAvatar, Avatar , loadClips } from './avatars.js';
 import { NPCs } from './npc.js';
 import { Cockpit } from './cockpit.js';
 const OUTFITS = ['Black shirt, olive cargos', 'White tee, blue jeans', 'Red jacket, black jeans', 'Grey hoodie, charcoal joggers', 'Navy shirt, sand chinos', 'Teal bomber, dark denim'];
+// gear Vikas builds at his lab bench, one after the other. Each level sets the totals it has reached.
+const UPGRADES = [
+  { name: 'Arc-Line Mk II', cost: 4000, tip: 'longer line: swing from 62 m', web: 62 },
+  { name: 'Impact Gloves', cost: 6000, tip: 'punches and kicks hit 25% harder', dmg: 1.25 },
+  { name: 'Kevlar Weave', cost: 8000, tip: '+60 health', hp: 60 },
+  { name: 'Arc-Line Mk III', cost: 12000, tip: 'swing from 76 m', web: 76 },
+  { name: 'Impact Gloves II', cost: 15000, tip: 'hits 50% harder', dmg: 1.5 },
+  { name: 'Kevlar Weave II', cost: 20000, tip: '+120 health', hp: 120 },
+];
 import { Interiors } from './interiors.js';
 import { Weather, SEASONS } from './weather.js';
 import { Missions } from './missions.js';
@@ -398,6 +407,7 @@ export class Game {
       return;
     }
     p.busy.walkSpeed = 0;
+    if (o.onDoor) { o.onDoor(); o.onDoor = null; }
     const k = Math.min(1, (t - o.walkT) / o.inT), e = k * k * (3 - 2 * k);
     // path: sideways step + lift (bikes and horses go up and over)
     const lift = o.kind === 'horse' ? Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) : o.kind === 'bike' ? Math.sin(k * Math.PI) * 0.15 : 0;
@@ -420,9 +430,12 @@ export class Game {
     if (fast || kind === 'boat' && p.state === 'swim') { this.enterVehicle(v); return; }
     const dl = this.doorLocal(v), drive = () => (kind === 'bike' ? Pose.bike(v.key === 'vayurr', 0) : kind === 'car' || kind === 'auto' ? Pose.drive(v.kind === 'car' && v.spec.P && v.spec.P.roofY < 1.35) : Pose.drive(false));
     sfx('door', 0.5);
-    this.startTransit({ type: 'in', kind, inT: kind === 'bike' ? 0.75 : kind === 'car' ? 0.95 : 1.0, doorSign: Math.sign(dl.x) || -1,
+    // the driver's door swings open as he reaches it; a hijacked car's driver is pulled out first
+    if (v.doorG) v.doorWant = 1;
+    const onDoor = v.npcDriver ? () => { v.npcDriver = false; const w = v.obj.localToWorld(new V3(dl.x * 1.7, 0, dl.z - 1.0)), out = new V3(Math.sign(dl.x) || -1, 0, -0.35).applyAxisAngle(new V3(0, 1, 0), v.yaw).multiplyScalar(3.2); this.npcs.ejectDriver(w.x, w.z, v.yaw + Math.PI / 2, p.pos, out); sfx('punch', 0.5); } : null;
+    this.startTransit({ type: 'in', kind, onDoor, inT: (kind === 'bike' ? 0.75 : kind === 'car' ? 0.95 : 1.0) + (v.npcDriver ? 0.35 : 0), doorSign: Math.sign(dl.x) || -1,
       door: v.obj.localToWorld(dl.clone()), doorW: () => { const w = v.obj.localToWorld(dl.clone()); w.y = M.groundAt(w.x, w.z, v.pos.y + 1.5); return w; }, seatW: () => this.seatWorld(v), vyaw: () => v.yaw,
-      endPose: drive, done: () => this.enterVehicle(v) });
+      endPose: drive, done: () => { this.enterVehicle(v); if (v.doorG) v.doorWant = 0; } });
   }
   beginExit() {
     const p = this.player, v = p.vehicle; if (!v || this.transit) return;
@@ -430,9 +443,9 @@ export class Game {
     if (Math.abs(v.speed || 0) > 4 || (v.kind === 'heli' || v.kind === 'plane' || v.kind === 'jet') && v.pos.y - g > 3 || kind === 'boat') { this.exitVehicle(); return; }
     const dl = this.doorLocal(v), seat = this.seatWorld(v), endPose = p.seatPose ? p.seatPose.bind(null, p.t) : () => Pose.drive(false), vy = v.yaw;
     this.exitVehicle(false, true);
-    p.pos.copy(seat); p.yaw = vy; sfx('door', 0.5);
+    p.pos.copy(seat); p.yaw = vy; sfx('door', 0.5); if (v.doorG) { v.doorWant = 1; v.doorK = Math.max(v.doorK, 0.35); }
     const doorW = () => { const w = v.obj.localToWorld(dl.clone()); w.y = M.groundAt(w.x, w.z, v.pos.y + 1.5); return w; };
-    this.startTransit({ type: 'out', kind, inT: kind === 'bike' ? 0.7 : 0.85, doorSign: Math.sign(dl.x) || -1, door: seat.clone(), doorW, seatW: () => seat, vyaw: () => vy, endPose, done: () => { p.pos.copy(doorW()); p.state = 'ground'; } });
+    this.startTransit({ type: 'out', kind, inT: kind === 'bike' ? 0.7 : 0.85, doorSign: Math.sign(dl.x) || -1, door: seat.clone(), doorW, seatW: () => seat, vyaw: () => vy, endPose, done: () => { p.pos.copy(doorW()); p.state = 'ground'; if (v.doorG) v.doorWant = 0; } });
     this.transit.walkT = 0; p.busy.dur = this.transit.inT;
   }
   beginMount(a) {
@@ -451,7 +464,7 @@ export class Game {
     a.rider = null; a.want = 0; a.hold = 2; p.mount = null; p.seatPose = null; p.state = 'ground';
     const doorW = () => { const o = new V3(-0.8, 0, 0.1), c = Math.cos(yaw), s2 = Math.sin(yaw); const w = new V3(a.pos.x + o.x * c + o.z * s2, 0, a.pos.z - o.x * s2 + o.z * c); w.y = M.groundAt(w.x, w.z, a.pos.y + 1.5); return w; };
     p.pos.copy(seat); p.yaw = yaw;
-    this.startTransit({ type: 'out', kind: 'horse', inT: 1.0, doorSign: -1, door: seat.clone(), doorW, seatW: () => seat, vyaw: () => yaw, endPose: () => Pose.ride(0), done: () => { p.pos.copy(doorW()); p.state = 'ground'; } });
+    this.startTransit({ type: 'out', kind: 'horse', inT: 1.0, doorSign: -1, door: seat.clone(), doorW, seatW: () => seat, vyaw: () => yaw, endPose: () => Pose.ride(0), done: () => { p.pos.copy(doorW()); p.state = 'ground'; if (v.doorG) v.doorWant = 0; } });
     this.transit.walkT = 0; p.busy.dur = this.transit.inT;
   }
   enterVehicle(v) {
@@ -460,7 +473,7 @@ export class Game {
     if (v.key === 'scooter') { p.seatPose = () => ({ ...Pose.sit(true), thighL: [-1.2, 0, 0.2], thighR: [-1.2, 0, -0.2] }); }
     if (v.spec && v.spec.bike) { const sport = v.key === 'vayurr'; p.seatPose = (t) => Pose.bike(sport, t); }
     const c = this.companion;
-    if (c.alive && c.pos.distanceTo(v.pos) < 30 && v.kind !== 'boat' && v.key !== 'scooter' && v.key !== 'vayurr') { c.vehicle = v; c.state = 'seated'; v.obj.add(c.obj); c.obj.position.set(-v.seat.x, v.seat.y, v.seat.z); if (v.spec && v.spec.bike) { c.obj.position.set(0, v.seat.y + 0.06, v.seat.z - 0.48); c.seatPose = () => ({ ...Pose.bike(false), armL: [-0.7, 0, 0.35], foreL: [-1.0, 0, 0], armR: [-0.7, 0, -0.35], foreR: [-1.0, 0, 0], spine: [0.1, 0, 0] }); } c.obj.rotation.set(0, 0, 0); c.seatPose = () => Pose.passenger(v.kind === 'car' && v.spec.P && v.spec.P.roofY < 1.35); if (v.kind === 'jet') c.setVisible(false); }
+    if (c.alive && c.pos.distanceTo(v.pos) < 30 && v.kind !== 'boat' && v.key !== 'scooter' && v.key !== 'vayurr' && v.key !== 'cycle') { c.vehicle = v; c.state = 'seated'; v.obj.add(c.obj); c.obj.position.set(-v.seat.x, v.seat.y, v.seat.z); if (v.spec && v.spec.bike) { c.obj.position.set(0, v.seat.y + 0.06, v.seat.z - 0.48); c.seatPose = () => ({ ...Pose.bike(false), armL: [-0.7, 0, 0.35], foreL: [-1.0, 0, 0], armR: [-0.7, 0, -0.35], foreR: [-1.0, 0, 0], spine: [0.1, 0, 0] }); } c.obj.rotation.set(0, 0, 0); c.seatPose = () => Pose.passenger(v.kind === 'car' && v.spec.P && v.spec.P.roofY < 1.35); if (v.kind === 'jet') c.setVisible(false); }
     v.startEngine(); sfx('door', 0.8);
     if (v.kind === 'car') say(p.name, ['Nice ride.', 'Hold on, Mira!', 'Let us see what this beauty can do.'][Math.floor(Math.random() * 3)]);
   }
@@ -480,8 +493,11 @@ export class Game {
   }
   ejectFrom(v, hurt) { if (v.driver === this.player) this.exitVehicle(true); for (const h of this.heroes) if (hurt && h.pos.distanceTo(v.pos) < 8) h.damage(35, { pos: v.pos }, 8, true); }
   hijack(c) {
-    const spec = CARS[c.key]; this.traffic.remove(c);
-    const v = this.addVehicle('car', c.key, c.tint.getHex(), c.x, c.z, c.yaw); v.hijacked = true; this.enterVehicle(v);
+    const spec = CARS[c.key], cx = c.x, cz = c.z; this.traffic.remove(c);   // remove() parks the pooled car far away: read its place first
+    const v = this.addVehicle('car', c.key, c.tint.getHex(), cx, cz, c.yaw); v.hijacked = true;
+    // on foot he walks up, pulls the door open and drags the driver out; from the air or a bike he just drops in
+    v.npcDriver = !!v.doorG && this.player.state === 'ground';
+    if (v.npcDriver) this.beginEnter(v); else this.enterVehicle(v);
     if (c.key !== 'scooter' && c.key !== 'auto' && Math.random() < 0.7) say('NPC', ['Hey! That is my car!', 'Stop! Thief!', 'Police! Somebody just took my car!'][Math.floor(Math.random() * 3)]);
     this.npcs.crime(1);
   }
@@ -560,7 +576,7 @@ export class Game {
     const p = this.player; if (p.busy || !p.alive) return null;
     if (p.vehicle) return { label: p.vehicle.kind === 'jet' || p.vehicle.kind === 'plane' ? (p.vehicle.pos.y - M.groundAt(p.vehicle.pos.x, p.vehicle.pos.z) > 20 ? 'Eject' : 'Exit') : 'Exit', id: 'exitv' };
     if (p.mount) return { label: 'Dismount', id: 'dismount' };
-    if (this.interior.active) return this.interior.action(p.pos);
+    if (this.interior.active) { const a = this.interior.action(p.pos); if (a && a.id === 'launcher') a.label = this.benchLabel(); return a; }
     if ((p.state === 'dive' || p.state === 'swim') && this.uw) { const a = this.uw.action(p.pos); if (a) return a; }
     if (p.state === 'ground') { const st = this.missions.nearStart(p.pos); if (st) return { label: 'Start mission: ' + st.m.name, id: 'mission', m: st.m }; }
     if (p.state !== 'ground' && p.state !== 'swim') return null;
@@ -590,7 +606,15 @@ export class Game {
       case 'shrine': { this.leaveInterior(); this.missions.event('shrine'); const s = this.serpent; p.pos.set(M.PLAT.lx - 330, 0, M.PLAT.lz - 120); p.pos.y = M.groundAt(p.pos.x, p.pos.z); if (!this.missions.cur) s.awaken(); this.hud.toast('NAAG SAROVAR', 2, '#e040fb'); break; }
       case 'seachest': this.uw.open(a.c); break;
       case 'mission': this.missions.start(a.m.id); break;
-      case 'launcher': { const L = [['Vikas', 'The Arc-Line. Two winch motors out of a delivery drone, a spool of polymer line I spun on this bench, and gas cartridges for the kick.'], ['Vikas', 'The line holds nine hundred kilos. The cuff reads my wrist: flick, and it fires where I am looking. Let go, and it cuts.'], ['Vikas', 'Took me eleven months and one broken arm. Worth it.']]; L.forEach(([n, t], i) => setTimeout(() => say(n, t), i * 5200)); this.hud.toast('ARC-LINE LAUNCHER · hold R in the air to swing', 4, '#7fe3ff'); break; }
+      case 'launcher': {
+        // the first visit tells the story of the launcher; after that the bench builds the next upgrade
+        if (this.labSeen) { const u = UPGRADES[this.upg || 0];
+          if (!u) this.hud.toast('All gear is built', 2.5, '#7fe3ff');
+          else if (this.money < u.cost) { this.hud.toast(`${u.name} needs $${u.cost.toLocaleString('en-US')}`, 2.5, '#ff8a80'); sfx('door', 0.4); }
+          else { this.money -= u.cost; this.upg = (this.upg || 0) + 1; this.applyUpgrades(true); sfx('coin'); this.hud.toast(`BUILT: ${u.name.toUpperCase()} · ${u.tip}`, 4, '#7fe3ff'); this.save(); }
+          break; }
+        this.labSeen = true;
+        const L = [['Vikas', 'The Arc-Line. Two winch motors out of a delivery drone, a spool of polymer line I spun on this bench, and gas cartridges for the kick.'], ['Vikas', 'The line holds nine hundred kilos. The cuff reads my wrist: flick, and it fires where I am looking. Let go, and it cuts.'], ['Vikas', 'Took me eleven months and one broken arm. Worth it.']]; L.forEach(([n, t], i) => setTimeout(() => say(n, t), i * 5200)); this.hud.toast('ARC-LINE LAUNCHER · hold R in the air to swing', 4, '#7fe3ff'); break; }
       case 'outfit': this.setOutfit(((this.outfit || 0) + 1) % OUTFITS.length, true); break;
       case 'chest': this.money += 15000; sfx('coin'); this.hud.toast('Treasure! + $15,000', 2.5, '#ffd54f'); this.interior.chest = null; break;
       case 'buy': if (this.money >= 500) { this.money -= 500; for (const h of this.heroes) h.armor = 100; for (const h of this.heroes) { h.ammo.pistol += 60; h.ammo.rifle += 120; } sfx('coin'); this.hud.toast('Armour + ammo', 2, '#4fc3f7'); } break;
@@ -732,7 +756,7 @@ export class Game {
     { const a = this.arjun; if (a.state !== 'seated') a.update(dt, this.companionCtl(dt, a, 1)); else a.update(dt, {}); }
     // other vehicles (parked / unmanned) still need physics when moving
     this.police.update(dt);
-    for (const v of this.vehicles) if (v !== p.vehicle && !v.ai && (v.speed !== 0 || v.burn > 0 || v.kind === 'heli' && v.rotor > 0.01 || v.airborne)) v.update(dt, null);
+    for (const v of this.vehicles) if (v !== p.vehicle && !v.ai && (v.speed !== 0 || v.burn > 0 || v.kind === 'heli' && v.rotor > 0.01 || v.airborne)) v.update(dt, null); else if (v.doorG && v !== p.vehicle && (v.doorK > 0 || v.doorWant > 0)) v.updDoor(dt);   // a parked car's door still swings
     for (const v of this.vehicles) if (v.lodUpdate) v.lodUpdate(this.cam.position);
     // chai is Vikas's way to unwind (a hobby, never a task): the calm lingers for a few minutes as slow healing
     if (this.relaxT > 0) { this.relaxT -= dt; for (const h of this.heroes) if (h.alive && h.hp < h.maxHp) h.hp = Math.min(h.maxHp, h.hp + dt * 2.5); }
@@ -832,7 +856,7 @@ export class Game {
     if (this.bosses.some((b) => b.active)) mood = 'boss'; else if (this.rift.active && this.rift.dark > 0.2) mood = 'rift'; else if (fighting) mood = 'combat'; else if (inside) mood = 'interior';
     else if (v && (v.kind === 'car' || v.kind === 'boat')) mood = 'drive'; else if (v || p.state === 'glide' || p.state === 'web') mood = 'fly';
     else if (M.isJungle(P.x, P.z) || P.x > 6500) mood = 'jungle';
-    else { const h = this.sky.hour; mood = h >= 5 && h < 9 ? 'morning' : h < 16 ? 'day' : h < 19.5 ? 'evening' : 'night'; }
+    else { const h = this.sky.hour; mood = h >= 5 && h < 9 ? 'morning' : h < 16 ? 'day' : h < 19.5 ? 'evening' : 'night'; if (mood !== 'morning' && mood !== 'day' && M.zoneAt(P.x, P.z) === 'devka') mood = 'strip'; }
     setMood(mood);
   }
   render() {
@@ -842,12 +866,18 @@ export class Game {
     if (this.up) this.up.render(this.scene, this.cam); else if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.cam);
   }
   // wardrobe (the locker in the lab): the avatar's body texture is swapped; the choice is saved
+  applyUpgrades(heal) {
+    const v = this.vikas; let web = 48, dmg = 1, hp = 0;
+    for (const u of UPGRADES.slice(0, this.upg || 0)) { if (u.web) web = u.web; if (u.dmg) dmg = u.dmg; if (u.hp) hp = u.hp; }
+    v.webRange = web; v.dmgMul = dmg; v.baseHp = v.baseHp || v.maxHp; v.maxHp = v.baseHp + hp; if (heal) v.hp = v.maxHp;
+  }
+  benchLabel() { const u = UPGRADES[this.upg || 0]; return !this.labSeen ? 'Look at the Arc-Line launcher' : u ? `Build ${u.name} · $${u.cost.toLocaleString('en-US')}` : 'Arc-Line launcher (all gear built)'; }
   setOutfit(i, tell) { this.outfit = i; const av = this.vikas.avatar; if (av) av.setOutfit(i); if (tell) { sfx('coin', 0.4); this.hud.toast(OUTFITS[i], 2.2, '#ffd79a'); } }
   // ---------------- save / load ----------------
   save() {
     try {
       const p = this.player, P = this.playerPos();
-      localStorage.setItem('lumencity.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', outfit: this.outfit || 0, chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
+      localStorage.setItem('lumencity.save', JSON.stringify({ money: this.money, choices: this.choices, done: [...this.missions.done], season: this.weather.season, hour: this.sky.hour, pos: this.inside ? null : [P.x, P.z], hero: 'vikas', outfit: this.outfit || 0, upg: this.upg || 0, labSeen: !!this.labSeen, chests: this.uw ? [...this.uw.found] : [], powers: [...this.powersUnlocked], tools: [this.vikas.toolId, this.mira.toolId], music: audio.musicVol, voices: audio.voiceOn, sens: input.sens }));
     } catch (e) {}
   }
   load() {
@@ -855,6 +885,7 @@ export class Game {
     if (!s || this.newGame) return;
     this.money = s.money ?? this.money; for (const d of s.done || []) this.missions.done.add(d); if (s.choices) this.choices = { ...s.choices };
     if (s.outfit) this.setOutfit(s.outfit);
+    this.upg = Math.min(UPGRADES.length, s.upg || 0); this.labSeen = !!s.labSeen; this.applyUpgrades(true);
     if (s.season) this.weather.setSeason(s.season); if (s.hour !== undefined) this.sky.hour = s.hour;
     if (s.pos) { const [x, z] = s.pos; if (Math.abs(x) < M.HALF && Math.abs(z) < M.HALF && M.terrainH(x, z) > 0.5) { this.vikas.pos.set(x, M.groundAt(x, z), z); this.mira.pos.set(x + 1.5, M.groundAt(x + 1.5, z), z); } }
     if (s.chests && this.uw) this.uw.restore(s.chests);
