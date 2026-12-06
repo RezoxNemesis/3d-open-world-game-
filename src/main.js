@@ -134,6 +134,8 @@ function setupTests(game) {
     heli_closeup: (ax = 7.5, az = 5) => { const h = game.vehicles.find((v) => v.kind === 'heli'); at(h.pos.x + 14, h.pos.z - 14, 0); game.sky.hour = 15.5;
       game.camOverride = () => ({ pos: new THREE.Vector3(h.pos.x - ax * Math.cos(h.yaw) + az * Math.sin(h.yaw), h.pos.y + 2.6, h.pos.z + ax * Math.sin(h.yaw) + az * Math.cos(h.yaw)), look: new THREE.Vector3(h.pos.x, h.pos.y + 1.7, h.pos.z) }); step(6); undo.push(() => { game.camOverride = null; }); },
     heli_closeup2: () => S.heli_closeup(-6.5, -6.5),
+    fighter_closeup: () => { const h = game.vehicles.find((v) => v.kind === 'jet'); at(h.pos.x + 20, h.pos.z - 20, 0); game.sky.hour = 15.5; const f = new THREE.Vector3(0, 0, 1).applyQuaternion(h.q), r = new THREE.Vector3(1, 0, 0).applyQuaternion(h.q);
+      game.camOverride = () => ({ pos: h.pos.clone().addScaledVector(f, 12).addScaledVector(r, -9).add(new THREE.Vector3(0, 3.4, 0)), look: h.pos.clone().add(new THREE.Vector3(0, 1.9, 0)) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },

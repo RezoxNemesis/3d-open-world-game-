@@ -1,3 +1,12 @@
+## Lumen City — v0.2.1 "Airfield"
+
+- **Helicopter rebuilt:** one smooth fuselage running into the tail boom, a glass nose, engine cowl, swept fin, stabiliser and proper skids.
+- **Fighter jet rebuilt:** a pointed lofted fuselage, bubble canopy, chin intake, swept fin, tailplanes and wheels.
+- **Bicycle wheels:** thin tyres, alloy rims and wire spokes.
+- **Fixed:** the helicopter stood 28 cm inside its helipad and aircraft 13 cm inside the runway and apron (the same fault as the feet in the road). Those slabs are now real ground (`M.addSurface`).
+
+---
+
 ## Lumen City — v0.2 "Street Level"
 
 **Fixed**
