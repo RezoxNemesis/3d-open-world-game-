@@ -44,7 +44,7 @@ const UPGRADES = [
 import { Interiors } from './interiors.js';
 import { Weather, SEASONS } from './weather.js';
 import { Missions } from './missions.js';
-import { initFx, updateFx, burst, explosion, emit, tracer, setWeb, fx, initRain, updateRain } from './fx.js';
+import { initFx, updateFx, burst, explosion, emit, tracer, setWeb, fx, initRain, updateRain, setWebMark } from './fx.js';
 import { audio, initAudio, sfx, setMood, say, updateAmbience, setVolumes } from './audio.js';
 import { input, pollInput, endFrame } from './input.js';
 import { clamp, lerp, damp, dampAngle, angDiff, nextFrame } from './util.js';
@@ -719,7 +719,7 @@ export class Game {
     const useHeld = desk ? aiming && held('lmb') : held('attack');            // held (auto-fire / keep swinging)
     const shiftKick = desk && click && held('sprint') && !gun && tool.id === 'fists';
     // player control
-    const ctl = { move, walk: held('walk'), sprint: held('sprint'), jump: pr('jump'), up: held('jump'), aim: aiming, down: held('down'), camYaw, aimDir: cf, pitch: this.rig.pitch * 0.6, turn: I.mx,
+    const ctl = this.lastCtl = { move, walk: held('walk'), sprint: held('sprint'), jump: pr('jump'), up: held('jump'), aim: aiming, down: held('down'), camYaw, aimDir: cf, pitch: this.rig.pitch * 0.6, turn: I.mx,
       attack: (tool.id === 'fists' && use && !shiftKick) || (gun && use), fire: gun && (useHeld || use),
       kick: pr('kick') || shiftKick, roll: pr('roll'), counter: tool.id === 'fists' && (pr('counter') || pr('aim')),
       web: held('web') || (tool.id === 'web' && useHeld) || (tool.id === 'web' && desk && held('lmb')), webPress: pr('web') || (tool.id === 'web' && use),
@@ -836,6 +836,8 @@ export class Game {
     this.camMode = mode;
     if (this.finCam > 0 && mode === 'foot') { this.finCam -= dt; opts.zoomK = 0.62; }
     this.rig.update(dt, look, focus, mode, opts);
+    // the web reticle: a ring on the wall the line would hit, whenever Vikas is free to fire one
+    { const can = p.powers && !p.vehicle && !this.interior.active && !this.cine && (p.state === 'ground' || p.state === 'air' || p.state === 'glide') && this.lastCtl; setWebMark(can ? p.aimAnchor(this.lastCtl) : null, this.cam); }
     if (!p.vehicle && (p.state === 'swim' || p.state === 'dive')) { const cp = this.cam.position, wl = M.waterLevelAt(cp.x, cp.z); if (p.state === 'swim' && cp.y < wl + 0.35) cp.y = wl + 0.35; if (p.state === 'dive' && cp.y > wl - 0.35) cp.y = wl - 0.35; }
     // the driver's-eye view: the cockpit moves into the vehicle, the hero's own body is hidden, the lens sits at his eyes
     { const inV = this.fpv && v && p.state === 'seated' && !this.cine && !this.photo;

@@ -6,6 +6,7 @@ const MAXP = 6000;
 export const fx = { shake: 0, flashes: [] };
 let geo, pts, P, life, maxLife, vel, kind, size0, col0, cursor = 0, scene;
 export function initFx(sc) {
+  initWebMark(sc);
   initSkids(sc);
   scene = sc;
   geo = new THREE.BufferGeometry();
@@ -79,6 +80,10 @@ export function tracer(a, b) {
   const g = new THREE.BufferGeometry().setFromPoints([a.clone(), b.clone()]);
   const l = new THREE.Line(g, tracerMat); scene.add(l); tracers.push({ l, t: 0.06 });
 }
+// where the web would attach: a small ring on the wall the player is aiming at (shown only when a web can be fired)
+let webMark;
+export function initWebMark(sc) { webMark = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 20), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide })); webMark.renderOrder = 20; webMark.visible = false; webMark.frustumCulled = false; sc.add(webMark); }
+export function setWebMark(p, cam) { if (!webMark) return; if (!p) { webMark.visible = false; return; } webMark.visible = true; webMark.position.copy(p); webMark.quaternion.copy(cam.quaternion); const s = Math.max(1, cam.position.distanceTo(p) / 22); webMark.scale.setScalar(s); }
 // web line (single reusable)
 let webLine;
 export function setWeb(a, b) {

@@ -158,6 +158,23 @@ function setupTests(game) {
     fpv_exit: () => { const v = game.vehicles.find((v) => v.key === 'regent'), p = game.player; at(v.pos.x + 3, v.pos.z, 0); game.enterVehicle(v); game.fpv = true; step(12); game.exitVehicle(); step(12);
       let bad = 0; p.obj.traverse((m) => { if (m.layers.mask !== 1) bad++; }); if (p.avatar) p.avatar.obj.traverse((m) => { if (m.layers.mask !== 1) bad++; });
       if (bad || !p.obj.visible || (p.avatar && !p.avatar.obj.visible)) throw new Error('hero still hidden after first-person exit: ' + bad + ' meshes on the hidden layer'); game.fpv = false; },
+    // the web goes where it is aimed: aim at a tower wall, the anchor must be on that tower and the swing must start
+    web_aim: () => { const e = M.edges.filter((e) => e.zone === 'nani' && e.type === 'major').sort((a, b) => b.len - a.len)[0], A = M.nodes[e.a], B = M.nodes[e.b]; at((A.x + B.x) / 2, (A.z + B.z) / 2, 0); const p = game.player; game.sky.hour = 14; step(3);
+      let cc = null, bd = 1e9; for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) for (const ci of M.collidersNear(p.pos.x + gx * 30, p.pos.z + gz * 30)) { const c = M.colliders[ci]; if (c.tree || c.y1 - p.pos.y < 30) continue; const d = Math.hypot((c.x0 + c.x1) / 2 - p.pos.x, (c.z0 + c.z1) / 2 - p.pos.z); if (d < bd && d > 12) { bd = d; cc = c; } }
+      if (!cc) throw new Error('no tower near the test street');
+      const tgt = new THREE.Vector3((cc.x0 + cc.x1) / 2, p.pos.y + 22, (cc.z0 + cc.z1) / 2), dir = tgt.clone().sub(new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z)).normalize();
+      const a = p.aimAnchor({ aimDir: dir }); if (!a) throw new Error('aimed web found no anchor');
+      if (a.x < cc.x0 - 0.1 || a.x > cc.x1 + 0.1 || a.z < cc.z0 - 0.1 || a.z > cc.z1 + 0.1) throw new Error('anchor is not on the aimed tower');
+      p.state = 'air'; p.pos.y += 3; p.webCd = 0; if (!p.startWeb({ aimDir: dir, webPress: true }) || p.state !== 'web') throw new Error('swing did not start'); step(10); },
+    // driving numbers: read window.__TEST.telemetryOut after running it
+    telemetry: () => { const out = {}; const ap = M.L.airport, X0 = ap.runX0 + 60, Z = ap.runZ;
+      for (const key of ['taxi', 'regent', 'agni', 'bison', 'thunder', 'cycle']) { const v = game.vehicles.find((v) => v.key === key) || game.addVehicle('car', key, 0xffffff, X0, Z, Math.PI / 2); const r = {};
+        const reset = () => { v.pos.set(X0, M.groundAt(X0, Z), Z); v.yaw = Math.PI / 2; v.vel.set(0, 0, 0); v.speed = 0; v.steer = 0; v.driver = game.player; };
+        reset(); let t = 0; for (; t < 60; t += 1 / 60) { v.update(1 / 60, { mx: 0, my: 1 }); if (!r.t100 && v.speed * 3.6 >= 100) r.t100 = +t.toFixed(1); if (!r.t60 && v.speed * 3.6 >= 60) r.t60 = +t.toFixed(1); if (v.pos.x > ap.runX1 - 80) break; } r.vmax = Math.round(v.speed * 3.6);
+        const x1 = v.pos.x, v1 = v.speed; for (t = 0; t < 20 && v.speed > 0.3; t += 1 / 60) v.update(1 / 60, { mx: 0, my: -1, brake: true }); r.brake = Math.round(v.pos.x - x1) + 'm from ' + Math.round(v1 * 3.6);
+        reset(); for (t = 0; t < 30 && v.speed < 13.9; t += 1 / 60) v.update(1 / 60, { mx: 0, my: 1 }); const y0 = v.yaw; let tt = 0; for (; tt < 20 && Math.abs(v.yaw - y0) < Math.PI; tt += 1 / 60) v.update(1 / 60, { mx: 1, my: v.speed < 13.9 ? 0.6 : 0 }); r.uturn50 = +tt.toFixed(1) + 's';
+        v.driver = null; v.vel.set(0, 0, 0); v.speed = 0; out[key] = r; }
+      window.__TEST.telemetryOut = out; },
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },

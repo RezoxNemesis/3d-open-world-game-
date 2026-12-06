@@ -383,7 +383,27 @@ export class Character {
   // ---------- web swing ----------
   // Webs attach to real buildings. The anchor is picked ahead of where you are travelling, well above you, and on
   // alternating sides of the line of travel, so a held swing weaves down a street from one side to the other.
+  // Aimed web: the line goes where the camera looks. A ray from the eye is marched along the aim until it enters a building;
+  // the anchor is that wall, lifted towards the roof so there is an arc to swing on. Returns null when the aim hits nothing.
+  aimAnchor(c) {
+    if (!c || !c.aimDir) return null;
+    const d = c.aimDir, R = Math.max(70, (this.webRange || 48) * 1.5), ox = this.pos.x, oy = this.pos.y + 1.5, oz = this.pos.z;
+    for (let t = 6; t <= R; t += 1.5) {
+      const x = ox + d.x * t, y = oy + d.y * t, z = oz + d.z * t;
+      for (const ci of M.collidersNear(x, z)) {
+        const cc = M.colliders[ci]; if (cc.y1 === undefined || cc.tree) continue;
+        if (x < cc.x0 || x > cc.x1 || z < cc.z0 || z > cc.z1 || y > cc.y1 || y < cc.y0 - 0.5) continue;
+        if (cc.y1 - M.terrainH(x, z) < 4.5) continue;                             // too low to hang from
+        const ay = clamp(y + 9, Math.min(cc.y1, this.pos.y + 12), Math.min(cc.y1, this.pos.y + 46));
+        const a = new THREE.Vector3(clamp(x, cc.x0, cc.x1), ay, clamp(z, cc.z0, cc.z1));
+        a.low = cc.y1 < this.pos.y + 5; return a;
+      }
+    }
+    return null;
+  }
   findAnchor(c) {
+    // where the player is aiming wins; the automatic pick below only fills in when the aim finds no wall
+    const aimed = this.aimAnchor(c); if (aimed) { this.zipNext = !!aimed.low; this.webSide = -(this.webSide || 1); return aimed; }
     const hv = Math.hypot(this.vel.x, this.vel.z);
     const f = hv > 7 ? new THREE.Vector3(this.vel.x / hv, 0, this.vel.z / hv) : c.aimDir ? new THREE.Vector3(c.aimDir.x, 0, c.aimDir.z).normalize() : this.forward();
     if (c.aimDir && hv > 7) { const a = new THREE.Vector3(c.aimDir.x, 0, c.aimDir.z).normalize(); f.lerp(a, 0.45).normalize(); }      // the camera still steers the route
@@ -407,7 +427,7 @@ export class Character {
     return best || zip;
   }
   startWeb(c) {
-    const a = this.findAnchor(c); if (!a) return false;
+    const a = this.findAnchor(c); if (!a) { if (this === this.game.player && c.webPress && this.t > (this.noWebT || 0)) { this.noWebT = this.t + 1.2; sfx('ui', 0.3); this.game.hud.toast('Nothing in reach to attach to · aim at a building', 1.6, '#cfd8dc'); } return false; }
     const dist = a.distanceTo(this.pos), gy = this.groundY();
     this.anchor = a; this.ropeL = dist; this.state = 'web'; this.webCd = 0.25; this.webT = 0; this.webLow = false; this.zip = this.zipNext; sfx('web', 0.9);
     this.webHand = this.webHand === 'handR' ? 'handL' : 'handR';
@@ -417,6 +437,8 @@ export class Character {
     // never start a swing from a standstill: a push along the line of travel
     const hv = Math.hypot(this.vel.x, this.vel.z), f = hv > 3 ? new THREE.Vector3(this.vel.x / hv, 0, this.vel.z / hv) : this.forward();
     const want = Math.max(hv, 13); this.vel.x = f.x * want; this.vel.z = f.z * want; if (this.vel.y < -16) this.vel.y = -16;
+    // an aimed web swings towards its anchor: the push turns part-way onto the line to it
+    { const tx = a.x - this.pos.x, tz = a.z - this.pos.z, tl = Math.hypot(tx, tz); if (tl > 4) { f.x = f.x * 0.45 + (tx / tl) * 0.55; f.z = f.z * 0.45 + (tz / tl) * 0.55; f.normalize(); this.vel.x = f.x * want; this.vel.z = f.z * want; } }
     this.webDir = f.clone();                                 // the line this swing travels along
     return true;
   }

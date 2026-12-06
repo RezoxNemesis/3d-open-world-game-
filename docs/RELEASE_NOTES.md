@@ -1,3 +1,22 @@
+## Lumen City — v0.4 "Solid Ground"
+
+Fixes for what the owner reported after playing 0.3.1, each traced to its cause.
+
+- **Walking through cars.** Nothing that walked collided with any vehicle, and a driven car only bounced off traffic as a 3.4 m circle. `src/collide.js`: walkers are pushed out of every car, bike, boat and aircraft body (oriented boxes, traffic included); a driven car or boat is stopped by other vehicles and shoves parked ones; police units ram instead of ghosting through.
+- **Hero invisible after a first-person drive (only the wrist launchers showing).** The cockpit hid everything under the vehicle, the seated driver included, and un-hid only what was still attached when the view ended. It now hides the vehicle's own meshes and restores exactly those.
+- **Gun suddenly stops firing.** It was empty: no message, no sound. Now "Reloading" and "Out of ammo · buy more at a gun shop", and twice the reserve.
+- **Picture breaks up at speed.** Dynamic resolution could fall to 60% on desktop presets. Floor is now 85% (High) and 90% (Ultra).
+- **Wheels turn wrongly.** Steered wheels were rotated in the wrong order (spin, then steer), so they wobbled; spin is also capped per frame so fast wheels do not strobe backwards.
+- **Web swing.** The line now goes where the camera aims (a ring shows the spot on the wall); the automatic pick only fills in when the aim finds no wall; a miss says so.
+- **Police.** Units follow the roads until they have a clear run at you (they used to cut across blocks inside 70 m and stick on walls), re-route after backing out, and are solid.
+- **Driving.** Power-limited acceleration with gears and shift pauses: a taxi takes about 9.5 s to 100 km/h (was 3.7 s), the saloon 7, the supercar about 3.5; engine note follows the revs in each gear.
+- **Crowd.** 22k-120k people by preset (was 40k-300k), spread over the whole map, with different paces (joggers to slow walkers) and pairs and threes standing talking.
+- **Tests:** `solid`, `fpv_exit`, `web_aim`, `telemetry` (driving figures, run by hand).
+
+**Not done yet:** traffic cars' wheels still do not turn; boats, bikes and aircraft handling is unchanged; NPC body animation, hero animation fixes, scenery and sound passes.
+
+---
+
 ## Lumen City — v0.3.1 "Showroom"
 
 - **Supercars:** the Vayu Rakshas and Agni GT have a lower nose and bonnet, so the cabin stands out as a wedge; on every coded car the roof panel is now body colour (it was glass), the glass is darker, and glass and trim edges are straight (they ran in saw teeth).

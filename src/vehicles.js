@@ -204,7 +204,7 @@ export class Vehicle {
     if (this.kind === 'car') this.updCar(dt, c); else if (this.kind === 'boat') this.updBoat(dt, c); else if (this.kind === 'heli') this.updHeli(dt, c); else this.updPlane(dt, c);
     this.updDoor(dt);
     this.sync();
-    if (this.loop) { const rpm = this.kind === 'heli' ? this.rotor : this.kind === 'car' || this.kind === 'boat' ? clamp(Math.abs(this.speed) / (this.spec.top * 0.35), 0, 1) % 1 * 0.7 + clamp(Math.abs(this.speed) / this.spec.top, 0, 1) * 0.5 : clamp(this.throttle + this.after * 0.5, 0, 1.5); updateEngine(this.loop, rpm, c ? Math.max(0, c.my) : 0, this.driver === this.game.player ? 0.5 : 0); }
+    if (this.loop) { const rpm = this.kind === 'heli' ? this.rotor : this.kind === 'car' && this.pw ? this.rpm * 1.05 : this.kind === 'car' || this.kind === 'boat' ? clamp(Math.abs(this.speed) / (this.spec.top * 0.35), 0, 1) % 1 * 0.7 + clamp(Math.abs(this.speed) / this.spec.top, 0, 1) * 0.5 : clamp(this.throttle + this.after * 0.5, 0, 1.5); updateEngine(this.loop, rpm, c ? Math.max(0, c.my) : 0, this.driver === this.game.player ? 0.5 : 0); }
   }
   updDoor(dt) {
     if (!this.doorG) return; {
@@ -248,7 +248,17 @@ export class Vehicle {
     if (!this.airborne) {
       const top = S.top * (nitro ? 1.22 : 1) * (1 - offS), acc = S.acc * (nitro ? 1.7 : 1) * (1 - offS * 0.55);
       // engine: strong pull at low speed tapering to the top speed; traction-limited launch
-      if (thr > 0) vf += Math.min(acc * 1.25, acc * (1.15 - Math.pow(Math.max(0, vf) / top, 1.8))) * thr * dt;
+      // Engine and gearbox. Off the line the tyres set the limit (aT); above that the engine's power does, so the pull falls
+      // away with speed (K / v) the way a real car's does, instead of the old near-constant shove (a taxi did 0-100 in 3.7 s).
+      // K is solved from the 0-100 km/h time the car's class should have; gears give the shift pauses and the rev sound.
+      if (!this.pw) { const aT = bike ? 8 : S.top > 85 ? 10.5 : 7.6, t100 = Math.max(27.8 / aT + 0.25, (bike ? 70 : S.top > 85 ? 76 : 95) / Math.pow(S.acc, 1.25)), K = aT * aT * (t100 - Math.sqrt(t100 * t100 - 773 / (aT * aT)));
+        const n = S.gears || (S.top > 85 ? 7 : S.top > 60 ? 6 : bike ? 5 : S.top < 15 ? 1 : 5), gt = []; for (let i = 1; i <= n; i++) gt.push(S.top * 1.04 * Math.pow(i / n, 1.25)); this.pw = { aT, K, gt, n }; this.gear = 1; this.rpm = 0.2; this.shiftT = 0; }
+      { const pw = this.pw, sv = Math.max(0, vf); let g = this.gear;
+        if (this.shiftT > 0) this.shiftT -= dt;
+        else if (g < pw.n && sv > pw.gt[g - 1] * 0.94 && thr > 0.2) { g++; this.shiftT = S.top > 85 ? 0.09 : bike ? 0.14 : 0.2; if (this.driver && this.driver === this.game.player) sfx('ui', 0.12); }
+        else if (g > 1 && sv < pw.gt[g - 2] * 0.62) g--;
+        this.gear = g; const lo = g > 1 ? pw.gt[g - 2] * 0.55 : 0; this.rpm = damp(this.rpm, clamp(0.18 + 0.82 * (sv - lo) / Math.max(1, pw.gt[g - 1] - lo), 0.15, 1) * (thr > 0.05 || sv > 2 ? 1 : 0.3), 10, dt);
+        if (thr > 0 && this.shiftT <= 0) vf += Math.min(pw.aT, (pw.K * (nitro ? 1.6 : 1) * (1 - offS * 0.55)) / Math.max(sv, 1)) * (1 - Math.pow(Math.min(1, sv / top), 5)) * thr * dt; }
       if (rev > 0) vf = Math.max(-Math.min(14, top * 0.25), vf - acc * 0.55 * rev * dt);
       // brakes ~1 g (bikes a little less), handbrake locks the rear
       const bd = (bike ? 9.5 : 11.5) * brk + (hb ? 6.5 : 0);

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import * as M from './mapdata.js';
 import { CARS } from './vehicle_models.js';
 import { clamp, angDiff } from './util.js';
-import { sirenLoop, updateSiren, stopLoop, say } from './audio.js';
+import { sirenLoop, updateSiren, stopLoop, say, sfx } from './audio.js';
+import { vehicleVsVehicles } from './collide.js';
 
 const LINES = ['Control, suspect is on the move — pursuing!', 'Pull over! Police!', 'Stop the vehicle! Hands where I can see them!', 'All units, suspect heading for the highway!', 'Rukk jaao! Police!'];
 const WANT = [[], ['policebike'], ['police', 'policebike'], ['police', 'police', 'policebike'], ['police', 'police', 'police', 'policebike'], ['police', 'police', 'police', 'police', 'policebike']];
@@ -23,6 +24,14 @@ function route(a, b, maxIt = 9000) {
     for (const ei of N[u].e) { const e = E[ei]; if (e.lanes === 0) continue; const v = e.a === u ? e.b : e.a, gv = gu + e.len; if (gv < (g.get(v) ?? 1e18)) { g.set(v, gv); came.set(v, u); push([gv + Math.hypot(N[v].x - B.x, N[v].z - B.z), v]); } }
   }
   return null;
+}
+
+// is the straight line between two points free of buildings? (sampled every 4 m, 1 m above the ground)
+function clearLine(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 4));
+  for (let k = 1; k < n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
+    for (const ci of M.collidersNear(x, z)) { const c = M.colliders[ci]; if (c.tree || c.y1 === undefined) continue; if (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2 && c.y1 - M.terrainH(x, z) > 1.2) return false; } }
+  return true;
 }
 
 export class Police {
@@ -64,7 +73,10 @@ export class Police {
         // aim a little ahead of a moving target so they cut you off
         const tv = g.player.vehicle ? g.player.vehicle.vel : g.player.vel, lead = Math.min(2.5, d / 25), ps = Math.hypot(tv.x, tv.z);
         let tgt = new THREE.Vector3(P.x + tv.x * lead, 0, P.z + tv.z * lead);
-        if (d > 70) {
+        // follow the roads until there is a clear run at the suspect: cutting straight across a block (the old rule inside 70 m)
+        // drove units into walls, where they sat reversing
+        if ((u.losT = (u.losT || 0) - dt) < 0) { u.losT = 0.4; u.los = d < 90 && clearLine(v.pos.x, v.pos.z, P.x, P.z); }
+        if (d > 90 || !u.los) {
           if ((u.rt -= dt) === undefined || u.rt < 0 || !u.path) { u.rt = 3; u.path = route(nodeNear(v.pos.x, v.pos.z), nodeNear(P.x, P.z)); u.pi = 0;
             // if we are already part-way along the first road segment, aim straight for its far end
             while (u.path && u.pi + 1 < u.path.length) { const a = M.nodes[u.path[u.pi]], b = M.nodes[u.path[u.pi + 1]]; if (Math.hypot(b.x - v.pos.x, b.z - v.pos.z) < Math.hypot(b.x - a.x, b.z - a.z) + 4) u.pi++; else break; } }
@@ -79,6 +91,8 @@ export class Police {
         // speed plan: flat out when far or when the suspect is fleeing fast, ease off to stop beside them
         u.vmax = Math.min(u.cornerV ?? 1e3, d > 45 || ps > 8 ? 1e3 : Math.max(2, d * 0.7));
         this.drive(u, dt, tgt, 1);
+        // units are solid: they ram the suspect and each other instead of driving through
+        { const imp = vehicleVsVehicles(g, v); if (imp > 0.5) { v.speed = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw); const pv = g.player.vehicle; if (imp > 5 && pv && pv.pos.distanceTo(v.pos) < 7) { pv.vel.addScaledVector(v.forward, imp * 0.35); pv.damage(imp * 0.6); v.damage(imp * 0.3); sfx('crash', clamp(imp / 25, 0.3, 1)); g.shake(clamp(imp / 40, 0.1, 0.4)); } } }
         if (d < (u.key === 'policebike' ? 9 : 13) && Math.abs(v.speed) < 6) { u.state = 'arrest'; u.t = 0; }
         if (d > 600 && u.life > 20) this.remove(u, i);
       } else if (u.state === 'arrest') {
@@ -107,7 +121,7 @@ export class Police {
     const slow = Math.abs(da) > 1.4 ? 0.35 : 1, vmax = u.vmax ?? 1e3, turnV = 8 + 40 / (1 + Math.abs(da) * 3);
     const over = v.speed > Math.min(vmax, turnV + 25);
     v.update(dt, { mx: clamp(-da * 2.2, -1, 1), my: over ? -1 : thrK * slow, hand: Math.abs(da) > 1.2 && Math.abs(v.speed) > 18, nitro: false });
-    if (Math.abs(v.speed) < 1.2) { u.stuck += dt; if (u.stuck > 1.6) { u.stuck = 0; u.rev = 1.3; } } else u.stuck = 0;
+    if (Math.abs(v.speed) < 1.2) { u.stuck += dt; if (u.stuck > 1.2) { u.stuck = 0; u.rev = 1.3; u.rt = 0; u.los = false; u.losT = 1.5; } } else u.stuck = 0;   // stuck: back out, then take the road again
     if (v.pos.distanceTo(this.game.cam.position) > 260) { /* far away: physics is cheap enough to keep running */ }
   }
   remove(u, i) { const g = this.game, v = u.v; this.units.splice(i, 1); if (v.driver) return; v.obj.parent && v.obj.parent.remove(v.obj); v.stopEngine && v.stopEngine(); const k = g.vehicles.indexOf(v); if (k >= 0) g.vehicles.splice(k, 1); }

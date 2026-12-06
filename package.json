@@ -1,7 +1,7 @@
 {
   "name": "lumen-city",
   "productName": "Lumen City",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Lumen City - an open-world 3D action game in a city of towers, neon and sea. Built entirely in code.",
   "main": "electron/main.cjs",
   "author": "RezoxNemesis",
