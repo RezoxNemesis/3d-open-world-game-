@@ -1,3 +1,15 @@
+## Lumen City — v0.3 "Rubber and Bone"
+
+- **Driving feel:** tyres squeal, smoke and leave black marks on the road in handbrake slides, locked braking, big slides and hard launches (powerful cars).
+- **Martial arts:** a driving knee and a spinning backfist now finish the punch chain, an axe kick finishes the kick chain, and a tornado kick joins the finishers.
+- **Interiors that do something:** sleep on the sofa at home or in the lab (morning, full health, the police forget you); buy a meal in a cafe when hurt.
+- **Jungle:** about two thirds more trees, taller teak and banyan, so the canopy closes. The quality presets thin it for phones.
+- **Tests:** `drift`, `new_moves`, `sleep`, `jungle_deep`, `peaks`.
+
+**Still open:** new bodies for the supercars; furniture and wall detail inside buildings; the sea and the mountain rock were left as they are.
+
+---
+
 ## Lumen City — v0.2.1 "Airfield"
 
 - **Helicopter rebuilt:** one smooth fuselage running into the tail boom, a glass nose, engine cowl, swept fin, stabiliser and proper skids.

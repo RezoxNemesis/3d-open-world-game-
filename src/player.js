@@ -12,12 +12,16 @@ import { sfx } from './audio.js';
 export const ATK = {
   jab: { dur: 0.3, hit: 0.45, dmg: 9, range: 1.75, kb: 2, next: 'cross' }, cross: { dur: 0.34, hit: 0.45, dmg: 13, range: 1.85, kb: 3, next: 'hook' },
   hook: { dur: 0.4, hit: 0.5, dmg: 16, range: 1.75, kb: 4, next: 'elbow' }, elbow: { dur: 0.36, hit: 0.5, dmg: 18, range: 1.6, kb: 4, next: 'upper' },
-  upper: { dur: 0.5, hit: 0.5, dmg: 24, range: 1.7, kb: 6, down: true, launch: 4, next: 'jab' },
+  upper: { dur: 0.5, hit: 0.5, dmg: 24, range: 1.7, kb: 6, down: true, launch: 4, next: 'knee' },
+  // martial arts: a driving knee and a spinning backfist close the punch chain, an axe kick closes the kick chain
+  knee: { dur: 0.42, hit: 0.5, dmg: 22, range: 1.6, kb: 5, next: 'backfist' }, backfist: { dur: 0.5, hit: 0.55, dmg: 26, range: 1.9, kb: 7, down: true, next: 'jab' },
+  axe: { dur: 0.62, hit: 0.64, dmg: 30, range: 2.2, kb: 4, down: true, next: 'kick' },
   kick: { dur: 0.48, hit: 0.5, dmg: 19, range: 2.15, kb: 6, next: 'round' }, round: { dur: 0.6, hit: 0.55, dmg: 28, range: 2.4, kb: 9, down: true, next: 'sweep' },
-  sweep: { dur: 0.5, hit: 0.5, dmg: 16, range: 2.4, kb: 3, down: true, aoe: true, next: 'kick' },
+  sweep: { dur: 0.5, hit: 0.5, dmg: 16, range: 2.4, kb: 3, down: true, aoe: true, next: 'axe' },
   flykick: { dur: 0.55, hit: 0.4, dmg: 32, range: 2.5, kb: 11, down: true },
   // freeflow specials: finishers (every 6th hit of a combo), counters, ground takedowns
   spinkick: { dur: 0.62, hit: 0.55, dmg: 42, range: 2.6, kb: 14, down: true, launch: 5, fin: true },
+  tornado: { dur: 0.8, hit: 0.6, dmg: 48, range: 2.7, kb: 15, down: true, aoe: true, launch: 6, fin: true },
   slam: { dur: 0.72, hit: 0.62, dmg: 46, range: 2.6, kb: 7, down: true, aoe: true, launch: 3, fin: true },
   counter: { dur: 0.5, hit: 0.42, dmg: 34, range: 2.4, kb: 10, down: true, launch: 3 },
   stomp: { dur: 0.46, hit: 0.56, dmg: 40, range: 1.9, kb: 0, ground: true },
@@ -312,7 +316,7 @@ export class Character {
     if (isP && !forced && id !== 'flykick') {
       const downed = g.downedFoe && g.downedFoe(this, 2.4), standing = g.nearestFoe(this, 2.6);
       if (downed && !standing) { id = 'stomp'; tgt = downed; }
-      else if (g.combo && g.combo.n >= 5 && g.combo.n % 6 === 5) id = Math.random() < 0.5 ? 'spinkick' : 'slam';
+      else if (g.combo && g.combo.n >= 5 && g.combo.n % 6 === 5) id = ['spinkick', 'slam', 'tornado'][Math.floor(Math.random() * 3)];
     }
     if (tgt) this.yaw = Math.atan2(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z);
     this.atk = { id, t: 0, done: false, tgt }; sfx('whoosh', ATK[id].fin ? 0.9 : 0.5, g.camDist(this.pos));

@@ -46,13 +46,14 @@ export class Interiors {
     this.door = new THREE.Vector3(ox, Y0, oz + d / 2 - 0.7);
     // windows (bright panels)
     for (const sx of [-1, 1]) { glow.push(colored(new THREE.PlaneGeometry(1.4, 1.1).rotateY(sx * Math.PI / 2).translate(ox - sx * (w / 2 - 0.11), Y0 + 1.7, oz - d / 4), U.uNight.value > 0.5 ? 0x1a2340 : 0xcfe8ff)); }
-    this.stove = null; this.counter = null; this.bench = null; this.locker = null;
+    this.stove = null; this.counter = null; this.bench = null; this.locker = null; this.sofa = null;
     if (kind === 'home') {
       // partition: back third = kitchen (left) + bedroom (right)
       const zp = -d / 2 + d * 0.42;
       box(w / 2 - 0.6, H, T, -w / 4 - 0.3 + 0, H / 2, zp, wallC); box(w / 2 - 1.6, H, T, w / 4 + 0.8, H / 2, zp, wallC); box(T, H, d * 0.42, 0, H / 2, -d / 2 + d * 0.21, wallC);
       // living room
       box(2.4, 0.45, 0.9, -w / 2 + 1.6, 0.25, d / 2 - 1.6, 0x6d4c41); box(2.4, 0.5, 0.25, -w / 2 + 1.6, 0.65, d / 2 - 1.15, 0x6d4c41, false);
+      this.sofa = new THREE.Vector3(ox - w / 2 + 1.5, Y0, oz + d / 2 - 2.8);
       box(0.9, 0.45, 1.6, -w / 2 + 0.7, 0.25, d / 2 - 2.8, 0x6d4c41);
       box(1.2, 0.08, 0.6, -w / 2 + 1.8, 0.42, d / 2 - 2.9, 0x8d6e63); for (const [dx, dz] of [[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25], [0.5, 0.25]]) box(0.06, 0.4, 0.06, -w / 2 + 1.8 + dx, 0.2, d / 2 - 2.9 + dz, 0x5d4037, false);
       box(1.8, 0.5, 0.45, w / 2 - 1.3, 0.25, d / 2 - 2.5, 0x4e342e); box(1.6, 0.9, 0.06, w / 2 - 1.3, 1.05, d / 2 - 2.65, 0x111111, false);
@@ -111,6 +112,7 @@ export class Interiors {
       // the locker with his clothes, a bench press of a sofa, a rug, the chai corner
       box(1.3, 2.0, 0.55, w / 2 - 0.45, 1.0, d / 2 - 1.6, 0x4a5563, true, Math.PI / 2); box(0.03, 1.8, 0.04, w / 2 - 0.74, 1.0, d / 2 - 1.6, 0xd0d5db, false);
       this.locker = new THREE.Vector3(ox + w / 2 - 1.5, Y0, oz + d / 2 - 1.6);
+      this.sofa = new THREE.Vector3(ox - w / 2 + 1.5, Y0, oz + d / 2 - 1.7);
       box(2.0, 0.42, 0.85, -w / 2 + 1.5, 0.22, d / 2 - 1.0, 0x2f3b4a); box(2.0, 0.5, 0.2, -w / 2 + 1.5, 0.62, d / 2 - 0.6, 0x2f3b4a, false);
       const rug = new THREE.PlaneGeometry(3, 2); rug.rotateX(-Math.PI / 2); rug.translate(ox, Y0 + 0.02, oz + 0.6); parts.push(colored(rug, 0x263238));
       box(0.7, 0.9, 0.5, -w / 2 + 0.5, 0.45, -d / 2 + 2.2, 0xeceff1); cyl(0.12, 0.2, -w / 2 + 0.5, 1.0, -d / 2 + 2.2, 0x9e9e9e);
@@ -212,6 +214,8 @@ export class Interiors {
   action(pos) {
     if (!this.active) return null;
     if (pos.distanceTo(this.door) < 2.2) return { label: this.type === 'cave' ? 'Leave cave' : 'Go outside', id: 'exit' };
+    if (this.sofa && Math.hypot(pos.x - this.sofa.x, pos.z - this.sofa.z) < 1.5) return { label: 'Sleep until morning', id: 'sleep' };
+    if (this.kind === 'cafe' && this.counter && pos.distanceTo(this.counter) < 2 && this.hungry) return { label: 'Buy a meal ($40)', id: 'meal' };
     if (this.stove && Math.hypot(pos.x - this.stove.x, pos.z - this.stove.z) < 1.8) return { label: 'Make masala chai ☕', id: 'chai', at: this.stoveTop };
     if (this.bench && Math.hypot(pos.x - this.bench.x, pos.z - this.bench.z) < 1.6) return { label: 'Look at the Arc-Line launcher', id: 'launcher' };
     if (this.locker && Math.hypot(pos.x - this.locker.x, pos.z - this.locker.z) < 1.7) return { label: 'Change clothes', id: 'outfit' };

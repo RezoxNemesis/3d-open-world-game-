@@ -576,7 +576,7 @@ export class Game {
     const p = this.player; if (p.busy || !p.alive) return null;
     if (p.vehicle) return { label: p.vehicle.kind === 'jet' || p.vehicle.kind === 'plane' ? (p.vehicle.pos.y - M.groundAt(p.vehicle.pos.x, p.vehicle.pos.z) > 20 ? 'Eject' : 'Exit') : 'Exit', id: 'exitv' };
     if (p.mount) return { label: 'Dismount', id: 'dismount' };
-    if (this.interior.active) { const a = this.interior.action(p.pos); if (a && a.id === 'launcher') a.label = this.benchLabel(); return a; }
+    if (this.interior.active) { this.interior.hungry = this.heroes.some((h) => h.alive && h.hp < h.maxHp - 1); const a = this.interior.action(p.pos); if (a && a.id === 'launcher') a.label = this.benchLabel(); return a; }
     if ((p.state === 'dive' || p.state === 'swim') && this.uw) { const a = this.uw.action(p.pos); if (a) return a; }
     if (p.state === 'ground') { const st = this.missions.nearStart(p.pos); if (st) return { label: 'Start mission: ' + st.m.name, id: 'mission', m: st.m }; }
     if (p.state !== 'ground' && p.state !== 'swim') return null;
@@ -615,6 +615,8 @@ export class Game {
           break; }
         this.labSeen = true;
         const L = [['Vikas', 'The Arc-Line. Two winch motors out of a delivery drone, a spool of polymer line I spun on this bench, and gas cartridges for the kick.'], ['Vikas', 'The line holds nine hundred kilos. The cuff reads my wrist: flick, and it fires where I am looking. Let go, and it cuts.'], ['Vikas', 'Took me eleven months and one broken arm. Worth it.']]; L.forEach(([n, t], i) => setTimeout(() => say(n, t), i * 5200)); this.hud.toast('ARC-LINE LAUNCHER · hold R in the air to swing', 4, '#7fe3ff'); break; }
+      case 'sleep': { this.sky.hour = 7; for (const h of this.heroes) if (h.alive) h.hp = h.maxHp; this.npcs.wanted = 0; this.hud.stars(0); sfx('coin', 0.4); this.hud.toast('You slept. 7:00 AM · health restored', 3, '#ffe082'); this.save(); break; }
+      case 'meal': if (this.money >= 40) { this.money -= 40; for (const h of this.heroes) if (h.alive) h.hp = h.maxHp; sfx('coin'); this.hud.toast('A hot meal · health restored', 2.5, '#a5d6a7'); } else this.hud.toast('Not enough money', 2, '#ff8a80'); break;
       case 'outfit': this.setOutfit(((this.outfit || 0) + 1) % OUTFITS.length, true); break;
       case 'chest': this.money += 15000; sfx('coin'); this.hud.toast('Treasure! + $15,000', 2.5, '#ffd54f'); this.interior.chest = null; break;
       case 'buy': if (this.money >= 500) { this.money -= 500; for (const h of this.heroes) h.armor = 100; for (const h of this.heroes) { h.ammo.pistol += 60; h.ammo.rifle += 120; } sfx('coin'); this.hud.toast('Armour + ammo', 2, '#4fc3f7'); } break;

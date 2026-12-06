@@ -7,7 +7,7 @@ import { CARS, vehicleGeometry, heliGeometry, jetGeometry, boatGeometry } from '
 import { STATIC_MODELS } from './carmodels.js';
 import { U, patch } from './shaders.js';
 import { clamp, lerp, damp, angDiff, dampAngle } from './util.js';
-import { burst, explosion, fx } from './fx.js';
+import { burst, explosion, fx, skidMark } from './fx.js';
 import { sfx, engineLoop, updateEngine, stopLoop } from './audio.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -275,6 +275,16 @@ export class Vehicle {
       // sideways slip dies away fast with grip; the handbrake lets the tail slide (drift)
       const grip = (hb ? 1.2 : bike ? 11 : 10) * S.grip * (1 - offK * 0.45);
       if (offK > 0.5 && Math.abs(vf) > 9 && Math.random() < 0.35) burst('dust', this.pos.x - f.x * this.len * 0.45, this.pos.y + 0.2, this.pos.z - f.z * this.len * 0.45, 1, 0.9);
+      // tyres at the limit: handbrake slides, locked brakes, big slip angles and hard launches squeal, smoke and leave marks
+      const skid = !bike && this.paved !== false && this.wheels.length > 2 && ((Math.abs(vf) > 5 && (hb || (brk > 0.9 && Math.abs(vf) > 15) || Math.abs(vr) > 3.2)) || (thr > 0.9 && vf >= 0 && vf < 6.5 && S.acc >= 11 && this.driver));
+      if (skid) {
+        this.skT = (this.skT || 0) - dt; if (this.skT <= 0) { this.skT = 0.3; sfx('screech', clamp(0.35 + Math.abs(vr) * 0.05, 0.35, 0.8), this.game.camDist(this.pos)); }
+        const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), now = [];
+        for (const w of this.wheels) { const lx = w.m.position.x, lz = w.m.position.z, wx = this.pos.x + lx * cy + lz * sy, wz = this.pos.z - lx * sy + lz * cy; now.push(wx, wz); if (w.front && !(brk > 0.9)) continue;
+          const k = now.length - 2, pv = this.skPrev; if (pv && pv.length > k + 1) skidMark(pv[k], this.pos.y, pv[k + 1], wx, this.pos.y, wz, 0.21);
+          if (Math.random() < 0.22) burst('dust', wx, this.pos.y + 0.12, wz, 1, 0.55); }
+        this.skPrev = now;
+      } else this.skPrev = null;
       vr *= Math.exp(-grip * dt);
       if (hb && Math.abs(vf) > 8) vr += this.yawRate * Math.abs(vf) * 0.06 * dt * 10;
       if (Math.abs(vr) > 5 && Math.random() < 0.5) burst('dust', this.pos.x - f.x * this.len * 0.4, this.pos.y + 0.2, this.pos.z - f.z * this.len * 0.4, 1, 0.8);

@@ -6,6 +6,7 @@ const MAXP = 6000;
 export const fx = { shake: 0, flashes: [] };
 let geo, pts, P, life, maxLife, vel, kind, size0, col0, cursor = 0, scene;
 export function initFx(sc) {
+  initSkids(sc);
   scene = sc;
   geo = new THREE.BufferGeometry();
   P = new Float32Array(MAXP * 3); life = new Float32Array(MAXP); maxLife = new Float32Array(MAXP); vel = new Float32Array(MAXP * 3); kind = new Uint8Array(MAXP);
@@ -56,6 +57,22 @@ export function explosion(x, y, z, big = 1) {
   fx.shake = Math.max(fx.shake, 0.8 * big);
 }
 // tracers
+// ---- tyre marks: a ring buffer of dark quads laid on the road behind sliding wheels ----
+const SK = { n: 700, cur: 0, mesh: null, pos: null };
+function initSkids(sc) {
+  SK.pos = new Float32Array(SK.n * 18);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(SK.pos, 3).setUsage(THREE.DynamicDrawUsage));
+  SK.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  SK.mesh.frustumCulled = false; SK.mesh.renderOrder = 1; sc.add(SK.mesh);
+}
+// one strip segment from a to b (world points on the ground), w wide
+export function skidMark(ax, ay, az, bx, by, bz, w = 0.2) {
+  if (!SK.mesh) return;
+  let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); if (l < 0.02 || l > 3) return; dx /= l; dz /= l;
+  const nx = dz * w / 2, nz = -dx * w / 2, o = SK.cur * 18, p = SK.pos, y0 = ay + 0.025, y1 = by + 0.025;
+  p.set([ax - nx, y0, az - nz, ax + nx, y0, az + nz, bx + nx, y1, bz + nz, ax - nx, y0, az - nz, bx + nx, y1, bz + nz, bx - nx, y1, bz - nz], o);
+  SK.cur = (SK.cur + 1) % SK.n; SK.mesh.geometry.attributes.position.needsUpdate = true;
+}
 const tracers = [];
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9 });
 export function tracer(a, b) {

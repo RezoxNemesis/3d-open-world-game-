@@ -225,6 +225,7 @@ export function sfx(name, vol = 1, dist = 0) {
     case 'riftclose': tone(t, 1.1, 320, 30, 0.8 * v, 'sawtooth'); noise(t, 0.9, 3200, 80, 0.8 * v, 'lowpass', 2); tone(t + 0.9, 0.5, 60, 28, 1.0 * v); break;
     case 'shade': tone(t, 0.7, 520, 150, 0.22 * v, 'sawtooth'); noise(t, 0.6, 2600, 700, 0.25 * v, 'bandpass', 6); break;
     case 'choice': [0, 7, 12].forEach((k, i) => tone(t + i * 0.09, 0.6, 330 * Math.pow(2, k / 12), 330 * Math.pow(2, k / 12), 0.14 * v, 'sine')); break;
+    case 'screech': noise(t, 0.34, 1900, 1400, 0.13 * v, 'bandpass', 6); noise(t, 0.34, 950, 800, 0.06 * v, 'bandpass', 4); break;
     case 'door': tone(t, 0.25, 180, 120, 0.3 * v, 'triangle'); noise(t, 0.2, 400, 200, 0.2 * v, 'lowpass'); break;
   }
 }

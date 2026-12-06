@@ -682,13 +682,14 @@ function plantTrees() {
     tryAdd(R() < 0.45 ? trees.palm : R() < 0.8 ? trees.round : trees.bush, x, z, 0.7, 1.4);
   }
   // the jungle (teak, banyan, bamboo, undergrowth)
-  for (let k = 0; k < 150000; k++) {
+  // 280k tries (was 150k): about one stem every 13 m, thick enough to close the canopy; the quality presets thin it for phones
+  for (let k = 0; k < 280000; k++) {
     const x = rr(4100, 7600), z = rr(-7600, 8200);
     if (!isJungle(x, z)) continue;
-    const f = fbm(x * 0.003 + 2, z * 0.003, 3); if (f < 0.32) continue;
+    const f = fbm(x * 0.003 + 2, z * 0.003, 3); if (f < 0.27) continue;
     const h = terrainH(x, z); if (h > 700) continue;
     const r = R();
-    if (r < 0.42) tryAdd(trees.teak, x, z, 0.8, 1.5); else if (r < 0.62) tryAdd(trees.round, x, z, 1.1, 1.9);
+    if (r < 0.42) tryAdd(trees.teak, x, z, 0.8, 1.8); else if (r < 0.62) tryAdd(trees.round, x, z, 1.1, 2.1);
     else if (r < 0.8) tryAdd(trees.bamboo, x, z, 0.8, 1.3); else tryAdd(trees.bush, x, z, 0.8, 1.6);
   }
   // mountain scrub + plateau groves

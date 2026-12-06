@@ -510,6 +510,11 @@ export const Pose = {
       case 'counter': return { ...base, chest: [0.1, -0.7 * e, 0], armL: [-1.55, 0, 0.1], foreL: [-0.6, 0, 0], armR: [-1.6, 0, -0.3 + 0.25 * e], foreR: [-1.9 + 1.9 * e, 0, 0], thighR: [0.45 * e, 0, -0.1], hips: [0, -0.35 * e, 0] };
       case 'stomp': { const up = Math.sin(Math.min(k / 0.55, 1) * Math.PI * 0.5), dn = k > 0.55 ? Math.min(1, (k - 0.55) / 0.12) : 0;
         return { ...base, spine: [0.25 + 0.2 * dn, 0, 0], thighR: [-1.4 * up * (1 - dn) - 0.3 * dn, 0, -0.1], shinR: [1.7 * up * (1 - dn) + 0.2 * dn, 0, 0], footR: [0.3, 0, 0], armL: [-0.4, 0, 0.8], armR: [-0.4, 0, -0.8], hipY: -0.08 - 0.1 * dn }; }
+      case 'knee': return { ...base, spine: [0.3 * e, 0, 0], thighR: [-1.9 * e, 0, -0.05], shinR: [2.2 * e, 0, 0], armL: [-1.7 + 0.9 * e, 0, 0.3], foreL: [-1.2, 0, 0], armR: [-1.7 + 0.9 * e, 0, -0.3], foreR: [-1.2, 0, 0], hipY: 0.08 * e };
+      case 'backfist': return { ...base, hips: [0, Math.PI * 2 * Math.min(k * 1.12, 1), 0], chest: [0, 0.4 * e, 0], armR: [-1.5, 0, -0.3 - 1.15 * e], foreR: [-1.6 + 1.4 * e, 0, 0], armL: [-1.2, 0, 0.3], thighR: [0.2 * e, 0, -0.15] };
+      case 'axe': { const up = Math.sin(Math.min(k / 0.6, 1) * Math.PI * 0.5), dn = k > 0.6 ? Math.min(1, (k - 0.6) / 0.12) : 0;
+        return { ...base, spine: [-0.28 * up + 0.35 * dn, 0, 0], thighR: [-2.45 * up * (1 - dn) - 0.55 * dn, 0, -0.08], shinR: [0.08, 0, 0], footR: [-0.3 * up, 0, 0], thighL: [0.1, 0, 0.1], shinL: [0.15, 0, 0], armL: [-0.5, 0, 0.9], armR: [-0.5, 0, -0.9], hipY: -0.04 * dn }; }
+      case 'tornado': return { ...base, hips: [0, Math.PI * 4 * Math.min(k * 1.1, 1), 0], spine: [-0.15 * e, 0, -0.4 * e], thighR: [-0.5 * e, 0, -1.5 * e], shinR: [0.12, 0, 0], footR: [0.3, 0, 0], thighL: [-1.0 * e, 0, 0.5 * e], shinL: [1.6 * e, 0, 0], armL: [-0.7, 0, 1.2], armR: [-0.3, 0, -1.2], hipY: 0.28 * e };
       case 'block': return { ...base, armL: [-1.9, 0, 0.1], foreL: [-2.2, 0, 0], armR: [-1.9, 0, -0.1], foreR: [-2.2, 0, 0], chest: [0.15, 0, 0] };
       default: return base;
     }
