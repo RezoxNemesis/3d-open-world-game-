@@ -99,7 +99,7 @@ function setupTests(game) {
     cockpit: () => { S.seat_check(); game.camOverride = null; game.fpv = true; game.sky.hour = 16.5; step(6); undo.push(() => { game.fpv = false; }); },
     cockpit_drive: () => { S.seat_check(); game.camOverride = null; game.fpv = true; game.sky.hour = 20.8; const v = game.player.vehicle; if (v) { v.speed = 22; v.steer = 0.25; } step(4); undo.push(() => { game.fpv = false; }); },
     cockpit_bike: () => { S.bike_ride(); game.fpv = true; step(6); undo.push(() => { game.fpv = false; }); },
-    lab: () => { const b = game.labB; at((b.x0 + b.x1) / 2, b.z1 + 1, 0); game.enterInterior(game.interior.enter(b, M.buildings.indexOf(b), 'lab')); game.rig.yaw = Math.PI + 0.5; game.rig.pitch = 0.25; step(12); undo.push(() => { if (game.inside) game.leaveInterior(); }); },
+    lab: () => { const b = game.labB; at((b.x0 + b.x1) / 2, b.z1 + 1, 0); game.enterInterior(game.interior.enter(b, M.buildings.indexOf(b), 'lab')); game.rig.yaw = 0.35; game.rig.pitch = 0.3; step(12); undo.push(() => { if (game.inside) game.leaveInterior(); }); },
     outfits: () => { at(M.coastX(-3900) + 90, -3900, 1.2); game.setOutfit(2); game.rig.pitch = 0.05; game.rig.zoom = 0.6; game.sky.hour = 12.5; step(10); game.rig.zoom = 1; undo.push(() => game.setOutfit(0)); },
     outfits2: () => S.outfits(),
     cuffs: () => { at(-2238, -770, 2.2); game.rig.pitch = 0.1; game.rig.zoom = 0.32; game.sky.hour = 15.5; step(10); game.rig.zoom = 1; },
