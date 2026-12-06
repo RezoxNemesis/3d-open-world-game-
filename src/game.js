@@ -1,4 +1,5 @@
 // Game orchestrator.
+import { vehicleVsVehicles } from './collide.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -762,6 +763,10 @@ export class Game {
     for (const v of this.vehicles) if (v.lodUpdate) v.lodUpdate(this.cam.position);
     // chai is Vikas's way to unwind (a hobby, never a task): the calm lingers for a few minutes as slow healing
     if (this.relaxT > 0) { this.relaxT -= dt; for (const h of this.heroes) if (h.alive && h.hp < h.maxHp) h.hp = Math.min(h.maxHp, h.hp + dt * 2.5); }
+    // a driven car, bike or boat is stopped by every other vehicle body (at any speed)
+    if (p.vehicle && (p.vehicle.kind === 'car' || p.vehicle.kind === 'boat')) { const v = p.vehicle;
+      { const imp = vehicleVsVehicles(this, v); if (imp > 0.5) { v.speed = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw); if (imp > 4) { v.damage(imp * 0.5); sfx('crash', clamp(imp / 25, 0.3, 1)); burst('spark', v.pos.x + Math.sin(v.yaw) * 2, v.pos.y + 0.7, v.pos.z + Math.cos(v.yaw) * 2, 10); this.shake(clamp(imp / 40, 0.1, 0.5)); } } }
+    }
     // vehicle vs pedestrians / traffic
     if (p.vehicle && p.vehicle.kind === 'car' && Math.abs(p.vehicle.speed) > 3) {
       const v = p.vehicle, f = v.forward.clone();

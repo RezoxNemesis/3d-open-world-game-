@@ -183,22 +183,29 @@ function linkImpostor(mat, atlas) {
 export function buildCrowd(scene, q) {
   const target = q.crowd, rng = mulberry32(777);
   const segs = []; let total = 0;
-  const dens = { nani: 1.25, moti: 0.9, devka: 1.0, jampore: 0.6, industry: 0.12, dabhel: 0.35, fort: 0.9, rural: 0.06 };
+  // people are spread over the whole map rather than packed into the centre and the beaches: the busiest street is only about
+  // three times the quietest lane, and the countryside, the port and the tech park have their own foot traffic
+  const dens = { nani: 1.0, moti: 0.85, devka: 0.9, jampore: 0.7, industry: 0.35, dabhel: 0.6, fort: 0.7, rural: 0.3, villa: 0.5 };
+  // everyone has a pace of their own: joggers, people in a hurry, strollers, the slow and the old
+  const pace = () => { const r = rng(); return r < 0.05 ? 2.4 + rng() * 0.6 : r < 0.22 ? 1.5 + rng() * 0.3 : r < 0.86 ? 0.95 + rng() * 0.4 : 0.5 + rng() * 0.25; };
+  // people who stand still mostly stand with someone: pairs and threes facing each other, talking
+  const group = (x, z, ang) => { if (rng() < 0.55) { add(x + Math.sin(ang) * 0.85, z + Math.cos(ang) * 0.85, ang + Math.PI, 1, 0); if (rng() < 0.3) add(x + Math.sin(ang + 1.2) * 0.8, z + Math.cos(ang + 1.2) * 0.8, ang - 1.9, 1, 0); } };
   for (const e of M.edges) {
     if (e.elev) continue;
-    let w = e.type === 'village' ? 0.55 : dens[e.zone] ?? 0.1;
+    let w = e.type === 'village' ? 0.6 : dens[e.zone] ?? 0.25;
     if (e.type === 'link') w *= 0.5;
     if (w <= 0) continue;
     const A = M.nodes[e.a], B = M.nodes[e.b];
     for (const side of [-1, 1]) { segs.push({ kind: 'walk', A, B, side, off: e.w / 2 + 1.7, len: e.len, w }); total += e.len * w; }
   }
   // beaches: z ranges with densities
-  for (const [z0, z1, d] of [[-4700, -3050, 7], [2550, 4250, 5], [-8800, -4700, 0.5], [-3000, -400, 0.8], [600, 2500, 0.8], [4250, 8800, 0.6]]) { segs.push({ kind: 'beach', z0, z1, w: d, len: z1 - z0 }); total += (z1 - z0) * d; }
+  for (const [z0, z1, d] of [[-4700, -3050, 2.4], [2550, 4250, 2.0], [-8800, -4700, 0.8], [-3000, -400, 1.0], [600, 2500, 1.0], [4250, 8800, 0.8]]) { segs.push({ kind: 'beach', z0, z1, w: d, len: z1 - z0 }); total += (z1 - z0) * d; }
   // farm workers, temple pilgrims, camp, island, airport
   const spots = [{ x: M.L.temple.x, z: M.L.temple.z, r: 45, n: 160 }, { x: M.L.jungleCamp.x, z: M.L.jungleCamp.z, r: 25, n: 25 }, { x: M.ISLAND.x, z: M.ISLAND.z, r: 260, n: 400 }, { x: 190, z: 2560, r: 60, n: 220 }, { x: M.L.stadium.x, z: M.L.stadium.z, r: 70, n: 600 }, { x: M.L.ferris.x, z: M.L.ferris.z, r: 50, n: 700 }, { x: M.L.saltPans.x0 + 300, z: M.L.saltPans.z0 + 450, r: 300, n: 220 }, { x: M.L.pani.x, z: M.L.pani.z, r: 22, n: 30 }];
   for (const v of M.villages) spots.push({ x: v.x, z: v.z, r: 120, n: 160 });
+  for (const s of spots) s.n = Math.round(s.n * 0.5);   // gatherings, not mobs
   let fixed = 0; for (const s of spots) fixed += s.n;
-  const scale = Math.max(0, (target - fixed - 3000) / total);
+  const scale = Math.max(0, (target - fixed - 5000) / total) / 1.2;   // /1.2: the talking groups add about a fifth more people
   A_PATH = new Float32Array(target * 4); A_MOVE = new Float32Array(target * 4); A_LOOK = new Float32Array(target * 4); A_FLAG = new Float32Array(target * 2);
   const cellOf = new Int32Array(target);
   let n = 0;
@@ -223,17 +230,17 @@ export function buildCrowd(scene, q) {
         const dx = (s.B.x - s.A.x) / s.len, dz = (s.B.z - s.A.z) / s.len, L = Math.min(s.len - 4, 8 + rng() * 40), st = 2 + rng() * Math.max(0, s.len - L - 4);
         const off = s.off + (rng() - 0.5) * 1.1, px = s.A.x + dx * st + dz * s.side * off, pz = s.A.z + dz * st - dx * s.side * off;
         const fwd = rng() < 0.5, ang = Math.atan2(dx, dz) + (fwd ? 0 : Math.PI);
-        const standing = rng() < 0.2;
-        if (fwd) add(px, pz, ang, L, standing ? 0 : 0.9 + rng() * 0.6); else add(px + dx * L, pz + dz * L, ang, L, standing ? 0 : 0.9 + rng() * 0.6);
+        const standing = rng() < 0.16, sx0 = fwd ? px : px + dx * L, sz0 = fwd ? pz : pz + dz * L, fa = standing ? rng() * 6.283 : ang;
+        add(sx0, sz0, fa, L, standing ? 0 : pace()); if (standing) group(sx0, sz0, fa);
       } else {
         const z = s.z0 + rng() * (s.z1 - s.z0), x = M.coastX(z) + 12 + rng() * 85;
-        const standing = rng() < 0.35;
-        add(x, z, (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.7, 6 + rng() * 30, standing ? 0 : 0.7 + rng() * 0.6);
+        const standing = rng() < 0.3, ba = standing ? rng() * 6.283 : (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.7;
+        add(x, z, ba, 6 + rng() * 30, standing ? 0 : pace() * 0.8); if (standing) group(x, z, ba);
       }
     }
   }
   for (const s of spots) for (let k = 0; k < s.n; k++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * s.r; add(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, rng() * 6.283, 4 + rng() * 14, rng() < 0.4 ? 0 : 0.8 + rng() * 0.5); }
-  for (let k = 0; k < 3000 && n < target; k++) { const x = -2500 + rng() * 6500, z = -9000 + rng() * 18000; const sp = M.terrainH(x, z); if (M.zoneAt(x, z) === 'rural' && sp > 1 && sp < 80 && !M.occAt(x, z)) add(x, z, rng() * 6.28, 3 + rng() * 6, rng() < 0.6 ? 0 : 0.5); }
+  for (let k = 0; k < 9000 && n < target; k++) { const x = -2500 + rng() * 6500, z = -9000 + rng() * 18000; const sp = M.terrainH(x, z); if (M.zoneAt(x, z) === 'rural' && sp > 1 && sp < 80 && !M.occAt(x, z)) add(x, z, rng() * 6.28, 3 + rng() * 6, rng() < 0.6 ? 0 : 0.5); }
   crowd.n = n;
   // bucket into cells
   const order = new Int32Array(n); for (let i = 0; i < n; i++) order[i] = i;

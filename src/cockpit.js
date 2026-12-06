@@ -99,8 +99,10 @@ export class Cockpit {
     this.hideOuter = car || air;
     show(this.roof, !boat && !(P && P.open)); show(this.header, !boat); this.pillars.forEach((p) => show(p, !boat)); show(this.mirror, car);
   }
-  enter(v) { if (this.v === v) return; this.leave(); this.v = v; this.fit(v); if (this.hideOuter) for (const c of v.obj.children) c.traverse((m) => m.layers.set(1)); v.obj.add(this.root); this.root.visible = true; this.look.yaw = this.look.pitch = 0; this.gaugeT = 1; }
-  leave() { if (!this.v) return; this.v.obj.remove(this.root); for (const c of this.v.obj.children) c.traverse((m) => m.layers.set(0)); this.scene.add(this.root); this.root.visible = false; this.v = null; }
+  enter(v) { if (this.v === v) return; this.leave(); this.v = v; this.fit(v); // hide only the vehicle's own meshes, and remember exactly which: people sitting in it are children of v.obj too, and a driver who has
+    // already stepped out when leave() runs must not be left on the hidden layer (that made the hero invisible after a first-person drive)
+    this.hid = []; if (this.hideOuter) for (const c of v.obj.children) { if (c.userData.character || c.isBone || c.isSkinnedMesh) continue; c.traverse((m) => { m.layers.set(1); this.hid.push(m); }); } v.obj.add(this.root); this.root.visible = true; this.look.yaw = this.look.pitch = 0; this.gaugeT = 1; }
+  leave() { if (!this.v) return; this.v.obj.remove(this.root); for (const m of this.hid || []) m.layers.set(0); this.hid = []; this.scene.add(this.root); this.root.visible = false; this.v = null; }
   // per frame: wheel, gauges and the camera (returns the field of view to use)
   update(dt, cam, look, night) {
     const v = this.v; if (!v) return 62;

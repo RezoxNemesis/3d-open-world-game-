@@ -1,4 +1,5 @@
 // Lumen City — bootstrap: platform detection, graphics preset, title screen, main loop, test hooks.
+import * as Collide from './collide.js';
 import * as THREE from 'three';
 import { PRESETS, detectPlatform, defaultPreset, FPS_CAPS } from './quality.js';
 import { Governor, gpuInfo, autoPreset, requestRefresh } from './perf.js';
@@ -146,6 +147,17 @@ function setupTests(game) {
     jungle_deep: () => { let x = 5200, z = 0; for (let k = 0; k < 400; k++) { const tx = 4600 + (k * 37) % 2600, tz = -5000 + (k * 911) % 10000; if (M.isJungle(tx, tz) && M.terrainH(tx, tz) > 5 && M.terrainH(tx, tz) < 300) { x = tx; z = tz; break; } } at(x, z, 0.8); game.sky.hour = 11; game.rig.pitch = -0.05; step(10); },
     peaks: () => { let bx = 7500, bz = 0, bh = 0; for (let x = 6000; x < 9800; x += 200) for (let z = -9000; z < 9000; z += 200) { const h = M.terrainH(x, z); if (h > bh) { bh = h; bx = x; bz = z; } } at(bx - 900, bz - 300, 0); game.sky.hour = 9;
       game.camOverride = () => ({ pos: new THREE.Vector3(bx - 1500, bh * 0.75, bz - 500), look: new THREE.Vector3(bx, bh * 0.8, bz) }); step(8); undo.push(() => { game.camOverride = null; }); },
+    // solid bodies: walking into a parked car stops at its side; a car driven into a parked car stops at its bumper
+    solid: () => { const v = game.vehicles.find((v) => v.key === 'regent'), p = game.player; const base = new THREE.Vector3(M.coastX(-3700) + 90, 0, -3700); v.pos.set(base.x, M.groundAt(base.x, base.z), base.z); v.yaw = 0; v.vel.set(0, 0, 0); v.speed = 0; v.sync();
+      at(base.x - 4, base.z, Math.PI / 2); game.sky.hour = 14; for (let i = 0; i < 90; i++) { p.pos.x += 0.08; p.collide(); }
+      const side = Math.abs(p.pos.x - v.pos.x); if (side < v.wid / 2 + p.radius - 0.03) throw new Error('walked into the car: ' + side.toFixed(2));
+      const o = game.vehicles.find((x) => x.key === 'bison'); o.pos.set(base.x, v.pos.y, base.z - 12); o.yaw = 0; o.vel.set(0, 0, 9); o.sync();
+      for (let i = 0; i < 60; i++) { o.pos.z += o.vel.z / 30; const imp = Collide.vehicleVsVehicles(game, o); if (imp > 0) break; }
+      const gap = v.pos.z - o.pos.z; if (gap < (v.len + o.len) / 2 - 0.9) throw new Error('drove into the parked car: gap ' + gap.toFixed(2)); step(4); },
+    // leaving a car after a first-person drive must give the whole hero back (he used to stay hidden, only the cuffs showing)
+    fpv_exit: () => { const v = game.vehicles.find((v) => v.key === 'regent'), p = game.player; at(v.pos.x + 3, v.pos.z, 0); game.enterVehicle(v); game.fpv = true; step(12); game.exitVehicle(); step(12);
+      let bad = 0; p.obj.traverse((m) => { if (m.layers.mask !== 1) bad++; }); if (p.avatar) p.avatar.obj.traverse((m) => { if (m.layers.mask !== 1) bad++; });
+      if (bad || !p.obj.visible || (p.avatar && !p.avatar.obj.visible)) throw new Error('hero still hidden after first-person exit: ' + bad + ' meshes on the hidden layer'); game.fpv = false; },
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },

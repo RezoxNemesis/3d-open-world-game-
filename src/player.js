@@ -1,4 +1,5 @@
 // Characters (heroes, companions, enemies share this), parkour, web-swing, combat, camera rig.
+import { walkerVsVehicles } from './collide.js';
 import { WeaponRig, seatGun } from './aimrig.js';
 import { WEAPON_MODELS } from './carmodels.js';
 import { vehicleMaterial } from './vehicles.js';
@@ -58,12 +59,12 @@ function chuteMesh() {
 export class Character {
   constructor(game, look, opts = {}) {
     this.game = game; this.look = look; this.name = opts.name || 'NPC'; this.team = opts.team || 'civ';
-    this.h = new Human(look, opts.detail ?? 1); this.obj = this.h.root; game.scene.add(this.obj);
+    this.h = new Human(look, opts.detail ?? 1); this.obj = this.h.root; this.obj.userData.character = true; game.scene.add(this.obj);
     this.pos = new THREE.Vector3(opts.x || 0, 0, opts.z || 0); this.pos.y = M.groundAt(this.pos.x, this.pos.z) ;
     this.vel = new THREE.Vector3(); this.yaw = opts.yaw || 0; this.state = 'ground'; this.t = 0; this.ph = 0; this.spd = 0;
     this.maxHp = opts.hp || 100; this.hp = this.maxHp; this.armor = 0;
     this.runSpeed = opts.runSpeed || 5.2; this.sprintSpeed = opts.sprintSpeed || 7.6; this.jumpV = opts.jumpV || 7; this.climbSpeed = opts.climbSpeed || 3.4;
-    this.powers = opts.powers ?? false; this.weapon = 0; this.ammo = { pistol: 60, rifle: 180 }; this.clip = { pistol: 14, rifle: 32 };
+    this.powers = opts.powers ?? false; this.weapon = 0; this.ammo = { pistol: 126, rifle: 256 }; this.clip = { pistol: 14, rifle: 32 };
     this.atk = null; this.combo = null; this.comboT = 0; this.stun = 0; this.inv = 0; this.flipT = -1; this.usedFlip = false; this.landT = 0;
     this.vehicle = null; this.mount = null; this.anchor = null; this.ropeL = 0; this.webCd = 0; this.wall = null; this.busy = null;
     this.guns = { pistol: gunMesh('pistol', opts.team !== 'hero' && !opts.hero), rifle: gunMesh('rifle', opts.team !== 'hero' && !opts.hero) };
@@ -95,6 +96,7 @@ export class Character {
       const vn = this.vel.x * dx + this.vel.z * dz; if (vn < 0) { this.vel.x -= dx * vn; this.vel.z -= dz * vn; }
       if (!c.tree || this.powers) wall = { nx: dx, nz: dz, c };
     }
+    if (this.game.vehicles && !(this.game.interior && this.game.interior.active)) walkerVsVehicles(this.game, this);
     if (this.game.interior && this.game.interior.active) this.game.interior.collide(this);
     this.pos.x = clamp(this.pos.x, -M.HALF + 2, M.HALF - 2); this.pos.z = clamp(this.pos.z, -M.HALF + 2, M.HALF - 2);
     return wall;
@@ -329,7 +331,10 @@ export class Character {
   }
   fireGun(c) {
     const W = WEAPONS[this.weapon]; if (this.t < (this.nextShot || 0)) return;
-    if (this.clip[W.id] <= 0) { if (this.ammo[W.id] > 0) { const n = Math.min(W.mag, this.ammo[W.id]); this.clip[W.id] = n; this.ammo[W.id] -= n; this.nextShot = this.t + 1.2; sfx('ui', 0.6); } return; }
+    if (this.clip[W.id] <= 0) { if (this.ammo[W.id] > 0) { const n = Math.min(W.mag, this.ammo[W.id]); this.clip[W.id] = n; this.ammo[W.id] -= n; this.nextShot = this.t + 1.2; sfx('ui', 0.6); if (this === this.game.player) this.game.hud.toast('Reloading', 1.1, '#cfd8dc'); }
+      // the gun is empty and there is nothing to reload: say so (it used to just stop firing without a word)
+      else if (this === this.game.player && this.t > (this.dryT || 0)) { this.dryT = this.t + 1.5; sfx('ui', 0.35); this.game.hud.toast('Out of ammo · buy more at a gun shop', 2.2, '#ff8a80'); }
+      return; }
     this.clip[W.id]--; this.nextShot = this.t + W.rate; this.lastShot = this.t;
     this.game.shoot(this, W, c);
   }

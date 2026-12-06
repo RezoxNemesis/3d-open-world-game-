@@ -322,7 +322,9 @@ export class Vehicle {
     // water
     if (this.pos.y < M.waterLevelAt(this.pos.x, this.pos.z) - 1.0) { this.vel.multiplyScalar(Math.exp(-3 * dt)); if (!this.sunk) { this.sunk = true; burst('splash', this.pos.x, this.pos.y + 1, this.pos.z, 30, 2); sfx('splash'); if (this.driver) this.game.ejectFrom(this, false); } }
     // wheels
-    for (const w of this.wheels) { w.m.rotation.x += (vf / (w.r || 0.35)) * dt; if (w.front) w.m.rotation.y = this.steer; }
+    // wheels: spin about the axle first, then steer (Euler order YXZ). With the default order a steered wheel wobbled as it rolled.
+    // The spin per frame is capped below half a spoke turn so fast wheels blur forward instead of strobing backwards.
+    for (const w of this.wheels) { if (w.m.rotation.order !== 'YXZ') w.m.rotation.order = 'YXZ'; w.m.rotation.x += clamp((vf / (w.r || 0.35)) * dt, -1.05, 1.05); if (w.front) w.m.rotation.y = this.steer; }
     this.pos.x = clamp(this.pos.x, -M.HALF + 5, M.HALF - 5); this.pos.z = clamp(this.pos.z, -M.HALF + 5, M.HALF - 5);
   }
   updBoat(dt, c) {
