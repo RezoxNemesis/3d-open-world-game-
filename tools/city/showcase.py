@@ -54,12 +54,12 @@ MB = {'brick': pbr('SC_Brick', 'red_brick_03', (1.0, 0.92, 0.88), scale=0.55),
       'road': pbr('SC_Road', 'asphalt_02', (0.8, 0.8, 0.82), scale=0.12),
       'curb': pbr('SC_Curb', 'granite_tile', (0.8, 0.8, 0.8), scale=0.6),
       'metal': pbr('SC_Metal', 'painted_metal_shutter', (0.25, 0.26, 0.26), scale=1.0, metal=0.5)}
-GLASS = flat('SC_Glass', (0.02, 0.025, 0.03), 0.02, 0.0, 0, 1, 0.0)
+GLASS = flat('SC_Glass', (0.85, 0.9, 0.9), 0.0, 0.0, 0, 1, 1.0)
 SASH = flat('SC_Sash', (0.86, 0.85, 0.8), 0.45)
 SASH_D = flat('SC_SashDark', (0.08, 0.09, 0.08), 0.4)
 ROOM = flat('SC_Room', (0.9, 0.72, 0.5), 0.8, 0.0, 0.0)
 ROOM_LIT = flat('SC_RoomLit', (1.0, 0.75, 0.48), 0.8, 0.0, 2.5)
-SHOPGLASS = flat('SC_ShopGlass', (0.03, 0.035, 0.04), 0.02)
+SHOPGLASS = flat('SC_ShopGlass', (0.9, 0.93, 0.93), 0.0, 0.0, 0, 1, 1.0)
 SIGN = flat('SC_Sign', (0.06, 0.07, 0.08), 0.4)
 SIGN2 = flat('SC_Sign2', (0.45, 0.08, 0.06), 0.4)
 
@@ -136,12 +136,17 @@ def building(x0, nb, st, floors_h, mat, var, shop_signs, lit_p=0.12, cornice=Tru
         boxmesh('transom', MB['metal'], a, b_, -0.36, -0.3, shopH - 1.35, shopH - 1.25)
         room('shoproom', ROOM_LIT if random.random() < 0.6 else ROOM, a - 0.3, b_ + 0.3, -6.0, -0.4, 0.0, shopH - 0.5)
         boxmesh('sign', SIGN2 if shop_signs[k % len(shop_signs)] else SIGN, a - 0.15, b_ + 0.15, 0.0, 0.08, shopH - 0.95, shopH - 0.15)
+        word = random.choice(WORDS)
+        cu = bpy.data.curves.new('signtext', 'FONT'); cu.body = word; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.size = 0.5; cu.extrude = 0.015
+        to = bpy.data.objects.new('signtext', cu); to.location = ((a + b_) / 2, 0.1, shopH - 0.55); to.rotation_euler = (math.pi / 2, 0, 0)
+        cu.materials.append(flat('SC_Letters', (1.0, 0.95, 0.85), 0.3, 0.0, 1.5)); link(to)
     if st != 'concrete':
         for k in range(int(W)): inst('belt_0' if st == 'stone' else 'belt_1', x0 + k * W / int(W), shopH - 0.25, sx=W / int(W))
     if cornice:
         for k in range(int(W)): inst('cornice_0' if st == 'brick' else 'cornice_1', x0 + k * W / int(W), top + 1.0 - 1.06, sx=W / int(W))
     return wall
 
+WORDS = ['DELI', 'PIZZA', 'LAUNDROMAT', 'PHARMACY', 'NAIL SALON', 'HARDWARE', 'CAFE', 'WINE & LIQUOR', 'BAGELS', 'DRY CLEANERS', 'GROCERY', 'BARBER']
 def street():
     boxmesh('Sidewalk', MB['walk'], -30, 60, 0.0, 5.0, -0.3, 0.15)
     boxmesh('Curb', MB['curb'], -30, 60, 5.0, 5.25, -0.3, 0.15)
@@ -167,6 +172,28 @@ def props():
     imp('tree_0', (17.0, 4.2, 0.15), 0.4, 1.0)
     imp('tree_1', (40.0, 4.2, 0.15), 1.4, 0.9)
     imp('awning_0', (2.2, 0.0, 3.0), 0.0)
+    for m in bpy.data.materials:
+        if 'ALPHA' in m.name and m.use_nodes:
+            nt = m.node_tree; b = nt.nodes.get('Principled BSDF'); ti = [n for n in nt.nodes if n.type == 'TEX_IMAGE']
+            if b and ti: nt.links.new(ti[0].outputs['Alpha'], b.inputs['Alpha'])
+    import json
+    for name, x, colr in (('taxi', 3.0, None), ('suv', 9.5, (0.05, 0.06, 0.08)), ('classic', 16.5, (0.45, 0.05, 0.04)), ('van', 24.0, (0.85, 0.85, 0.83)), ('suv', 31.0, (0.5, 0.52, 0.55))):
+        V = f'{R}/game_data/vehicles/{name}'
+        if not os.path.exists(V + '_body.glb'): continue
+        info = json.load(open(V + '.json'))
+        root = bpy.data.objects.new('car_' + name, None); link(root)
+        root.location = (x, 6.4, 0.0); root.rotation_euler = (0, 0, math.pi / 2)
+        for part in imp(name + '_body', (0, 0, 0)) or []:
+            if part.parent is None: part.parent = root; part.location = (0, 0, 0); part.rotation_euler = (0, 0, 0)
+            if colr:
+                for sl in part.material_slots:
+                    if sl.material and sl.material.name.startswith('Paint'):
+                        m2 = sl.material.copy(); m2.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*colr, 1); sl.material = m2
+        for k, wp in info['wheels'].items():
+            for part in imp(name + '_wheel', (0, 0, 0)) or []:
+                if part.parent is None:
+                    part.parent = root; part.location = (wp[0], wp[1], wp[2])
+                    if (info.get('wheel_side') == 'left') != (wp[0] < 0): part.rotation_euler = (0, 0, math.pi)
 
 def lights_camera():
     w = sc.world or bpy.data.worlds.new('World'); sc.world = w; w.use_nodes = True; nt = w.node_tree
@@ -183,10 +210,10 @@ def lights_camera():
     if sun is None:
         sd = bpy.data.lights.new('SC_Sun', 'SUN'); sun = bpy.data.objects.new('SC_Sun', sd); col.objects.link(sun)
     else: col.objects.link(sun) if sun.name not in col.objects else None
-    sun.data.energy = 4.2; sun.data.color = (1.0, 0.86, 0.7); sun.data.angle = math.radians(0.6)
+    sun.data.energy = 5.5; sun.data.color = (1.0, 0.86, 0.7); sun.data.angle = math.radians(0.6)
     sun.rotation_euler = (math.radians(66), 0, math.radians(205 - 180 + 90))
     cd = bpy.data.cameras.new('SC_Cam'); cam = bpy.data.objects.new('SC_Cam', cd); col.objects.link(cam)
-    cd.lens = 28; cam.location = (-6.0, 9.0, 1.7); cam.rotation_euler = (math.radians(86), 0, math.radians(-112))
+    cd.lens = 24; cam.location = (-9.0, 3.6, 1.62); cam.rotation_euler = (math.radians(93), 0, math.radians(-104))
     sc.camera = cam
     sc.render.engine = 'CYCLES'; sc.render.resolution_x = 1920; sc.render.resolution_y = 1080; sc.render.resolution_percentage = 100
     sc.cycles.samples = 96; sc.cycles.use_denoising = True
