@@ -354,11 +354,15 @@ done_b = set()
 for ti in range(NX):
     for tj in range(NY):
         x0, y0 = XA + ti * TILE, YA + tj * TILE; TB = box(x0, y0, x0 + TILE, y0 + TILE); ox, oy = x0, y0
-        M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete']}
+        M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete']}
         land = LAND.intersection(TB)
         if not land.is_empty:
             road = ROAD.intersection(TB); grn = GREEN.intersection(TB); pth = PATHS.intersection(TB)
-            walk = land.difference(road).difference(grn).difference(pth).buffer(0)
+            rest = land.difference(road).difference(grn).difference(pth).buffer(0)
+            near = road.buffer(9.0, quad_segs=2)
+            walk = rest.intersection(near).buffer(0)                 # sidewalks: the paved strip along every street
+            lot = rest.difference(near).buffer(0)                    # away from streets: yards, lots, waterfront ground
+            flat_layer(M['Lot'], lot, 0.15, ox, oy, uvs=0.25, maxe=30.0)
             flat_layer(M['Asphalt'], road, 0.0, ox, oy, uvs=0.25, maxe=28.0)
             flat_layer(M['Sidewalk'], walk, 0.15, ox, oy, uvs=0.5, maxe=30.0)
             flat_layer(M['Grass'], grn, 0.15, ox, oy, uvs=0.25, maxe=24.0)

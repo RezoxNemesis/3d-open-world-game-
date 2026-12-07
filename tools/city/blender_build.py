@@ -12,7 +12,7 @@ if '--only' in argv: ONLY = set(argv[argv.index('--only') + 1].split(','))
 os.makedirs(DST + '/tiles', exist_ok=True)
 man = json.load(open(SRC + '/manifest.json'))
 LOOK = {   # how each material looks in Blender (the game uses its own shaders)
-    'Asphalt': (0.08, 0.08, 0.085, 0.85), 'Sidewalk': (0.55, 0.54, 0.52, 0.9), 'Grass': (0.12, 0.25, 0.07, 0.95), 'Path': (0.5, 0.46, 0.4, 0.95), 'Curb': (0.6, 0.6, 0.58, 0.9),
+    'Asphalt': (0.08, 0.08, 0.085, 0.85), 'Lot': (0.3, 0.29, 0.26, 0.95), 'Sidewalk': (0.55, 0.54, 0.52, 0.9), 'Grass': (0.12, 0.25, 0.07, 0.95), 'Path': (0.5, 0.46, 0.4, 0.95), 'Curb': (0.6, 0.6, 0.58, 0.9),
     'Paint': (0.85, 0.85, 0.8, 0.6), 'Riverbed': (0.15, 0.13, 0.1, 1.0), 'Roof': (0.3, 0.3, 0.3, 0.9), 'Trim': (0.7, 0.68, 0.62, 0.8),
     'Facade_Glass': (0.35, 0.45, 0.55, 0.15), 'Facade_Stone': (0.75, 0.72, 0.64, 0.85), 'Facade_Brick': (0.5, 0.27, 0.2, 0.9), 'Facade_Concrete': (0.65, 0.65, 0.63, 0.9)}
 def material(name):

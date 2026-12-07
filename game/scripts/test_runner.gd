@@ -35,7 +35,7 @@ func _process(dt: float) -> void:
 	if t > 2.5:
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
-		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second())
+		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 		i += 1; t = 0.0
 		if i >= shots.size(): print("SHOTS DONE"); get_tree().quit(); return
 		_frame()

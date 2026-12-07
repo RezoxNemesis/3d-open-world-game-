@@ -12,8 +12,8 @@ var facade_mats = []
 var loading = 0
 var loaded = 0
 var ready_all = false
-const GROUND := ["Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
-const SOLID := ["Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete"]
+const GROUND := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
+const SOLID := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete"]
 const COLLIDE_R := 650.0
 
 func setup(dir: String, q: String) -> void:
@@ -52,6 +52,7 @@ func _materials() -> void:
 	mats["Grass"] = _std("grass_d.jpg", "grass_n.jpg", 0.35, Color(0.85, 0.95, 0.8), 0.95)
 	mats["Path"] = _std("ground_d.jpg", "ground_n.jpg", 0.4, Color(0.9, 0.85, 0.78), 0.95)
 	mats["Curb"] = _std("plaster_d.jpg", "plaster_n.jpg", 1.0, Color(0.52, 0.51, 0.5), 0.85)
+	mats["Lot"] = _std("ground_d.jpg", "ground_n.jpg", 0.2, Color(0.62, 0.6, 0.55), 0.95)
 	mats["Riverbed"] = _std("soil_d.jpg", "soil_n.jpg", 0.1, Color(0.4, 0.36, 0.3), 1.0)
 	var paint = StandardMaterial3D.new(); paint.albedo_color = Color(0.86, 0.85, 0.8); paint.roughness = 0.7
 	paint.render_priority = 1; mats["Paint"] = paint
@@ -69,7 +70,7 @@ func _materials() -> void:
 
 func set_night(n: float) -> void:
 	night_k = n
-	for L in bb_lights: L.light_energy = 1.5 + 2.5 * n
+	for L in bb_lights: L.light_energy = 3.0 * n; L.visible = n > 0.1
 	for m in facade_mats: m.set_shader_parameter("night", n)
 	if mats.has("Lamp"): mats["Lamp"].emission_energy_multiplier = n * 6.0
 
