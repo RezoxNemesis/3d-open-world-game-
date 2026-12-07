@@ -102,11 +102,18 @@ F = mesh.faces
 Fs = F[np.random.default_rng(0).choice(len(F), min(len(F), 40000), replace=False)]
 if a.yaw is None:
     best = None
+    # a long thing (bus, car, bench) must lie along its length: turns that would stretch its width into its length are out
+    def proportion_ok(yaw):
+        Vr = to_obj(V0, yaw); ex = Vr.max(0) - Vr.min(0)
+        tr = L / max(W, 1e-3); mr = ex[0] / max(ex[1], 1e-3)
+        return not ((tr > 1.4 and mr < 1.0) or (tr < 1 / 1.4 and mr > 1.0))
     for yaw in range(0, 360, 15):
+        if not proportion_ok(yaw): continue
         sc_, _ = score(normalise(to_obj(V0, yaw)), Fs)
         if best is None or sc_ > best[0]: best = (sc_, yaw)
     y0 = best[1]
     for yaw in np.arange(y0 - 12, y0 + 13, 3):
+        if not proportion_ok(yaw): continue
         sc_, _ = score(normalise(to_obj(V0, yaw)), Fs)
         if sc_ > best[0]: best = (sc_, yaw)
     yaw = best[1]

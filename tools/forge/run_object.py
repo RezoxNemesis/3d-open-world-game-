@@ -168,7 +168,7 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     if r.returncode: raise RuntimeError('fit failed')
     # quality gate: a model that doesn't match its own pictures (a flat card, a wrong shape) is not installed anywhere
     iou_ = json.load(open(fitted.replace('.glb', '_report.json'))).get('iou', 1.0)
-    if iou_ < (0.7 if cat == 'character' else 0.55):
+    if iou_ < (0.7 if cat in ('character', 'car') else 0.55):
         raise RuntimeError(f'the 3-D model does not match the views (match {iou_:.2f}); make it again (Try again)')
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
