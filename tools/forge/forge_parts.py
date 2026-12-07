@@ -153,7 +153,7 @@ if CAT == 'car':
         med = np.median(np.array(cols_), 0); hh, ss, vv = hsv(med)
         # bonnet/roof + lower sides: a white or silver body is bright and grey across most of them
         arr = np.array(cols_); sat_ = (arr.max(1) - arr.min(1)) / np.maximum(arr.max(1), 1e-3)
-        WHITE = float(((arr.max(1) > 0.6) & (sat_ < 0.18)).mean()) > 0.4
+        WHITE = float(((arr.max(1) > 0.6) & (sat_ < 0.18)).mean()) > 0.25
         print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
 cls_of = {}
 for f in bm.faces:
@@ -251,6 +251,9 @@ if CAT == 'car':
         xs_ = [f.calc_center_median().x * sd for f in bm.faces
                if math.hypot(f.calc_center_median().y - yc, f.calc_center_median().z - R) < R * 0.95 and f.calc_center_median().x * sd > hw * 0.3]
         outer[k] = max(xs_) if xs_ else tx
+    # the same track both sides of an axle (AI models are a little lopsided)
+    for a_, b_ in (('FL', 'FR'), ('RL', 'RR')):
+        m_ = (outer[a_] + outer[b_]) / 2; outer[a_] = outer[b_] = m_
     tw = 0.30
     for f in bm.faces:
         c = f.calc_center_median()
