@@ -118,7 +118,7 @@ if a.category == 'car':
 rr = max(2, int(round(0.05 / r)))
 yy, zz = np.mgrid[-rr:rr + 1, -rr:rr + 1]
 st2 = (yy ** 2 + zz ** 2 <= rr * rr)[None]
-occ = ndi.binary_opening(occ, structure=st2)
+if a.category == 'car': occ = ndi.binary_opening(occ, structure=st2)
 occ = ndi.binary_opening(occ, iterations=1)
 lab, n = ndi.label(occ)
 if n > 1:
