@@ -381,9 +381,8 @@ for bi, b in enumerate(blds):
         OPEN[bi] = dict(edge=ei, t0=t0, O=mid, ex=d, en=en, floors=floors, locked=H(b['id'], 'lock') < 0.35)
         break
 log('walk-in buildings', len(OPEN))
-props['door'] = []
 # ------------------------------------------------------------------ per-tile build
-props = {'water_tower': [], 'hvac': [], 'tree': [], 'lamp': [], 'traffic_light': [], 'hydrant': []}
+props = {'water_tower': [], 'hvac': [], 'tree': [], 'lamp': [], 'traffic_light': [], 'hydrant': [], 'door': []}
 manifest = {'origin': {'lat': LAT0, 'lon': LON0}, 'tile': TILE, 'nx': NX, 'ny': NY, 'xa': XA, 'ya': YA, 'tiles': [], 'props': props,
             'credits': 'Map data (c) OpenStreetMap contributors (ODbL). Elevation: Mapzen Terrarium / USGS 3DEP.'}
 WATER = WORLD.difference(LAND).buffer(0)
