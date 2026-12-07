@@ -52,16 +52,46 @@ def split_sheet(sheet, out):
                 gap += 1
                 if gap > mingap: on = False; segs.append((st, last + 1))
         return [g for g in segs if g[1] - g[0] >= minlen]
-    rprof = ndi.uniform_filter1d(fg2.sum(1).astype(float), 3) > W * 0.004
+    # views = connected blobs: colour difference OR outlines (a white box on a light background still has edges),
+    # closed a little so a truck's cab and box, or a cart's umbrella, stay one view
+    gy_ = ndi.sobel(img.mean(2), 0); gx_ = ndi.sobel(img.mean(2), 1)
+    edges = np.hypot(gx_, gy_) > 60
+    blob = ndi.binary_fill_holes(ndi.binary_closing(fg2 | ndi.binary_opening(edges, iterations=1), iterations=6))
+    blob = ndi.binary_opening(blob, iterations=2)
+    lab_, nlab = ndi.label(blob)
+    boxes = []
+    for sl in ndi.find_objects(lab_):
+        if sl is None: continue
+        y0, y1, x0, x1 = sl[0].start, sl[0].stop, sl[1].start, sl[1].stop
+        if (y1 - y0) * (x1 - x0) < H * W * 0.004: continue
+        boxes.append([x0, y0, x1, y1])
+    # boxes inside other boxes (a detached detail) join their host
+    boxes.sort(key=lambda b: -(b[2] - b[0]) * (b[3] - b[1]))
+    kept = []
+    for b in boxes:
+        host = next((k for k in kept if b[0] >= k[0] - 4 and b[2] <= k[2] + 4 and b[1] >= k[1] - 4 and b[3] <= k[3] + 4), None)
+        if host is None: kept.append(b)
     rows = []
-    for (y0, y1) in runs(rprof, max(4, H // 120), H // 12):
-        cprof = ndi.uniform_filter1d(fg2[y0:y1].sum(0).astype(float), 3) > 1
-        r = []
-        for (x0, x1) in runs(cprof, max(6, W // 100), W // 25):
-            ys_ = np.nonzero(fg2[y0:y1, x0:x1].any(1))[0]
-            r.append([x0, y0 + ys_.min(), x1, y0 + ys_.max() + 1])
-        if r: rows.append(r)
+    if kept:
+        cy = sorted(kept, key=lambda b: (b[1] + b[3]) / 2)
+        cys = [(b[1] + b[3]) / 2 for b in cy]
+        gaps = [(cys[i + 1] - cys[i], i) for i in range(len(cys) - 1)]
+        if gaps and max(gaps)[0] > H * 0.15:
+            i = max(gaps)[1]; rows = [cy[:i + 1], cy[i + 1:]]
+        else:
+            rows = [cy]
+        rows = [sorted(r, key=lambda b: b[0]) for r in rows]
     names = {}
+    def merge_to(r, n):
+        # a view broken by a thin background band (a truck's cab and box, a cart's umbrella) is one view: join the closest pair
+        r = [list(b) for b in r]
+        while len(r) > n:
+            i = min(range(len(r) - 1), key=lambda j: r[j + 1][0] - r[j][2])
+            a_, b_ = r[i], r.pop(i + 1)
+            r[i] = [a_[0], min(a_[1], b_[1]), b_[2], max(a_[3], b_[3])]
+        return r
+    if len(rows) >= 2:
+        rows[0] = merge_to(rows[0], 3); rows[1] = merge_to(rows[1], 2)
     if len(rows) >= 2 and len(rows[0]) == 3 and len(rows[1]) == 2:
         names = {'34': rows[0][0], 'front': rows[0][1], 'back': rows[0][2], 'side': rows[1][0], 'top': rows[1][1]}
     else:      # unknown layout: biggest = 3/4, the rest by aspect (widest = side)
