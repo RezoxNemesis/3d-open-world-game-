@@ -42,7 +42,7 @@ func build(dir: String, name_: String, color: Color) -> void:
 	if body: add_child(body); _materials(body)
 	parts = CarParts.attach(self, dir, info)
 	for c in get_children():
-		if c.name == "Interior" or String(c.name).begins_with("Part_"): _materials(c)
+		if c.name == "Interior" or String(c.name).begins_with("Hinge_"): _materials(c)
 	CarParts.light_mats(self, lmats)
 	for hp in info.get("lights", {}).get("head", []):
 		var sp = SpotLight3D.new(); sp.position = CarParts.b2g(hp) + Vector3(0, 0, 0.05); sp.rotation.x = deg_to_rad(-6.0)

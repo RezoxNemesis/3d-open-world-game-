@@ -367,10 +367,17 @@ def export(obj, path):
     bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
 if CAT == 'car':
-    export(B, f'{OUT}/{NAME}_body.glb'); export(W, f'{OUT}/{NAME}_wheel.glb'); export(INT, f'{OUT}/{NAME}_interior.glb')
-    export(sw, f'{OUT}/{NAME}_steer.glb')
-    for o, hg in part_objs: export(o, f"{OUT}/{hg['file']}")
-    info['interior'] = f'{NAME}_interior.glb'
+    # one file for the body, its hinged parts and the cabin: they share ONE texture in the game (no copies per part)
+    B.name = 'Body'; INT.name = 'Interior'
+    for o, hg in part_objs:
+        k = [kk for kk, vv in parts.items() if vv is hg][0]
+        o.name = 'Part_' + k; hg['node'] = o.name; hg.pop('file', None)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [B, INT] + [o for o, _ in part_objs]: o.select_set(True)
+    bpy.context.view_layer.objects.active = B
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}_body.glb', export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+    export(W, f'{OUT}/{NAME}_wheel.glb'); export(sw, f'{OUT}/{NAME}_steer.glb')
+    info['interior_node'] = 'Interior'
 else:
     # props: forge frame expected by the city (front -Z): undo the turn
     B.data.transform(Matrix.Rotation(math.pi, 4, 'Z'))

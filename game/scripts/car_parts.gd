@@ -21,9 +21,15 @@ static func attach(root: Node3D, dir: String, info: Dictionary) -> Dictionary:
 		if inn: inn.name = "Interior"; root.add_child(inn)
 	for k in info.get("parts", {}):
 		var p: Dictionary = info.parts[k]
-		var mesh = glb(dir + "/" + String(p.file))
+		var mesh: Node3D = null
+		if p.has("node"):
+			# the part lives inside the body file (shared texture): lift it out onto its hinge
+			mesh = root.find_child(String(p.node), true, false)
+			if mesh: mesh.get_parent().remove_child(mesh); mesh.transform = Transform3D.IDENTITY
+		elif p.has("file"):
+			mesh = glb(dir + "/" + String(p.file))
 		if mesh == null: continue
-		var piv = Node3D.new(); piv.name = "Part_" + k; piv.position = b2g(p.hinge)
+		var piv = Node3D.new(); piv.name = "Hinge_" + k; piv.position = b2g(p.hinge)
 		root.add_child(piv); piv.add_child(mesh)
 		out[k] = {"pivot": piv, "axis": b2g(p.axis).normalized(), "open": deg_to_rad(float(p.open_deg)), "t": 0.0, "want": 0.0}
 	return out
