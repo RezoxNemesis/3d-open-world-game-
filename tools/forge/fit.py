@@ -176,6 +176,32 @@ s1, i1 = score(Vo, F)
 
 if a.paint <= 0:
     keep = mesh.copy(); keep.vertices = Vo
+    # colour match (safe, global): the AI texture's paint drifts (yellow cab -> orange). Move the texture's colour
+    # statistics (Lab mean/std of the bright, saturated paint) to the reference pictures' paint statistics.
+    import cv2
+    try:
+        bct = keep.visual.material.baseColorTexture
+        T = np.asarray(bct.convert('RGB')).astype(np.uint8)
+        ref = np.concatenate([views[v][0][views[v][1]] for v in views]).astype(np.uint8)
+        def paint_px(px):
+            mx = px.max(1).astype(float); sat = (mx - px.min(1)) / np.maximum(mx, 1)
+            return px[(sat > 0.35) & (mx > 60)]
+        rl = cv2.cvtColor(paint_px(ref)[None], cv2.COLOR_RGB2LAB)[0].astype(float)
+        tl_all = cv2.cvtColor(T, cv2.COLOR_RGB2LAB).astype(float)
+        tp = paint_px(T.reshape(-1, 3))
+        tl = cv2.cvtColor(tp[None], cv2.COLOR_RGB2LAB)[0].astype(float)
+        if len(rl) > 500 and len(tl) > 500:
+            mt, st_ = tl.mean(0), tl.std(0) + 1e-3; mr, sr = rl.mean(0), rl.std(0) + 1e-3
+            k = np.clip(sr / st_, 0.7, 1.4)
+            mask = ((T.max(2).astype(float) - T.min(2)) / np.maximum(T.max(2), 1) > 0.25)[..., None]
+            adj = (tl_all - mt) * k + mr
+            adj[..., 0] = tl_all[..., 0] * 0.7 + adj[..., 0] * 0.3          # keep the AI shading/lightness mostly
+            out_l = np.where(mask, adj, tl_all)
+            T2 = cv2.cvtColor(np.clip(out_l, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+            keep.visual.material.baseColorTexture = Image.fromarray(T2)
+            print('colour match: AI paint Lab', np.round(mt, 1), '-> picture', np.round(mr, 1))
+    except Exception as e:
+        print('colour match skipped:', e)
     Tm = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, -L / 2], [0, 0, 0, 1]], float)
     keep.apply_transform(Tm)
     if np.linalg.det(Tm[:3, :3]) < 0: pass
