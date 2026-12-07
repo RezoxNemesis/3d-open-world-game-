@@ -18,6 +18,7 @@ var weather_k = 0.0
 var inside = false
 var wanted = 0               # stars: police come after Vikas
 var wanted_t = 0.0           # seconds since the last crime
+var bust_t = 0.0             # how long a cruiser has had him cornered
 var interior: Node3D
 var weather: Node3D
 var audio: Node
@@ -196,6 +197,14 @@ func _ground_at(p: Vector3):
 
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()
+	if wanted > 0 and player and traffic and "cars" in traffic:
+		var cornered = false
+		var pp: Vector3 = player.in_vehicle.global_position if player.in_vehicle else player.global_position
+		var slow = (player.in_vehicle.linear_velocity.length() if player.in_vehicle else player.speed) < 1.5
+		for c in traffic.cars:
+			if c.get("pursue", false) and is_instance_valid(c.body) and c.body.global_position.distance_to(pp) < 8.0: cornered = true
+		bust_t = bust_t + delta if cornered and slow else max(0.0, bust_t - delta * 2.0)
+		if bust_t > 3.0: _busted()
 	if wanted > 0:
 		wanted_t += delta
 		if wanted_t > 40.0 + wanted * 15.0: wanted -= 1; wanted_t = 0.0
@@ -211,3 +220,12 @@ func crime(level: int) -> void:
 	if level > wanted: wanted = level
 	elif randf() < 0.3: wanted = min(5, wanted + 1)
 	wanted_t = 0.0
+
+func _busted() -> void:
+	# caught: the screen says so, the stars go, the guns are taken, and he is let go on the sidewalk nearby
+	bust_t = 0.0; wanted = 0
+	if player.in_vehicle: player._toggle_vehicle()
+	if player.weapon:
+		for k in player.weapon.arsenal: player.weapon.arsenal[k].reserve = 0
+		player.weapon.reserve = 0; player.weapon.drawn = false
+	hud.flash_message("BUSTED", Color(0.4, 0.6, 1.0))

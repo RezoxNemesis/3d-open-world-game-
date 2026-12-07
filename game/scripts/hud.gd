@@ -10,6 +10,8 @@ var mapinfo = {}
 var marks: Control
 var speedo: Label
 var stars: Label
+var big_msg: Label
+var msg_t = 0.0
 func setup(m: Node) -> void:
 	main = m
 	lab = Label.new(); lab.position = Vector2(20, 16); lab.add_theme_font_size_override("font_size", 16)
@@ -23,6 +25,10 @@ func setup(m: Node) -> void:
 	stars = Label.new(); stars.add_theme_font_size_override("font_size", 34); stars.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	stars.anchor_left = 1.0; stars.anchor_right = 1.0; stars.offset_left = -260; stars.offset_top = 18; stars.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	add_child(stars)
+	big_msg = Label.new(); big_msg.add_theme_font_size_override("font_size", 96); big_msg.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	big_msg.add_theme_constant_override("shadow_offset_x", 4); big_msg.add_theme_constant_override("shadow_offset_y", 4)
+	big_msg.set_anchors_preset(Control.PRESET_CENTER); big_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big_msg.offset_left = -400; big_msg.offset_right = 400; big_msg.offset_top = -160
+	big_msg.visible = false; add_child(big_msg)
 	cross = Control.new(); cross.set_anchors_preset(Control.PRESET_FULL_RECT); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(_draw_cross); add_child(cross)
 	_map_setup()
@@ -37,6 +43,8 @@ func _process(_d: float) -> void:
 	ammo.visible = w != null and w.drawn
 	if w: ammo.text = ("RIFLE   " if w.current == "rifle" else "PISTOL   ") + "%d  /  %d" % [w.ammo, w.reserve] + ("   reloading" if w.reloading > 0.0 else "")
 	cross.queue_redraw()
+	if msg_t > 0.0:
+		msg_t -= _d; big_msg.modulate.a = clamp(msg_t, 0.0, 1.0); big_msg.visible = msg_t > 0.0
 	stars.text = "★".repeat(main.wanted) + "☆".repeat(5 - main.wanted) if main.wanted > 0 else ""
 	if main.wanted > 0 and fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.25 and main.wanted_t < 3.0: stars.modulate.a = 0.3
 	else: stars.modulate.a = 1.0
@@ -113,3 +121,6 @@ func _draw_marks() -> void:
 		var uv = _map_uv(pp)
 		var at = o + Vector2(uv.x * tw, uv.y * th) * k
 		marks.draw_circle(at, 7.0, Color(1.0, 0.85, 0.25)); marks.draw_arc(at, 11.0, 0, TAU, 24, Color(0, 0, 0, 0.7), 2.0)
+
+func flash_message(t: String, c: Color) -> void:
+	big_msg.text = t; big_msg.add_theme_color_override("font_color", c); msg_t = 4.0; big_msg.visible = true
