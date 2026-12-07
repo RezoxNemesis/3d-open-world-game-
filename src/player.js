@@ -312,6 +312,8 @@ export class Character {
     this.animate(dt, c);
     this.chute.visible = this.state === 'chute';
     this.sync();
+    // the wrist launchers are placed after the body has moved this frame (placed before it, they trailed a running hero by a frame: 15-30 cm)
+    if (this.gad) { this.obj.updateMatrixWorld(true); placeCuffs(this); }
   }
   queueAttack(id) { if (!this.atk) this.startAttack(id); else if (this.atk.t > ATK[this.atk.id].dur * 0.45) this.atk.queued = id; }
   startAttack(id, forced) {
