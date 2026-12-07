@@ -147,7 +147,7 @@ def classify_prop(f, c, cen, n):
 # body colour: white / silver cars must not turn into chrome
 WHITE = False
 if CAT == 'car':
-    cols_ = [face_colour(bm, f, uvl) for f in bm.faces[::max(1, len(bm.faces) // 4000)]
+    cols_ = [face_colour(bm, f, uvl) for f in list(bm.faces)[::max(1, len(bm.faces) // 4000)]
              if abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop]
     if cols_:
         med = np.median(np.array(cols_), 0); hh, ss, vv = hsv(med)
