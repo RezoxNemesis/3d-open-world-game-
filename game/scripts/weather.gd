@@ -68,6 +68,7 @@ func _process(dt: float) -> void:
 	main.env.fog_density = lerp(0.0, 0.0022, rain) + cloud * 0.0004
 	main.env.fog_light_color = Color(0.72, 0.78, 0.86).lerp(Color(0.5, 0.53, 0.58), cloud)
 	main.env.volumetric_fog_density = 0.0016 + rain * 0.006
+	if main.city.water_mat: main.city.water_mat.set_shader_parameter("wave_amp", 1.0 + cloud * 0.6 + rain * 0.9)
 	# storm
 	if state == 3 and randf() < dt / 9.0 and flash_t <= 0.0:
 		flash_t = 0.35; thunder_at = randf_range(0.6, 3.0)

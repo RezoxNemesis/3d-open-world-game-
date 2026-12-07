@@ -7,6 +7,8 @@ var quality = "ultra"
 var man = {}
 var tiles = {}            # key -> {node, body, pos}
 var focus = Vector3.ZERO
+var water_mat: ShaderMaterial
+var water_near: MeshInstance3D
 var anchor = Vector3.ZERO      # the player: its ground always keeps collision even when the camera (focus) is elsewhere
 var mats = {}
 var facade_mats = []
@@ -85,6 +87,11 @@ func _water() -> void:
 	m.set_shader_parameter("normal_a", nt)
 	var mi = MeshInstance3D.new(); mi.mesh = w; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3((float(b[0]) + float(b[2])) * 0.5, 0.0, -(float(b[1]) + float(b[3])) * 0.5); add_child(mi)
+	water_mat = m
+	# a finely divided patch that follows the camera carries the waves (the big plane is too coarse for them)
+	var near = PlaneMesh.new(); near.size = Vector2(1200, 1200); near.subdivide_width = 240; near.subdivide_depth = 240
+	water_near = MeshInstance3D.new(); water_near.mesh = near; water_near.material_override = m; water_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water_near.position.y = 0.02; add_child(water_near)
 
 func _load_tile(key: String, path: String) -> void:
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
@@ -170,6 +177,13 @@ func _update_probe():
 	if probe_at.distance_to(focus) > 160.0:
 		probe_at = focus; probe.global_position = focus + Vector3(0, 30, 0); probe.update_mode = ReflectionProbe.UPDATE_ONCE
 		probe.size = probe.size + Vector3(0.001, 0, 0)        # any change makes it render again
+
+func _process(_d: float) -> void:
+	var cam = get_viewport().get_camera_3d()
+	if water_near and cam:
+		# snap to a 5 m grid so the waves do not swim with the camera
+		water_near.global_position = Vector3(snappedf(cam.global_position.x, 5.0), 0.02, snappedf(cam.global_position.z, 5.0))
+		water_mat.set_shader_parameter("focus", cam.global_position)
 
 func _physics_process(_d: float) -> void:
 	_update_pool(_d)
