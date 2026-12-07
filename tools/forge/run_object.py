@@ -99,6 +99,24 @@ def split_sheet(sheet, out):
         if flat: names['34'] = flat[0]
         rest = sorted(flat[1:], key=lambda b: -(b[2] - b[0]) / max(1, b[3] - b[1]))
         for k, b in zip(('side', 'top', 'front', 'back'), rest): names[k] = b
+    # white shoes / pale hems on a light sheet fade into it: grow each view down through soft outlines that belong to it
+    soft = (d > 14) | (np.hypot(gx_, gy_) > 26)
+    soft = ndi.binary_closing(soft, iterations=2)
+    for k in list(names):
+        x0, y0, x1, y1 = names[k]
+        win = soft[y0:min(H, y1 + 70), max(0, x0 - 6):min(W, x1 + 6)]
+        labw, nw = ndi.label(win)
+        if nw == 0: continue
+        band = labw[max(0, (y1 - y0) - max(4, (y1 - y0) // 6)):(y1 - y0), :]
+        ids = set(np.unique(band)) - {0}
+        if not ids: continue
+        sel = np.isin(labw, list(ids))
+        ys = np.nonzero(sel.any(1))[0]
+        nb = y0 + int(ys.max()) + 1
+        # never into another view
+        for k2, b2 in names.items():
+            if k2 != k and b2[1] > y0 and not (b2[2] < x0 or b2[0] > x1): nb = min(nb, b2[1] - 1)
+        if nb > y1: names[k] = [x0, y0, x1, nb]
     os.makedirs(out, exist_ok=True)
     m = 8
     for k, b in names.items():
