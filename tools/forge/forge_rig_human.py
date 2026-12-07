@@ -136,12 +136,25 @@ if not method:
         bpy.ops.object.modifier_apply(modifier='rm')
         if len(P.data.polygons) > 60000:
             dc = P.modifiers.new('dc', 'DECIMATE'); dc.ratio = 60000 / len(P.data.polygons); bpy.ops.object.modifier_apply(modifier='dc')
-        bpy.ops.object.select_all(action='DESELECT'); P.select_set(True); R.select_set(True); bpy.context.view_layer.objects.active = R
-        bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-        pv = np.zeros(len(P.data.vertices), bool)
-        for v in P.data.vertices:
-            if any(g.weight > 0.01 for g in v.groups): pv[v.index] = True
-        print('proxy weights: %d of %d vertices weighted' % (int(pv.sum()), len(pv)))
+        # bone heat sometimes gives up on small (metre-scale) meshes: if so, solve again with everything ten times bigger
+        for k_ in (1.0, 10.0, 40.0):
+            for g in list(P.vertex_groups): P.vertex_groups.remove(g)
+            for md in list(P.modifiers):
+                if md.type == 'ARMATURE': P.modifiers.remove(md)
+            P.parent = None
+            R.scale = (k_, k_, k_); P.scale = (k_, k_, k_); R.location = R.location * 0 if False else R.location
+            p0 = P.location.copy(); r0 = R.location.copy(); P.location = p0 * k_; R.location = r0 * k_
+            bpy.context.view_layer.update()
+            bpy.ops.object.select_all(action='DESELECT'); P.select_set(True); R.select_set(True); bpy.context.view_layer.objects.active = R
+            try: bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+            except Exception as e: print('heat at x%g failed' % k_, e)
+            P.parent = None; R.scale = (1, 1, 1); P.scale = (1, 1, 1); P.location = p0; R.location = r0
+            bpy.context.view_layer.update()
+            pv = np.zeros(len(P.data.vertices), bool)
+            for v in P.data.vertices:
+                if any(g.weight > 0.01 for g in v.groups): pv[v.index] = True
+            print('proxy weights at x%g: %d of %d vertices weighted' % (k_, int(pv.sum()), len(pv)))
+            if pv.mean() > 0.97: break
         if pv.mean() > 0.97 and len(P.vertex_groups) > 10:
             bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active = M
             dt = M.modifiers.new('dt', 'DATA_TRANSFER'); dt.object = P; dt.use_vert_data = True
