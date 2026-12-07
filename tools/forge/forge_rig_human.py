@@ -144,4 +144,10 @@ pb['RightLeg'].rotation_mode = 'XYZ'; pb['RightLeg'].rotation_euler = (math.radi
 pb['Head'].rotation_mode = 'XYZ'; pb['Head'].rotation_euler = (0, math.radians(25), 0)
 bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}_posed.blend')
+# a posed copy (armature applied) so the preview shows the deformation; turned back to the forge frame (front +Y)
+dg = bpy.context.evaluated_depsgraph_get()
+me2 = bpy.data.meshes.new_from_object(M.evaluated_get(dg)); P2 = bpy.data.objects.new(NAME + '_posed', me2)
+bpy.context.scene.collection.objects.link(P2); P2.data.transform(Matrix.Rotation(math.pi, 4, 'Z'))
+bpy.ops.object.select_all(action='DESELECT'); P2.select_set(True); bpy.context.view_layer.objects.active = P2
+bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}_posed_preview.glb', export_format='GLB', use_selection=True, export_yup=True)
 print('RIG OK', json.dumps(info))

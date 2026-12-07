@@ -11,7 +11,8 @@ from scipy import ndimage as ndi
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 
-SIZES = [   # keyword -> (category, length m, height m)   used when the request gives no size
+SIZES = [
+    (r'man|woman|girl|boy|person|vendor|officer|cop|character|npc|guard|hero|kid|lady|worker', ('character', 0, 1.75)),   # keyword -> (category, length m, height m)   used when the request gives no size
     (r'taxi|sedan|cab\b|car\b', ('car', 4.86, 0)), (r'police|suv|cruiser|jeep', ('car', 5.05, 0)),
     (r'van|ambulance', ('car', 6.0, 0)), (r'bus', ('car', 12.0, 0)), (r'truck|lorry', ('car', 7.5, 0)),
     (r'rickshaw|auto', ('car', 2.7, 0)), (r'bike|scooter|motorcycle', ('car', 2.1, 0)),
@@ -116,6 +117,7 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
         want = (sw / sh) / max(0.05, fw / fh)          # L / W
         if abs(np.log((tw / th) / want)) > abs(np.log((th / tw) / want)): rot = 'top:-1'
     cmd = [PY, os.path.join(HERE, 'blueprint.py'), f'{views}/sheet.png', f'{work}/bp', '--category', 'car' if cat == 'car' else 'prop']
+    if cat == 'character' and not height: height = 1.75
     for k in ('side', 'front', 'back', 'top'):
         if k in boxes: cmd += [f'--{k}', box(k)]
     if rot: cmd += ['--rot', rot]
@@ -124,11 +126,25 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     log('measure: ' + ' '.join(cmd[2:])); r = subprocess.run(cmd, capture_output=True, text=True); log(r.stdout[-400:] + r.stderr[-800:])
     if r.returncode: raise RuntimeError('blueprint failed')
     fitted = f'{work}/{name}_fit.glb'
-    r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', cat],
+    r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', 'prop' if cat == 'character' else cat],
                        capture_output=True, text=True); log(r.stdout[-600:] + r.stderr[-800:])
     if r.returncode: raise RuntimeError('fit failed')
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
+    if cat == 'character':
+        r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_rig_human.py'), '--', fitted, gdir, name],
+                           capture_output=True, text=True, timeout=3600)
+        log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'height' in l or 'weights' in l)[-1500:] + r.stderr[-600:])
+        if 'RIG OK' not in r.stdout: raise RuntimeError('rig failed')
+        for tag, f in (('', f'{gdir}/{name}_rigged.glb'), ('posed_', f'{gdir}/{name}_posed_preview.glb')):
+            subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'hull_preview2.py'), '--', f, f'{job}/object_preview_{tag}'],
+                           capture_output=True, timeout=1800)
+        rep = {'name': name, 'category': cat, 'size': {'height': height},
+               'fit': json.load(open(fitted.replace('.glb', '_report.json'))), 'rig': json.load(open(f'{gdir}/{name}_rig.json')),
+               'game_files': sorted(os.listdir(gdir))}
+        json.dump(rep, open(os.path.join(job, 'object_report.json'), 'w'), indent=1)
+        log('OBJECT DONE ' + json.dumps(rep['fit']))
+        return rep
     r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_parts.py'), '--', fitted, f'{work}/bp/bp.json',
                         gdir, name, cat], capture_output=True, text=True, timeout=3600)
     log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l)[-1500:] + r.stderr[-600:])
