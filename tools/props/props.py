@@ -81,18 +81,13 @@ for z in (0.9, 2.4):
         parts.append(tube_path(f'br{a}{z}', steel(), [p0, p1], 0.035, 6))
 parts.append(cyl('deck', steel(), R * 1.02, R * 1.02, 0.25, 24, (0, 0, base)))
 # the tank: staves (slightly tapered), steel hoops, a conical roof with a finial
-tank = cyl('tank', wood, R, R * 0.93, Ht, 48, (0, 0, base + 0.25), cap=False)
+tank = cyl('tank', wood, R, R * 0.93, Ht, 40, (0, 0, base + 0.25), cap=False)
 # stave seams in the UVs: cylinder UV is fine for the wood picture
 parts.append(tank)
 for k in range(9):
-    z = base + 0.45 + k * (Ht - 0.6) / 8; rr = R - (R - R * 0.93) * (z - base) / Ht + 0.02
-    bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=False, segments=48, radius=rr)
-    o = obj_from_bm(bm, f'h{k}', dark()); o.location.z = z
-    sk = o.modifiers.new('s', 'SKIN'); parts.append(o)
-    bpy.context.view_layer.objects.active = o
-    for v in o.data.skin_vertices[0].data: v.radius = (0.025, 0.025)
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='s')
-roof = cyl('roof', mat('Roof_Tar', (0.12, 0.12, 0.12), 0.9), R * 1.05, 0.15, 1.9, 48, (0, 0, base + 0.25 + Ht))
+    z = base + 0.45 + k * (Ht - 0.6) / 8; rr = R - (R - R * 0.93) * (z - base) / Ht + 0.03
+    parts.append(cyl(f'h{k}', dark(), rr, rr, 0.06, 40, (0, 0, z), cap=False))     # steel hoop (open band: 80 triangles)
+roof = cyl('roof', mat('Roof_Tar', (0.12, 0.12, 0.12), 0.9), R * 1.05, 0.15, 1.9, 40, (0, 0, base + 0.25 + Ht))
 parts.append(roof); parts.append(cyl('fin', dark(), 0.12, 0.02, 0.7, 8, (0, 0, base + Ht + 2.1)))
 # ladder
 for s in (-0.22, 0.22): parts.append(cyl(f'lr{s}', steel(), 0.025, 0.025, base + Ht, 6, (R + 0.25, s, 0)))
@@ -192,4 +187,15 @@ for k, (col, H, crown) in enumerate([((0.16, 0.3, 0.06), 11.0, 4.6), ((0.24, 0.3
     me = lo.data; me.normals_split_custom_set_from_vertices([(v.co - centre).normalized() for v in me.vertices])
     parts.append(lo)
     export(join(parts, f'Tree{k}'), f'tree_{k}.glb')
+    # the same tree for beyond 260 m: a bare trunk and three big crossed crown cards (about 20 triangles)
+    reset(); far = [tube_path('trunk', bark, [Vector((0, 0, 0)), Vector((0.0, 0.05, trunk_top))], [0.2, 0.13], 5)]
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); c = Vector((0, 0, trunk_top + crown * 0.45)); s2 = crown * 2.3
+    for a in range(3):
+        rot = Matrix.Rotation(a * math.pi / 3, 3, 'Z')
+        vs = [bm.verts.new(c + rot @ Vector((x * s2, 0, z * s2 * 0.8))) for x, z in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
+        f = bm.faces.new(vs)
+        for l, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uv].uv = (u, v)
+    lo = obj_from_bm(bm, 'crown', leaves); me = lo.data
+    me.normals_split_custom_set_from_vertices([((v.co - c) + Vector((0, 0, 1.5))).normalized() for v in me.vertices]); far.append(lo)
+    export(join(far, f'TreeFar{k}'), f'tree_far_{k}.glb')
 print('PROPS DONE')

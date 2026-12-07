@@ -207,9 +207,10 @@ func _prop_mesh(file: String) -> Mesh:
 
 func _props() -> void:
 	var P: Dictionary = man.props
-	var defs = {"tree": ["tree_%d.glb", 3], "lamp": ["lamp.glb", 1], "traffic_light": ["traffic_light.glb", 1], "water_tower": ["water_tower.glb", 1], "hvac": ["hvac_%d.glb", 3], "hydrant": ["hydrant.glb", 1]}
+	var defs = {"tree": ["tree_%d.glb", 3], "tree_far": ["tree_far_%d.glb", 3], "lamp": ["lamp.glb", 1], "traffic_light": ["traffic_light.glb", 1], "water_tower": ["water_tower.glb", 1], "hvac": ["hvac_%d.glb", 3], "hydrant": ["hydrant.glb", 1]}
 	for kind in defs:
-		if not P.has(kind): continue
+		var src_kind = "tree" if kind == "tree_far" else kind
+		if not P.has(src_kind): continue
 		var file: String = defs[kind][0]; var nv: int = defs[kind][1]
 		for v in range(nv):
 			var mesh = _prop_mesh(file % v if "%d" in file else file)
@@ -222,9 +223,9 @@ func _props() -> void:
 				elif sm is StandardMaterial3D and "ALPHA" in String(sm.resource_name):
 					sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; sm.alpha_scissor_threshold = 0.4; sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var items = []
-			for it in P[kind]:
+			for it in P[src_kind]:
 				var var_i = 0
-				if kind == "tree": var_i = int(it[5])
+				if src_kind == "tree": var_i = int(it[5])
 				elif kind == "hvac": var_i = int(it[4])
 				if var_i == v: items.append(it)
 			if items.is_empty(): continue
@@ -239,11 +240,15 @@ func _props() -> void:
 				var mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = arr.size()
 				for i in arr.size():
 					var it = arr[i]
-					var s = float(it[4]) if kind == "tree" else 1.0
+					var s = float(it[4]) if src_kind == "tree" else 1.0
 					var basis = Basis(Vector3.UP, -deg_to_rad(float(it[3]))).scaled(Vector3(s, s, s))
 					mm.set_instance_transform(i, Transform3D(basis, Vector3(float(it[0]), float(it[2]), -float(it[1]))))
 				var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "%s_%d_%s" % [kind, v, ck]
 				if kind == "hydrant": mmi.visibility_range_end = 250.0
+				if kind == "tree": mmi.visibility_range_end = 260.0; mmi.visibility_range_end_margin = 20.0
+				if kind == "tree_far": mmi.visibility_range_begin = 260.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if kind == "hvac": mmi.visibility_range_end = 900.0
+				if kind == "water_tower": mmi.visibility_range_end = 3000.0
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
 				add_child(mmi)
 

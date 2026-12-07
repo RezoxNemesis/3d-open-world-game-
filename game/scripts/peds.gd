@@ -9,6 +9,8 @@ var walkers = []
 var MAX = 70
 const RADIUS = 150.0
 var segs = []
+var grid = {}             # 50 m cell -> [[segment, point index]] so spawning only looks near the camera
+const CELL = 50.0
 
 func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 	city = c
@@ -29,7 +31,12 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 		if r.k == "service": continue
 		var P = PackedVector3Array()
 		for q in r.pts: P.append(Vector3(float(q[0]), float(q[2]) + 0.15, -float(q[1])))
-		if P.size() >= 2: segs.append({"pts": P, "w": float(r.w), "a": r.a, "b": r.b})
+		if P.size() >= 2:
+			var sg = {"pts": P, "w": float(r.w), "a": r.a, "b": r.b}; segs.append(sg)
+			for i in P.size() - 1:
+				var ck = Vector2i(floori(P[i].x / CELL), floori(P[i].z / CELL))
+				if not grid.has(ck): grid[ck] = []
+				grid[ck].append([sg, i])
 
 func _materials(n):
 	if n is MeshInstance3D:
@@ -52,8 +59,11 @@ func _spawn():
 	if people.is_empty() or segs.is_empty(): return
 	var f = city.focus
 	for t in 10:
-		var s = segs[randi() % segs.size()]
-		var i = randi() % (s.pts.size() - 1)
+		var ang = randf() * TAU; var rr = sqrt(randf()) * RADIUS
+		var ck = Vector2i(floori((f.x + cos(ang) * rr) / CELL), floori((f.z + sin(ang) * rr) / CELL))
+		if not grid.has(ck): continue
+		var e = grid[ck][randi() % grid[ck].size()]
+		var s = e[0]; var i: int = e[1]
 		var a = s.pts[i]; var b = s.pts[i + 1]
 		var d = Vector2(a.x - f.x, a.z - f.z).length()
 		if d > RADIUS or d < 10.0: continue
@@ -78,7 +88,8 @@ func _spawn():
 		return
 
 func _physics_process(dt):
-	if walkers.size() < MAX: _spawn()
+	for _k in 3:
+		if walkers.size() < MAX: _spawn()
 	var f = city.focus
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
