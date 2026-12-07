@@ -134,6 +134,11 @@ func _draw_marks() -> void:
 		var uv = _map_uv(pp)
 		var at = o + Vector2(uv.x * tw, uv.y * th) * k
 		marks.draw_circle(at, 7.0, Color(1.0, 0.85, 0.25)); marks.draw_arc(at, 11.0, 0, TAU, 24, Color(0, 0, 0, 0.7), 2.0)
+		# boats moored off the shores: a small blue hull so they can be found
+		for b in get_tree().get_nodes_in_group("boats"):
+			var bu = _map_uv(b.global_position); var bat = o + Vector2(bu.x * tw, bu.y * th) * k
+			marks.draw_colored_polygon(PackedVector2Array([bat + Vector2(0, -9), bat + Vector2(5, 3), bat + Vector2(0, 7), bat + Vector2(-5, 3)]), Color(0.3, 0.75, 1.0))
+			marks.draw_string(ThemeDB.fallback_font, bat + Vector2(8, 5), "Boat", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.8, 0.95, 1.0))
 
 func flash_message(t: String, c: Color) -> void:
 	big_msg.text = t; big_msg.add_theme_color_override("font_color", c); msg_t = 4.0; big_msg.visible = true
