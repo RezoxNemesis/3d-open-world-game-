@@ -22,11 +22,14 @@ const SEV = {"gunshot": 1.0, "assault": 1.0, "carjack": 1.2, "hit_and_run": 1.5,
 func setup(m, data_dir: String) -> void:
 	main = m
 	# the officers: the men's MakeHuman body in an NYPD navy uniform, with that body's own baked clips
-	var p = data_dir + "/npcs/npc_10.glb"
+	# (an OREZ Forge officer, forge_officer.glb, is used as he is when present: real uniform, same bone names)
+	var forge = FileAccess.file_exists(data_dir + "/npcs/forge_officer.glb")
+	var p = data_dir + ("/npcs/forge_officer.glb" if forge else "/npcs/npc_10.glb")
 	if FileAccess.file_exists(p):
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(p, st) == OK:
-			officer_tpl = doc.generate_scene(st); _uniform(officer_tpl)
+			officer_tpl = doc.generate_scene(st)
+			if not forge: _uniform(officer_tpl)
 			var own = main.peds._find_anim(officer_tpl) if main.peds else null
 			if own and own.get_animation_library_list().size() > 0 and own.get_animation_list().size() > 2:
 				officer_lib = own.get_animation_library(own.get_animation_library_list()[0]).duplicate(true)
