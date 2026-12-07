@@ -187,7 +187,16 @@ def props():
     for m in bpy.data.materials:
         if m.use_nodes and ('ALPHA' in m.name or 'eaf' in m.name or any(n.type == 'TEX_IMAGE' and n.image and 'leaves' in n.image.name for n in m.node_tree.nodes)):
             nt = m.node_tree; b = nt.nodes.get('Principled BSDF'); ti = [n for n in nt.nodes if n.type == 'TEX_IMAGE']
-            if b and ti: nt.links.new(ti[0].outputs['Alpha'], b.inputs['Alpha'])
+            if b and ti:
+                nt.links.new(ti[0].outputs['Alpha'], b.inputs['Alpha'])
+                # leaves let light through: a translucent layer so a backlit crown is green, not black
+                out = nt.nodes['Material Output']; tr = nt.nodes.new('ShaderNodeBsdfTranslucent'); mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs['Fac'].default_value = 0.45
+                br = nt.nodes.new('ShaderNodeBrightContrast'); br.inputs['Bright'].default_value = 0.08
+                nt.links.new(ti[0].outputs['Color'], br.inputs['Color']); nt.links.new(br.outputs['Color'], tr.inputs['Color']); nt.links.new(br.outputs['Color'], b.inputs['Base Color'])
+                tp = nt.nodes.new('ShaderNodeBsdfTransparent'); mx2 = nt.nodes.new('ShaderNodeMixShader')
+                nt.links.new(b.outputs['BSDF'], mx.inputs[1]); nt.links.new(tr.outputs['BSDF'], mx.inputs[2])
+                nt.links.new(ti[0].outputs['Alpha'], mx2.inputs['Fac']); nt.links.new(tp.outputs['BSDF'], mx2.inputs[1]); nt.links.new(mx.outputs['Shader'], mx2.inputs[2])
+                nt.links.new(mx2.outputs['Shader'], out.inputs['Surface'])
     import json
     for name, x, colr in (('taxi', 3.0, None), ('suv', 9.5, (0.05, 0.06, 0.08)), ('classic', 16.5, (0.45, 0.05, 0.04)), ('van', 24.0, (0.85, 0.85, 0.83)), ('suv', 31.0, (0.5, 0.52, 0.55))):
         V = f'{R}/game_data/vehicles/{name}'
@@ -249,6 +258,15 @@ building(6.2, 4, 'brick', 19.2, 'brick2', 1, [True])
 building(15.0, 6, 'stone', 26.0, 'stone', 1, [False, False])
 building(26.4, 4, 'brick', 16.0, 'brick', 2, [True, False])
 building(35.2, 4, 'concrete', 21.0, 'stone', 0, [False], cornice=False)
+# the far side of the street: more fronts, turned to face this way
+before = set(col.objects)
+building(-20.0, 8, 'stone', 38.0, 'stone', 1, [False, True])
+building(-4.8, 5, 'brick', 22.4, 'brick2', 2, [True, False])
+building(6.2, 5, 'brick', 16.0, 'brick', 0, [False])
+building(17.2, 7, 'stone', 33.0, 'stone', 0, [True, False])
+far = bpy.data.objects.new('FarSide', None); col.objects.link(far); far.location = (10.0, 25.0, 0.0); far.rotation_euler = (0, 0, math.pi)
+for o in set(col.objects) - before:
+    if o is not far and o.parent is None: o.parent = far; o.location = (o.location.x - 10.0, o.location.y, o.location.z)
 props()
 lights_camera()
 print('SHOWCASE OK', len(col.objects))
