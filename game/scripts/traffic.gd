@@ -41,9 +41,7 @@ func _glb(p):
 	if not FileAccess.file_exists(p): return null
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
 	if doc.append_from_file(p, st) != OK: return null
-	var sc_ = doc.generate_scene(st)
-	shrink_textures(sc_)
-	return sc_
+	return doc.generate_scene(st)
 
 func _point(s, dist: float, dir: int, lane: int):
 	# position on a segment at a distance along the driving direction, offset into the lane
@@ -276,19 +274,3 @@ func hijack(c) -> Node:
 	if main.law: main.law.crime("carjack" if c.model != "police" else "attack_police", door)
 	return v
 
-# runtime-loaded textures stay uncompressed RGBA in VRAM: compress them (DXT) with mip-maps once, in place
-static func shrink_textures(n: Node) -> void:
-	if n is MeshInstance3D and n.mesh:
-		for i in n.mesh.get_surface_count():
-			var m = n.mesh.surface_get_material(i)
-			if not (m is StandardMaterial3D): continue
-			for prop in ["albedo_texture", "roughness_texture", "metallic_texture", "normal_texture"]:
-				var t = m.get(prop)
-				if t == null or not (t is Texture2D) or t.has_meta("dxt"): continue
-				var img: Image = t.get_image()
-				if img == null or img.is_compressed(): continue
-				if not img.has_mipmaps(): img.generate_mipmaps()
-				var src = Image.COMPRESS_SOURCE_SRGB if prop == "albedo_texture" else Image.COMPRESS_SOURCE_GENERIC
-				if img.compress(Image.COMPRESS_S3TC, src) == OK:
-					var nt = ImageTexture.create_from_image(img); nt.set_meta("dxt", true); m.set(prop, nt)
-	for c in n.get_children(): shrink_textures(c)
