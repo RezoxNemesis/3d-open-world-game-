@@ -42,6 +42,8 @@ def fix(path):
     return changed
 
 if __name__ == '__main__':
+    import os
     for p in sys.argv[1:]:
+        if not os.path.exists(p): continue
         n = fix(p)
         if n: print('ICC stripped', n, p)

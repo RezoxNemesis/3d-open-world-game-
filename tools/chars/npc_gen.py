@@ -47,12 +47,12 @@ for i in range(N):
     # apply masks (skin under clothes), drop subdivision, keep it light
     for o in [x for x in bpy.data.objects if x.type == 'MESH']:
         bpy.context.view_layer.objects.active = o
+        if o.data.shape_keys:
+            with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
         for m in list(o.modifiers):
             if m.type == 'MASK':
                 with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=m.name)
             elif m.type == 'SUBSURF': o.modifiers.remove(m)
-        if o.data.shape_keys:
-            with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
         # helper geometry (the joint cubes and the tights/skirt helpers) is never shown
         if 'helper' in o.name.lower(): bpy.data.objects.remove(o, do_unlink=True)
     for o in bpy.data.objects: o.select_set(o.type in ('MESH', 'ARMATURE'))
