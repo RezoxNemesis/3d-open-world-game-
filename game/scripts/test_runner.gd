@@ -17,6 +17,10 @@ func _ready() -> void:
 	# [name, camera (x, metres above the ground there, z), look at (x, metres above ground, z), hour]
 	shots = [
 		["times_square_street", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
+		["prof_no_peds", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
+		["prof_no_traffic", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
+		["prof_no_props", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
+		["prof_no_lights", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
 		["hero_close", null, null, 15.5],
 		["midtown_aerial", Vector3(-700, 380, 900), Vector3(150, 40, -200), 16.5],
 		["esb_from_street", Vector3(560, 1.8, 760), Vector3(380, 140, 620), 10.0],
@@ -40,7 +44,7 @@ func _process(dt: float) -> void:
 	if t > 2.5:
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
-		var line = "SHOT %s fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
+		var line = "SHOT %s proc=%.1fms phys=%.1fms nav=%d fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
 		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 		i += 1; t = 0.0
@@ -49,6 +53,20 @@ func _process(dt: float) -> void:
 func _frame() -> void:
 	var s = shots[i]
 	main.set_time(s[3])
+	if s[0] == "prof_no_peds": main.peds.process_mode = Node.PROCESS_MODE_DISABLED; main.peds.visible = false
+	if s[0] == "prof_no_traffic": main.traffic.process_mode = Node.PROCESS_MODE_DISABLED; main.traffic.visible = false
+	if s[0] == "prof_no_props":
+		for c in main.city.get_children():
+			if c is MultiMeshInstance3D: c.visible = false
+	if s[0] == "prof_no_lights":
+		for c in main.city.get_children():
+			if c is OmniLight3D: c.visible = false
+		main.city.process_mode = Node.PROCESS_MODE_DISABLED
+	if s[0] == "hero_close":
+		main.peds.process_mode = Node.PROCESS_MODE_INHERIT; main.peds.visible = true; main.traffic.process_mode = Node.PROCESS_MODE_INHERIT; main.traffic.visible = true
+		main.city.process_mode = Node.PROCESS_MODE_INHERIT
+		for c in main.city.get_children():
+			if c is MultiMeshInstance3D: c.visible = true
 	main.city.focus = Vector3(s[1].x, 0, s[1].z) if s[1] != null else main.player.global_position
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var p = s[1]; var l = s[2]
