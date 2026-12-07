@@ -34,6 +34,8 @@ func _ready() -> void:
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
 		["map", null, null, 12.0],
+		["lab", null, null, 22.0],
+		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 	]
 var cam: Camera3D
 func _filter():
@@ -109,6 +111,15 @@ func _frame() -> void:
 			await get_tree().create_timer(0.25).timeout
 			pl5.weapon.cool = 0.0; pl5.weapon._fire()
 		return
+	if s[0] == "lab" and main.interior and main.interior.lab:
+		if main.hud.big: main.hud.big.visible = false
+		Input.action_release("aim"); main.player.weapon.drawn = false
+		main.interior._enter()
+		await get_tree().create_timer(1.0).timeout
+		var L = main.interior.lab.global_transform
+		p = L * Vector3(3.5, 1.7, -1.5); l = L * Vector3(-1.5, 1.0, -8.0)
+		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
+	if s[0] == "street_awnings" and main.interior and main.interior.inside: main.interior._leave()
 	if s[0] == "map":
 		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0
 		main.cam_rig.camera.current = true

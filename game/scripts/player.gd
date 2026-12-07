@@ -78,7 +78,9 @@ var frozen = true
 var step_d = 0.0
 func _physics_process(dt: float) -> void:
 	if frozen: return
-	if Input.is_action_just_pressed("interact"): _toggle_vehicle()
+	if Input.is_action_just_pressed("interact"):
+		var it = get_tree().get_first_node_in_group("interior")
+		if not (it and it.near_any()): _toggle_vehicle()
 	if in_vehicle:
 		global_position = in_vehicle.global_position
 		return

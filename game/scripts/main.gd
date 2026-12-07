@@ -15,9 +15,13 @@ var peds: Node3D
 var focus_lock = false   # the test camera moves the streaming centre itself
 var night_v = 0.0
 var weather_k = 0.0
+var inside = false
+var interior: Node3D
 var weather: Node3D
 var audio: Node
 func night_k() -> float: return night_v
+func if_moon_off() -> void:
+	if moon: moon.visible = false
 var quality = "ultra"
 var test_mode = false
 var off = []      # --off=peds,traffic,audio,weapon,web,props,billboards (for finding what costs frame time)
@@ -117,6 +121,9 @@ func set_time(h: float) -> void:
 	env.ambient_light_color = Color(0.3, 0.32, 0.4)
 	env.tonemap_exposure = lerp(1.0, 1.8, night)
 	if moon: moon.light_energy = 0.22 * night; moon.visible = night > 0.05
+	if inside:
+		sun.visible = false; if_moon_off()
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.3, 0.26, 0.22); env.ambient_light_energy = 0.5; env.tonemap_exposure = 1.0
 
 var placed = false
 func _place() -> void:
@@ -136,6 +143,7 @@ func _place() -> void:
 	if not "peds" in off: peds.setup(city, data_dir, player.anim)
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
 	weather = preload("res://scripts/weather.gd").new(); add_child(weather); weather.setup(self)
+	interior = preload("res://scripts/interior.gd").new(); add_child(interior); interior.setup(self, data_dir)
 	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb
 	audio = preload("res://scripts/audio.gd").new(); audio.add_to_group("audio"); add_child(audio); audio.setup(self, data_dir + "/sfx")
 

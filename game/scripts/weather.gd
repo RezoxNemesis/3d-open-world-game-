@@ -48,8 +48,9 @@ func _process(dt: float) -> void:
 		drops.global_position = c + Vector3(0, 16, 0) - cam.global_transform.basis.z * 8.0
 		var g = _ground(c)
 		splash.global_position = Vector3(c.x, g + 0.05, c.z) - cam.global_transform.basis.z * 6.0
-	drops.emitting = rain > 0.02; drops.amount_ratio = rain
-	splash.emitting = rain > 0.1; splash.amount_ratio = rain
+	var r_vis = 0.0 if main.inside else rain
+	drops.emitting = r_vis > 0.02; drops.amount_ratio = r_vis
+	splash.emitting = r_vis > 0.1; splash.amount_ratio = r_vis
 	# wet world
 	var wet = clamp(rain * 1.4, 0.0, 1.0)
 	for m in main.city.facade_mats: m.set_shader_parameter("wet", wet)
