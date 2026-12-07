@@ -104,7 +104,12 @@ def split_sheet(sheet, out):
     for k, b in names.items():
         x0, y0, x1, y1 = max(0, b[0] - m), max(0, b[1] - m), min(W, b[2] + m), min(H, b[3] + m)
         names[k] = [int(x0), int(y0), int(x1), int(y1)]
-        Image.fromarray(img[y0:y1, x0:x1].astype(np.uint8)).save(f'{out}/{k}.png')
+        # each view picture gets a generous border of the sheet's own background: the 3-D generator needs room
+        # around the subject (a crop touching the edges can come back as a flat relief on a card)
+        crop = img[y0:y1, x0:x1].astype(np.uint8); ph_, pw_ = crop.shape[:2]; pad = int(0.18 * max(ph_, pw_))
+        canvas = np.empty((ph_ + 2 * pad, pw_ + 2 * pad, 3), np.uint8); canvas[:] = bg.astype(np.uint8)
+        canvas[pad:pad + ph_, pad:pad + pw_] = crop
+        Image.fromarray(canvas).save(f'{out}/{k}.png')
     Image.fromarray(img.astype(np.uint8)).save(f'{out}/sheet.png')
     json.dump(names, open(f'{out}/boxes.json', 'w'), indent=1)
     return names
@@ -161,6 +166,10 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', 'prop' if cat == 'character' else cat],
                        capture_output=True, text=True); log(r.stdout[-600:] + r.stderr[-800:])
     if r.returncode: raise RuntimeError('fit failed')
+    # quality gate: a model that doesn't match its own pictures (a flat card, a wrong shape) is not installed anywhere
+    iou_ = json.load(open(fitted.replace('.glb', '_report.json'))).get('iou', 1.0)
+    if iou_ < (0.7 if cat == 'character' else 0.55):
+        raise RuntimeError(f'the 3-D model does not match the views (match {iou_:.2f}); make it again (Try again)')
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
     if cat == 'character':
