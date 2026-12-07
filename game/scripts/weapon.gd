@@ -140,11 +140,10 @@ func _aim_ray() -> Array:
 
 func _place_gun() -> void:
 	var r = _aim_ray(); var cam_o: Vector3 = r[0]; var cam_d: Vector3 = r[1]
-	var skel = ik.get_skeleton() if ik else null
-	var sh = player.global_position + Vector3(0, 1.45, 0)
-	if skel:
-		var si = skel.find_bone("upperarm01.R")
-		if si >= 0: sh = skel.global_transform * skel.get_bone_global_pose(si).origin
+	# the right shoulder from the body's own facing, not from the (already IK-bent) skeleton: reading the bent pose back
+	# fed each frame's correction into the next and could twist him sideways
+	var pf = Vector3(sin(player.yaw), 0, cos(player.yaw)); var pr = Vector3(-pf.z, 0, pf.x)
+	var sh = player.global_position + Vector3(0, 1.42, 0) - pr * 0.17
 	# what the crosshair is on, so the gun converges on it
 	var target = cam_o + cam_d * 60.0
 	var hit = _ray(cam_o + cam_d * 1.0, cam_o + cam_d * 400.0)
