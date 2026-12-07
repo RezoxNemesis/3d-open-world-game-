@@ -19,6 +19,9 @@ PRESETS = {
     'suv': dict(L=4.62, W=1.88, R=0.37, wb=2.73, fo=0.93, bot=0.24, belt=1.08, paint=(0.10, 0.11, 0.12), sign=False,
                 prof=[(0.0, 0.72), (0.06, 0.92), (0.3, 1.02), (1.05, 1.12), (1.45, 1.18), (1.95, 1.68), (2.3, 1.72), (4.2, 1.68), (4.5, 1.45), (4.6, 1.2), (4.62, 0.8)],
                 cab=(1.45, 4.48)),
+    'police': dict(L=4.62, W=1.88, R=0.37, wb=2.73, fo=0.93, bot=0.24, belt=1.08, paint=(0.95, 0.95, 0.96), sign=False, police=True,
+                prof=[(0.0, 0.72), (0.06, 0.92), (0.3, 1.02), (1.05, 1.12), (1.45, 1.18), (1.95, 1.68), (2.3, 1.72), (4.2, 1.68), (4.5, 1.45), (4.6, 1.2), (4.62, 0.8)],
+                cab=(1.45, 4.48)),
     'van': dict(L=4.65, W=1.76, R=0.33, wb=2.73, fo=0.85, bot=0.2, belt=1.05, paint=(0.92, 0.93, 0.94), sign=False,
                 prof=[(0.0, 0.7), (0.05, 0.92), (0.25, 1.0), (0.8, 1.1), (1.25, 1.85), (1.55, 1.9), (4.55, 1.88), (4.62, 1.6), (4.65, 0.8)],
                 cab=(0.8, 1.9)),
@@ -141,6 +144,14 @@ def build(name, P):
         box('TaxiSign', (0.62, 0.16, 0.22), (0, -(((P['cab'][0] + P['cab'][1]) / 2) - L / 2), rz + 0.12), mat('Taxi_Sign', (0.95, 0.95, 0.9), 0, 0.3, emit=(1.0, 0.9, 0.6)))
         box('Checker', (0.012, 1.6, 0.06), (hw + 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
         box('Checker2', (0.012, 1.6, 0.06), (-hw - 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
+    if P.get('police'):
+        # NYPD: light bar (red left, blue right, the game flashes them), dark blue side stripe, push bar
+        rz = interp(P['prof'], P['cab'][0] + 0.9)
+        box('Bar', (1.3, 0.28, 0.06), (0, -((P['cab'][0] + 0.9) - L / 2), rz + 0.05), black)
+        box('BarRed', (0.6, 0.24, 0.1), (-0.33, -((P['cab'][0] + 0.9) - L / 2), rz + 0.12), mat('Police_Red', (0.8, 0.05, 0.05), 0.1, 0.2, emit=(1.0, 0.05, 0.05)))
+        box('BarBlue', (0.6, 0.24, 0.1), (0.33, -((P['cab'][0] + 0.9) - L / 2), rz + 0.12), mat('Police_Blue', (0.05, 0.1, 0.8), 0.1, 0.2, emit=(0.05, 0.2, 1.0)))
+        for sx in (-1, 1): box('Stripe', (0.012, 2.6, 0.12), (sx * (hw + 0.004), -((P['cab'][0] + 0.9) - L / 2), belt - 0.25), mat('Police_Stripe', (0.03, 0.08, 0.3), 0.3, 0.4))
+        box('PushBar', (1.0, 0.1, 0.35), (0, fy + 0.05, bot + 0.35), black)
     # interior: two rows of seats, dash, steering wheel (SW_ = separate part the game turns)
     cx0 = P['cab'][0]
     for row, dx in ((0, 0.95), (1, 1.85)):

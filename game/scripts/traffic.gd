@@ -16,7 +16,7 @@ var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 
 func setup(c, dir: String) -> void:
 	city = c
 	# the fleet: yellow cabs most of all (it is Manhattan), SUVs, delivery vans and the odd classic
-	for mk in [["taxi", 0.42], ["suv", 0.22], ["van", 0.14], ["classic", 0.22]]:
+	for mk in [["taxi", 0.40], ["suv", 0.20], ["van", 0.13], ["classic", 0.21], ["police", 0.06]]:
 		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
 		var inf = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + mk[0] + ".json"))
 		var bsc = _glb(dir + "/" + mk[0] + "_body.glb"); var wsc = _glb(dir + "/" + mk[0] + "_wheel.glb")
@@ -74,7 +74,7 @@ func _spawn() -> void:
 		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
 		var md = _pick()
 		var m = md.body.duplicate(); body.add_child(m)
-		var col = Color(0.98, 0.72, 0.02) if md.name == "taxi" else cols[randi() % cols.size()]
+		var col = Color(0.98, 0.72, 0.02) if md.name == "taxi" else (Color(0.95, 0.95, 0.96) if md.name == "police" else cols[randi() % cols.size()])
 		_paint(m, col)
 		var minfo = md.info
 		var bs = BoxShape3D.new(); bs.size = Vector3(1.9, 1.3, 4.6); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.75; body.add_child(cs)
@@ -84,6 +84,7 @@ func _spawn() -> void:
 			w.position = Vector3(float(wp[0]), float(wp[2]), -float(wp[1]))
 			if (minfo.wheel_side == "left") != (float(wp[0]) < 0.0): w.rotate_y(PI)
 			car.wheels.append(w)
+		if md.name == "police": car.police = _police_lights(body)
 		add_child(body); car.body = body; cars.append(car)
 		return
 
@@ -149,3 +150,17 @@ func _exit_tree() -> void:
 		for k in ["body", "wheel"]:
 			if md[k] and is_instance_valid(md[k]) and not md[k].is_inside_tree(): md[k].free()
 	models.clear()
+
+# police: the light bar's red and blue halves flash in turns, with two coloured lights washing the street
+func _police_lights(body: Node3D) -> Array:
+	var r = OmniLight3D.new(); r.light_color = Color(1.0, 0.1, 0.1); r.omni_range = 9.0; r.position = Vector3(-0.4, 2.1, -0.2); body.add_child(r)
+	var b = OmniLight3D.new(); b.light_color = Color(0.15, 0.3, 1.0); b.omni_range = 9.0; b.position = Vector3(0.4, 2.1, -0.2); body.add_child(b)
+	return [r, b]
+
+func _process(_dt: float) -> void:
+	var t = Time.get_ticks_msec() / 1000.0
+	var ph = fmod(t * 2.5, 1.0)
+	for c in cars:
+		if c.has("police") and is_instance_valid(c.body):
+			c.police[0].light_energy = 4.0 if ph < 0.25 or (ph > 0.5 and ph < 0.62) else 0.0
+			c.police[1].light_energy = 4.0 if (ph > 0.25 and ph < 0.5) or ph > 0.75 else 0.0
