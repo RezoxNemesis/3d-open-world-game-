@@ -102,7 +102,7 @@ for spec in [c for c in CLIPS.split(',') if c.strip()]:
     # facing of the clip: average of the hips' forward; turn it to the target's forward
     fw = Vector((0, 0, 0))
     for s in S:
-        lr = s['ul_R'] - s['ul_L']; up = s['chest'] - s['hips']
+        lr = s['ul_R'] - s['ul_L']; up = s['neck'] - s['hips']
         fw += up.cross(lr).normalized()
     fw.z = 0; fw.normalize()
     yaw = math.atan2(T_FWD.y, T_FWD.x) - math.atan2(fw.y, fw.x)
@@ -128,7 +128,7 @@ for spec in [c for c in CLIPS.split(',') if c.strip()]:
         C.view_layer.update()
         def d(a, b): return (Rz @ (s[b] - s[a])).normalized()
         # hips: facing from the hip line and the trunk
-        FS = frame_of(Rz @ (s['chest'] - s['hips']), Rz @ (s['ul_R'] - s['ul_L']))
+        FS = frame_of(Rz @ (s['neck'] - s['hips']), Rz @ (s['ul_R'] - s['ul_L']))   # same landmarks as the target's frame
         q = (FS @ FT.inverted()).to_quaternion()
         set_rot('root', q @ tr('root'))
         hp = Rz @ (s['hips'] - seg[0]['hips'] - drift * fi)
