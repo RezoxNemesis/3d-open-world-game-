@@ -136,7 +136,7 @@ func _spawn():
 		var spd = randf_range(1.05, 1.55)
 		var ws = libs[genders[k]].walk if libs.has(genders[k]) else 1.17
 		for x in aps: x.speed_scale = spd / ws
-		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
+		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
 var t_us = 0.0; var spawn_us = 0.0; var n_spawned = 0

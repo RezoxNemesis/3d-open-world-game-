@@ -20,6 +20,7 @@ func _ready() -> void:
 	shots = [
 		["times_square_street", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
 		["hero_close", null, null, 15.5],
+		["ped_close", null, null, 15.5],
 		["midtown_aerial", Vector3(-700, 380, 900), Vector3(150, 40, -200), 16.5],
 		["esb_from_street", Vector3(560, 1.8, 760), Vector3(380, 140, 620), 10.0],
 		["hudson_cliffs", Vector3(-2500, 40, -600), Vector3(-3300, 30, -1300), 17.8],
@@ -77,6 +78,20 @@ func _frame() -> void:
 	main.city.focus = Vector3(s[1].x, 0, s[1].z) if s[1] != null else main.player.global_position
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var p = s[1]; var l = s[2]
+	if s[0] == "ped_close":
+		# side view of the nearest walking woman (to judge her walk)
+		var best = null; var bd = 1e9
+		for w in main.peds.walkers:
+			var k = main.peds.people.find(null)
+			var dd = w.node.global_position.distance_to(main.player.global_position)
+			if dd < bd and w.pause <= 0.0 and w.get("female", false): bd = dd; best = w
+		if best == null and main.peds.walkers.size(): best = main.peds.walkers[0]
+		if best:
+			var n: Node3D = best.node; var f3 = -n.global_transform.basis.z; var r3 = n.global_transform.basis.x
+			p = n.global_position + r3 * 3.2 + f3 * 0.6 + Vector3(0, 1.1, 0); l = n.global_position + Vector3(0, 0.95, 0)
+			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+			main.city.focus = n.global_position
+		return
 	if s[0] == "hero_close":
 		var h: Node3D = main.player; var f = Vector3(sin(h.yaw), 0, cos(h.yaw))
 		p = h.global_position + f * 2.6 + Vector3(0.8, 1.5, 0); l = h.global_position + Vector3(0, 1.1, 0)
