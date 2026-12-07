@@ -1,4 +1,5 @@
 extends VehicleBody3D
+const CarParts = preload("res://scripts/car_parts.gd")
 # A drivable car: the film car's body, interior and wheels (Blender), on Godot's raycast suspension so each tyre sits on the
 # road surface it is over. Engine with gears and a torque curve, steering that tightens at speed, brakes, handbrake drift,
 # downforce and anti-roll so it holds the road.

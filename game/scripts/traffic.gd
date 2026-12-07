@@ -1,4 +1,5 @@
 extends Node3D
+const CarParts = preload("res://scripts/car_parts.gd")
 # Traffic: cars drive the real street network in their lanes (right-hand, one-way avenues as mapped), keep their distance, stop
 # for red lights at signal junctions, and are solid (the player's car can hit them). Only cars near the player exist.
 var city

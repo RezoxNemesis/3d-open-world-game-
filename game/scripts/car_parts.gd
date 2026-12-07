@@ -1,5 +1,5 @@
 extends RefCounted
-class_name CarParts
+
 # OREZ Forge Object Mode cars: doors / bonnet / boot are separate meshes with a hinge (info.parts), the cabin is
 # <name>_interior.glb, and light groups are materials named ForgeLight_Head/Brake/IndL/IndR on the body.
 # Blender coordinates in the json: (x, y, z) -> game (x, z, -y).
