@@ -159,6 +159,7 @@ func _place() -> void:
 	player.global_position = spawn + Vector3(0, 0.05, 0); player.frozen = false
 	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
 	_spawn_cars(spawn)
+	_spawn_boats()
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic)
 	if not "traffic" in off: traffic.setup(city, data_dir + "/vehicles")
 	peds = preload("res://scripts/peds.gd").new(); add_child(peds)
@@ -204,12 +205,31 @@ func _spawn_cars(at: Vector3) -> void:
 		var g = _ground_at(p)
 		if g == null: continue
 		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
-		var kinds = ["taxi", "classic", "suv", "taxi", "van"]
+		var kinds = ["taxi", "sedan", "suv", "classic", "taxi", "van", "sedan"]
 		var kind = kinds[n % kinds.size()]
 		if not FileAccess.file_exists(vdir + "/" + kind + ".json"): kind = "classic"
 		v.build(vdir, kind, Color(0.98, 0.72, 0.02) if kind == "taxi" else cols[n % cols.size()])
 		v.global_position = g + Vector3(0, 0.25, 0); v.look_at(v.global_position - along, Vector3.UP); v.rotate_object_local(Vector3.UP, PI)
 		n += 1
+
+# speedboats (OREZ Forge) moored just off the west and east shores, level with the player's latitude
+var boats = []
+func _spawn_boats() -> void:
+	var bp = data_dir + "/props/speedboat.glb"
+	if not FileAccess.file_exists(bp): return
+	var pz = player.global_position.z if player else 0.0
+	var west = null; var east = null
+	for r in city.man.get("roads", []):
+		for q in r.pts:
+			var p = Vector3(float(q[0]), 0.0, -float(q[1]))
+			if absf(p.z - pz) > 600.0: continue
+			if west == null or p.x < west.x: west = p
+			if east == null or p.x > east.x: east = p
+	for e in [[west, -1.0], [east, 1.0]]:
+		if e[0] == null: continue
+		var b = RigidBody3D.new(); b.set_script(preload("res://scripts/boat.gd")); add_child(b); b.add_to_group("vehicles"); b.add_to_group("boats")
+		b.setup(self, bp, e[0] + Vector3(e[1] * 25.0, 0.0, 0.0), 0.0); b.settle_dir = Vector3(e[1], 0.0, 0.0)
+		boats.append(b)
 
 func _ground_at(p: Vector3):
 	var space = get_world_3d().direct_space_state

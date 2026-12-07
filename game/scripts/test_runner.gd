@@ -33,6 +33,7 @@ func _ready() -> void:
 		["car_rig", null, null, 20.6],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
+		["boat", null, null, 17.5, 9.0],
 		["aim_fire", null, null, 17.5],
 		["shoot_ped", null, null, 17.0],
 		["rifle_fire", null, null, 17.2],
@@ -299,6 +300,23 @@ func _frame() -> void:
 		Input.action_press("web"); Input.action_press("move_forward")
 		await get_tree().create_timer(1.8).timeout
 		var c3 = main.cam_rig.camera; c3.current = true
+		return
+	if s[0] == "boat":
+		var bs_ = get_tree().get_nodes_in_group("boats")
+		if bs_.size():
+			var b = bs_[0]; var pl = main.player
+			main.city.focus = b.global_position
+			await get_tree().create_timer(2.5).timeout          # shore tiles load, the boat floats clear
+			pl.global_position = b.global_position + Vector3(0, 1.5, 0)
+			if pl.in_vehicle == null: pl.in_vehicle = b; b.driver = pl; pl.visible = false
+			main.cam_rig.camera.current = true
+			Input.action_press("move_forward"); Input.action_press("move_left", 0.4)
+			await get_tree().create_timer(5.5).timeout
+			Input.action_release("move_left")
+			dbg = "boat at %s v=%.1f plane=%.2f" % [b.global_position, b.v, b.plane]
+			await get_tree().create_timer(0.8).timeout
+			Input.action_release("move_forward")
+		else: dbg = "no boats"
 		return
 	if s[0] == "drive":
 		var vs2 = get_tree().get_nodes_in_group("vehicles")
