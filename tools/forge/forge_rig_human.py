@@ -79,7 +79,7 @@ def chain(tip, sd):
 lsh, lel, lwr, ltp = chain(lt, 1); rsh, rel, rwr, rtp = chain(rt, -1)
 print('height %.2f crotch %.2f leg_x %.3f shoulder_half %.3f hands' % (H, crotch, lx, sh_half), np.round(lt, 2), np.round(rt, 2))
 
-arm_data = bpy.data.armatures.new(NAME + '_Rig'); R = bpy.data.objects.new(NAME + '_Rig', arm_data)
+arm_data = bpy.data.armatures.new(NAME + '.rig'); R = bpy.data.objects.new(NAME + '.rig', arm_data)   # MakeHuman names: the game's bakers and clips fit
 bpy.context.scene.collection.objects.link(R)
 bpy.context.view_layer.objects.active = R; bpy.ops.object.mode_set(mode='EDIT')
 eb = arm_data.edit_bones
@@ -88,22 +88,22 @@ def bone(name, h, t, parent=None, connect=False):
     if parent: b.parent = eb[parent]; b.use_connect = connect
     return b
 hip = crotch + 0.04 * H
-bone('Hips', (0, cy, hip), (0, cy, hip + 0.07 * H))
-bone('Spine', (0, cy, hip + 0.07 * H), (0, cy, hip + 0.15 * H), 'Hips', True)
-bone('Spine1', (0, cy, hip + 0.15 * H), (0, cy, chest_z), 'Spine', True)
-bone('Spine2', (0, cy, chest_z), (0, cy, sh_z - 0.01 * H), 'Spine1', True)
-bone('Neck', (0, cy, sh_z + 0.02 * H), (0, cy - 0.005 * H, 0.885 * H), 'Spine2')
-bone('Head', (0, cy - 0.005 * H, 0.885 * H), (0, cy - 0.005 * H, H), 'Neck', True)
-for sd, nm, sh, el, wr, tp in ((1, 'Left', lsh, lel, lwr, ltp), (-1, 'Right', rsh, rel, rwr, rtp)):
-    bone(nm + 'Shoulder', (sd * 0.025 * H, cy, sh_z - 0.01 * H), tuple(sh), 'Spine2')
-    bone(nm + 'Arm', tuple(sh), tuple(el), nm + 'Shoulder', True)
-    bone(nm + 'ForeArm', tuple(el), tuple(wr), nm + 'Arm', True)
-    bone(nm + 'Hand', tuple(wr), tuple(tp), nm + 'ForeArm', True)
+bone('root', (0, cy, hip), (0, cy, hip + 0.07 * H))
+bone('spine05', (0, cy, hip + 0.07 * H), (0, cy, hip + 0.15 * H), 'root', True)
+bone('spine03', (0, cy, hip + 0.15 * H), (0, cy, chest_z), 'spine05', True)
+bone('spine02', (0, cy, chest_z), (0, cy, sh_z - 0.01 * H), 'spine03', True)
+bone('neck01', (0, cy, sh_z + 0.02 * H), (0, cy - 0.005 * H, 0.885 * H), 'spine02')
+bone('head', (0, cy - 0.005 * H, 0.885 * H), (0, cy - 0.005 * H, H), 'neck01', True)
+for sd, nm, sx, sh, el, wr, tp in ((1, 'Left', 'L', lsh, lel, lwr, ltp), (-1, 'Right', 'R', rsh, rel, rwr, rtp)):
+    bone('clavicle.' + sx, (sd * 0.025 * H, cy, sh_z - 0.01 * H), tuple(sh), 'spine02')
+    bone('upperarm01.' + sx, tuple(sh), tuple(el), 'clavicle.' + sx, True)
+    bone('lowerarm01.' + sx, tuple(el), tuple(wr), 'upperarm01.' + sx, True)
+    bone('wrist.' + sx, tuple(wr), tuple(tp), 'lowerarm01.' + sx, True)
     hx = sd * lx
-    bone(nm + 'UpLeg', (hx, cy, hip - 0.02 * H), (hx, cy, 0.285 * H), 'Hips')
-    bone(nm + 'Leg', (hx, cy, 0.285 * H), (hx, cy + 0.01 * H, 0.05 * H), nm + 'UpLeg', True)
-    bone(nm + 'Foot', (hx, cy + 0.01 * H, 0.05 * H), (hx, cy - 0.07 * H, 0.015 * H), nm + 'Leg', True)
-    bone(nm + 'ToeBase', (hx, cy - 0.07 * H, 0.015 * H), (hx, cy - 0.12 * H, 0.012 * H), nm + 'Foot', True)
+    bone('upperleg01.' + sx, (hx, cy, hip - 0.02 * H), (hx, cy, 0.285 * H), 'root')
+    bone('lowerleg01.' + sx, (hx, cy, 0.285 * H), (hx, cy + 0.01 * H, 0.05 * H), 'upperleg01.' + sx, True)
+    bone('foot.' + sx, (hx, cy + 0.01 * H, 0.05 * H), (hx, cy - 0.07 * H, 0.015 * H), 'lowerleg01.' + sx, True)
+    bone('toe1-1.' + sx, (hx, cy - 0.07 * H, 0.015 * H), (hx, cy - 0.12 * H, 0.012 * H), 'foot.' + sx, True)
 bpy.ops.object.mode_set(mode='OBJECT')
 # skin: bone heat (automatic weights); envelopes if heat fails on a messy mesh
 bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); R.select_set(True); bpy.context.view_layer.objects.active = R
@@ -122,7 +122,7 @@ if not ok or empty > len(M.data.vertices) * 0.05:
     print('heat weights incomplete (%d unweighted) -> envelope weights' % empty)
     for g in list(M.vertex_groups): M.vertex_groups.remove(g)
     bpy.ops.object.parent_set(type='ARMATURE_ENVELOPE')
-info = {'name': NAME, 'height': round(float(H), 3), 'skeleton': 'mixamo', 'bones': [b.name for b in arm_data.bones],
+info = {'name': NAME, 'height': round(float(H), 3), 'skeleton': 'makehuman', 'bones': [b.name for b in arm_data.bones],
         'weights': 'heat' if ok and empty <= len(M.data.vertices) * 0.05 else 'envelope', 'unweighted': empty}
 # export rest pose
 bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); R.select_set(True)
@@ -135,13 +135,12 @@ pb = R.pose.bones
 bpy.context.view_layer.objects.active = R; bpy.ops.object.mode_set(mode='POSE')
 def rot(b, ax, deg):
     if b in pb: pb[b].rotation_mode = 'XYZ'; setattr(pb[b].rotation_euler, ax, math.radians(deg))
-rot('LeftArm', 'y', 0); rot('LeftArm', 'z', 0)
-pb['LeftArm'].rotation_mode = 'XYZ'; pb['LeftArm'].rotation_euler = (0, 0, math.radians(35))
-pb['RightArm'].rotation_mode = 'XYZ'; pb['RightArm'].rotation_euler = (0, 0, math.radians(-35))
-pb['LeftForeArm'].rotation_mode = 'XYZ'; pb['LeftForeArm'].rotation_euler = (math.radians(-40), 0, 0)
-pb['RightUpLeg'].rotation_mode = 'XYZ'; pb['RightUpLeg'].rotation_euler = (math.radians(-30), 0, 0)
-pb['RightLeg'].rotation_mode = 'XYZ'; pb['RightLeg'].rotation_euler = (math.radians(40), 0, 0)
-pb['Head'].rotation_mode = 'XYZ'; pb['Head'].rotation_euler = (0, math.radians(25), 0)
+pb['upperarm01.L'].rotation_mode = 'XYZ'; pb['upperarm01.L'].rotation_euler = (0, 0, math.radians(35))
+pb['upperarm01.R'].rotation_mode = 'XYZ'; pb['upperarm01.R'].rotation_euler = (0, 0, math.radians(-35))
+pb['lowerarm01.L'].rotation_mode = 'XYZ'; pb['lowerarm01.L'].rotation_euler = (math.radians(-40), 0, 0)
+pb['upperleg01.R'].rotation_mode = 'XYZ'; pb['upperleg01.R'].rotation_euler = (math.radians(-30), 0, 0)
+pb['lowerleg01.R'].rotation_mode = 'XYZ'; pb['lowerleg01.R'].rotation_euler = (math.radians(40), 0, 0)
+pb['head'].rotation_mode = 'XYZ'; pb['head'].rotation_euler = (0, math.radians(25), 0)
 bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}_posed.blend')
 # a posed copy (armature applied) so the preview shows the deformation; turned back to the forge frame (front +Y)

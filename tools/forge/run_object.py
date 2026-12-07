@@ -139,7 +139,21 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
         for tag, f in (('', f'{gdir}/{name}_rigged.glb'), ('posed_', f'{gdir}/{name}_posed_preview.glb')):
             subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'hull_preview2.py'), '--', f, f'{job}/object_preview_{tag}'],
                            capture_output=True, timeout=1800)
-        rep = {'name': name, 'category': cat, 'size': {'height': height},
+        # motion: bake the game's walk/run/idle/phone/wave clips onto the new skeleton (same bake as the city's NPCs)
+        Hh = os.path.expanduser('~/Games/LumenNYC')
+        BN = f'{Hh}/ext/bandai/dataset/Bandai-Namco-Research-Motiondataset-1/data/dataset-1'
+        RS = f'{Hh}/ext/rocketbox/Assets/Animations/all_animations_max_motextr_static'
+        fem = bool(re.search(r'woman|girl|lady|female', name, re.I))
+        g = 'feminine' if fem else 'normal'; p_ = 'f' if fem else 'm'
+        clips = (f"walk={BN}_walk_{g}_001.bvh!loop,run={BN}_run_{g}_001.bvh!loop,idle={RS}/{p_}_idle_neutral_01.max.fbx,"
+                 f"idle2={RS}/{p_}_idle_neutral_02.max.fbx,look={RS}/{p_}_idle_look_around_01.max.fbx,wave={BN}_byebye_{g}_001.bvh,"
+                 f"dash={BN}_dash_{g}_001.bvh!loop")
+        baker = os.path.join(Hh, 'repo', 'tools', 'chars', 'bake_pos.py')
+        if os.path.exists(baker) and os.path.isdir(f'{Hh}/ext'):
+            r = subprocess.run([blender, '-b', '--python', baker, '--', '--target', f'{gdir}/{name}_rigged.glb', '--out', f'{gdir}/{name}_npc.glb',
+                                '--clips', clips], capture_output=True, text=True, timeout=5400)
+            log('\n'.join(l for l in r.stdout.splitlines() if l.startswith(('CLIP', 'BAKE', 'MISSING', 'ANIM')))[-1500:] + r.stderr[-400:])
+        rep = {'name': name, 'category': cat, 'size': {'height': height}, 'gender': 'f' if fem else 'm',
                'fit': json.load(open(fitted.replace('.glb', '_report.json'))), 'rig': json.load(open(f'{gdir}/{name}_rig.json')),
                'game_files': sorted(os.listdir(gdir))}
         json.dump(rep, open(os.path.join(job, 'object_report.json'), 'w'), indent=1)
