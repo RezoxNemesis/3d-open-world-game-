@@ -34,3 +34,4 @@
 
 ## The owner's PC as build machine (7 Dec 2026)
 - `~/Games/LumenCity/` on the PC: `tools/node` (private Node 22), `src/` (clone of this branch), `LumenCity.AppImage` (what the desktop shortcut starts), `logs/`. The owner gave full permission to build, render and install there. Commands run through the Blender bridge (`subprocess` from Blender's Python): there is no shell tool.
+- **Real-GPU test:** `npx electron tools/gpu_test.cjs --quality ultra --only a,b --out test-out-gpu [--bench]` on the PC (after `npm run build`): a picture of each scenario on the RTX 3050, its real frame time, and `report.json`. Use it for anything about the picture or the frame rate; the sandbox's software renderer shows neither truthfully.
