@@ -18,6 +18,7 @@ ap.add_argument('--iters', type=int, default=0)        # outline fitting OFF by 
 ap.add_argument('--tex', type=int, default=2048)
 ap.add_argument('--tris', type=int, default=0)
 ap.add_argument('--yaw', type=float, default=None)      # skip the search
+ap.add_argument('--person', type=int, default=0)        # a standing person: strip any ground disc / pedestal the AI added
 ap.add_argument('--report', default='')
 ap.add_argument('--paint', type=float, default=0.0)
 ap.add_argument('--rear', type=float, default=-1)      # paint the back view onto rear-facing surfaces (-1 = auto: cars)    # 0 = keep the AI texture only
@@ -67,6 +68,28 @@ geoms = [g for g in sc.dump() if isinstance(g, trimesh.Trimesh)]
 mesh = trimesh.util.concatenate(geoms) if len(geoms) > 1 else geoms[0]
 V0 = mesh.vertices.copy()                                        # glTF frame: Y up
 print('AI model', len(mesh.vertices), 'verts', len(mesh.faces), 'faces')
+if a.person:
+    # the 3-D generator sometimes stands a person on a round base. Faces in the lowest few percent that reach far outside
+    # the feet are that base: drop them (the feet themselves stay)
+    y = V0[:, 1]; y0, y1 = y.min(), y.max(); hgt_ = y1 - y0
+    fc = V0[mesh.faces].mean(1)
+    feet = (fc[:, 1] > y0 + 0.04 * hgt_) & (fc[:, 1] < y0 + 0.12 * hgt_)
+    low = fc[:, 1] < y0 + 0.05 * hgt_
+    if feet.sum() > 20 and low.sum() > 20:
+        fx0, fx1 = np.percentile(fc[feet, 0], [1, 99]); fz0, fz1 = np.percentile(fc[feet, 2], [1, 99])
+        lx = np.ptp(fc[low, 0]); fw = fx1 - fx0
+        if lx > fw * 1.4:
+            pad = 0.03 * hgt_
+            outside = low & ((fc[:, 0] < fx0 - pad) | (fc[:, 0] > fx1 + pad) | (fc[:, 2] < fz0 - pad) | (fc[:, 2] > fz1 + pad))
+            thin = low & (np.abs(mesh.face_normals[:, 1]) > 0.6) & ~((fc[:, 0] > fx0 - pad) & (fc[:, 0] < fx1 + pad) & (fc[:, 2] > fz0 - pad) & (fc[:, 2] < fz1 + pad) & (fc[:, 1] > y0 + 0.02 * hgt_))
+            drop = outside | thin
+            keepf = ~drop
+            mesh.update_faces(keepf); mesh.remove_unreferenced_vertices()
+            # anything left lower than the soles (the disc's underside under the feet) goes too
+            fc2 = mesh.vertices[mesh.faces].mean(1); ys = mesh.vertices[:, 1]
+            sole = np.percentile(fc2[(fc2[:, 1] < ys.min() + 0.12 * hgt_), 1], 2) if len(fc2) else ys.min()
+            print('pedestal removed: %d faces (base %.2f wide vs feet %.2f)' % (int(drop.sum()), lx, fw))
+            V0 = mesh.vertices.copy()
 
 def to_obj(Vg, yaw):
     # glTF (X, Y up, Z) -> object frame (x along length, y right, z up) after turning by yaw about the up axis
