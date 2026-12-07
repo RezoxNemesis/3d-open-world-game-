@@ -34,7 +34,7 @@ func _ready() -> void:
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
 		["map", null, null, 12.0],
-		["police_chase", null, null, 21.0],
+		["police_chase", null, null, 21.0, 10.5],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 	]
@@ -53,7 +53,7 @@ func _process(dt: float) -> void:
 		_filter()
 		cam = Camera3D.new(); cam.far = 15000.0; cam.near = 0.1; add_child(cam); i = 0; t = 0.0; _frame()
 		return
-	if t > 2.5:
+	if t > (shots[i][4] if shots[i].size() > 4 else 2.5):
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
 		var line = "SHOT %s proc=%.1fms phys=%.1fms nav=%d fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
@@ -121,7 +121,7 @@ func _frame() -> void:
 		Input.action_release("web"); main.player.web.active = false; main.player.web.airborne = false
 		main.wanted = 3; main.wanted_t = 0.0
 		main.cam_rig.camera.current = true
-		await get_tree().create_timer(9.0).timeout
+		await get_tree().create_timer(9.5).timeout
 		var best = null; var bd = 1e9
 		for c in main.traffic.cars:
 			if c.get("pursue", false) and is_instance_valid(c.body):
