@@ -124,7 +124,7 @@ def build(name, P):
     hz = interp(P['prof'], 0.12)
     for s in (-1, 1):
         box('HeadL', (0.36, 0.06, 0.11), (s * (hw - 0.26), fy - 0.03, hz - 0.08), head)
-        box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, interp(P['prof'], L - 0.12) - 0.1), tail)
+        box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, min(interp(P['prof'], L - 0.12) - 0.1, belt + 0.05)), tail)
         box('Mirror', (0.14, 0.08, 0.1), (s * (hw + 0.05), -(P['cab'][0] + 0.35 - L / 2), belt + 0.08), paint)
         for dx in (0.35, 1.2):
             if P['cab'][0] + dx < P['cab'][1] - 0.3:

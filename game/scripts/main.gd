@@ -171,7 +171,10 @@ func _spawn_cars(at: Vector3) -> void:
 		var g = _ground_at(p)
 		if g == null: continue
 		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
-		v.build(vdir, "classic", cols[n % cols.size()])
+		var kinds = ["taxi", "classic", "suv", "taxi", "van"]
+		var kind = kinds[n % kinds.size()]
+		if not FileAccess.file_exists(vdir + "/" + kind + ".json"): kind = "classic"
+		v.build(vdir, kind, Color(0.98, 0.72, 0.02) if kind == "taxi" else cols[n % cols.size()])
 		v.global_position = g + Vector3(0, 0.25, 0); v.look_at(v.global_position - along, Vector3.UP); v.rotate_object_local(Vector3.UP, PI)
 		n += 1
 

@@ -8,15 +8,21 @@ var cars = []
 var body_scene: Node3D
 var wheel_scene: Node3D
 var info = {}
+var models = []
 var MAX = 46
 const RADIUS = 380.0
 var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.85, 0.86, 0.88), Color(0.55, 0.05, 0.05), Color(0.12, 0.2, 0.38), Color(0.3, 0.32, 0.34)]
 
 func setup(c, dir: String) -> void:
 	city = c
-	if not FileAccess.file_exists(dir + "/classic.json"): return
-	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/classic.json"))
-	body_scene = _glb(dir + "/classic_body.glb"); wheel_scene = _glb(dir + "/classic_wheel.glb")
+	# the fleet: yellow cabs most of all (it is Manhattan), SUVs, delivery vans and the odd classic
+	for mk in [["taxi", 0.42], ["suv", 0.22], ["van", 0.14], ["classic", 0.22]]:
+		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
+		var inf = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + mk[0] + ".json"))
+		var bsc = _glb(dir + "/" + mk[0] + "_body.glb"); var wsc = _glb(dir + "/" + mk[0] + "_wheel.glb")
+		if bsc and wsc: models.append({"name": mk[0], "w": mk[1], "info": inf, "body": bsc, "wheel": wsc})
+	if models.is_empty(): return
+	info = models[0].info; body_scene = models[0].body; wheel_scene = models[0].wheel
 	for r in city.man.get("roads", []):
 		var P = PackedVector3Array()
 		for q in r.pts: P.append(Vector3(float(q[0]), float(q[2]), -float(q[1])))
@@ -66,18 +72,27 @@ func _spawn() -> void:
 		var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
 		var car = {"seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
 		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
-		var m = body_scene.duplicate(); body.add_child(m)
-		var col = cols[randi() % cols.size()]
+		var md = _pick()
+		var m = md.body.duplicate(); body.add_child(m)
+		var col = Color(0.98, 0.72, 0.02) if md.name == "taxi" else cols[randi() % cols.size()]
 		_paint(m, col)
+		var minfo = md.info
 		var bs = BoxShape3D.new(); bs.size = Vector3(1.9, 1.3, 4.6); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.75; body.add_child(cs)
 		car.wheels = []
-		for k in info.wheels:
-			var wp = info.wheels[k]; var w = wheel_scene.duplicate(); body.add_child(w)
+		for k in minfo.wheels:
+			var wp = minfo.wheels[k]; var w = md.wheel.duplicate(); body.add_child(w)
 			w.position = Vector3(float(wp[0]), float(wp[2]), -float(wp[1]))
-			if (info.wheel_side == "left") != (float(wp[0]) < 0.0): w.rotate_y(PI)
+			if (minfo.wheel_side == "left") != (float(wp[0]) < 0.0): w.rotate_y(PI)
 			car.wheels.append(w)
 		add_child(body); car.body = body; cars.append(car)
 		return
+
+func _pick():
+	var r = randf(); var acc = 0.0
+	for md in models:
+		acc += md.w
+		if r <= acc: return md
+	return models[-1]
 
 func _paint(n, col):
 	if n is MeshInstance3D:
