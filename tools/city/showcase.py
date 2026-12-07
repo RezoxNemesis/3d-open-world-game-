@@ -191,8 +191,8 @@ def props():
                 nt.links.new(ti[0].outputs['Alpha'], b.inputs['Alpha'])
                 # leaves let light through: a translucent layer so a backlit crown is green, not black
                 out = nt.nodes['Material Output']; tr = nt.nodes.new('ShaderNodeBsdfTranslucent'); mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs['Fac'].default_value = 0.45
-                br = nt.nodes.new('ShaderNodeBrightContrast'); br.inputs['Bright'].default_value = 0.08
-                nt.links.new(ti[0].outputs['Color'], br.inputs['Color']); nt.links.new(br.outputs['Color'], tr.inputs['Color']); nt.links.new(br.outputs['Color'], b.inputs['Base Color'])
+                br = nt.nodes.new('ShaderNodeMix'); br.data_type = 'RGBA'; br.blend_type = 'MULTIPLY'; br.inputs['Factor'].default_value = 1.0; br.inputs['B'].default_value = (3.2, 3.6, 2.6, 1)
+                nt.links.new(ti[0].outputs['Color'], br.inputs['A']); nt.links.new(br.outputs['Result'], tr.inputs['Color']); nt.links.new(br.outputs['Result'], b.inputs['Base Color'])
                 tp = nt.nodes.new('ShaderNodeBsdfTransparent'); mx2 = nt.nodes.new('ShaderNodeMixShader')
                 nt.links.new(b.outputs['BSDF'], mx.inputs[1]); nt.links.new(tr.outputs['BSDF'], mx.inputs[2])
                 nt.links.new(ti[0].outputs['Alpha'], mx2.inputs['Fac']); nt.links.new(tp.outputs['BSDF'], mx2.inputs[1]); nt.links.new(mx.outputs['Shader'], mx2.inputs[2])
@@ -268,5 +268,7 @@ far = bpy.data.objects.new('FarSide', None); col.objects.link(far); far.location
 for o in set(col.objects) - before:
     if o is not far and o.parent is None: o.parent = far; o.location = (o.location.x - 10.0, o.location.y, o.location.z)
 props()
+for o in col.objects:
+    if o.name.startswith('Cube'): o.hide_render = True; o.hide_viewport = True
 lights_camera()
 print('SHOWCASE OK', len(col.objects))
