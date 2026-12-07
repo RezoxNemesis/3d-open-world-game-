@@ -675,6 +675,25 @@ for e in net:
             if LANDp.contains(pt) and not ROADp.contains(pt) and not BUILT1.contains(pt):
                 benches.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(math.degrees(math.atan2(nx * side, ny * side)), 1)]); break
 props['bench'] = benches
+# ------------------------------------------------------------------ fire escapes on brick and stone walk-ups (and a way to the roof):
+# [x, y, ground z, heading (out of the wall), width, floors, floor height, first platform height]
+fe = []
+for b in blds:
+    if b['mh'] > 1.0 or b['mat'] not in ('brick', 'stone') or not (11.0 < b['h'] < 48.0): continue
+    if H(b['id'], 'fe') > 0.5: continue
+    ring = np.asarray(orient(b['poly'], True).exterior.coords)
+    best = None
+    for A, Bp in zip(ring[:-1], ring[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 9.0: continue
+        d = (Bp - A) / L; n_ = np.array([d[1], -d[0]]); mid = A + d * (L * (0.3 + 0.4 * H(b['id'], 'fx')))
+        if faces_street(mid, n_) and (best is None or L > best[0]): best = (L, mid, n_)
+    if best is None: continue
+    L, mid, n_ = best
+    c = mid + n_ * 0.75; zg = float(ground(c[0], c[1]))
+    floors = max(2, int((b['h'] - 4.5) / 3.4))
+    fe.append([round(float(c[0]), 2), round(float(c[1]), 2), round(zg, 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(3.6 + 1.4 * H(b['id'], 'fw'), 2), floors, 3.4, 4.3, round(float(b['h']), 1)])
+props['fire_escape'] = fe
 for k, v in props.items(): log(k, len(v))
 manifest['bounds'] = [XA, YA, XB, YB]
 
