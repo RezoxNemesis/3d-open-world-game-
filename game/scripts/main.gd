@@ -36,6 +36,10 @@ func _ready() -> void:
 		if a.begins_with("--quality="): quality = a.substr(10)
 		if a == "--test": test_mode = true
 		if a.begins_with("--off="): off = a.substr(6).split(",")
+	# one copy at a time: two copies of the city on a 6 GB card overflow its memory and can freeze the whole PC
+	if not _take_lock():
+		OS.alert("Lumen City is already running.", "Lumen City"); get_tree().quit(); return
+	Engine.max_fps = 0 if test_mode else 75          # no point drawing faster than the screen; keeps the card cool
 	Input.use_accumulated_input = false
 	_inputs()
 	_environment()
@@ -215,6 +219,7 @@ func _process(delta: float) -> void:
 		if wanted_t > 40.0 + wanted * 15.0: wanted -= 1; wanted_t = 0.0
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
 	elif weather and abs(weather_k - weather.cloud) > 0.0: weather_k = weather.cloud; set_time(hour)
+	_vram_guard(delta)
 	if city and player:
 		city.anchor = player.global_position
 		if not focus_lock: city.focus = player.global_position
@@ -234,3 +239,34 @@ func _busted() -> void:
 		for k in player.weapon.arsenal: player.weapon.arsenal[k].reserve = 0
 		player.weapon.reserve = 0; player.weapon.drawn = false
 	hud.flash_message("BUSTED", Color(0.4, 0.6, 1.0))
+
+var lock_f: FileAccess
+func _take_lock() -> bool:
+	var p = OS.get_user_data_dir() + "/running.lock"
+	if FileAccess.file_exists(p):
+		var pid = FileAccess.get_file_as_string(p).strip_edges().to_int()
+		if pid > 0 and pid != OS.get_process_id() and DirAccess.dir_exists_absolute("/proc/%d" % pid):
+			var cmd = FileAccess.get_file_as_string("/proc/%d/cmdline" % pid)
+			if "LumenCity" in cmd: return false
+	lock_f = FileAccess.open(p, FileAccess.WRITE); lock_f.store_string(str(OS.get_process_id())); lock_f.flush()
+	return true
+
+func _exit_tree() -> void:
+	var p = OS.get_user_data_dir() + "/running.lock"
+	if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
+
+# video memory guard: if the card gets close to full, step the heaviest settings down before it can stall the PC
+var vram_t = 0.0
+var vram_level = 0
+func _vram_guard(dt: float) -> void:
+	vram_t += dt
+	if vram_t < 2.0: return
+	vram_t = 0.0
+	var used = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	if used > 4300.0 and vram_level == 0:
+		vram_level = 1; env.volumetric_fog_enabled = false; env.sdfgi_enabled = false; env.ssil_enabled = false
+		RenderingServer.directional_shadow_atlas_set_size(2048, true); push_warning("VRAM %d MB: lighter settings" % used)
+	elif used > 4800.0 and vram_level == 1:
+		vram_level = 2; env.ssr_enabled = false; env.ssao_enabled = false
+		if peds: peds.MAX = 25
+		get_viewport().scaling_3d_scale = 0.8; push_warning("VRAM %d MB: lower resolution" % used)
