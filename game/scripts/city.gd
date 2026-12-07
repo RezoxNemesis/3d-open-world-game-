@@ -1,0 +1,183 @@
+extends Node3D
+# The city: tiles of real New York (built in Blender from map data), loaded once at start, with collision near the player,
+# materials by name, the rivers, and street props (trees, lamps, signals, water towers...) as instanced meshes.
+
+var data_dir := ""
+var quality := "ultra"
+var man := {}
+var tiles := {}            # key -> {node, body, pos}
+var focus := Vector3.ZERO
+var mats := {}
+var facade_mats := []
+var loading := 0
+var loaded := 0
+var ready_all := false
+const GROUND := ["Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
+const SOLID := ["Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete"]
+const COLLIDE_R := 650.0
+
+func setup(dir: String, q: String) -> void:
+	data_dir = dir; quality = q
+	man = JSON.parse_string(FileAccess.get_file_as_string(data_dir + "/city.json"))
+	_materials()
+	_water()
+	for t in man.tiles:
+		var key := "%d_%d" % [int(t.i), int(t.j)]
+		tiles[key] = {"node": null, "body": null, "pos": Vector3(t.x, 0, -t.y), "center": Vector3(t.x + 250.0, 0, -t.y - 250.0)}
+		loading += 1
+		WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
+	_props()
+
+func _tex(name: String, srgb := true) -> Texture2D:
+	var p := data_dir + "/tex/" + name
+	if not FileAccess.file_exists(p): return null
+	var img := Image.load_from_file(p)
+	if img == null: return null
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _std(alb: String, nrm: String, scale: float, tint := Color.WHITE, rough := 0.85) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex(alb); m.albedo_color = tint; m.roughness = rough
+	var n := _tex(nrm, false)
+	if n: m.normal_enabled = true; m.normal_texture = n; m.normal_scale = 1.0
+	m.uv1_scale = Vector3(scale, scale, scale)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+func _materials() -> void:
+	mats["Asphalt"] = _std("asphalt_d.jpg", "asphalt_n.jpg", 0.22, Color(0.82, 0.82, 0.84), 0.92)
+	mats["Sidewalk"] = _std("cracked_d.jpg", "cracked_n.jpg", 0.4, Color(0.95, 0.93, 0.9), 0.9)
+	mats["Grass"] = _std("grass_d.jpg", "grass_n.jpg", 0.35, Color(0.85, 0.95, 0.8), 0.95)
+	mats["Path"] = _std("ground_d.jpg", "ground_n.jpg", 0.4, Color(0.9, 0.85, 0.78), 0.95)
+	mats["Curb"] = _std("plaster_d.jpg", "plaster_n.jpg", 1.0, Color(0.75, 0.74, 0.72), 0.85)
+	mats["Riverbed"] = _std("soil_d.jpg", "soil_n.jpg", 0.1, Color(0.4, 0.36, 0.3), 1.0)
+	var paint := StandardMaterial3D.new(); paint.albedo_color = Color(0.86, 0.85, 0.8); paint.roughness = 0.7
+	paint.render_priority = 1; mats["Paint"] = paint
+	var roof := _std("cracked_d.jpg", "cracked_n.jpg", 0.3, Color(0.55, 0.55, 0.56), 0.95); roof.vertex_color_use_as_albedo = true; mats["Roof"] = roof
+	var trim := _std("plaster_d.jpg", "plaster_n.jpg", 0.5, Color(1, 1, 1), 0.8); trim.vertex_color_use_as_albedo = true; mats["Trim"] = trim
+	var sh := load("res://shaders/facade.gdshader")
+	var defs := {"Facade_Glass": [0, 3.9, 1.5, "plaster_d.jpg", "plaster_n.jpg"], "Facade_Stone": [1, 3.6, 1.9, "plaster_d.jpg", "plaster_n.jpg"],
+		"Facade_Brick": [2, 3.2, 2.2, "brick_d.jpg", "brick_n.jpg"], "Facade_Concrete": [3, 3.5, 2.5, "stained_d.jpg", "stained_n.jpg"]}
+	for k in defs:
+		var d = defs[k]; var m := ShaderMaterial.new(); m.shader = sh
+		m.set_shader_parameter("style", d[0]); m.set_shader_parameter("floor_h", d[1]); m.set_shader_parameter("bay_w", d[2])
+		m.set_shader_parameter("wall_albedo", _tex(d[3])); m.set_shader_parameter("wall_normal", _tex(d[4], false))
+		m.set_shader_parameter("wall_tex_scale", 0.5 if d[0] == 2 else 0.25)
+		mats[k] = m; facade_mats.append(m)
+
+func set_night(n: float) -> void:
+	for m in facade_mats: m.set_shader_parameter("night", n)
+	if mats.has("Lamp"): mats["Lamp"].emission_energy_multiplier = n * 6.0
+
+func _water() -> void:
+	var b: Array = man.bounds
+	var w := PlaneMesh.new(); w.size = Vector2(float(b[2]) - float(b[0]) + 6000.0, float(b[3]) - float(b[1]) + 6000.0); w.subdivide_width = 120; w.subdivide_depth = 80
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/water.gdshader")
+	m.set_shader_parameter("normal_a", _tex("water_n.jpg", false))
+	var mi := MeshInstance3D.new(); mi.mesh = w; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3((float(b[0]) + float(b[2])) * 0.5, 0.0, -(float(b[1]) + float(b[3])) * 0.5); add_child(mi)
+
+func _load_tile(key: String, path: String) -> void:
+	var doc := GLTFDocument.new(); var st := GLTFState.new()
+	var err := doc.append_from_file(path, st)
+	var scene: Node = null
+	if err == OK: scene = doc.generate_scene(st)
+	call_deferred("_tile_ready", key, scene)
+
+func _tile_ready(key: String, scene: Node) -> void:
+	loading -= 1; loaded += 1
+	if scene == null: push_warning("tile %s failed" % key); _check_all(); return
+	var t = tiles[key]
+	scene.position = t.pos
+	for mi in _meshes(scene):
+		var kind: String = String(mi.name).split("_", true, 2)[-1] if String(mi.name).count("_") >= 2 else String(mi.name)
+		for k in mats:
+			if String(mi.name).ends_with(k): kind = k
+		if mats.has(kind): mi.material_override = mats[kind]
+		mi.set_meta("kind", kind)
+		if kind in GROUND and kind != "Curb": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(scene); t.node = scene
+	_check_all()
+
+func _check_all() -> void:
+	if loading == 0 and not ready_all: ready_all = true; print("CITY READY %d tiles" % loaded)
+
+func _meshes(n: Node) -> Array:
+	var out := []
+	if n is MeshInstance3D: out.append(n)
+	for c in n.get_children(): out += _meshes(c)
+	return out
+
+func _physics_process(_d: float) -> void:
+	# collision only near the player: tiles within COLLIDE_R get a static body built from their own meshes
+	for key in tiles:
+		var t = tiles[key]
+		if t.node == null: continue
+		var near := Vector2(t.center.x - focus.x, t.center.z - focus.z).length() < COLLIDE_R + 360.0
+		if near and t.body == null: t.body = _collider(t.node)
+		elif not near and t.body != null: t.body.queue_free(); t.body = null
+
+func _collider(scene: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new(); body.name = "Collision"
+	for mi in _meshes(scene):
+		var kind = mi.get_meta("kind", "")
+		if kind == "Paint" or not (kind in SOLID): continue
+		var shape: ConcavePolygonShape3D = mi.mesh.create_trimesh_shape()
+		if shape == null: continue
+		shape.backface_collision = kind in GROUND
+		var cs := CollisionShape3D.new(); cs.shape = shape; cs.transform = mi.transform; body.add_child(cs)
+		body.set_meta("k_" + kind, true)
+	scene.add_child(body)
+	return body
+
+# ------------------------------------------------------------------ props
+func _prop_mesh(file: String) -> Mesh:
+	var p := data_dir + "/props/" + file
+	if not FileAccess.file_exists(p): return null
+	var doc := GLTFDocument.new(); var st := GLTFState.new()
+	if doc.append_from_file(p, st) != OK: return null
+	var sc := doc.generate_scene(st)
+	var ms := _meshes(sc)
+	var mesh: Mesh = ms[0].mesh if ms.size() else null
+	sc.free()
+	return mesh
+
+func _props() -> void:
+	var P: Dictionary = man.props
+	var defs := {"tree": ["tree_%d.glb", 3], "lamp": ["lamp.glb", 1], "traffic_light": ["traffic_light.glb", 1], "water_tower": ["water_tower.glb", 1], "hvac": ["hvac_%d.glb", 3], "hydrant": ["hydrant.glb", 1]}
+	for kind in defs:
+		if not P.has(kind): continue
+		var file: String = defs[kind][0]; var nv: int = defs[kind][1]
+		for v in range(nv):
+			var mesh := _prop_mesh(file % v if "%d" in file else file)
+			if mesh == null: continue
+			var items := []
+			for it in P[kind]:
+				var var_i := 0
+				if kind == "tree": var_i = int(it[5])
+				elif kind == "hvac": var_i = int(it[4])
+				if var_i == v: items.append(it)
+			if items.is_empty(): continue
+			# one multimesh per 500 m cell so far cells are culled
+			var cells := {}
+			for it in items:
+				var ck := "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / 500.0)), int(floor((float(it[1]) - float(man.ya)) / 500.0))]
+				if not cells.has(ck): cells[ck] = []
+				cells[ck].append(it)
+			for ck in cells:
+				var arr: Array = cells[ck]
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = arr.size()
+				for i in arr.size():
+					var it = arr[i]
+					var s := float(it[4]) if kind == "tree" else 1.0
+					var basis := Basis(Vector3.UP, -deg_to_rad(float(it[3]))).scaled(Vector3(s, s, s))
+					mm.set_instance_transform(i, Transform3D(basis, Vector3(float(it[0]), float(it[2]), -float(it[1]))))
+				var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "%s_%d_%s" % [kind, v, ck]
+				if kind == "hydrant": mmi.visibility_range_end = 250.0
+				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
+				add_child(mmi)
+
+func spawn_point() -> Vector3:
+	# Times Square (the map's origin), on the sidewalk / roadway, found by a ray once tiles exist; until then a safe height
+	return Vector3(0, 30, 0)

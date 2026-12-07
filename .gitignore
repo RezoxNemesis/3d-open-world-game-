@@ -1,0 +1,5 @@
+data/
+build/
+*.import
+.godot/
+__pycache__/
