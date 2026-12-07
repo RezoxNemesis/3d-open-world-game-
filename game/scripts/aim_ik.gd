@@ -26,6 +26,14 @@ func _process_modification() -> void:
 			var keep = weight; weight = web_w
 			_two_bone(sk, "upperarm01.R", "lowerarm01.R", "wrist.R", shp + to * 0.62, Vector3.BACK + Vector3.RIGHT * -0.5, to)
 			weight = keep
+		# legs tucked under him like a swing, one more than the other
+		for leg in [["upperleg01.L", "lowerleg01.L", 0.9, 1.5], ["upperleg01.R", "lowerleg01.R", 0.45, 0.8]]:
+			var ui = _bone(leg[0]); var li = _bone(leg[1])
+			if ui < 0 or li < 0: continue
+			var gu: Transform3D = sk.get_bone_global_pose(ui)
+			sk.set_bone_global_pose(ui, Transform3D(Basis(Vector3.RIGHT, -leg[2] * web_w) * gu.basis, gu.origin))
+			var gl: Transform3D = sk.get_bone_global_pose(li)
+			sk.set_bone_global_pose(li, Transform3D(Basis(Vector3.RIGHT, leg[3] * web_w) * gl.basis, gl.origin))
 	if weight < 0.01: return
 	var aim = (inv.basis * aim_dir).normalized()
 	# chest: spread the pitch over three spine bones so the shoulders come up with the gun
