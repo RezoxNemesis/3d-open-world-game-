@@ -18,7 +18,7 @@ PRESETS = {
                  prof=[(0.0, 0.52), (0.19, 0.85), (0.39, 0.93), (0.58, 0.98), (0.97, 1.02), (1.36, 1.05), (1.55, 1.16), (1.75, 1.245), (1.94, 1.33),
                        (2.14, 1.39), (2.33, 1.42), (2.72, 1.438), (3.11, 1.443), (3.30, 1.427), (3.49, 1.40), (3.69, 1.355), (3.88, 1.29), (4.08, 1.22),
                        (4.27, 1.14), (4.46, 1.115), (4.66, 1.10), (4.86, 0.93)],
-                 cab=(1.40, 4.25), lamp=(0.5, 0.065), grille=(0.62, 0.26)),
+                 cab=(1.40, 4.25), lamp=(0.5, 0.065), grille=(0.62, 0.26), nose=0.75),
     'suv': dict(L=4.62, W=1.88, R=0.37, wb=2.73, fo=0.93, bot=0.24, belt=1.08, paint=(0.10, 0.11, 0.12), sign=False,
                 prof=[(0.0, 0.72), (0.06, 0.92), (0.3, 1.02), (1.05, 1.12), (1.45, 1.18), (1.95, 1.68), (2.3, 1.72), (4.2, 1.68), (4.5, 1.45), (4.6, 1.2), (4.62, 0.8)],
                 cab=(1.45, 4.48)),
@@ -80,7 +80,7 @@ def build(name, P):
     rings = []
     for x in xs:
         top = interp(P['prof'], x)
-        endk = min(1.0, min(x, L - x) / 0.35)                 # ends taper in plan (rounded corners)
+        endk = min(1.0, x / P.get('nose', 0.35), (L - x) / 0.35)   # ends taper in plan (rounded corners; a longer curve at a modern nose)
         w = hw * (0.86 + 0.14 * math.sqrt(endk))
         # wheel-arch flares: the flank swells a little over each wheel, like pressed steel
         flare = sum(0.022 * math.exp(-((x - wx_) / 0.42) ** 2) for wx_ in (P['fo'], P['fo'] + P['wb']))
@@ -158,15 +158,21 @@ def build(name, P):
         box('Grille', (W * gw_, 0.05, gh_), (0, fy - 0.0, bot + 0.2 + gh_ / 2), mat('Car_Mesh', (0.015, 0.015, 0.017), 0.2, 0.7))
         box('GrilleTop', (W * 0.5, 0.04, 0.03), (0, fy - 0.03, hz - 0.1), black)
     else: box('Grille', (W * 0.5, 0.05, 0.18), (0, fy - 0.02, hz - 0.2), black)
-    box('BumperF', (W * 0.96, 0.12, 0.16), (0, fy + 0.02, bot + 0.18), black)
-    box('BumperR', (W * 0.96, 0.12, 0.16), (0, ry - 0.02, bot + 0.18), black)
+    if 'grille' in P:   # modern: body-colour bumpers, a black lip and diffuser
+        box('LipF', (W * 0.8, 0.1, 0.05), (0, fy - 0.04, bot + 0.04), black)
+        box('Diffuser', (W * 0.8, 0.1, 0.1), (0, ry + 0.04, bot + 0.08), black)
+    else:
+        box('BumperF', (W * 0.96, 0.12, 0.16), (0, fy + 0.02, bot + 0.18), black)
+        box('BumperR', (W * 0.96, 0.12, 0.16), (0, ry - 0.02, bot + 0.18), black)
     box('PlateF', (0.52, 0.02, 0.11), (0, fy - 0.05, bot + 0.3), plate)
     box('PlateR', (0.52, 0.02, 0.11), (0, ry + 0.05, interp(P['prof'], L - 0.1) - 0.32), plate)
     box('Sill', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (hw - 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
     box('Sill2', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (-hw + 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
     if P['sign']:
         rz = interp(P['prof'], (P['cab'][0] + P['cab'][1]) / 2)
-        box('TaxiSign', (0.62, 0.16, 0.22), (0, -(((P['cab'][0] + P['cab'][1]) / 2) - L / 2), rz + 0.12), mat('Taxi_Sign', (0.95, 0.95, 0.9), 0, 0.3, emit=(1.0, 0.9, 0.6)))
+        box('TaxiSign', (0.62, 0.2, 0.2), (0, -(((P['cab'][0] + P['cab'][1]) / 2) - L / 2), rz + 0.11), mat('Taxi_Sign', (0.98, 0.75, 0.05), 0, 0.3, emit=(0.5, 0.36, 0.02)))
+        for k_ in range(8):
+            box(f'Chk{k_}', (0.07, 0.205, 0.05), (-0.245 + k_ * 0.07, -(((P['cab'][0] + P['cab'][1]) / 2) - L / 2), rz + 0.14 + (0.05 if k_ % 2 else 0.0)), black)
         box('Checker', (0.012, 1.6, 0.06), (hw + 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
         box('Checker2', (0.012, 1.6, 0.06), (-hw - 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
     if P.get('police'):
