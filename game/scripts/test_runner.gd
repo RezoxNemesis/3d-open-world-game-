@@ -6,10 +6,12 @@ var out = ""
 var t = 0.0
 var i = -1
 var main: Node
+var only = []
 func _ready() -> void:
 	main = get_parent(); main.focus_lock = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): out = a.substr(8)
+		if a.begins_with("--only="): only = a.substr(7).split(",")
 	if out == "": out = OS.get_user_data_dir() + "/shots"
 	DirAccess.make_dir_recursive_absolute(out)
 	if FileAccess.file_exists(out + "/stats.txt"): DirAccess.remove_absolute(out + "/stats.txt")
@@ -34,11 +36,18 @@ func _ready() -> void:
 		["web_swing", null, null, 16.0],
 	]
 var cam: Camera3D
+func _filter():
+	if only.is_empty(): return
+	var keep = []
+	for s in shots:
+		if s[0] in only: keep.append(s)
+	shots = keep
 func _process(dt: float) -> void:
 	if not main.placed: return
 	t += dt
 	if i == -1:
 		if t < 4.0: return
+		_filter()
 		cam = Camera3D.new(); cam.far = 15000.0; cam.near = 0.1; add_child(cam); i = 0; t = 0.0; _frame()
 		return
 	if t > 2.5:

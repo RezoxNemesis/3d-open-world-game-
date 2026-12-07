@@ -88,6 +88,7 @@ func _spawn():
 		return
 
 func _physics_process(dt):
+	if city == null: return
 	for _k in 3:
 		if walkers.size() < MAX: _spawn()
 	var f = city.focus

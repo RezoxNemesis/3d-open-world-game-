@@ -27,8 +27,9 @@ func setup(dir: String, q: String) -> void:
 		tiles[key] = {"node": null, "body": null, "pos": Vector3(t.x, 0, -t.y), "center": Vector3(t.x + 250.0, 0, -t.y - 250.0)}
 		loading += 1
 		WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
-	_props()
-	_billboards()
+	var off = get_parent().get("off") if get_parent() else []
+	if not "props" in off: _props()
+	if not "billboards" in off: _billboards()
 
 func _tex(name: String, srgb := true) -> Texture2D:
 	var p = data_dir + "/tex/" + name

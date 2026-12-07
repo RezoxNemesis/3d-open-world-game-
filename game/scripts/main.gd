@@ -18,6 +18,7 @@ var audio: Node
 func night_k() -> float: return night_v
 var quality = "ultra"
 var test_mode = false
+var off = []      # --off=peds,traffic,audio,weapon,web,props,billboards (for finding what costs frame time)
 
 func _ready() -> void:
 	var args = OS.get_cmdline_user_args()
@@ -25,6 +26,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--quality="): quality = a.substr(10)
 		if a == "--test": test_mode = true
+		if a.begins_with("--off="): off = a.substr(6).split(",")
 	Input.use_accumulated_input = false
 	_inputs()
 	_environment()
@@ -126,8 +128,10 @@ func _place() -> void:
 	player.global_position = spawn + Vector3(0, 0.05, 0); player.frozen = false
 	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
 	_spawn_cars(spawn)
-	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(city, data_dir + "/vehicles")
-	peds = preload("res://scripts/peds.gd").new(); add_child(peds); peds.setup(city, data_dir, player.anim)
+	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic)
+	if not "traffic" in off: traffic.setup(city, data_dir + "/vehicles")
+	peds = preload("res://scripts/peds.gd").new(); add_child(peds)
+	if not "peds" in off: peds.setup(city, data_dir, player.anim)
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
 	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb
 	audio = preload("res://scripts/audio.gd").new(); audio.add_to_group("audio"); add_child(audio); audio.setup(self, data_dir + "/sfx")
