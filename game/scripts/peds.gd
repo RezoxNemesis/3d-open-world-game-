@@ -8,6 +8,7 @@ var no_lo = false        # the same people at a quarter of the triangles, for be
 var anim_lib: AnimationLibrary
 var libs = {}              # gender -> {lib, walk_speed}: women move with women's motion capture, men with men's
 var genders = []
+var files = []              # each person's file name (forge_* = made by OREZ Forge)
 var own_libs = []          # each person's own motion (baked on their own skeleton by tools/chars/bake_npcs.sh)
 var own_walk = 1.17
 var walkers = []
@@ -45,7 +46,7 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(data_dir + "/npcs/" + m.file, st) == OK:
 			var shared = {}
-			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc); genders.append(String(m.get("gender", "m")))
+			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc); genders.append(String(m.get("gender", "m"))); files.append(String(m.file))
 			var own = _find_anim(sc)
 			if own and own.get_animation_library_list().size() > 0 and own.get_animation_list().size() > 2:
 				var olib: AnimationLibrary = own.get_animation_library(own.get_animation_library_list()[0]).duplicate(true)
@@ -154,7 +155,7 @@ func _spawn():
 		var spd = randf_range(1.05, 1.55)
 		var ws = (0.86 if genders[k] == "f" else 1.2) if own_libs[k] else (libs[genders[k]].walk if libs.has(genders[k]) else 1.17)
 		for x in aps: x.speed_scale = spd / ws
-		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
+		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "kind": k, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
 var t_us = 0.0; var spawn_us = 0.0; var n_spawned = 0

@@ -22,6 +22,8 @@ func _ready() -> void:
 		["times_square_street", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
 		["hero_close", null, null, 15.5],
 		["ped_close", null, null, 15.5],
+		["forge_ped", null, null, 15.5],
+		["hotdog_cart", null, null, 13.0],
 		["midtown_aerial", Vector3(-700, 380, 900), Vector3(150, 40, -200), 16.5],
 		["esb_from_street", Vector3(560, 1.8, 760), Vector3(380, 140, 620), 10.0],
 		["hudson_cliffs", Vector3(-2500, 40, -600), Vector3(-3300, 30, -1300), 17.8],
@@ -89,6 +91,36 @@ func _frame() -> void:
 	main.city.focus = Vector3(s[1].x, 0, s[1].z) if s[1] != null else main.player.global_position
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var p = s[1]; var l = s[2]
+	if s[0] == "forge_ped":
+		# the nearest pedestrian made by OREZ Forge, seen from the front-side
+		var best = null; var bd = 1e9
+		for w in main.peds.walkers:
+			if not String(main.peds.files[w.get("kind", 0)]).begins_with("forge_"): continue
+			var dd = w.node.global_position.distance_to(main.player.global_position)
+			if dd < bd: bd = dd; best = w
+		if best:
+			var n: Node3D = best.node; var f3 = -n.global_transform.basis.z; var r3 = n.global_transform.basis.x
+			cam.global_position = n.global_position + f3 * 2.6 + r3 * 1.4 + Vector3(0, 1.5, 0); cam.look_at(n.global_position + Vector3(0, 1.0, 0), Vector3.UP); cam.current = true
+			main.city.focus = n.global_position
+			dbg = "forge_ped file=%s dist=%.0f anim=%s" % [main.peds.files[best.kind], bd, best.aps[best.cur].current_animation]
+		else: dbg = "forge_ped none"
+		return
+	if s[0] == "hotdog_cart":
+		# the food cart nearest the player (OREZ Forge prop), seen from its serving side
+		var bc = null; var bd2 = 1e9
+		for it in main.city.man.props.get("hotdog_cart", []):
+			var q = Vector3(float(it[0]), float(it[2]), -float(it[1]))
+			var dd = q.distance_to(main.player.global_position)
+			if dd < bd2: bd2 = dd; bc = [q, deg_to_rad(float(it[3]))]
+		if bc:
+			var fwd = Basis(Vector3.UP, -bc[1]) * Vector3(0, 0, -1)
+			main.player.global_position = bc[0] + fwd * 6.0 + Vector3(0, 0.5, 0)
+			await get_tree().physics_frame
+			cam.global_position = bc[0] + fwd * 4.2 + Basis(Vector3.UP, -bc[1]) * Vector3(1.8, 0, 0) + Vector3(0, 1.7, 0); cam.look_at(bc[0] + Vector3(0, 1.0, 0), Vector3.UP); cam.current = true
+			main.city.focus = bc[0]
+			dbg = "cart at %s dist=%.0f" % [bc[0], bd2]
+		else: dbg = "no carts"
+		return
 	if s[0] == "ped_close":
 		# side view of the nearest walking woman (to judge her walk)
 		var best = null; var bd = 1e9
