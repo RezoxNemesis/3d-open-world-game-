@@ -127,7 +127,7 @@ def classify_car(f, c, cen, n):
     belt = 0.56
     # lights first (position + colour). Head lamps sit 0.45-1.2 m up and must be brighter than the paint around them
     # (on a white cab the whole front is bright: only near-white-hot pixels count there)
-    head_v = min(0.96, max(0.62, BODY_V + 0.16))
+    head_v = min(0.96, max(0.62, BODY_V + 0.16, FRONT_V + 0.12))
     if yr < 0.09 and 0.45 < cen.z < 1.25 and zr < 0.72 and v > head_v and s < 0.35:
         return 'indL' if (abs(cen.x) > hw * 0.62 and side < 0) else ('indR' if abs(cen.x) > hw * 0.62 else 'head')
     if yr > 0.88 and 0.35 < cen.z < 1.8 and zr < 0.85 and (h < 25 or h > 330) and s > 0.3 and v > 0.12:
@@ -150,7 +150,7 @@ def classify_prop(f, c, cen, n):
     return 'paint'
 
 # body colour: white / silver cars must not turn into chrome
-WHITE = False; BODY_V = 0.5
+WHITE = False; BODY_V = 0.5; FRONT_V = 0.0
 if CAT == 'car':
     cols_ = [face_colour(bm, f, uvl) for f in list(bm.faces)[::max(1, len(bm.faces) // 4000)]
              if (f.normal.z > 0.8 and f.calc_center_median().z > 0.55 * ztop) or (abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop)]
@@ -160,7 +160,11 @@ if CAT == 'car':
         arr = np.array(cols_); sat_ = (arr.max(1) - arr.min(1)) / np.maximum(arr.max(1), 1e-3)
         WHITE = float(((arr.max(1) > 0.6) & (sat_ < 0.18)).mean()) > 0.25
         BODY_V = float(vv)
-        print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
+    # the nose itself (bumper, grille, lamps): lamps must outshine it, so a white bumper is never taken for a lamp
+    fv_ = [hsv(face_colour(bm, f, uvl))[2] for f in list(bm.faces)[::max(1, len(bm.faces) // 20000)]
+           if (f.calc_center_median().y - ymin) / (ymax - ymin) < 0.09 and 0.3 < f.calc_center_median().z < 1.2]
+    if len(fv_) > 20: FRONT_V = float(np.median(fv_)); print('front median brightness %.2f' % FRONT_V)
+    if cols_: print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
 cls_of = {}
 for f in bm.faces:
     c = face_colour(bm, f, uvl); cen = f.calc_center_median()
@@ -221,6 +225,17 @@ if CAT == 'car':
     R = bp['R']; wf, wr = bp['wheel_front'], bp['wheel_rear']; mid = (wf + wr) / 2
     # the model's own wheels: centre positions from the blueprint (forge x from the front bumper)
     yf = ymin + wf; yr_ = ymin + wr
+    # the picture's wheel centres can be a little off (Hough on a photo): re-centre each axle on the model's own tyres,
+    # the low, outermost vertices around the expected spot
+    def recentre(yc):
+        ys_ = [v.co.y for v in bm.verts if 0.04 < v.co.z < R * 0.8 and abs(v.co.x) > hw * 0.55 and abs(v.co.y - yc) < R * 1.3]
+        if len(ys_) < 30: return yc
+        lo, hi = np.percentile(ys_, 3), np.percentile(ys_, 97)
+        c = (lo + hi) / 2
+        return c if abs(c - yc) < R * 0.8 else yc
+    yf2, yr2 = recentre(yf), recentre(yr_)
+    print('axles from picture %.2f %.2f, re-centred on tyres %.2f %.2f' % (yf - ymin, yr_ - ymin, yf2 - ymin, yr2 - ymin))
+    yf, yr_ = yf2, yr2
     def edge_x(yc, sd):
         best = 0.0
         for v in bm.verts:
@@ -277,7 +292,7 @@ if CAT == 'car':
     for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
         # the lower half of the wheel circle is below the arch: only tyre there, so its outermost point is the tyre face
         xs_ = [v.co.x * sd for v in bm.verts
-               if 0.04 < v.co.z < R * 0.9 and abs(v.co.y - yc) < R * 0.6 and v.co.x * sd > hw * 0.3]
+               if 0.04 < v.co.z < R * 0.9 and abs(v.co.y - yc) < R * 0.75 and v.co.x * sd > hw * 0.3]
         outer[k] = max(xs_) if xs_ else tx
     # the same track both sides of an axle (AI models are a little lopsided)
     for a_, b_ in (('FL', 'FR'), ('RL', 'RR')):
