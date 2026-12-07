@@ -132,6 +132,7 @@ func _physics_process(dt):
 	var cam_p = cam.global_position if cam else f
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
+		if w.get("dead", false): continue
 		if w.get("scared", 0.0) > 0.0:
 			w.scared -= dt
 			if w.scared <= 0.0:
@@ -214,3 +215,39 @@ func _exit_tree() -> void:
 	for t in people + people_lo:
 		if t != null and is_instance_valid(t): t.free()
 	people.clear(); people_lo.clear()
+
+# bullets: a person is a 0.3 m wide upright capsule from the feet to 1.8 m. Returns {walker, dist, point} or {}.
+func ray_hit(o: Vector3, d: Vector3, max_d: float) -> Dictionary:
+	var best = {}; var bd = max_d
+	for w in walkers:
+		if w.get("dead", false): continue
+		var p: Vector3 = w.node.global_position
+		var to = p - o; var t = to.dot(d)
+		if t < 0.0 or t > bd: continue
+		# closest approach between the ray and the person's vertical axis
+		var q = o + d * t
+		var flat = Vector2(q.x - p.x, q.z - p.z).length()
+		if flat < 0.3 and q.y > p.y and q.y < p.y + 1.8: bd = t; best = {"w": w, "dist": t, "point": q}
+	return best
+
+# shot: the body drops - knees give, it twists and falls to the side it was hit from, then lies still
+func kill(w, from_dir: Vector3) -> void:
+	w.dead = true; w.pause = 1e9; w.speed = 0.0
+	for x in w.aps: x.pause()
+	var n: Node3D = w.node
+	var axis = Vector3(from_dir.z, 0, -from_dir.x).normalized()
+	if axis.length() < 0.1: axis = Vector3.RIGHT
+	var tw = create_tween()
+	var start = n.global_transform
+	tw.tween_method(func(k):
+		var e = k * k
+		n.global_transform = Transform3D(Basis(axis, e * PI * 0.48) * start.basis, start.origin + Vector3(0, -0.1 * e, 0) + from_dir * 0.35 * e)
+		, 0.0, 1.0, 0.55)
+	get_tree().create_timer(30.0).timeout.connect(func():
+		if is_instance_valid(n):
+			walkers.erase(w)
+			for v in [w.hi, w.lo]:
+				if v != null and is_instance_valid(v) and not v.is_inside_tree(): v.queue_free()
+			n.queue_free())
+	# everyone around runs
+	panic(n.global_position, n.global_position - from_dir * 10.0)

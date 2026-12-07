@@ -173,6 +173,12 @@ func _fire() -> void:
 	# the muzzle has to see the point too (a wall right beside the hero takes the bullet)
 	var h2 = _ray(muzzle, hp + (hp - muzzle).normalized() * 0.05)
 	if not h2.is_empty() and h2.position.distance_to(hp) > 0.3: hit = h2; hp = h2.position
+	# people in the line of fire before the wall
+	var ph = main.peds.ray_hit(o, d, o.distance_to(hp)) if main.peds else {}
+	if not ph.is_empty():
+		hp = ph.point; hit = {}
+		main.peds.kill(ph.w, d); hit_marker = 0.25
+		_blood(ph.point, d)
 	if not hit.is_empty(): _impact(hit)
 	_tracer(muzzle, hp)
 	flash_t = 0.045; flash.global_position = muzzle + gun.global_transform.basis.z * 0.08; flash_q.global_position = flash.global_position
@@ -192,7 +198,7 @@ func _impact(hit: Dictionary) -> void:
 	var metal = col is AnimatableBody3D or col is VehicleBody3D
 	if not metal:
 		var dcl: Decal = holes[hole_i]; hole_i = (hole_i + 1) % holes.size()
-		dcl.visible = true; dcl.global_position = p
+		dcl.visible = true; dcl.global_position = p; dcl.size = Vector3(0.09, 0.12, 0.09); dcl.modulate = Color(1, 1, 1, 1)
 		var up = n; var ref = Vector3.UP if abs(n.y) < 0.9 else Vector3.FORWARD
 		var x = ref.cross(up).normalized(); var z = x.cross(up).normalized()
 		dcl.global_transform = Transform3D(Basis(x, up, z).rotated(up, randf() * TAU), p)
@@ -208,6 +214,22 @@ func _impact(hit: Dictionary) -> void:
 	if au: au.play_at("ricochet" if metal or randf() < 0.25 else "impact", p, -6.0)
 	hit_marker = 0.12 if metal else 0.0
 	if col and col.has_method("bullet_hit"): col.bullet_hit(p, n, float(info.damage)); hit_marker = 0.2
+
+func _blood(p: Vector3, d: Vector3) -> void:
+	var sp: GPUParticles3D = sparks[spark_i]; spark_i = (spark_i + 1) % sparks.size()
+	sp.global_position = p; sp.global_transform.basis = Basis.looking_at(-d, Vector3.UP)
+	var smat: StandardMaterial3D = sp.draw_pass_1.material
+	smat.albedo_color = Color(0.35, 0.02, 0.02); smat.emission_energy_multiplier = 0.0
+	(sp.process_material as ParticleProcessMaterial).gravity = Vector3(0, -9.8, 0)
+	sp.restart(); sp.emitting = true
+	# a stain on the ground under them
+	var space = get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, -3, 0)); q.collision_mask = 1
+	var h = space.intersect_ray(q)
+	if h.is_empty(): return
+	var dcl: Decal = holes[hole_i]; hole_i = (hole_i + 1) % holes.size()
+	dcl.visible = true; dcl.size = Vector3(1.1, 0.4, 1.1); dcl.modulate = Color(0.45, 0.03, 0.03, 0.85)
+	dcl.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), h.position + d * 0.4)
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	for t in tracers:
