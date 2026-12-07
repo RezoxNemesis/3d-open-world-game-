@@ -22,6 +22,7 @@ var car = null
 const SR = 22050.0
 var ph = 0.0; var lp1 = 0.0; var lp2 = 0.0; var rum = 0.0
 var rpm_s = 900.0; var thr_s = 0.0
+var wlp1 = 0.0; var wlp2 = 0.0; var swell_ph = 0.0     # water rushing past a boat's hull
 
 func setup(m, dir: String) -> void:
 	main = m
@@ -103,6 +104,8 @@ func _engine() -> void:
 	if n <= 0: return
 	var target_rpm: float = car.rpm
 	var thr: float = car.throttle
+	var boat = car.is_in_group("boats")
+	var wspd = clampf(absf(car.v) / 19.0, 0.0, 1.0) if boat else 0.0
 	var buf = PackedVector2Array(); buf.resize(n)
 	for i in n:
 		rpm_s += (target_rpm - rpm_s) * 0.0009
@@ -119,6 +122,14 @@ func _engine() -> void:
 		var a = clamp(0.06 + 0.18 * thr_s + rpm_s / 6500.0 * 0.15, 0.02, 0.6)
 		lp1 += (x - lp1) * a; lp2 += (lp1 - lp2) * a
 		var s = lp2 * (0.55 + 0.45 * thr_s) * 0.9
+		if boat:
+			# the hull on the water: low rumbling wash that swells with the waves and hisses with speed
+			swell_ph += 1.0 / (SR * 5.5)
+			if swell_ph > 1.0: swell_ph -= 1.0
+			var wn = randf_range(-1.0, 1.0)
+			wlp1 += (wn - wlp1) * (0.02 + 0.10 * wspd); wlp2 += (wlp1 - wlp2) * (0.05 + 0.2 * wspd)
+			var slap = 0.55 + 0.45 * sin(TAU * swell_ph) * sin(TAU * swell_ph * 2.7 + 1.0)
+			s = s * 0.75 + (wlp2 * 2.2 + (wlp1 - wlp2) * wspd * 1.4) * (0.25 + 0.75 * wspd) * slap
 		buf[i] = Vector2(s, s)
 	eng_pb.push_buffer(buf)
 
