@@ -17,10 +17,10 @@ def env(x, win=441):
     k = np.ones(win) / win; return np.convolve(np.abs(x), k, 'same')
 LOOPS = ('amb_', 'rain', 'wind', 'crowd', 'water', 'subway', 'engine_idle')
 counts = {}
-credits = json.load(open(os.path.join(src, 'credits.json')))
-for c in credits:
-    if 'file' not in c: continue
-    k = c['key']; f = os.path.join(src, c['file'])
+credits = json.load(open(os.path.join(src, 'credits.json'))) if os.path.exists(os.path.join(src, 'credits.json')) else []
+files = sorted(x for x in os.listdir(src) if x.endswith('.ogg'))
+for fn in files:
+    k = fn[:-4].rsplit('_', 1)[0]; f = os.path.join(src, fn)
     if not os.path.exists(f) or os.path.getsize(f) < 2000: continue
     if k.startswith(LOOPS):
         n = counts.get(k, 0); counts[k] = n + 1
@@ -49,5 +49,5 @@ for c in credits:
     fade = np.linspace(1, 0, min(len(x), int(SR * 0.15))); x[-len(fade):] *= fade
     n = counts.get(k, 0); counts[k] = n + 1
     save(os.path.join(dst, '%s_%d.wav' % (k, n)), x)
-shutil.copy(os.path.join(src, 'credits.json'), os.path.join(dst, 'credits.json'))
+json.dump(credits, open(os.path.join(dst, 'credits.json'), 'w'), indent=1)
 print('SFX PREP', counts)
