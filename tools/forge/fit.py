@@ -73,13 +73,14 @@ print('AI model', len(mesh.vertices), 'verts', len(mesh.faces), 'faces')
 try:
     cc = trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)), min_len=1)
     if len(cc) > 1:
-        cc = sorted(cc, key=len, reverse=True); main_ = cc[0]
-        vm = mesh.vertices[np.unique(mesh.faces[main_])]; lo_, hi_ = vm.min(0), vm.max(0); mg = (hi_ - lo_) * 0.12
-        keep_faces = np.zeros(len(mesh.faces), bool); keep_faces[main_] = True
-        for comp in cc[1:]:
+        nF = len(mesh.faces); big = [c_ for c_ in cc if len(c_) > 0.02 * nF] or [max(cc, key=len)]
+        vm = mesh.vertices[np.unique(mesh.faces[np.concatenate(big)])]; lo_, hi_ = vm.min(0), vm.max(0); mg = (hi_ - lo_) * 0.12
+        keep_faces = np.ones(len(mesh.faces), bool)
+        for comp in cc:
+            if len(comp) > 0.02 * nF: continue
             vc = mesh.vertices[np.unique(mesh.faces[comp])]
-            inside = np.all(vc.min(0) >= lo_ - mg) and np.all(vc.max(0) <= hi_ + mg)
-            if inside or len(comp) > 0.08 * len(main_): keep_faces[comp] = True
+            outside = np.any(vc.max(0) < lo_ - mg) or np.any(vc.min(0) > hi_ + mg)
+            if outside: keep_faces[comp] = False
         if (~keep_faces).sum():
             print('floaters removed: %d faces' % int((~keep_faces).sum()))
             mesh.update_faces(keep_faces); mesh.remove_unreferenced_vertices(); V0 = mesh.vertices.copy()
