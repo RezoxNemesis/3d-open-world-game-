@@ -14,6 +14,9 @@ ap.add_argument('bp'); ap.add_argument('out')
 ap.add_argument('--res', type=float, default=0.02)
 ap.add_argument('--category', default='car')
 ap.add_argument('--game', default='')                     # write <game>_body.glb/_wheel.glb/.json (game format) next to out
+ap.add_argument('--round', type=float, default=0.0)        # >0: superellipse cross-sections (2 = round, 4 = rounded box) per height
+ap.add_argument('--tris', type=int, default=60000)
+ap.add_argument('--tex', type=int, default=2048)
 ap.add_argument('--slack', type=float, default=0.03)     # front/back views are near-perspective: dilate them this much
 a = ap.parse_args()
 D = a.bp
@@ -81,6 +84,19 @@ for v, (img, m) in views.items():
     occ &= hit
     print(v, 'keeps %.1f%%' % (100 * occ.mean()))
 
+# rounded objects: four silhouettes give a square-ish hull; carve each horizontal slice to the superellipse that fits
+# its x and y extents (protrusions like nozzles widen their own slices, the silhouettes still trim them)
+if a.round > 0:
+    pw = a.round
+    for k in range(occ.shape[2]):
+        sl = occ[:, :, k]
+        if not sl.any(): continue
+        ii, jj = np.nonzero(sl)
+        cx_, cy_ = (xs[ii.min()] + xs[ii.max()]) / 2, (ys[jj.min()] + ys[jj.max()]) / 2
+        ax_ = (xs[ii.max()] - xs[ii.min()]) / 2 + r; ay_ = (ys[jj.max()] - ys[jj.min()]) / 2 + r
+        e = np.abs((xs[:, None] - cx_) / ax_) ** pw + np.abs((ys[None, :] - cy_) / ay_) ** pw
+        occ[:, :, k] = sl & (e <= 1.0)
+
 # category: car -> hollow wheel arches, wheels become separate parts
 parts = {}
 if a.category == 'car':
@@ -118,10 +134,10 @@ print('hull tris', len(mesh.faces))
 
 # ---- bake: unwrap, then every texel takes a weighted blend of all views that face it (no seams) ----
 import xatlas
-mesh = mesh.simplify_quadric_decimation(face_count=min(len(mesh.faces), 60000))
+mesh = mesh.simplify_quadric_decimation(face_count=min(len(mesh.faces), a.tris))
 vmap, idx, uvs = xatlas.parametrize(mesh.vertices, mesh.faces)
 V = mesh.vertices[vmap]; N = mesh.vertex_normals[vmap]
-TS = 2048
+TS = a.tex
 pos = np.zeros((TS, TS, 3), np.float32); nor = np.zeros((TS, TS, 3), np.float32); cov = np.zeros((TS, TS), bool)
 puv = uvs * (TS - 1)
 for f in idx:
@@ -250,3 +266,12 @@ if a.game and 'wheels' in parts:
     info['length'] = L; info['width'] = W; info['height'] = H
     json.dump(info, open(f'{gd}/{g}.json', 'w'), indent=1)
     print('game export', g, info['wheels'])
+
+# ---- prop export (city.gd _props format): one mesh, origin at the base centre, glTF -Z = the prop's front
+if a.game and a.category != 'car':
+    import os
+    gd = os.path.dirname(os.path.abspath(a.out))
+    b = tm_.copy(); b.apply_transform(Tm)
+    b.apply_translation([0, 0, 0])
+    trimesh.Scene({a.game: b}).export(f'{gd}/{a.game}.glb', include_normals=True)
+    print('prop export', a.game, 'size', np.round(b.extents, 2))

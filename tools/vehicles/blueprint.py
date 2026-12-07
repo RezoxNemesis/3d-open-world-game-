@@ -11,6 +11,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument('sheet'); ap.add_argument('out')
 for v in ('side', 'front', 'back', 'top'): ap.add_argument('--' + v)
 ap.add_argument('--length', type=float, default=0.0)        # real length (m); else from the wheelbase guess
+ap.add_argument('--category', default='car')               # car | prop (props: no wheels; give --height or --length)
+ap.add_argument('--rot', default='')                        # e.g. top:-1 = turn the top view 90 deg clockwise first
+ap.add_argument('--height', type=float, default=0.0)
 ap.add_argument('--front_left', type=int, default=1)       # side and top views: car's front on the left
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
@@ -19,6 +22,7 @@ sheet = np.asarray(Image.open(a.sheet).convert('RGB')).astype(np.float32)
 def cut(box):
     x0, y0, x1, y1 = map(int, box.split(','))
     c = sheet[y0:y1, x0:x1]
+    if cur_view in ROT: c = np.ascontiguousarray(np.rot90(c, ROT[cur_view]))
     border = np.concatenate([c[:4].reshape(-1, 3), c[:, :4].reshape(-1, 3), c[:, -4:].reshape(-1, 3)])
     bg = np.median(border, axis=0)
     # background varies (soft floor shadow): compare with a vertical background gradient from the left/right edges
@@ -50,10 +54,12 @@ def cut(box):
         sizes = ndi.sum(m, lab, range(1, n + 1)); m = lab == (1 + int(np.argmax(sizes)))
     return c, m
 
+ROT = {k: int(n) for k, n in (q.split(':') for q in a.rot.split(',') if q)}
 views = {}
 for v in ('side', 'front', 'back', 'top'):
     box = getattr(a, v)
     if not box: continue
+    cur_view = v
     c, m = cut(box)
     ys, xs = np.nonzero(m)
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
@@ -68,32 +74,37 @@ H, W = m.shape
 if not a.front_left: c, m = c[:, ::-1], m[:, ::-1]
 top = np.array([np.argmax(m[:, x]) if m[:, x].any() else H for x in range(W)], float)
 bot = np.array([H - 1 - np.argmax(m[::-1, x]) if m[:, x].any() else 0 for x in range(W)], float)
-# wheels: two circles (Hough) in the lower half of the side view
-import cv2
-g = cv2.medianBlur(cv2.cvtColor(c.astype(np.uint8), cv2.COLOR_RGB2GRAY), 5)
-cs = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1.2, minDist=W // 3, param1=120, param2=40,
-                      minRadius=int(H * 0.15), maxRadius=int(H * 0.32))
-cs = sorted([tuple(map(float, q)) for q in cs[0][:2]], key=lambda q: q[0]) if cs is not None else []
-if len(cs) == 2:
-    (fx, fy, fr), (rx, ry, rr) = cs
-    # radius from the tyre itself: the lowest dark pixel under each centre (Hough often locks onto the wheel arch)
-    lum_ = c.mean(2)
-    def tyre_r(x0, y0, r0):
-        col = lum_[:, max(0, int(x0) - 4):int(x0) + 5].mean(1)
-        ys = np.nonzero(col[int(y0):] < 85)[0]
-        return float(ys.max()) if len(ys) else r0
-    r1, r2 = tyre_r(fx, fy, fr), tyre_r(rx, ry, rr)
-    r1, r2 = min(r1, fr), min(r2, rr)
-    r_px = (r1 + r2) / 2; ground = max(fy + r1, ry + r2)
-    print('hough r', fr, rr, 'tyre r', r1, r2)
+if a.category == 'car':
+    # wheels: two circles (Hough) in the lower half of the side view
+    import cv2
+    g = cv2.medianBlur(cv2.cvtColor(c.astype(np.uint8), cv2.COLOR_RGB2GRAY), 5)
+    cs = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1.2, minDist=W // 3, param1=120, param2=40,
+                          minRadius=int(H * 0.15), maxRadius=int(H * 0.32))
+    cs = sorted([tuple(map(float, q)) for q in cs[0][:2]], key=lambda q: q[0]) if cs is not None else []
+    if len(cs) == 2:
+        (fx, fy, fr), (rx, ry, rr) = cs
+        # radius from the tyre itself: the lowest dark pixel under each centre (Hough often locks onto the wheel arch)
+        lum_ = c.mean(2)
+        def tyre_r(x0, y0, r0):
+            col = lum_[:, max(0, int(x0) - 4):int(x0) + 5].mean(1)
+            ys = np.nonzero(col[int(y0):] < 85)[0]
+            return float(ys.max()) if len(ys) else r0
+        r1, r2 = tyre_r(fx, fy, fr), tyre_r(rx, ry, rr)
+        r1, r2 = min(r1, fr), min(r2, rr)
+        r_px = (r1 + r2) / 2; ground = max(fy + r1, ry + r2)
+        print('hough r', fr, rr, 'tyre r', r1, r2)
+    else:
+        fx, rx, r_px, ground = W * 0.2, W * 0.78, H * 0.22, bot.max()
+    fx, rx = int(fx), int(rx)
+
 else:
-    fx, rx, r_px, ground = W * 0.2, W * 0.78, H * 0.22, bot.max()
-fx, rx = int(fx), int(rx)
+    fx, rx, r_px = 0, W - 1, 0.0; ground = float(bot.max())
 L_px = W
-scale = (a.length / L_px) if a.length else (2.83 / (rx - fx))       # m per px
+scale = (a.length / L_px) if a.length else (a.height / (ground - top.min()) if a.height else 2.83 / (rx - fx))       # m per px
 bp['scale'] = scale; bp['ground_px'] = float(ground)
 bp['L'] = L_px * scale; bp['H'] = (ground - top.min()) * scale
-bp['wheel_front'] = fx * scale; bp['wheel_rear'] = rx * scale; bp['R'] = r_px * scale
+bp['category'] = a.category
+if a.category == 'car': bp['wheel_front'] = fx * scale; bp['wheel_rear'] = rx * scale; bp['R'] = r_px * scale
 n = 80
 xs = np.linspace(0, W - 1, n)
 bp['profile_top'] = [[float(x * scale), float((ground - top[int(x)]) * scale)] for x in xs]
@@ -123,4 +134,4 @@ if 'front' in views:
 if 'plan_half' in bp:
     hw = sorted(w for _, w in bp['plan_half']); bp['W'] = 2 * hw[int(len(hw) * 0.85)]
 json.dump(bp, open(f'{a.out}/bp.json', 'w'), indent=1)
-print('L %.2f H %.2f W %.2f wheels %.2f %.2f R %.3f' % (bp['L'], bp['H'], bp.get('W', 0), bp['wheel_front'], bp['wheel_rear'], bp['R']))
+print('L %.2f H %.2f W %.2f' % (bp['L'], bp['H'], bp.get('W', 0)), {k: round(bp[k], 3) for k in ('wheel_front', 'wheel_rear', 'R') if k in bp})
