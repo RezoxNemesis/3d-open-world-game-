@@ -134,9 +134,11 @@ func _make_wake() -> void:
 	var grad = Gradient.new(); grad.set_color(0, Color(1, 1, 1, 0.75)); grad.set_color(1, Color(1, 1, 1, 0.0))
 	var gt = GradientTexture1D.new(); gt.gradient = grad; pm.color_ramp = gt
 	wake.process_material = pm
-	var qm = QuadMesh.new(); qm.size = Vector2(0.6, 0.6)
+	var qm = QuadMesh.new(); qm.size = Vector2(0.5, 0.5)
+	var soft = GradientTexture2D.new(); soft.fill = GradientTexture2D.FILL_RADIAL; soft.fill_from = Vector2(0.5, 0.5); soft.fill_to = Vector2(1.0, 0.5)
+	var sg = Gradient.new(); sg.set_color(0, Color(1, 1, 1, 1)); sg.set_color(1, Color(1, 1, 1, 0)); soft.gradient = sg; soft.width = 64; soft.height = 64
 	var mat = StandardMaterial3D.new(); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mat.vertex_color_use_as_albedo = true; mat.albedo_color = Color(0.95, 0.97, 1.0)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mat.vertex_color_use_as_albedo = true; mat.albedo_color = Color(0.95, 0.97, 1.0); mat.albedo_texture = soft      # round, soft-edged spray, not squares
 	qm.material = mat; wake.draw_pass_1 = qm
 	wake.position = Vector3(0, 0.1, float(info.min[1])); wake.emitting = false
 	add_child(wake)
