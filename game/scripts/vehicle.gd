@@ -25,14 +25,13 @@ var last_v = Vector3.ZERO
 var crash_cool = 0.0
 func build(dir: String, name_: String, color: Color) -> void:
 	contact_monitor = true; max_contacts_reported = 4
-	collision_layer = 1 | 8; collision_mask = 1 | 4 | 8          # solid against the city, traffic (4) and other cars (8)
 	body_entered.connect(_on_hit)
 	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + name_ + ".json"))
 	paint_color = color
 	mass = 1450.0
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.05, 0.05)
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.38, 0.08)      # about knee height: the body leans in corners and dips under braking
 	continuous_cd = true
-	collision_layer = 4; collision_mask = 1 | 2 | 4
+	collision_layer = 4; collision_mask = 1 | 2 | 4          # solid against the city (1), Vikas (2), traffic and other cars (4)
 	var body = _glb(dir + "/" + name_ + "_body.glb")
 	if body: add_child(body); _materials(body)
 	# collision: a box for the lower body and one for the cabin (the wheels are rays)
@@ -50,8 +49,9 @@ func build(dir: String, name_: String, color: Color) -> void:
 		# Blender (x, y, z) -> game (x, z, -y); the wheel's ray starts above the axle and the spring holds it there at rest
 		w.position = Vector3(float(p[0]), float(p[2]) + 0.05, -float(p[1]))
 		w.wheel_radius = r; w.wheel_rest_length = 0.11; w.suspension_travel = 0.3
-		w.suspension_stiffness = 60.0; w.suspension_max_force = 18000.0; w.damping_compression = 2.2; w.damping_relaxation = 3.0
-		w.wheel_roll_influence = 0.04
+		# ~2 Hz springs (a saloon, not a go-kart) with dampers near a third of critical: it settles in one bounce
+		w.suspension_stiffness = 38.0; w.suspension_max_force = 22000.0; w.damping_compression = 1.7; w.damping_relaxation = 2.4
+		w.wheel_roll_influence = 0.1
 		var front = k.begins_with("F")
 		w.use_as_steering = front; w.use_as_traction = not front
 		w.wheel_friction_slip = 3.6 if front else 3.8
