@@ -37,11 +37,22 @@ def mat(name, col, metal=0.0, rough=0.5, alpha=1.0, emit=None):
     return m
 
 def interp(prof, x):
-    for (x0, z0), (x1, z1) in zip(prof, prof[1:]):
-        if x0 <= x <= x1:
-            t = (x - x0) / max(1e-6, x1 - x0); t = t * t * (3 - 2 * t)
-            return z0 + (z1 - z0) * t
-    return prof[-1][1] if x > prof[-1][0] else prof[0][1]
+    # monotone cubic (Fritsch-Carlson) through the profile points: smooth, no bumps or overshoot between them
+    xs_ = [p[0] for p in prof]; zs_ = [p[1] for p in prof]; n = len(prof)
+    if x <= xs_[0]: return zs_[0]
+    if x >= xs_[-1]: return zs_[-1]
+    d = [(zs_[i + 1] - zs_[i]) / max(1e-6, xs_[i + 1] - xs_[i]) for i in range(n - 1)]
+    m = [d[0]] + [0.0 if d[i - 1] * d[i] <= 0 else (d[i - 1] + d[i]) / 2 for i in range(1, n - 1)] + [d[-1]]
+    for i in range(n - 1):
+        if d[i] == 0: m[i] = m[i + 1] = 0.0; continue
+        a, b = m[i] / d[i], m[i + 1] / d[i]
+        if a * a + b * b > 9: t_ = 3 / math.sqrt(a * a + b * b); m[i] = t_ * a * d[i]; m[i + 1] = t_ * b * d[i]
+    for i in range(n - 1):
+        if xs_[i] <= x <= xs_[i + 1]:
+            h = xs_[i + 1] - xs_[i]; t = (x - xs_[i]) / max(1e-6, h)
+            h00 = 2 * t ** 3 - 3 * t ** 2 + 1; h10 = t ** 3 - 2 * t ** 2 + t; h01 = -2 * t ** 3 + 3 * t ** 2; h11 = t ** 3 - t ** 2
+            return h00 * zs_[i] + h10 * h * m[i] + h01 * zs_[i + 1] + h11 * h * m[i + 1]
+    return zs_[-1]
 
 def build(name, P):
     sc = bpy.data.scenes.get('Vehicles') or bpy.data.scenes.new('Vehicles')
@@ -130,8 +141,8 @@ def build(name, P):
     hz = interp(P['prof'], 0.12)
     for s in (-1, 1):
         box('HeadL', (0.36, 0.06, 0.11), (s * (hw - 0.26), fy - 0.03, hz - 0.08), head)
-        box('HeadBezel', (0.4, 0.05, 0.15), (s * (hw - 0.26), fy - 0.01, hz - 0.08), black)
-        box('DRL', (0.3, 0.02, 0.018), (s * (hw - 0.27), fy - 0.065, hz - 0.015), mat('Car_DRL', (0.95, 0.95, 1.0), 0, 0.2, emit=(0.9, 0.95, 1.0)))
+        box('HeadBezel', (0.4, 0.05, 0.15), (s * (hw - 0.26), fy - 0.05, hz - 0.08), black)
+        box('DRL', (0.3, 0.02, 0.018), (s * (hw - 0.27), fy + 0.004, hz - 0.015), mat('Car_DRL', (0.95, 0.95, 1.0), 0, 0.2, emit=(0.9, 0.95, 1.0)))
         box('Fog', (0.12, 0.04, 0.06), (s * (hw - 0.32), fy - 0.02, bot + 0.27), head)
         box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, min(interp(P['prof'], L - 0.12) - 0.1, belt + 0.05)), tail)
         box('Mirror', (0.14, 0.08, 0.1), (s * (hw + 0.05), -(P['cab'][0] + 0.35 - L / 2), belt + 0.08), paint)
