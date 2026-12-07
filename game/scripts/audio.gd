@@ -12,6 +12,7 @@ var pool3d = []
 var rain = 0.0
 var traffic_snd = []        # engine loops riding on the nearest traffic cars
 var traffic_t = 0.0
+var skid: AudioStreamPlayer3D
 
 # engine synth
 var eng_player: AudioStreamPlayer3D
@@ -85,6 +86,19 @@ func set_car(v) -> void:
 
 func _engine() -> void:
 	if eng_pb == null or car == null or not is_instance_valid(car): return
+	# tyres: squeal when the wheels lose grip
+	if skid == null and sfx.has("tyre_skid"):
+		skid = AudioStreamPlayer3D.new(); var st = sfx["tyre_skid"][0].duplicate()
+		if st is AudioStreamWAV: st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length() * st.mix_rate)
+		skid.stream = st; skid.unit_size = 10.0; add_child(skid)
+	if skid:
+		var grip = 1.0
+		for w in car.wheels: grip = min(grip, w.get_skidinfo())
+		var k = clamp((1.0 - grip) * 1.6, 0.0, 1.0) * clamp(car.linear_velocity.length() / 8.0, 0.0, 1.0)
+		if k > 0.05:
+			if not skid.playing: skid.play()
+			skid.global_position = car.global_position; skid.volume_db = linear_to_db(k)
+		elif skid.playing: skid.stop()
 	var n = eng_pb.get_frames_available()
 	if n <= 0: return
 	var target_rpm: float = car.rpm
