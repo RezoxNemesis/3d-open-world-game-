@@ -106,7 +106,8 @@ func _physics_process(dt: float) -> void:
 	aiming = Input.is_action_pressed("aim") and not player.frozen
 	var firing = Input.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if not bool(info.get("auto", false)) and not Input.is_action_just_pressed("attack"): firing = firing and cool < -0.25
-	if aiming or firing: drawn = true
+	if aiming: drawn = true             # left click alone with no gun out is a punch (player.gd)
+	if not drawn: firing = false
 	if Input.is_action_just_pressed("reload") and ammo < int(info.mag) and reserve > 0 and reloading <= 0.0: _start_reload()
 	var want = 1.0 if (aiming or firing or cool > -0.6) and drawn else 0.0
 	if reloading > 0.0:
