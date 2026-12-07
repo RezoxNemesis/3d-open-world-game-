@@ -165,6 +165,8 @@ func _physics_process(dt):
 		w.node.look_at(pos - t, Vector3.UP)
 		_detail(w, pos.distance_to(cam_p), dt)
 		if Vector2(pos.x - f.x, pos.z - f.z).length() > RADIUS + 60.0:
+			for v in [w.hi, w.lo]:
+				if v != null and not v.is_inside_tree(): v.queue_free()
 			w.node.queue_free(); walkers.remove_at(wi)
 	t_us = lerp(t_us, float(Time.get_ticks_usec() - t0), 0.05)
 
@@ -202,3 +204,13 @@ func panic(hit: Vector3, from: Vector3) -> void:
 		w.dir = 1 if t.dot(away) >= 0.0 else -1
 		w.speed = randf_range(4.2, 5.6); w.pause = 0.0; w.scared = 12.0
 		for x in w.aps: x.play("run", 0.2); x.speed_scale = w.speed / 3.34
+
+# templates and the detail level that is out of the scene are not in the tree: free them ourselves when the game closes
+func _exit_tree() -> void:
+	for w in walkers:
+		for v in [w.hi, w.lo]:
+			if v != null and is_instance_valid(v) and not v.is_inside_tree(): v.free()
+	walkers.clear()
+	for t in people + people_lo:
+		if t != null and is_instance_valid(t): t.free()
+	people.clear(); people_lo.clear()
