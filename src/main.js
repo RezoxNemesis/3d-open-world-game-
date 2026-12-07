@@ -18,7 +18,7 @@ installAtmosphere();   // before any shader is built
 installHdrSafety();
 import { loadAvatar, describe as describeAvatar } from './avatars.js';
 import { world, updateWorldLOD } from './world.js';
-import { crowd } from './crowd.js';
+import { crowd, crowdNear, personPos } from './crowd.js';
 import { U } from './shaders.js';
 
 const qs = new URLSearchParams(location.search);
@@ -176,6 +176,11 @@ function setupTests(game) {
         v.driver = null; v.vel.set(0, 0, 0); v.speed = 0; out[key] = r; }
       window.__TEST.telemetryOut = out; },
     crowd_close: () => { S.crowd_feet(); const f = game.camOverride; game.camOverride = () => { const o = f(); o.pos.y += 1.0; o.look.y += 0.5; o.fov = 13; return o; }; step(6); },
+    // a walking passer-by from the side, close: knees and elbows must bend
+    walker_close: () => { S.crowd_feet(); const p = game.player, t = game.time ?? 0; const near = crowdNear(p.pos.x, p.pos.z, 60); let pick = null, o = {};
+      for (const c of near) { const a = personPos(c.i, 0, {}), b = personPos(c.i, 1, {}); if (Math.hypot(a.x - b.x, a.z - b.z) > 0.6) { pick = c; break; } } if (!pick) throw new Error('no walker near');
+      at(pick.x + 6, pick.z + 6, 0); step(4); const q = crowdNear(pick.x, pick.z, 30).find((c) => c.i === pick.i) || pick;
+      game.camOverride = () => ({ pos: new THREE.Vector3(q.x + 2.6, q.y + 1.1, q.z + 0.6), look: new THREE.Vector3(q.x, q.y + 0.95, q.z), fov: 40 }); step(1); undo.push(() => { game.camOverride = null; }); },
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
