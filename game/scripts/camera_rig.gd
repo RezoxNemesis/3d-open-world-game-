@@ -8,7 +8,8 @@ var camera: Camera3D
 var dist = 3.6
 var sens = 0.0025
 var aim_k = 0.0
-var idle_t = 0.0        # seconds since the player last moved the camera
+var idle_t = 0.0
+var cockpit = false       # V in a car: the driver's seat view        # seconds since the player last moved the camera
 var kick_p = 0.0
 func kick(up: float, side: float) -> void:
 	pitch = clamp(pitch + up * 0.6, -1.2, 0.9); kick_p += up * 0.4; yaw += side
@@ -49,6 +50,18 @@ func _physics_process(dt: float) -> void:
 			pitch = lerp(pitch, -0.12, 1.0 - exp(-1.5 * dt))
 		want_dist += clamp(spd / 40.0, 0.0, 1.0) * 1.6
 		camera.fov = 62.0 + clamp(spd / 45.0, 0.0, 1.0) * 14.0
+	if Input.is_action_just_pressed("camera") and v: cockpit = not cockpit
+	if v and cockpit and v.info.has("steer"):
+		# eyes behind the steering wheel, looking down the road; the mouse can still look around a little
+		var sp: Array = v.info.steer
+		var eye_local = Vector3(float(sp[0]), float(sp[2]) + 0.42, -float(sp[1]) - 0.55)
+		var xf: Transform3D = v.global_transform
+		arm.spring_length = 0.0; arm.position = Vector3.ZERO
+		global_position = xf * eye_local
+		var look_yaw = clamp(wrapf(yaw - atan2(-xf.basis.z.x, -xf.basis.z.z) - PI, -PI, PI), -1.4, 1.4)
+		global_transform.basis = Basis.looking_at(xf.basis.z, xf.basis.y).rotated(xf.basis.y, look_yaw * 0.0) * Basis(Vector3.RIGHT, clamp(pitch, -0.5, 0.4))
+		camera.fov = 70.0
+		return
 	var rs = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.15: yaw -= rs.x * dt * 2.6; pitch = clamp(pitch - rs.y * dt * 1.8, -1.2, 0.9)
 	global_position = global_position.lerp(focus, 1.0 - exp(-18.0 * dt))
