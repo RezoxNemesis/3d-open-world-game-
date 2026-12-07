@@ -15,7 +15,9 @@ const report = { quality: Q, size: [W, H], scenarios: {}, errors: [], started: n
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: W, height: H, useContentSize: true, show: has('show'), backgroundColor: '#000', title: 'Lumen City GPU test',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, offscreen: false } });
+    webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, offscreen: !has('show') } });
+  // without --show the page is drawn off screen (still on the graphics card): a hidden window gets no animation frames at all
+  if (!has('show')) win.webContents.setFrameRate(60);
   const wc = win.webContents, js = (code) => wc.executeJavaScript(code, true);
   wc.on('console-message', (e, level, msg) => { if (level >= 3) report.errors.push(String(msg).slice(0, 300)); });
   wc.on('render-process-gone', (e, d) => { report.errors.push('renderer gone: ' + d.reason); save(); app.exit(2); });
