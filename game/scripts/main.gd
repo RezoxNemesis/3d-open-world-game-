@@ -13,6 +13,9 @@ var sky_mat: ShaderMaterial
 var traffic: Node3D
 var peds: Node3D
 var focus_lock = false   # the test camera moves the streaming centre itself
+var night_v = 0.0
+var audio: Node
+func night_k() -> float: return night_v
 var quality = "ultra"
 var test_mode = false
 
@@ -101,6 +104,7 @@ func set_time(h: float) -> void:
 	sun.light_color = Color(1.0, 0.72 + 0.24 * clamp(elev * 3.0, 0.0, 1.0), 0.5 + 0.4 * clamp(elev * 3.0, 0.0, 1.0))
 	sun.visible = dayk > 0.01
 	var night = 1.0 - clamp(sin(day) * 4.0 + 0.3, 0.0, 1.0)
+	night_v = night
 	if city: city.set_night(night)
 	env.background_energy_multiplier = 1.0
 	if sky_mat: sky_mat.set_shader_parameter("night", night); sky_mat.set_shader_parameter("dusk", clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0))
@@ -124,6 +128,7 @@ func _place() -> void:
 	_spawn_cars(spawn)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(city, data_dir + "/vehicles")
 	peds = preload("res://scripts/peds.gd").new(); add_child(peds); peds.setup(city, data_dir, player.anim)
+	audio = preload("res://scripts/audio.gd").new(); audio.add_to_group("audio"); add_child(audio); audio.setup(self, data_dir + "/sfx")
 
 func _street_point(around: Vector3) -> Vector3:
 	# nearest open ground (sidewalk or road, not a roof) around a point: rays in a spiral, take the lowest hit

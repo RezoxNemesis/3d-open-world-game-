@@ -69,6 +69,7 @@ func _play(name: String, blend := 0.25) -> void:
 	if cur != name: anim.play(name, blend); cur = name
 
 var frozen = true
+var step_d = 0.0
 func _physics_process(dt: float) -> void:
 	if frozen: return
 	if Input.is_action_just_pressed("interact"): _toggle_vehicle()
@@ -97,6 +98,14 @@ func _physics_process(dt: float) -> void:
 	_step_up(fwd, dt, pre)
 	if model: model.rotation.y = yaw
 	_animate()
+	# footsteps: one every half stride (longer strides when running), only with a foot on the ground
+	if is_on_floor() and speed > 0.4:
+		step_d += Vector2(global_position.x - pre.x, global_position.z - pre.z).length()
+		var stride = 0.72 if speed < 2.6 else (1.05 if speed < 5.4 else 1.55)
+		if step_d > stride:
+			step_d = 0.0
+			var au = get_tree().get_first_node_in_group("audio")
+			if au: au.footstep(global_position, speed > 2.6)
 
 # kerbs and single steps (up to 35 cm): when the capsule is stopped by something low, try the same move from higher up
 func _step_up(fwd: Vector3, dt: float, pre: Vector3) -> void:
@@ -126,6 +135,8 @@ func _toggle_vehicle() -> void:
 		var v = in_vehicle
 		var side: Vector3 = v.global_transform.basis.x * (-1.4 if true else 1.4)
 		global_position = v.global_position + side + Vector3(0, 0.6, 0)
+		var au0 = get_tree().get_first_node_in_group("audio")
+		if au0: au0.set_car(null); au0.play_at("door", v.global_position, -4.0)
 		v.driver = null; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
 		velocity = Vector3.ZERO; return
 	var best = null; var bd = 4.0
@@ -134,5 +145,7 @@ func _toggle_vehicle() -> void:
 		if d < bd: bd = d; best = v
 	if best:
 		in_vehicle = best; best.driver = self; visible = false
+		var au1 = get_tree().get_first_node_in_group("audio")
+		if au1: au1.play_at("door", best.global_position, -4.0); au1.set_car(best)
 		for c in get_children():
 			if c is CollisionShape3D: c.disabled = true
