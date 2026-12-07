@@ -100,6 +100,8 @@ func _build(i: int, it) -> Dictionary:
 # the entrance and the hall as in the reference board: a lantern either side of the door, and a glass globe lighting the
 # lobby (lit by night, a soft fill by day)
 var lamp_glass: StandardMaterial3D
+var stone: StandardMaterial3D
+var wains: StandardMaterial3D
 func _decor(root: Node3D) -> void:
 	if lamp_glass == null:
 		lamp_glass = StandardMaterial3D.new(); lamp_glass.albedo_color = Color(1.0, 0.9, 0.7); lamp_glass.emission_enabled = true
@@ -108,6 +110,21 @@ func _decor(root: Node3D) -> void:
 		_box(root, Vector3(0.18, 0.3, 0.18), Vector3(sx, 2.05, -0.14), lamp_glass)
 		_box(root, Vector3(0.22, 0.04, 0.22), Vector3(sx, 2.22, -0.14), brass)
 		_box(root, Vector3(0.05, 0.05, 0.16), Vector3(sx, 2.0, -0.05), brass)
+	# stone door surround: two pilasters and an entablature with a cornice, as on a tenement entrance
+	if stone == null:
+		stone = StandardMaterial3D.new(); stone.albedo_color = Color(0.72, 0.68, 0.6); stone.roughness = 0.85
+		var t = main.city._tex("k_stone_d.jpg") if main.city.has_method("_tex") else null
+		if t: stone.albedo_texture = t; stone.uv1_triplanar = true; stone.uv1_scale = Vector3(0.8, 0.8, 0.8)
+		wains = StandardMaterial3D.new(); wains.albedo_color = Color(0.2, 0.12, 0.07); wains.roughness = 0.4
+	for sx in [-1, 1]:
+		_box(root, Vector3(0.32, 3.0, 0.14), Vector3(sx * 1.12, 1.5, -0.07), stone)
+		_box(root, Vector3(0.4, 0.22, 0.2), Vector3(sx * 1.12, 0.11, -0.1), stone)
+	_box(root, Vector3(2.7, 0.36, 0.16), Vector3(0, 3.18, -0.08), stone)
+	_box(root, Vector3(2.9, 0.1, 0.3), Vector3(0, 3.41, -0.15), stone)
+	# lobby: dark wood wainscot along both walls
+	for sx in [-1, 1]:
+		_box(root, Vector3(0.03, 1.0, 5.6), Vector3(sx * 2.18, 0.5, 3.3), wains)
+		_box(root, Vector3(0.05, 0.06, 5.6), Vector3(sx * 2.17, 1.02, 3.3), wains)
 	var globe = MeshInstance3D.new(); var sm = SphereMesh.new(); sm.radius = 0.18; sm.height = 0.36; globe.mesh = sm
 	globe.material_override = lamp_glass; globe.position = Vector3(0, 2.75, 3.2); root.add_child(globe)
 	_box(root, Vector3(0.02, 0.35, 0.02), Vector3(0, 3.0, 3.2), brass)

@@ -18,7 +18,7 @@ PRESETS = {
                  prof=[(0.0, 0.52), (0.19, 0.85), (0.39, 0.93), (0.58, 0.98), (0.97, 1.02), (1.36, 1.05), (1.55, 1.16), (1.75, 1.245), (1.94, 1.33),
                        (2.14, 1.39), (2.33, 1.42), (2.72, 1.438), (3.11, 1.443), (3.30, 1.427), (3.49, 1.40), (3.69, 1.355), (3.88, 1.29), (4.08, 1.22),
                        (4.27, 1.14), (4.46, 1.115), (4.66, 1.10), (4.86, 0.93)],
-                 cab=(1.40, 4.25), lamp=(0.5, 0.065), grille=(0.62, 0.26), nose=0.75),
+                 cab=(1.40, 4.25), lamp=(0.5, 0.065), grille=(0.62, 0.26), nose=0.75, spokes=10, chrome_trim=True),
     # suv / police: fitted to a reference sheet (tools/refs/ref_police.jpg) of a police utility interceptor
     'suv': dict(L=4.92, W=1.98, R=0.39, wb=2.87, fo=1.01, bot=0.24, belt=1.18, paint=(0.10, 0.11, 0.12), sign=False,
                 prof=[(0.0, 0.74), (0.2, 1.06), (0.43, 1.16), (0.85, 1.2), (1.28, 1.24), (1.55, 1.29), (1.92, 1.52), (2.25, 1.68), (2.6, 1.71), (3.4, 1.72), (4.1, 1.71), (4.35, 1.66), (4.55, 1.55), (4.75, 1.3), (4.92, 0.76)], cab=(1.5, 4.6), lamp=(0.38, 0.08), grille=(0.58, 0.22), nose=0.5),
@@ -166,6 +166,10 @@ def build(name, P):
         box('BumperR', (W * 0.96, 0.12, 0.16), (0, ry - 0.02, bot + 0.18), black)
     box('PlateF', (0.52, 0.02, 0.11), (0, fy - 0.05, bot + 0.3), plate)
     box('PlateR', (0.52, 0.02, 0.11), (0, ry + 0.05, interp(P['prof'], L - 0.1) - 0.32), plate)
+    # chrome / black trim under the side windows along the cabin
+    cl = P['cab'][1] - P['cab'][0] - 0.25
+    for s_ in (-1, 1):
+        box('BeltTrim', (0.018, cl, 0.022), (s_ * (hw * 0.955 + 0.006), -((P['cab'][0] + P['cab'][1]) / 2 - L / 2), belt + 0.005), chrome if P.get('chrome_trim') else black)
     box('Sill', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (hw - 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
     box('Sill2', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (-hw + 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
     if P['sign']:
@@ -221,10 +225,11 @@ def build(name, P):
     bo = disc.modifiers.new('h', 'BOOLEAN'); bo.object = hole; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
     bpy.context.view_layer.objects.active = disc; bpy.ops.object.modifier_apply(modifier='h'); bpy.data.objects.remove(hole, do_unlink=True)
     spokes = [disc]
-    for k in range(5):
-        a = k / 5 * math.tau
+    nsp = P.get('spokes', 5)
+    for k in range(nsp):
+        a = k / nsp * math.tau
         bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.07, math.cos(a) * R * 0.32, math.sin(a) * R * 0.32))
-        sp = bpy.context.object; sp.scale = (0.04, 0.07, R * 0.62); sp.rotation_euler.x = a - math.pi / 2; bpy.ops.object.transform_apply(scale=True, rotation=True)
+        sp = bpy.context.object; sp.scale = (0.04, 0.07 * 5 / nsp + 0.012, R * 0.62); sp.rotation_euler.x = a - math.pi / 2; bpy.ops.object.transform_apply(scale=True, rotation=True)
         sp.data.materials.append(rim); spokes.append(sp)
     bpy.ops.mesh.primitive_cylinder_add(radius=0.055, depth=0.09, vertices=20, location=(-0.08, 0, 0), rotation=(0, math.pi / 2, 0))
     hub = bpy.context.object; hub.data.materials.append(chrome); spokes.append(hub)
