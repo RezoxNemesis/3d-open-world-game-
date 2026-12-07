@@ -7,6 +7,7 @@ var t = 0.0
 var i = -1
 var main: Node
 var only = []
+var dbg = ""
 func _ready() -> void:
 	main = get_parent(); main.focus_lock = true
 	for a in OS.get_cmdline_user_args():
@@ -67,6 +68,7 @@ func _process(dt: float) -> void:
 		if main.player and main.player.web: line += " web_active=%s anchor=%s" % [main.player.web.active, main.player.web.anchor]
 		if main.player and main.player.weapon: line += " gun=%s ikw=%.2f" % [main.player.weapon.gun.global_position, main.player.weapon.ik.weight if main.player.weapon.ik else -1.0]
 		if main.peds and main.peds.get("t_us") != null: line += " peds_us=%d spawn_us=%d spawned=%d frame_ms=%.1f" % [main.peds.t_us, main.peds.spawn_us, main.peds.n_spawned, 1000.0 / max(1.0, Engine.get_frames_per_second())]
+		if dbg != "": line += " DBG " + dbg; dbg = ""
 		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 		i += 1; t = 0.0
@@ -91,6 +93,10 @@ func _frame() -> void:
 			p = n.global_position + r3 * 3.2 + f3 * 0.6 + Vector3(0, 1.1, 0); l = n.global_position + Vector3(0, 0.95, 0)
 			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			main.city.focus = n.global_position
+			var sk = main.player._find_skel(n)
+			if sk:
+				var ri = sk.find_bone("root")
+				dbg = "ped node=%s skel=%s root_pose=%s anim=%s vis=%s" % [n.global_position, sk.global_position, sk.get_bone_global_pose(ri).origin if ri >= 0 else Vector3.ZERO, best.aps[best.cur].current_animation, n.visible]
 		return
 	if s[0] == "hero_close":
 		var h: Node3D = main.player; var f = Vector3(sin(h.yaw), 0, cos(h.yaw))
