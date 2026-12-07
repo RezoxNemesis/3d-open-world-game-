@@ -133,7 +133,7 @@ def rot_matrix(yaw=0.0, pitch=0.0, roll=0.0):
     return ry @ rx @ rz
 
 
-def world_points(g: Glb, max_pts=400000):
+def world_points(g: Glb, max_pts=400000, skip=()):
     """Every vertex in scene space (bind pose for skinned meshes)."""
     js = g.js
     pts = []
@@ -142,6 +142,8 @@ def world_points(g: Glb, max_pts=400000):
     def walk(i, parent):
         n = js["nodes"][i]
         m = parent @ node_matrix(n)
+        if n.get("name") in skip:
+            return
         if "mesh" in n:
             for prim in js["meshes"][n["mesh"]]["primitives"]:
                 pi = prim["attributes"].get("POSITION")
@@ -174,6 +176,70 @@ def wrap(g: Glb, M: np.ndarray, name="ForgeAdjust"):
     roots = scene.get("nodes", [])
     js["nodes"].append({"name": name, "matrix": [float(v) for v in M.T.reshape(-1)], "children": list(roots)})
     scene["nodes"] = [len(js["nodes"]) - 1]
+
+
+def bake(g: Glb, M: np.ndarray, local_only=()):
+    """Move the vertices themselves (positions, normals, tangents) by M. Exact affine maths: the shape is unchanged.
+    Nodes named in local_only (car doors kept in hinge space, placed by the game) get only the turn/size part.
+    Skinned meshes are wrapped in a transform node instead (their bones carry the pose)."""
+    js = g.js
+    data = bytearray(g.bin)
+    done = set()
+    skinned = False
+    scene = js.get("scenes", [{}])[js.get("scene", 0)]
+    Lonly = np.eye(4); Lonly[:3, :3] = M[:3, :3]
+
+    def put(ai, arr):
+        a = js["accessors"][ai]
+        bv = js["bufferViews"][a["bufferView"]]
+        ncomp = arr.shape[1]
+        stride = bv.get("byteStride", 0) or ncomp * 4
+        base = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        view = np.ndarray(shape=(len(arr), ncomp), dtype="<f4", buffer=data, offset=base, strides=(stride, 4))
+        view[:] = arr.astype(np.float32)
+        if a["type"] == "VEC3" and key_is_pos(ai):
+            a["min"] = [float(x) for x in view.min(0)]; a["max"] = [float(x) for x in view.max(0)]
+
+    pos_set = set()
+    key_is_pos = lambda ai: ai in pos_set
+
+    def walk(i, parent):
+        nonlocal skinned
+        n = js["nodes"][i]
+        W = parent @ node_matrix(n)
+        if "mesh" in n:
+            if "skin" in n:
+                skinned = True
+            else:
+                Me = Lonly if n.get("name") in local_only else M
+                A = np.linalg.inv(W) @ Me @ W
+                A3 = A[:3, :3]; Nm = np.linalg.inv(A3).T
+                for prim in js["meshes"][n["mesh"]]["primitives"]:
+                    at = prim["attributes"]
+                    for key in ("POSITION", "NORMAL", "TANGENT"):
+                        ai = at.get(key)
+                        if ai is None or ai in done or js["accessors"][ai].get("componentType") != 5126:
+                            continue
+                        done.add(ai)
+                        if key == "POSITION":
+                            pos_set.add(ai)
+                        v = g.accessor(ai)
+                        if key == "POSITION":
+                            v[:, :3] = v[:, :3] @ A3.T + A[:3, 3]
+                        elif key == "NORMAL":
+                            w = v[:, :3] @ Nm.T; v[:, :3] = w / np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-12)
+                        else:
+                            w = v[:, :3] @ A3.T; v[:, :3] = w / np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-12)
+                            if np.linalg.det(A3) < 0: v[:, 3] = -v[:, 3]
+                        put(ai, v)
+        for c in n.get("children", []):
+            walk(c, W)
+
+    for r in scene.get("nodes", []):
+        walk(r, np.eye(4))
+    g.bin = bytes(data)
+    if skinned:
+        wrap(g, M)
 
 
 # ---------------------------------------------------------------- colour
@@ -512,7 +578,14 @@ def apply(job: str, recipe: dict, log=print) -> dict:
         log("reset to the original Forge output"); return {"reset": True}
     body = main_glb(odir, name, category)
     gb = Glb(os.path.join(odir, body))
-    P = world_points(gb)
+    hinge_nodes = set()
+    for f in os.listdir(odir):
+        if f.endswith(".json") and category == "car":
+            try:
+                hinge_nodes |= {p.get("node") for p in (json.load(open(os.path.join(odir, f))).get("parts") or {}).values() if p.get("node")}
+            except Exception:
+                pass
+    P = world_points(gb, skip=hinge_nodes)
     M, S = plan_transform(P, recipe, category)
     moved = any(k in recipe for k in ("length", "width", "height", "scale", "yaw", "pitch", "roll", "center")) or \
         recipe.get("ground") is True
@@ -526,9 +599,9 @@ def apply(job: str, recipe: dict, log=print) -> dict:
                     T = np.eye(4); T[:3, :3] = M[:3, :3]
                     if category == "car" and f.endswith("_wheel.glb"):
                         T[:3, :3] = np.diag(S)      # wheels are spun by the game: scale them, never turn them
-                    wrap(g, T)
+                    bake(g, T)
                 else:
-                    wrap(g, M)
+                    bake(g, M, local_only=hinge_nodes)
             edit_materials(g, recipe)
             g.save(dst, edit_colours(g, recipe))
             summary["files"].append(f)
@@ -560,7 +633,15 @@ def info(job: str) -> dict:
     name, category = rep["name"], rep.get("category", "prop")
     gdir = os.path.join(job, "game")
     g = Glb(os.path.join(gdir, main_glb(gdir, name, category)))
-    P = world_points(g)
+    skip = set()
+    if category == "car":
+        for f in os.listdir(gdir):
+            if f.endswith(".json"):
+                try:
+                    skip |= {p.get("node") for p in (json.load(open(os.path.join(gdir, f))).get("parts") or {}).values() if p.get("node")}
+                except Exception:
+                    pass
+    P = world_points(g, skip=skip)
     lo, hi = P.min(0), P.max(0)
     return {"name": name, "category": category,
             "length": round(float(hi[2] - lo[2]), 3), "width": round(float(hi[0] - lo[0]), 3), "height": round(float(hi[1] - lo[1]), 3),
