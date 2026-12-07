@@ -35,7 +35,8 @@ pts=[o.matrix_world @ Vector(b) for o in bpy.data.objects if o.type=='MESH' and 
 mn=Vector((min(p.x for p in pts),min(p.y for p in pts),min(p.z for p in pts))); mx=Vector((max(p.x for p in pts),max(p.y for p in pts),max(p.z for p in pts)))
 ctr=(mn+mx)/2; D=max((mx-mn).length,0.3)
 def look(dirv, h):
-    loc=ctr+Vector(dirv).normalized()*D*1.9+Vector((0,0,h*D)); d=ctr-loc
+    dist=max(D*1.9, (mx.z-mn.z)*2.9)      # tall things (people) need the height in frame
+    loc=ctr+Vector(dirv).normalized()*dist+Vector((0,0,h*D)); d=ctr-loc
     return tuple(loc), d.to_track_quat('-Z','Y').to_euler()
 shots = {k: look(v, h) for k, (v, h) in {'34': ((0.75, 0.75, 0), 0.35), 'side': ((-1, 0, 0), 0.05), 'rear34': ((-0.7, -0.75, 0), 0.4)}.items()}
 for k,(loc,rot) in shots.items():
