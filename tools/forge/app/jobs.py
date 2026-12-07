@@ -355,7 +355,7 @@ class Inbox(QObject):
         settings = {"quality": "high", "use": "game", "detail": "standard", **settings, "mode": "object"}
         # people are made from the straight front view (A-pose); things from the 3/4 view
         person = settings.get("category") == "character" or re.search(
-            r"man|woman|girl|boy|person|vendor|officer|cop|character|npc|guard|hero|kid|lady|worker", name, re.I)
+            r"man|woman|girl|boy|person|vendor|officer|cop|character|npc|guard|hero|kid|lady|worker|tourist|jogger|runner|pedestrian|student|nurse|doctor|chef", name, re.I)
         main_pic = os.path.join(views, "front.png" if person and os.path.isfile(os.path.join(views, "front.png")) else "34.png")
         if person and os.path.isfile(os.path.join(views, "front_cut.png")):
             main_pic = os.path.join(views, "front_cut.png")      # ready-cut person: no flat-card models
