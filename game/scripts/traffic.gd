@@ -19,7 +19,7 @@ var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 
 func setup(c, dir: String) -> void:
 	city = c; vdir = dir
 	# the fleet: yellow cabs most of all (it is Manhattan), SUVs, delivery vans and the odd classic
-	for mk in [["taxi", 0.36], ["sedan", 0.16], ["suv", 0.14], ["van", 0.09], ["box_truck", 0.07], ["bus", 0.04], ["classic", 0.10], ["police", 0.06]]:
+	for mk in [["taxi", 0.36], ["sedan", 0.16], ["suv", 0.14], ["van", 0.09], ["box_truck", 0.07], ["bus", 0.04], ["fire_truck", 0.015], ["classic", 0.10], ["police", 0.06]]:
 		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
 		var inf = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + mk[0] + ".json"))
 		var bsc = _glb(dir + "/" + mk[0] + "_body.glb"); var wsc = _glb(dir + "/" + mk[0] + "_wheel.glb")
