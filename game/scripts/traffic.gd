@@ -9,6 +9,7 @@ var body_scene: Node3D
 var wheel_scene: Node3D
 var info = {}
 var models = []
+var obstacles = []          # positions traffic must not drive through, refreshed every frame
 var MAX = 46
 const RADIUS = 380.0
 var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.85, 0.86, 0.88), Color(0.55, 0.05, 0.05), Color(0.12, 0.2, 0.38), Color(0.3, 0.32, 0.34)]
@@ -111,6 +112,7 @@ func _physics_process(dt: float) -> void:
 	if segs.is_empty(): return
 	if cars.size() < MAX: _spawn()
 	var f = city.focus
+	_gather_obstacles()
 	for ci in range(cars.size() - 1, -1, -1):
 		var c = cars[ci]; var s = segs[c.seg]
 		var pos = c.body.global_position
@@ -127,6 +129,13 @@ func _physics_process(dt: float) -> void:
 			if o == c or o.seg != c.seg or o.dir != c.dir or o.lane != c.lane: continue
 			var gap = o.dist - c.dist
 			if gap > 0.0 and gap < 14.0: want = min(want, max(0.0, (gap - 6.0) * 1.2))
+		# anything solid ahead that is not traffic: the player, his car, people crossing, a parked car
+		var fwd3: Vector3 = c.body.global_transform.basis.z
+		for ob in obstacles:
+			var rel: Vector3 = ob - pos; var ahead = rel.dot(fwd3)
+			if ahead > 1.5 and ahead < 18.0 and abs(rel.dot(c.body.global_transform.basis.x)) < 1.6 and abs(rel.y) < 3.0:
+				want = min(want, max(0.0, (ahead - 5.5) * 1.1))
+				if ahead < 9.0 and c.v > 2.0 and randf() < dt * 0.8: _honk(pos)
 		c.v = move_toward(c.v, want, (6.0 if want < c.v else 2.5) * dt)
 		c.dist += c.v * dt
 		if c.dist >= s.len:
@@ -164,3 +173,18 @@ func _process(_dt: float) -> void:
 		if c.has("police") and is_instance_valid(c.body):
 			c.police[0].light_energy = 4.0 if ph < 0.25 or (ph > 0.5 and ph < 0.62) else 0.0
 			c.police[1].light_energy = 4.0 if (ph > 0.25 and ph < 0.5) or ph > 0.75 else 0.0
+
+func _gather_obstacles() -> void:
+	obstacles.clear()
+	var main = get_parent()
+	if main.player:
+		obstacles.append(main.player.in_vehicle.global_position if main.player.in_vehicle else main.player.global_position)
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		if v != (main.player.in_vehicle if main.player else null): obstacles.append(v.global_position)
+	if main.peds:
+		for w in main.peds.walkers:
+			obstacles.append(w.node.global_position)
+
+func _honk(p: Vector3) -> void:
+	var au = get_tree().get_first_node_in_group("audio")
+	if au: au.play_at("horn", p, 0.0, 1.0, 0.1)
