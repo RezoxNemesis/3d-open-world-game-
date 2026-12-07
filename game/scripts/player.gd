@@ -254,6 +254,7 @@ func _toggle_vehicle() -> void:
 		v.linear_velocity = v.linear_velocity * 0.5; v.angular_velocity = Vector3.ZERO
 		var au0 = get_tree().get_first_node_in_group("audio")
 		if au0: au0.set_car(null); au0.play_at("door", v.global_position, -4.0)
+		if v.has_method("open_door"): v.open_door("door_FL")
 		v.driver = null; v.brake = 6.0; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
 		velocity = Vector3.ZERO; yaw = atan2(v.global_transform.basis.x.x * -1.0, v.global_transform.basis.x.z * -1.0); return
 	var best = null; var bd = 4.0
@@ -267,6 +268,7 @@ func _toggle_vehicle() -> void:
 		if tc and tc.v < 6.0: best = main.traffic.hijack(tc)
 	if best:
 		in_vehicle = best; best.driver = self; visible = false
+		if best.has_method("open_door"): best.open_door("door_FL")
 		var au1 = get_tree().get_first_node_in_group("audio")
 		if au1: au1.play_at("door", best.global_position, -4.0); au1.set_car(best)
 		for c in get_children():

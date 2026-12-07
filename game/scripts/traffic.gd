@@ -22,6 +22,9 @@ func setup(c, dir: String) -> void:
 		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
 		var inf = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + mk[0] + ".json"))
 		var bsc = _glb(dir + "/" + mk[0] + "_body.glb"); var wsc = _glb(dir + "/" + mk[0] + "_wheel.glb")
+		if bsc and inf.has("parts"):
+			# Forge cars: doors / bonnet / boot / cabin ride along closed; the body template carries them
+			var hold = Node3D.new(); hold.add_child(bsc); CarParts.attach(hold, dir, inf); bsc = hold
 		if bsc and wsc: models.append({"name": mk[0], "w": mk[1], "info": inf, "body": bsc, "wheel": wsc})
 	if models.is_empty(): return
 	info = models[0].info; body_scene = models[0].body; wheel_scene = models[0].wheel

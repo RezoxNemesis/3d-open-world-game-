@@ -23,6 +23,11 @@ var flip_t = 0.0
 
 var last_v = Vector3.ZERO
 var crash_cool = 0.0
+var parts = {}           # Forge Object Mode: hinged doors / bonnet / boot
+var lmats = {}           # light materials by group (head, brake, indl, indr)
+var blink_t = 0.0
+var door_t = {}
+var head_spots = []
 func build(dir: String, name_: String, color: Color) -> void:
 	contact_monitor = true; max_contacts_reported = 4
 	body_entered.connect(_on_hit)
@@ -34,6 +39,14 @@ func build(dir: String, name_: String, color: Color) -> void:
 	collision_layer = 4; collision_mask = 1 | 2 | 4          # solid against the city (1), Vikas (2), traffic and other cars (4)
 	var body = _glb(dir + "/" + name_ + "_body.glb")
 	if body: add_child(body); _materials(body)
+	parts = CarParts.attach(self, dir, info)
+	for c in get_children():
+		if c.name == "Interior" or String(c.name).begins_with("Part_"): _materials(c)
+	CarParts.light_mats(self, lmats)
+	for hp in info.get("lights", {}).get("head", []):
+		var sp = SpotLight3D.new(); sp.position = CarParts.b2g(hp) + Vector3(0, 0, 0.05); sp.rotation.x = deg_to_rad(-6.0)
+		sp.rotate_y(PI); sp.spot_range = 38.0; sp.spot_angle = 32.0; sp.light_energy = 0.0; sp.light_color = Color(1.0, 0.94, 0.82)
+		sp.shadow_enabled = false; add_child(sp); head_spots.append(sp)
 	# collision: a box for the lower body and one for the cabin (the wheels are rays)
 	var mn: Array = info.min; var mx: Array = info.max
 	var L = float(mx[1]) - float(mn[1]); var W = float(mx[0]) - float(mn[0]); var H = float(mx[2])
@@ -83,6 +96,11 @@ func _materials(n: Node) -> void:
 			var mm: StandardMaterial3D = m.duplicate()
 			if nm.begins_with("Paint"):
 				mm.albedo_color = paint_color; mm.metallic = 0.55; mm.roughness = 0.32; mm.clearcoat_enabled = true; mm.clearcoat = 1.0; mm.clearcoat_roughness = 0.05
+			elif nm.begins_with("ForgePaint"):
+				# Forge Object Mode paint: keep the model's own colours, satin finish with a light clear coat (not oily)
+				mm.roughness = 0.45; mm.metallic = 0.0; mm.clearcoat_enabled = true; mm.clearcoat = 0.35; mm.clearcoat_roughness = 0.12
+			elif nm.begins_with("ForgeTrim") or nm.begins_with("ForgeRubber") or nm.begins_with("ForgeSeat") or nm.begins_with("ForgeDash"):
+				mm.roughness = 0.75; mm.metallic = 0.0; mm.clearcoat_enabled = false
 			elif nm.begins_with("ForgeBody"):
 				# OREZ Forge car: the paint is in the baked texture (roughness map keeps glass glossy); add a clear coat
 				mm.clearcoat_enabled = true; mm.clearcoat = 0.7; mm.clearcoat_roughness = 0.08
@@ -169,6 +187,32 @@ func _physics_process(dt: float) -> void:
 	else: flip_t = 0.0
 	if steer_mesh: steer_mesh.rotation.z = -steering * 6.0
 	last_v = linear_velocity
+	_parts_and_lights(dt, v)
+
+# doors open for getting in/out; lights: headlights at night, brake lights, indicators while turning slowly
+func open_door(k: String = "door_FL", hold: float = 1.1) -> void:
+	if parts.has(k): parts[k].want = 1.0; door_t[k] = hold
+
+func _parts_and_lights(dt: float, v: float) -> void:
+	for k in door_t.keys():
+		door_t[k] -= dt
+		if door_t[k] <= 0.0: parts[k].want = 0.0; door_t.erase(k)
+	CarParts.animate(parts, dt)
+	if lmats.is_empty() and head_spots.is_empty(): return
+	var night = 0.0
+	var mn = get_tree().current_scene
+	if mn and mn.has_method("night_k"): night = mn.night_k()
+	var on = driver != null
+	var head = 2.2 if (on and night > 0.3) else (0.25 if on else 0.0)
+	CarParts.set_light(lmats, "head", head)
+	for sp in head_spots: sp.light_energy = 5.0 if (on and night > 0.3) else 0.0
+	var braking = on and brake_in > 0.05 and v > 0.5
+	CarParts.set_light(lmats, "brake", 4.0 if braking else (0.8 if (on and night > 0.3) else 0.0))
+	blink_t += dt
+	var blink = fmod(blink_t, 0.8) < 0.4
+	var turning = on and absf(steer_in) > 0.3 and speed_kmh() < 40.0
+	CarParts.set_light(lmats, "indl", 3.0 if (turning and steer_in > 0.0 and blink) else 0.0)
+	CarParts.set_light(lmats, "indr", 3.0 if (turning and steer_in < 0.0 and blink) else 0.0)
 
 func _anti_roll(a: String, b: String, k: float) -> void:
 	var wa = get_node_or_null("Wheel_" + a); var wb = get_node_or_null("Wheel_" + b)
