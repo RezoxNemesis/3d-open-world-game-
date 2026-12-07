@@ -12,6 +12,7 @@ var airborne = false             # after letting go, until he lands
 var line: MeshInstance3D
 var shoot_t = 0.0                # the line flying out before it catches
 var cool = 0.0
+var safe_len = 1e9         # longest line whose lowest point still clears the street
 const RANGE = 95.0
 const GRAV = 22.0
 
@@ -49,7 +50,8 @@ func _physics_process(dt: float) -> void:
 		var a = _find_anchor()
 		if a != null:
 			anchor = a; active = true; shoot_t = 0.12; cool = 0.25
-			rope_len = (player.global_position + Vector3(0, 1.5, 0)).distance_to(anchor) * 0.92
+			rope_len = (player.global_position + Vector3(0, 1.5, 0)).distance_to(anchor) * 0.97
+			safe_len = max(6.0, anchor.y - player.global_position.y - 3.2)
 			vel = player.velocity
 			if player.is_on_floor(): vel.y = max(vel.y, 6.5)        # a little hop off the ground to start the arc
 			var au = get_tree().get_first_node_in_group("audio")
@@ -70,7 +72,8 @@ func _swing(dt: float) -> void:
 	vel += Vector3.DOWN * GRAV * dt
 	vel += want * 11.0 * dt
 	# reel in slowly so the arc rises, cap swing speed
-	rope_len = max(6.0, rope_len - dt * 1.2)
+	# reel in: fast while the arc would scrape the street, then slowly so the swing rises
+	rope_len = max(6.0, rope_len - dt * (16.0 if rope_len > safe_len else 1.2))
 	var nxt = hand + vel * dt
 	var off = nxt - anchor
 	if off.length() > rope_len:
