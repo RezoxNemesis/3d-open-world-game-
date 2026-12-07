@@ -126,7 +126,7 @@ func _physics_process(dt: float) -> void:
 		var main_ = get_parent()
 		var target: Vector3 = (main_.player.in_vehicle.global_position if main_.player.in_vehicle else main_.player.global_position) if main_.player else pos
 		c.pursue = c.has("police") and int(main_.wanted) > 0 and pos.distance_to(target) < 450.0
-		if c.pursue: want = 21.0 if pos.distance_to(target) > 30.0 else max(0.0, (pos.distance_to(target) - 12.0) * 0.8)
+		if c.pursue: want = 21.0 if pos.distance_to(target) > 30.0 else max(0.0, (pos.distance_to(target) - 6.0) * 0.8)
 		var remain = s.len - c.dist
 		var end_node = s.b if c.dir == 1 else s.a
 		# red light at the end of this block
