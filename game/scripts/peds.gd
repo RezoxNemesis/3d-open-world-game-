@@ -8,6 +8,8 @@ var no_lo = false        # the same people at a quarter of the triangles, for be
 var anim_lib: AnimationLibrary
 var libs = {}              # gender -> {lib, walk_speed}: women move with women's motion capture, men with men's
 var genders = []
+var own_libs = []          # each person's own motion (baked on their own skeleton by tools/chars/bake_npcs.sh)
+var own_walk = 1.17
 var walkers = []
 var MAX = 55
 const RADIUS = 150.0
@@ -44,6 +46,14 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 		if doc.append_from_file(data_dir + "/npcs/" + m.file, st) == OK:
 			var shared = {}
 			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc); genders.append(String(m.get("gender", "m")))
+			var own = _find_anim(sc)
+			if own and own.get_animation_library_list().size() > 0 and own.get_animation_list().size() > 2:
+				var olib: AnimationLibrary = own.get_animation_library(own.get_animation_library_list()[0]).duplicate(true)
+				for an in olib.get_animation_list():
+					if an in ["walk", "run", "idle", "idle2", "phone", "look", "wave", "dash"]: olib.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+				own_libs.append(olib)
+				own.get_parent().remove_child(own); own.free()
+			else: own_libs.append(null)
 			var lo = null
 			var lf = data_dir + "/npcs/" + String(m.file).replace(".glb", "_lo.glb")
 			if FileAccess.file_exists(lf) and not no_lo:
@@ -130,11 +140,11 @@ func _spawn():
 			if c == null: continue
 			var ap = AnimationPlayer.new(); c.add_child(ap); aps.append(ap)
 			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-			var L = libs[genders[k]].lib if libs.has(genders[k]) else anim_lib
+			var L = own_libs[k] if own_libs[k] else (libs[genders[k]].lib if libs.has(genders[k]) else anim_lib)
 			if L: ap.root_node = NodePath(".."); ap.add_animation_library("", L); ap.play("walk"); ap.seek(randf() * 1.2, true)
 		var ap = aps[0]
 		var spd = randf_range(1.05, 1.55)
-		var ws = libs[genders[k]].walk if libs.has(genders[k]) else 1.17
+		var ws = (0.86 if genders[k] == "f" else 1.2) if own_libs[k] else (libs[genders[k]].walk if libs.has(genders[k]) else 1.17)
 		for x in aps: x.speed_scale = spd / ws
 		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
