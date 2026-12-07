@@ -22,7 +22,7 @@ for f in sorted(glob.glob(os.path.join(d, 'npc_*.glb'))):
         t1 += sum(len(p.vertices) - 2 for p in o.data.polygons)
     out = f.replace('.glb', '_lo.glb')
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_apply=False, export_animations=False, export_skins=True,
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_apply=False, export_animations=True, export_animation_mode='ACTIONS', export_skins=True,
                               export_morph=False, export_yup=True, export_image_format='AUTO', export_def_bones=False)
     print('LOD', os.path.basename(f), t0, '->', t1, flush=True)
 print('LOD DONE')

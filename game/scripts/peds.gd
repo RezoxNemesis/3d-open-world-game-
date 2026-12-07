@@ -58,7 +58,14 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 			var lf = data_dir + "/npcs/" + String(m.file).replace(".glb", "_lo.glb")
 			if FileAccess.file_exists(lf) and not no_lo:
 				var d2 = GLTFDocument.new(); var s2 = GLTFState.new()
-				if d2.append_from_file(lf, s2) == OK: lo = d2.generate_scene(s2); _materials(lo, shared)
+				if d2.append_from_file(lf, s2) == OK:
+					lo = d2.generate_scene(s2); _materials(lo, shared)
+					var own2 = _find_anim(lo)
+					if own2 and own2.get_animation_list().size() > 2:
+						var l2: AnimationLibrary = own2.get_animation_library(own2.get_animation_library_list()[0]).duplicate(true)
+						for an in l2.get_animation_list():
+							if an in ["walk", "run", "idle", "idle2", "phone", "look", "wave", "dash"]: l2.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+						lo.set_meta("lib", l2); own2.get_parent().remove_child(own2); own2.free()
 			people_lo.append(lo)
 	for r in city.man.get("roads", []):
 		if r.k == "service": continue
@@ -141,6 +148,7 @@ func _spawn():
 			var ap = AnimationPlayer.new(); c.add_child(ap); aps.append(ap)
 			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			var L = own_libs[k] if own_libs[k] else (libs[genders[k]].lib if libs.has(genders[k]) else anim_lib)
+			if c == lo and people_lo[k].has_meta("lib"): L = people_lo[k].get_meta("lib")
 			if L: ap.root_node = NodePath(".."); ap.add_animation_library("", L); ap.play("walk"); ap.seek(randf() * 1.2, true)
 		var ap = aps[0]
 		var spd = randf_range(1.05, 1.55)
