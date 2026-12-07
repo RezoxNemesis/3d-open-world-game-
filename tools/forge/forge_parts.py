@@ -298,14 +298,42 @@ if CAT == 'car':
     for a_, b_ in (('FL', 'FR'), ('RL', 'RR')):
         m_ = (outer[a_] + outer[b_]) / 2; outer[a_] = outer[b_] = m_
     tw = 0.30
-    for f in bm.faces:
-        c = f.calc_center_median()
-        for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
-            if outer[k] - tw < c.x * sd < outer[k] + 0.08 and math.hypot(c.y - yc, c.z - R) < R * 0.99:
-                wheel_faces[k].append(f); break
-    print('wheel outer faces', {k: round(v, 3) for k, v in outer.items()})
-    W = split_off(wheel_faces['FL'], NAME + '_wheel')
-    used |= set(f for g in wheel_faces.values() for f in g)
+    # some AI models tuck the tyres deep inside the arches (or leave them out): then the wheel faces found are suspension
+    # junk. Compare with the body side just above the arch; if the tyres sit far inside, put clean generated wheels
+    # flush with the arches instead.
+    def side_x(yc):
+        xs2 = [abs(v.co.x) for v in bm.verts if abs(v.co.y - yc) < R * 1.1 and R * 1.05 < v.co.z < R * 1.7]
+        return float(np.percentile(xs2, 97)) if len(xs2) > 30 else hw
+    INSET = False
+    for a_, yc in (('FL', yf), ('RL', yr_)):
+        sx = side_x(yc)
+        if outer[a_] < sx - 0.22:
+            INSET = True
+    if INSET:
+        for k, yc in (('FL', yf), ('FR', yf), ('RL', yr_), ('RR', yr_)): outer[k] = side_x(yc) - 0.05
+        print('wheel outer faces: tyres tucked inside the arches -> generated wheels at', {k: round(v, 3) for k, v in outer.items()})
+        wb = bmesh.new()
+        t_ = bmesh.ops.create_cone(wb, cap_ends=True, segments=36, radius1=R, radius2=R, depth=0.24)
+        for v in t_['verts']: pass
+        r_ = bmesh.ops.create_cone(wb, cap_ends=True, segments=36, radius1=R * 0.62, radius2=R * 0.62, depth=0.252)
+        rim_v = set(r_['verts'])
+        for f in wb.faces: f.material_index = 1 if all(v in rim_v for v in f.verts) else 0
+        bmesh.ops.rotate(wb, verts=wb.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'Y'))
+        bmesh.ops.translate(wb, verts=wb.verts, vec=Vector((-(outer['FL'] - tw / 2), yf, R)))
+        wm = bpy.data.meshes.new(NAME + '_wheel'); wb.to_mesh(wm); wb.free()
+        wm.materials.append(mkmat('ForgeTyre', col=(0.03, 0.03, 0.03), rough=0.9, use_tex=False))
+        wm.materials.append(mkmat('ForgeRim', col=(0.6, 0.61, 0.63), rough=0.3, metal=0.9, use_tex=False))
+        for pl in wm.polygons: pl.use_smooth = True
+        W = bpy.data.objects.new(NAME + '_wheel', wm); bpy.context.scene.collection.objects.link(W)
+    else:
+        for f in bm.faces:
+            c = f.calc_center_median()
+            for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
+                if outer[k] - tw < c.x * sd < outer[k] + 0.08 and math.hypot(c.y - yc, c.z - R) < R * 0.99:
+                    wheel_faces[k].append(f); break
+        print('wheel outer faces', {k: round(v, 3) for k, v in outer.items()})
+        W = split_off(wheel_faces['FL'], NAME + '_wheel')
+        used |= set(f for g in wheel_faces.values() for f in g)
     door_faces = {k: [] for k in ('FL', 'FR', 'RL', 'RR')}
     for f in bm.faces:
         if f in used or BUS: continue
