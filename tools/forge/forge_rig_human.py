@@ -132,7 +132,7 @@ if not method:
         bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active = M
         bpy.ops.object.duplicate(); P = bpy.context.object; P.name = 'WeightProxy'
         for g in list(P.vertex_groups): P.vertex_groups.remove(g)
-        rm = P.modifiers.new('rm', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = max(0.006, H * 0.007); rm.use_smooth_shade = True
+        rm = P.modifiers.new('rm', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = max(0.004, H * 0.0042)      # fine enough that an arm near the hip stays separate; rm.use_smooth_shade = True
         bpy.ops.object.modifier_apply(modifier='rm')
         if len(P.data.polygons) > 60000:
             dc = P.modifiers.new('dc', 'DECIMATE'); dc.ratio = 60000 / len(P.data.polygons); bpy.ops.object.modifier_apply(modifier='dc')
