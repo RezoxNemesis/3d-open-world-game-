@@ -28,6 +28,8 @@ app.whenReady().then(async () => {
     report.bootS = +((Date.now() - t0) / 1000).toFixed(1);
     report.gpu = await js(`(() => { const g = window.__TEST.game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); })()`);
     let names = await js('window.__TEST.scenarios'); if (ONLY) { const o = ONLY.split(','); names = o.filter((n) => names.includes(n)); }
+    // warm the card up first: the first frames after loading still compile programs and would read as 6 fps
+    await js(`(() => { const g = window.__TEST.game; for (let i = 0; i < 30; i++) { g.update(1 / 30); g.render(); } g.renderer.getContext().finish(); })()`);
     for (const n of names) {
       try {
         await js('window.__TEST.last = null');
