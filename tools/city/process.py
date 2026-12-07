@@ -352,6 +352,21 @@ def add_box(mesh, O, ex, en, a, b, col, inward=False):
         UV = np.array([[0, 0], [su, 0], [su, sv], [0, sv]], float)
         I = np.array([[0, 2, 1], [0, 3, 2]]) if inward else np.array([[0, 1, 2], [0, 2, 3]])
         mesh.add(Pq, N, UV, np.tile(col, (4, 1)), I)
+def add_flight(mesh, O, ex, en, x0, x1, n0, tread, z0, rise, k):
+    # a flight of k steps as one stepped profile swept across (x0..x1): treads and risers on top, a sloped soffit under
+    def P(x, n, z): q = O + ex * x + en * n; return (q[0], q[1], z)
+    prof = [(n0, z0 - 0.18)]
+    for i in range(k): prof += [(n0 + i * tread, z0 + (i + 1) * rise), (n0 + (i + 1) * tread, z0 + (i + 1) * rise)]
+    prof += [(n0 + k * tread, z0 + k * rise - 0.18)]
+    m = len(prof)
+    V = [P(x0, n, z) for n, z in prof] + [P(x1, n, z) for n, z in prof]
+    I = []
+    for i in range(m):
+        j = (i + 1) % m; I += [[i, j, m + j], [i, m + j, m + i]]
+    for i in range(1, m - 1): I += [[0, i + 1, i], [m, m + i, m + i + 1]]
+    V = np.array(V, float); C = np.ones((len(V), 4)) * 0.85
+    UV = np.column_stack([V[:, 0] * 0 + np.array([n for n, z in prof] * 2), V[:, 2]])
+    mesh.add(V, np.tile([0, 0, 1.0], (len(V), 1)), UV, C, np.array(I))
 def add_ramp(mesh, O, ex, en, x0, x1, n0, n1, z0, z1):
     # a sloped quad (collision only: the stairs' visible steps are too tall a step for a capsule to climb)
     def P(x, n, z): q = O + ex * x + en * n; return (q[0], q[1], z)
@@ -364,8 +379,8 @@ def orient(p, ccw=True):
 OPEN = {}                    # building index -> dict(edge index, door centre, frame, floors...)
 ROADp0 = shapely.prepared.prep(ROAD)
 for bi, b in enumerate(blds):
-    if b['mh'] > 1.0 or b['mat'] == 'glass' or not (9.0 < b['h'] < 60.0): continue
-    if H(b['id'], 'open') > 0.3: continue
+    if b['mh'] > 1.0 or b['mat'] == 'glass' or not (9.0 < b['h'] < 40.0): continue
+    if H(b['id'], 'open') > 0.12: continue
     p = orient(b['poly'], True); ring = np.asarray(p.exterior.coords)
     for ei, (A, Bp) in enumerate(zip(ring[:-1], ring[1:])):
         L = float(np.hypot(*(Bp - A)))
@@ -397,6 +412,10 @@ FACADE = {'glass': 'Facade_Glass', 'stone': 'Facade_Stone', 'brick': 'Facade_Bri
 KSTYLE = {'stone': dict(fh=3.6, bw=1.9, ww=0.52, wh=0.56, y0=0.28, nv=2), 'brick': dict(fh=3.2, bw=2.2, ww=0.46, wh=0.56, y0=0.28, nv=3),
           'concrete': dict(fh=3.5, bw=2.5, ww=0.6, wh=0.5, y0=0.28, nv=1)}
 FAC_KINDS = ['win_brick_0', 'win_brick_1', 'win_brick_2', 'win_stone_0', 'win_stone_1', 'win_concrete_0', 'ac_unit', 'cornice_0', 'cornice_1', 'belt_0', 'belt_1']
+KIT_MAXV = 45.0                  # above this the facade shader's painted windows are enough
+def street_facing(A, Bp, out):
+    mid = (A + Bp) / 2
+    return any(ROADp0.contains(Point(*(mid + out * dd))) for dd in (3.0, 7.0, 12.0, 18.0))
 def place_facade(F, R, uv0, zlo, ztop, gref, st, b, rng):
     S = KSTYLE[st]; fh, bw = S['fh'], S['bw']; w = S['ww'] * bw; h = S['wh'] * fh; y0 = S['y0'] * fh
     shopH = 3.8 if st == 'brick' else 4.6
@@ -407,13 +426,14 @@ def place_facade(F, R, uv0, zlo, ztop, gref, st, b, rng):
         L = float(np.hypot(*(Bp - A)))
         if L < 0.02: continue
         d = (Bp - A) / L; out = np.array([d[1], -d[0]]); yaw = -math.atan2(out[0], out[1])
+        if L < w + 0.6 or not street_facing(A, Bp, out): u += L; continue
         for c in range(int(u // bw) - 1, int((u + L) // bw) + 2):
             xc = (c + 0.5) * bw
             if xc - w / 2 - 0.25 < u or xc + w / 2 + 0.25 > u + L: continue
             P = A + d * (xc - u)
             for fl in range(0, int((ztop - gref) / fh) + 1):
                 vb = fl * fh + y0
-                if vb < shopH or gref + vb + h + 0.35 > ztop or gref + vb < zlo + 0.3: continue
+                if vb < shopH or vb + h > KIT_MAXV or gref + vb + h + 0.35 > ztop or gref + vb < zlo + 0.3: continue
                 z = gref + vb; sd = float(rng.random())
                 F[kind].append((P[0], z, -P[1], yaw, 1.0, sd)); n += 1
                 if st != 'stone' and sd < 0.11:
@@ -428,7 +448,8 @@ def place_band(F, kind, R, z):
         L = float(np.hypot(*(Bp - A)))
         if L < 0.5: continue
         d = (Bp - A) / L; out = np.array([d[1], -d[0]]); yaw = -math.atan2(out[0], out[1])
-        k = max(1, int(round(L))); sx = L / k
+        if not street_facing(A, Bp, out): continue
+        k = max(1, int(round(L / 2.0))); sx = L / k
         for i in range(k):
             P = A + d * (i * sx)
             F[kind].append((P[0], z, -P[1], yaw, sx, 0.0))
@@ -501,7 +522,7 @@ for ti in range(NX):
             OB = OPEN.get(idx)
             kst = b['mat'] if b['mat'] in KSTYLE else None
             krng = np.random.default_rng(int(H(b['id'], 'k') * 1e9))
-            if kst in ('brick', 'stone') and flatroof and b['h'] < 48.0 and top - base > 6.0:
+            if kst in ('brick', 'stone') and flatroof and b['h'] < 40.0 and top - base > 6.0:
                 ext_r = np.asarray(p.exterior.coords)
                 place_band(F, 'cornice_0' if kst == 'brick' else 'cornice_1', ext_r, top + para - 1.06)
                 if base < gref + 1.0: place_band(F, 'belt_0' if H(b['id'], 'belt') < 0.6 else 'belt_1', ext_r, gref + (3.8 if kst == 'brick' else 4.6) - 0.25)
@@ -543,11 +564,9 @@ for ti in range(NX):
                 for f_ in range(fl):
                     z = g0 + f_ * FH
                     add_box(M['Landing'], O, ex2, en2, (sx0, sn0, z - 0.2), (sx1, sn0 + 1.2, z + 0.02), ic)
-                    for k in range(10):
-                        add_box(M['Stairs'], O, ex2, en2, (0.05, sn0 + 1.2 + k * 0.28, z), (sx1, sn0 + 1.2 + (k + 1) * 0.28, z + (k + 1) * rs), ic)
+                    add_flight(M['Stairs'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, 0.28, z, rs, 10)
                     add_box(M['Landing'], O, ex2, en2, (sx0, sn0 + 4.0, z + 10 * rs - 0.2), (sx1, sn1, z + 10 * rs + 0.02), ic)
-                    for k in range(10):
-                        add_box(M['Stairs'], O, ex2, en2, (sx0, sn0 + 4.0 - (k + 1) * 0.28, z + 10 * rs), (-0.05, sn0 + 4.0 - k * 0.28, z + 10 * rs + (k + 1) * rs), ic)
+                    add_flight(M['Stairs'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, -0.28, z + 10 * rs, rs, 10)
                     add_ramp(M['Ramp'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, sn0 + 4.0, z, z + 10 * rs)
                     add_ramp(M['Ramp'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, sn0 + 1.2, z + 10 * rs, z + FH)
                     add_box(IW, O, ex2, en2, (-0.05, sn0 + 1.2, z + 0.3), (0.05, sn0 + 4.0, z + FH), ic)

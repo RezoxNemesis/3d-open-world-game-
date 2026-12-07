@@ -72,7 +72,7 @@ func _materials() -> void:
 	var roof = _std("cracked_d.jpg", "cracked_n.jpg", 0.3, Color(0.55, 0.55, 0.56), 0.95); roof.vertex_color_use_as_albedo = true; mats["Roof"] = roof
 	var iw = _std("plaster_d.jpg", "plaster_n.jpg", 0.45, Color(0.93, 0.9, 0.84), 0.9); iw.vertex_color_use_as_albedo = true; mats["Interior"] = iw
 	var ifl = _std("tiles_d.jpg" if FileAccess.file_exists(data_dir + "/tex/tiles_d.jpg") else "plaster_d.jpg", "plaster_n.jpg", 0.7, Color(0.78, 0.74, 0.68), 0.55); mats["IntFloor"] = ifl
-	var stc = _std("stained_d.jpg", "stained_n.jpg", 0.6, Color(0.7, 0.69, 0.66), 0.88); mats["Stairs"] = stc; mats["Landing"] = stc
+	var stc = _std("stained_d.jpg", "stained_n.jpg", 0.6, Color(0.7, 0.69, 0.66), 0.88); var stc2 = stc.duplicate(); stc2.cull_mode = BaseMaterial3D.CULL_DISABLED; mats["Stairs"] = stc2; mats["Landing"] = stc
 	var rmp = StandardMaterial3D.new(); mats["Ramp"] = rmp
 	var trim = _std("plaster_d.jpg", "plaster_n.jpg", 0.5, Color(1, 1, 1), 0.8); trim.vertex_color_use_as_albedo = true; mats["Trim"] = trim
 	var sh = load("res://shaders/facade.gdshader")
@@ -129,7 +129,6 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind == "Paint": mi.visibility_range_end = 900.0; mi.visibility_range_end_margin = 100.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if kind == "Curb": mi.visibility_range_end = 700.0; mi.visibility_range_end_margin = 80.0
 		if kind == "Ramp": mi.visible = false
-		if kind in ["Interior", "IntFloor", "Stairs", "Landing"]: mi.visibility_range_end = 220.0; mi.visibility_range_end_margin = 20.0
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
 	_tile_facade(key, scene)
@@ -409,11 +408,17 @@ func _tile_facade(key: String, scene: Node3D) -> void:
 			var c = Vector3((ck.x + 0.5) * KIT_CHUNK, 0.0, (ck.y + 0.5) * KIT_CHUNK)
 			var mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kit[nm]
 			mm.instance_count = idx.size()
+			# fill the instance buffer in one go: 12 floats of transform (3x4, rows) + 4 of custom data per instance
+			var buf = PackedFloat32Array(); buf.resize(idx.size() * 16)
 			for j in idx.size():
-				var b = idx[j]
-				var basis = Basis(Vector3.UP, arr[b + 3]) * Basis.from_scale(Vector3(arr[b + 4], 1.0, 1.0))
-				mm.set_instance_transform(j, Transform3D(basis, Vector3(arr[b], arr[b + 1], arr[b + 2]) - c))
-				mm.set_instance_custom_data(j, Color(arr[b + 5], 0, 0, 0))
+				var b = idx[j]; var o = j * 16
+				var cy = cos(arr[b + 3]); var sy = sin(arr[b + 3]); var sx = arr[b + 4]
+				# Basis(UP, a) * scale(sx,1,1): x column = (cos a, 0, -sin a) * sx, y = (0,1,0), z = (sin a, 0, cos a)
+				buf[o] = cy * sx; buf[o + 1] = 0.0; buf[o + 2] = sy; buf[o + 3] = arr[b] - c.x
+				buf[o + 4] = 0.0; buf[o + 5] = 1.0; buf[o + 6] = 0.0; buf[o + 7] = arr[b + 1]
+				buf[o + 8] = -sy * sx; buf[o + 9] = 0.0; buf[o + 10] = cy; buf[o + 11] = arr[b + 2] - c.z
+				buf[o + 12] = arr[b + 5]; buf[o + 13] = 0.0; buf[o + 14] = 0.0; buf[o + 15] = 0.0
+			mm.buffer = buf
 			var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "kit_%s_%d_%d" % [nm, ck.x, ck.y]
 			mmi.visibility_range_end = vr; mmi.visibility_range_end_margin = vm; mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if not shadow: mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
