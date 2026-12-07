@@ -28,14 +28,20 @@ wheels = sorted([o for o in meshes if o.name.startswith('Wheel_')], key=lambda o
 cut = [o for o in meshes if o.name.startswith('ArchCut')]
 sw = [o for o in meshes if o.name.startswith('SW_')]
 body = [o for o in meshes if o not in wheels and o not in cut and o not in sw]
-# the car's frame: length axis, front, ground
-wc = [o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8) for o in wheels]
-rad = max(o.dimensions.x, o.dimensions.z) / 2
+# the car's frame from the wheels themselves: centres, radius (largest distance from the axle), front = the FL/FR pair
+def wheel_geo(o):
+    me = o.data; M = o.matrix_world; P = [M @ v.co for v in me.vertices]
+    c = sum(P, Vector()) / len(P)
+    import numpy as np
+    A = np.array([[p.x - c.x, p.y - c.y, p.z - c.z] for p in P]); u, sv, vt = np.linalg.svd(A, full_matrices=False); axle = Vector(vt[2])
+    r = max(((p - c) - axle * (p - c).dot(axle)).length for p in P)
+    return c, r
+geo = {o.name[-2:]: wheel_geo(o) for o in wheels}
+rad = sum(g[1] for g in geo.values()) / len(geo)
+wc = [g[0] for g in geo.values()]
 centre = sum(wc, Vector()) / len(wc)
 ground_z = min(p.z for p in wc) - rad
-hl = [o for o in body if o.name.startswith('HL_Lens')]
-front_dir = ((hl[0].matrix_world.translation if hl else Vector((1, 0, 0))) - centre); front_dir.z = 0
-ax = 'X' if abs(front_dir.x) > abs(front_dir.y) else 'Y'
+front_dir = (geo['FL'][0] + geo['FR'][0]) / 2 - (geo['RL'][0] + geo['RR'][0]) / 2; front_dir.z = 0
 # rotation that turns the front to -Y
 ang = math.atan2(front_dir.y, front_dir.x)                # current heading of the front
 R = Matrix.Rotation(-math.pi / 2 - ang, 4, 'Z')
@@ -51,11 +57,11 @@ for o in cut: bpy.data.objects.remove(o, do_unlink=True)
 B = join(body, NAME + '_Body')
 info = {'name': NAME, 'radius': round(rad, 4), 'wheels': {}, 'width': 0, 'length': 0}
 for w in wheels:
-    p = (w.matrix_world @ (sum((Vector(b) for b in w.bound_box), Vector()) / 8))
+    p = wheel_geo(w)[0]
     info['wheels'][w.name[-2:]] = [round(p.x, 4), round(p.y, 4), round(p.z, 4)]
 # one wheel, centred at its own origin (the left ones are mirrored in the game)
 w0 = [w for w in wheels if w.name.endswith('FL')][0]
-p0 = (w0.matrix_world @ (sum((Vector(b) for b in w0.bound_box), Vector()) / 8))
+p0 = wheel_geo(w0)[0]
 for o in bpy.data.objects: o.select_set(False)
 w0.data = w0.data.copy(); w0.select_set(True); C.view_layer.objects.active = w0; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 w0.data.transform(Matrix.Translation(-p0)); w0.name = NAME + '_Wheel'
