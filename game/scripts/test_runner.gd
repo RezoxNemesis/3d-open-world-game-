@@ -53,7 +53,9 @@ func _frame() -> void:
 		if vs.size():
 			var v: Node3D = vs[0]; p = v.global_position + v.global_transform.basis.z * 5.0 + v.global_transform.basis.x * 3.0 + Vector3(0, 1.4, 0); l = v.global_position + Vector3(0, 0.6, 0)
 		else: p = Vector3(0, 3, 10); l = Vector3.ZERO
-	if s[1] != null: p = _on_ground(p); l = _on_ground(l)
+	if s[1] != null:
+		if s[1].y < 3.0: var rp = _road_near(p); p = Vector3(rp.x, p.y, rp.z)
+		p = _on_ground(p); l = _on_ground(l)
 	cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 	main.city.focus = p
 
@@ -65,3 +67,11 @@ func _on_ground(v: Vector3) -> Vector3:
 	# a point inside a building: stand on the street level below its roof instead
 	if not h.is_empty() and h.normal.y > 0.9 and gy > 40.0 and v.y < 20.0: gy = 14.0
 	return Vector3(v.x, gy + v.y, v.z)
+
+func _road_near(v: Vector3) -> Vector3:
+	var best = v; var bd = 1e12
+	for r in main.city.man.get("roads", []):
+		for q in r.pts:
+			var d = Vector2(float(q[0]) - v.x, -float(q[1]) - v.z).length_squared()
+			if d < bd: bd = d; best = Vector3(float(q[0]), 0, -float(q[1]))
+	return best

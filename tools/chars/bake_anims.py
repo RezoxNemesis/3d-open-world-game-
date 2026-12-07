@@ -99,7 +99,8 @@ for name, rel in CLIPS + [(e.split(':')[0], e.split(':')[1]) for e in EXTRA]:
 ims = sc.render.image_settings; ims.file_format = 'JPEG'; ims.color_mode = 'RGB'; ims.quality = 92
 for im in bpy.data.images:
     if im.filepath and im.filepath.lower().endswith('.jpg') and im.size[0] > 0:
-        p = bpy.path.abspath(im.filepath); im.save_render(p, scene=sc); im.reload(); print('RGB JPEG', p)
+        p = bpy.path.abspath(im.filepath); im.save_render(p, scene=sc)
+        im.source = 'FILE'; im.filepath = p; im.reload(); print('RGB JPEG', p, im.channels)
 # ---- export: the hero with every action as an animation (NLA strips so glTF keeps them all)
 tgt.animation_data.action = None
 for a in actions:

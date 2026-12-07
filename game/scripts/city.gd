@@ -48,10 +48,10 @@ func _std(alb: String, nrm: String, scale: float, tint := Color.WHITE, rough := 
 
 func _materials() -> void:
 	mats["Asphalt"] = _std("asphalt_d.jpg", "asphalt_n.jpg", 0.22, Color(0.82, 0.82, 0.84), 0.92)
-	mats["Sidewalk"] = _std("cracked_d.jpg", "cracked_n.jpg", 0.4, Color(0.95, 0.93, 0.9), 0.9)
+	var sw = ShaderMaterial.new(); sw.shader = load("res://shaders/sidewalk.gdshader"); sw.set_shader_parameter("tex", _tex("plaster_d.jpg")); sw.set_shader_parameter("ntex", _tex("plaster_n.jpg", false)); mats["Sidewalk"] = sw
 	mats["Grass"] = _std("grass_d.jpg", "grass_n.jpg", 0.35, Color(0.85, 0.95, 0.8), 0.95)
 	mats["Path"] = _std("ground_d.jpg", "ground_n.jpg", 0.4, Color(0.9, 0.85, 0.78), 0.95)
-	mats["Curb"] = _std("plaster_d.jpg", "plaster_n.jpg", 1.0, Color(0.75, 0.74, 0.72), 0.85)
+	mats["Curb"] = _std("plaster_d.jpg", "plaster_n.jpg", 1.0, Color(0.52, 0.51, 0.5), 0.85)
 	mats["Riverbed"] = _std("soil_d.jpg", "soil_n.jpg", 0.1, Color(0.4, 0.36, 0.3), 1.0)
 	var paint = StandardMaterial3D.new(); paint.albedo_color = Color(0.86, 0.85, 0.8); paint.roughness = 0.7
 	paint.render_priority = 1; mats["Paint"] = paint
@@ -106,7 +106,21 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind == "Curb": mi.visibility_range_end = 700.0; mi.visibility_range_end_margin = 80.0
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
+	_occluder(scene)
 	_check_all()
+
+func _occluder(scene: Node3D) -> void:
+	var V = PackedVector3Array(); var I = PackedInt32Array()
+	for mi in _meshes(scene):
+		var k = mi.get_meta("kind", "")
+		if not String(k).begins_with("Facade"): continue
+		var arr = mi.mesh.surface_get_arrays(0)
+		var base = V.size(); V.append_array(arr[Mesh.ARRAY_VERTEX])
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for x in idx: I.append(x + base)
+	if V.is_empty(): return
+	var occ = ArrayOccluder3D.new(); occ.set_arrays(V, I)
+	var oi = OccluderInstance3D.new(); oi.occluder = occ; scene.add_child(oi)
 
 func _check_all() -> void:
 	if loading == 0 and not ready_all: ready_all = true; print("CITY READY %d tiles" % loaded)

@@ -348,7 +348,7 @@ WATER = WORLD.difference(LAND).buffer(0)
 landB = LAND.boundary
 def bed(x, y):     # river bed: shelves down from the shore
     d = shapely.distance(shapely.points(np.column_stack([x, y])), landB)
-    return np.maximum(-14.0, -1.2 - d * 0.35)
+    return np.maximum(-14.0, -4.5 - d * 0.5)
 FACADE = {'glass': 'Facade_Glass', 'stone': 'Facade_Stone', 'brick': 'Facade_Brick', 'concrete': 'Facade_Concrete'}
 done_b = set()
 for ti in range(NX):
@@ -372,6 +372,17 @@ for ti in range(NX):
                             # walls face the road: orient so the raised side is on the left
                             q = orient(p, True); outward = True
                             wall_strip(M['Curb'], ls if ring is p.exterior else ls, lambda x, y: ground(x, y) - 0.02, lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior) == q.exterior.is_ccw)
+        # bulkhead along the shore: a concrete wall from the ground down into the river
+        if not land.is_empty:
+            for p in polys(land):
+                p = orient(p, True)
+                for ring in [p.exterior] + list(p.interiors):
+                    seg = ring.difference(TB.exterior.buffer(0.01)) if False else ring
+                    if not seg.intersects(WATER.buffer(1.0)): continue
+                    part = seg.intersection(WATER.buffer(1.0))
+                    for ls in ([part] if isinstance(part, LineString) else list(getattr(part, 'geoms', []))):
+                        if isinstance(ls, LineString) and ls.length > 0.5:
+                            wall_strip(M['Curb'], ls, lambda x, y: np.full(len(x), -6.0), lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior))
         wat = WATER.intersection(TB)
         if not wat.is_empty: flat_layer(M['Riverbed'], wat, 0.0, ox, oy, maxe=60.0, uvs=0.1, zfun=bed)
         # buildings whose footprint centre is in this tile

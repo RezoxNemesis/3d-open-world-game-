@@ -9,7 +9,9 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
 var hud: CanvasLayer
+var sky_mat: ShaderMaterial
 var traffic: Node3D
+var peds: Node3D
 var quality = "ultra"
 var test_mode = false
 
@@ -60,9 +62,8 @@ func _inputs() -> void:
 
 func _environment() -> void:
 	var we = WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we)
-	var sky = Sky.new(); var ps = PhysicalSkyMaterial.new()
-	ps.rayleigh_coefficient = 2.0; ps.mie_coefficient = 0.005; ps.mie_eccentricity = 0.8; ps.turbidity = 8.0; ps.sun_disk_scale = 1.0; ps.ground_color = Color(0.25, 0.24, 0.22); ps.energy_multiplier = 1.0
-	sky.sky_material = ps; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.sky = sky
+	var sky = Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
+	sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -78,7 +79,7 @@ func _environment() -> void:
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.04
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; add_child(sun)
 	sun.light_energy = 2.6; sun.light_color = Color(1.0, 0.96, 0.9); sun.shadow_enabled = true; sun.light_angular_distance = 0.5
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 600.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 320.0
 	sun.directional_shadow_split_1 = 0.04; sun.directional_shadow_split_2 = 0.14; sun.directional_shadow_split_3 = 0.4; sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 1.2
 	moon = DirectionalLight3D.new(); moon.name = "Moon"; add_child(moon); moon.light_color = Color(0.62, 0.72, 1.0); moon.light_energy = 0.0; moon.shadow_enabled = true
@@ -100,7 +101,8 @@ func set_time(h: float) -> void:
 	sun.visible = dayk > 0.01
 	var night = 1.0 - clamp(sin(day) * 4.0 + 0.3, 0.0, 1.0)
 	if city: city.set_night(night)
-	env.background_energy_multiplier = lerp(1.0, 0.12, night)
+	env.background_energy_multiplier = 1.0
+	if sky_mat: sky_mat.set_shader_parameter("night", night); sky_mat.set_shader_parameter("dusk", clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0))
 	env.ambient_light_energy = lerp(1.0, 0.55, night)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if night < 0.5 else Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.26, 0.36)
@@ -120,6 +122,7 @@ func _place() -> void:
 	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
 	_spawn_cars(spawn)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(city, data_dir + "/vehicles")
+	peds = preload("res://scripts/peds.gd").new(); add_child(peds); peds.setup(city, data_dir, player.anim)
 
 func _street_point(around: Vector3) -> Vector3:
 	# nearest open ground (sidewalk or road, not a roof) around a point: rays in a spiral, take the lowest hit
