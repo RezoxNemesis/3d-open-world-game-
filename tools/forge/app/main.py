@@ -54,13 +54,18 @@ ASSETS_DIR = os.path.join(ROOT, "assets")
 INBOX_DIR = os.path.join(ROOT, "inbox")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-VERSION = "3.1.0"
-WHATS_NEW = ("<b>What's new in OREZ Forge 3.1</b><br><br>"
-             "• <b>Fewer redos:</b> in Object Mode, a model that doesn't match its pictures is made again automatically "
-             "with a new seed (up to 3 tries) and the best one is kept.<br>"
-             "• <b>GPU + system RAM:</b> when the graphics card's memory is full, the job keeps its full quality and "
-             "borrows system RAM for the overflow, before it ever drops quality or falls back to the slow CPU.<br>"
-             "• The finish message shows the match score and how many tries it took.")
+VERSION = "3.2.0"
+WHATS_NEW = ("<b>What's new in OREZ Forge 3.2</b><br><br>"
+             "• <b>Adjust without Blender:</b> right-click a finished Object Mode model → 🛠 Adjust: exact length, width, "
+             "height, turn, tilt, colour of one part or one colour range, and shine. The shape is never re-meshed and "
+             "every adjustment starts from the untouched original, so nothing gets dull or bent out of shape. "
+             "Wheels, doors and lights move with the car.<br>"
+             "• <b>Describe it:</b> type “6.5 m long, facing back, less orange, matte, paint taxi yellow” and it is done.<br>"
+             "• <b>Straight into the game:</b> adjust and install into Lumen City in one step; a sheet's .json can ask for "
+             "size, direction, colour and install before the model is even made.<br>"
+             "• <b>Fewer redos:</b> a model that doesn't match its pictures is made again automatically (best of 3).<br>"
+             "• <b>GPU + RAM together:</b> when the graphics card's memory is full the job spills into system RAM instead "
+             "of failing or losing quality.")
 MAX_EXTRAS = 5
 
 
@@ -375,6 +380,146 @@ class UltraDialog(QDialog):
         lay.addWidget(bb)
 
 
+class AdjustDialog(QDialog):
+    """Change a finished Object Mode model's size, direction, colour and shine — no Blender, no re-meshing.
+    Always works from the untouched Forge output, so adjusting again never wears the model down."""
+
+    HUE_RANGES = [("All colours", None), ("Reds", [345, 15]), ("Oranges", [15, 45]), ("Yellows", [45, 70]),
+                  ("Greens", [70, 170]), ("Blues", [170, 260]), ("Purples / pinks", [260, 345])]
+
+    def __init__(self, job: Job, info: dict, last: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Adjust “{job.name}”")
+        self.setMinimumWidth(560)
+        self.info = info
+        lay = QVBoxLayout(self); lay.setSpacing(8)
+        t = QLabel("Size and direction change one transform around the model (its shape stays exactly as Forge made it). "
+                   "Colour changes only touch the part or colours you pick. Wheels, doors and lights move with the car.")
+        t.setWordWrap(True); t.setObjectName("muted"); lay.addWidget(t)
+
+        cap = QLabel("DESCRIBE IT (optional)"); cap.setObjectName("cardTitle"); lay.addWidget(cap)
+        self.text = QLineEdit(); self.text.setPlaceholderText("e.g.  6.5 m long, facing back, less orange, matte, paint taxi yellow")
+        self.text.setText(last.get("text", "")); lay.addWidget(self.text)
+
+        cap = QLabel(f"SIZE  (now {info['length']:.2f} m long · {info['width']:.2f} m wide · {info['height']:.2f} m tall)")
+        cap.setObjectName("cardTitle"); lay.addWidget(cap)
+        g = QGridLayout(); lay.addLayout(g)
+
+        def spin(lo, hi, step, val, dec=2, suffix=""):
+            b = QDoubleSpinBox(); b.setRange(lo, hi); b.setSingleStep(step); b.setDecimals(dec); b.setValue(val)
+            if suffix: b.setSuffix(suffix)
+            return b
+        self.length = spin(0.01, 100, 0.05, info["length"], suffix=" m")
+        self.width = spin(0.01, 100, 0.05, info["width"], suffix=" m")
+        self.height = spin(0.01, 100, 0.05, info["height"], suffix=" m")
+        for i, (lbl, w) in enumerate((("Length", self.length), ("Width", self.width), ("Height", self.height))):
+            g.addWidget(QLabel(lbl), 0, i * 2); g.addWidget(w, 0, i * 2 + 1)
+        self.keep = QCheckBox("Keep proportions (recommended: change one size, the rest follows)"); self.keep.setChecked(True)
+        g.addWidget(self.keep, 1, 0, 1, 6)
+        self._orig = (info["length"], info["width"], info["height"])
+        self.length.valueChanged.connect(lambda v: self._follow(0, v))
+        self.width.valueChanged.connect(lambda v: self._follow(1, v))
+        self.height.valueChanged.connect(lambda v: self._follow(2, v))
+        self._busy = False
+
+        cap = QLabel("DIRECTION"); cap.setObjectName("cardTitle"); lay.addWidget(cap)
+        g2 = QGridLayout(); lay.addLayout(g2)
+        self.yaw = spin(-360, 360, 90, float(last.get("yaw", 0)), 1, "°")
+        self.pitch = spin(-90, 90, 1, float(last.get("pitch", 0)), 1, "°")
+        self.roll = spin(-90, 90, 1, float(last.get("roll", 0)), 1, "°")
+        for i, (lbl, w) in enumerate((("Turn (+ left)", self.yaw), ("Tilt", self.pitch), ("Lean", self.roll))):
+            g2.addWidget(QLabel(lbl), 0, i * 2); g2.addWidget(w, 0, i * 2 + 1)
+        self.center = QCheckBox("Centre it on its spot"); self.center.setChecked(bool(last.get("center", False)))
+        g2.addWidget(self.center, 1, 0, 1, 6)
+
+        cap = QLabel("COLOUR AND FINISH"); cap.setObjectName("cardTitle"); lay.addWidget(cap)
+        g3 = QGridLayout(); lay.addLayout(g3)
+        self.part = QComboBox(); self.part.addItem("Whole model", "")
+        for n in sorted(set(info.get("materials", []))):
+            if n:
+                self.part.addItem(n, n)
+        self.hues = QComboBox()
+        for lbl, rng in self.HUE_RANGES:
+            self.hues.addItem(lbl, rng)
+        g3.addWidget(QLabel("Part"), 0, 0); g3.addWidget(self.part, 0, 1)
+        g3.addWidget(QLabel("Only"), 0, 2); g3.addWidget(self.hues, 0, 3)
+        self.bright = spin(0.2, 3, 0.05, 1.0); self.contrast = spin(0.2, 3, 0.05, 1.0); self.sat = spin(0, 3, 0.05, 1.0)
+        self.hue = spin(-180, 180, 5, 0.0, 0, "°")
+        for i, (lbl, w) in enumerate((("Brightness", self.bright), ("Contrast", self.contrast), ("Saturation", self.sat), ("Hue shift", self.hue))):
+            g3.addWidget(QLabel(lbl), 1 + i // 2, (i % 2) * 2); g3.addWidget(w, 1 + i // 2, (i % 2) * 2 + 1)
+        self.tint = QLineEdit(); self.tint.setPlaceholderText("#f5c518 (optional new colour)")
+        self.tint_s = spin(0, 1, 0.05, 0.85)
+        g3.addWidget(QLabel("Recolour to"), 3, 0); g3.addWidget(self.tint, 3, 1)
+        g3.addWidget(QLabel("Strength"), 3, 2); g3.addWidget(self.tint_s, 3, 3)
+        self.rough_on = QCheckBox("Set shine"); self.rough = spin(0, 1, 0.05, 0.7)
+        self.rough.setToolTip("Roughness: 0 = mirror shiny, 0.6+ = matte (no oily shine)")
+        g3.addWidget(self.rough_on, 4, 0); g3.addWidget(QLabel("Roughness"), 4, 1); g3.addWidget(self.rough, 4, 2)
+
+        self.install = QCheckBox("Install into Lumen City after adjusting"); self.install.setChecked(True)
+        lay.addWidget(self.install)
+        bb = QDialogButtonBox()
+        self.reset_btn = bb.addButton("Back to original", QDialogButtonBox.ResetRole)
+        bb.addButton("Apply", QDialogButtonBox.AcceptRole)
+        bb.addButton(QDialogButtonBox.Cancel)
+        self.want_reset = False
+        self.reset_btn.clicked.connect(self._reset)
+        bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _reset(self):
+        self.want_reset = True
+        self.accept()
+
+    def _follow(self, axis, v):
+        if self._busy or not self.keep.isChecked() or self._orig[axis] <= 0:
+            return
+        f = v / self._orig[axis]
+        self._busy = True
+        for i, w in enumerate((self.length, self.width, self.height)):
+            if i != axis:
+                w.setValue(self._orig[i] * f)
+        self._busy = False
+
+    def recipe(self) -> dict:
+        if self.want_reset:
+            return {"reset": True}
+        r: dict = {}
+        if self.text.text().strip():
+            r["text"] = self.text.text().strip()
+        changed = [k for k, w, o in (("length", self.length, self._orig[0]), ("width", self.width, self._orig[1]),
+                                     ("height", self.height, self._orig[2])) if abs(w.value() - o) > 0.005]
+        if changed:
+            r["keep_proportions"] = self.keep.isChecked()
+            if self.keep.isChecked():
+                k = changed[0]; r[k] = {"length": self.length, "width": self.width, "height": self.height}[k].value()
+            else:
+                for k in changed:
+                    r[k] = {"length": self.length, "width": self.width, "height": self.height}[k].value()
+        for k, w in (("yaw", self.yaw), ("pitch", self.pitch), ("roll", self.roll)):
+            if abs(w.value()) > 0.05:
+                r[k] = w.value()
+        if self.center.isChecked():
+            r["center"] = True
+        c: dict = {}
+        for k, w, d in (("brightness", self.bright, 1), ("contrast", self.contrast, 1), ("saturation", self.sat, 1), ("hue", self.hue, 0)):
+            if abs(w.value() - d) > 0.005:
+                c[k] = w.value()
+        tint = self.tint.text().strip()
+        if re.fullmatch(r"#?[0-9a-fA-F]{6}", tint):
+            c["tint"] = "#" + tint.lstrip("#"); c["tint_strength"] = self.tint_s.value()
+        if c and self.hues.currentData():
+            c["select_hue"] = self.hues.currentData()
+        if self.rough_on.isChecked():
+            c["roughness"] = self.rough.value()
+        if c:
+            part = self.part.currentData()
+            if part:
+                r["materials"] = {part: c}
+            else:
+                r.update(c)
+        return r
+
+
 class Viewer(QWidget):
     """3D preview. Uses the bundled model-viewer inside Qt WebEngine."""
     loaded = Signal(dict)
@@ -636,7 +781,7 @@ class MainWindow(QMainWindow):
         a = QAction("🧩 Object Mode: make from a reference sheet…", self); a.triggered.connect(self._object_sheet); m.addAction(a)
         a = QAction("🧩 Object Mode: make from a folder of photos…", self); a.triggered.connect(self._object_photos); m.addAction(a)
         m.addSeparator()
-        self.ram_act = QAction("Use system RAM when GPU memory is full (keeps quality)", self, checkable=True)
+        self.ram_act = QAction("Use GPU + system RAM together (big jobs never run out of memory)", self, checkable=True)
         self.ram_act.setChecked(bool(self.settings.get("ram_spill", True)))
         self.ram_act.toggled.connect(self._toggle_ram); m.addAction(self.ram_act)
         self.cpu_act = QAction("Allow CPU fallback when GPU memory runs out", self, checkable=True)
@@ -646,6 +791,10 @@ class MainWindow(QMainWindow):
         self.force_cpu_act.setChecked(int(self.settings.get("gpu", 0)) < 0)
         self.force_cpu_act.toggled.connect(self._toggle_force_cpu); m.addAction(self.force_cpu_act)
         a = QAction("Reset GPU auto-tuning", self); a.triggered.connect(self._reset_tuning); m.addAction(a)
+        self.autoinst_act = QAction("Install every finished Object Mode model into Lumen City", self, checkable=True)
+        self.autoinst_act.setChecked(bool(self.settings.get("auto_install", False)))
+        self.autoinst_act.toggled.connect(lambda c: (self.settings.__setitem__("auto_install", bool(c)), self.save_settings()))
+        m.addAction(self.autoinst_act)
         m.addSeparator()
         self.pixal_act = QAction("Download Pixal3D engine (≈11 GB)…", self)
         self.pixal_act.triggered.connect(self._download_pixal3d); m.addAction(self.pixal_act)
@@ -679,6 +828,9 @@ class MainWindow(QMainWindow):
         self.runner.notice.connect(lambda t: self._show_notice(t, "notice", 20000))
         QTimer.singleShot(1500, self._whats_new)
         self.inbox.found.connect(self._inbox_job)
+        self.inbox.adjust.connect(lambda job, rec, target: self.runner.tools.post(job.folder, rec, target))
+        self.runner.tools.message.connect(lambda t, ok: self._show_notice(t, "noticeOk" if ok else "noticeErr", 12000))
+        self.runner.tools.finished.connect(self._tools_done)
         self.inbox.refine.connect(self._inbox_refine)
         self.runner.log.connect(self.log.appendPlainText)
         self.extra_add.clicked.connect(self.strip.choose)
@@ -981,7 +1133,10 @@ class MainWindow(QMainWindow):
             if os.path.isfile(os.path.join(job.folder, "score_sheet.jpg")):
                 m.addAction("Open match report", lambda: self._open_path(os.path.join(job.folder, "score_sheet.jpg")))
             if os.path.isfile(os.path.join(job.folder, "object_report.json")):
+                m.addAction("🛠 Adjust size, direction and colour…", lambda: self._adjust(job))
                 m.addAction("🎮 Install into Lumen City", lambda: self._install_game(job))
+                if os.path.isdir(os.path.join(job.folder, "game")):
+                    m.addAction("👁 Show the game model", lambda: self._show_game_model(job))
                 m.addAction("Open game files", lambda: self._open_path(os.path.join(job.folder, "game")))
             m.addSeparator()
         if job is not self.runner.current:
@@ -1011,6 +1166,49 @@ class MainWindow(QMainWindow):
         tmp = os.path.join(INBOX_DIR, "." + name)
         shutil.copytree(d, tmp, dirs_exist_ok=True); os.replace(tmp, os.path.join(INBOX_DIR, name))
         self._show_notice(f"“{name}” photos queued in Object Mode.", "noticeOk", 6000)
+
+    def _adjust_mod(self):
+        sys.path.insert(0, os.path.join(APP_DIR, "objectmode"))
+        import adjust
+        return adjust
+
+    def _adjust(self, job: Job):
+        try:
+            info = self._adjust_mod().info(job.folder)
+        except Exception as e:
+            self._show_notice(f"Can't read “{job.name}”'s game files: {e}", "noticeErr", 8000); return
+        last = {}
+        try:
+            last = json.load(open(os.path.join(job.folder, "adjust.json")))
+        except Exception:
+            pass
+        d = AdjustDialog(job, info, last, self)
+        if d.exec() != QDialog.Accepted:
+            return
+        rec = d.recipe()
+        if not rec:
+            self._show_notice("Nothing to change.", "notice", 4000); return
+        self._adjust_show = job
+        self.runner.tools.post(job.folder, rec, "" if d.install.isChecked() else None)
+        self._show_notice(f"Adjusting “{job.name}”…", "notice", 6000)
+
+    def _game_main_glb(self, job: Job):
+        try:
+            rep = json.load(open(os.path.join(job.folder, "object_report.json")))
+            gdir = os.path.join(job.folder, "game")
+            return os.path.join(gdir, self._adjust_mod().main_glb(gdir, rep["name"], rep.get("category", "prop")))
+        except Exception:
+            return None
+
+    def _show_game_model(self, job: Job):
+        p = self._game_main_glb(job)
+        if p and os.path.isfile(p):
+            self.viewer.show_model(p)
+
+    def _tools_done(self, folder: str, ok: bool):
+        job = getattr(self, "_adjust_show", None)
+        if ok and job is not None and job.folder == folder:
+            self._show_game_model(job)
 
     def _install_game(self, job: Job):
         tool = os.path.join(APP_DIR, "objectmode", "install_to_game.py")

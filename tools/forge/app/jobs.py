@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from engine import Engine, LaunchProfile, STAGE_NAMES
 from ultra import Ultra
 from objectrun import ObjectRun
+from forgetools import ToolRun, spec_from_request
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
@@ -235,6 +236,7 @@ class Inbox(QObject):
     """
     found = Signal(object)          # new Job
     refine = Signal(object)         # existing Job to make Ultra
+    adjust = Signal(object, dict, object)   # existing Object Mode job, recipe, install target (None = don't install)
 
     def __init__(self, inbox_dir: str, library: Library, parent=None):
         super().__init__(parent)
@@ -270,6 +272,26 @@ class Inbox(QObject):
                     pass
                 if self._settled(p):
                     self._ultra_request(p)
+        # 1a) name.adjust.json: change a finished Object Mode model (size, direction, colour) and optionally install it
+        for n in sorted(os.listdir(self.dir)):
+            p = os.path.join(self.dir, n)
+            if not n.lower().endswith(".adjust.json") or not os.path.isfile(p) or not self._settled(p):
+                continue
+            done_dir = os.path.join(self.dir, "processed"); os.makedirs(done_dir, exist_ok=True)
+            try:
+                rq = json.load(open(p))
+                key = rq.pop("job", None) or n[: -len(".adjust.json")]
+                job = self.lib.find(key) or next((j for j in self.lib.all() if j.name == key and
+                                                  (j.data.get("object") or {}).get("status") == "done"), None)
+                if job is None:
+                    raise RuntimeError("no finished Object Mode job called " + key)
+                inst = rq.pop("install", None)
+                target = (inst if isinstance(inst, str) else "") if inst else None
+                shutil.move(p, os.path.join(job.folder, time.strftime("adjust_inbox_%Y%m%d-%H%M%S.json")))
+                self.adjust.emit(job, rq, target)
+            except Exception as e:
+                print("adjust request failed:", e)
+                shutil.move(p, os.path.join(done_dir, n))
         names = sorted(os.listdir(self.dir))
         # 1b) Object Mode: a reference sheet (name.sheet.png) or a folder of photos (name/ with front/side/back/top/34)
         for n in names:
@@ -427,6 +449,8 @@ class Runner(QObject):
         self.objrun.log.connect(self.log)
         self.objrun.done.connect(self._on_obj_done)
         self.objrun.failed.connect(self._on_obj_failed)
+        self.tools = ToolRun(self)
+        self.tools.log.connect(self.log)
         engine.generated.connect(self._on_generated)
         engine.failed.connect(self._on_failed)
         engine.stage.connect(self._on_stage)
@@ -504,22 +528,20 @@ class Runner(QObject):
                 self.notice.emit("High-quality model files are missing, using 512.")
                 res = 512
             steps = []
-            ram = self.settings.get("ram_spill", True) and gpu >= 0
             if res == 1536:
-                steps += [dict(res=1536, gpu=gpu, tok=49152)]
-                if ram:   # GPU full: keep 1536 and let the overflow live in system RAM (slower, same quality)
-                    steps += [dict(res=1536, gpu=gpu, tok=49152, ram=True)]
-                steps += [dict(res=1024, gpu=gpu, tok=32768)]
+                steps += [dict(res=1536, gpu=gpu, tok=49152), dict(res=1024, gpu=gpu, tok=32768)]
             if res >= 1024:
-                steps += [dict(res=1024, gpu=gpu, tok=49152)]
-                if ram:
-                    steps += [dict(res=1024, gpu=gpu, tok=49152, ram=True)]
-                steps += [dict(res=1024, gpu=gpu, tok=24576)]
+                steps += [dict(res=1024, gpu=gpu, tok=49152), dict(res=1024, gpu=gpu, tok=24576)]
             steps += [dict(res=512, gpu=gpu, tok=49152)]
-            if ram:
-                steps += [dict(res=512, gpu=gpu, tok=49152, ram=True)]
             if cpu_ok:
                 steps += [dict(res=512, gpu=-1, tok=49152, cpu=True)]
+        if gpu >= 0 and self.settings.get("ram_spill", True):
+            # GPU and system RAM together from the start: the GPU does the work, anything that doesn't fit in
+            # its memory lives in RAM (CUDA unified memory), so a big job slows down instead of being cancelled.
+            # Measured on the RTX 3050: same speed as GPU-only while it fits.
+            for st in steps:
+                if not st.get("cpu"):
+                    st["ram"] = True
         if gpu < 0:
             steps = [st for st in steps if st.get("cpu")] or [dict(res=512, gpu=-1, tok=49152, cpu=True)]
         bad = set(self.settings.get("failed_levels", []))
@@ -571,13 +593,10 @@ class Runner(QObject):
             return
         step = self.ladder[self.idx]
         prof = LaunchProfile(gpu=step["gpu"], max_tokens=step["tok"], ram=bool(step.get("ram")))
-        mode = "CPU (slow, uses system RAM)" if step.get("cpu") else ("GPU + system RAM" if step.get("ram") else "GPU")
+        mode = "CPU (slow, uses system RAM)" if step.get("cpu") else ("GPU + RAM" if step.get("ram") else "GPU")
         desc = (f"{ENGINES.get(step.get('model', 'trellis'), 'TRELLIS.2').split(' ·')[0]} · {step['res']} · {mode}"
                 + (" · safer memory" if step["tok"] < 49152 else ""))
         self.jobStarted.emit(job, desc)
-        if step.get("ram") and self.idx > 0 and not self.ladder[self.idx - 1].get("ram"):
-            self.notice.emit("The GPU memory is full, so this job keeps the same quality and borrows system RAM "
-                             "for the overflow. It is slower than GPU-only but much faster than the CPU.")
         if step.get("cpu") and int(self.settings.get("gpu", 0)) >= 0:
             self.notice.emit("Your GPU ran out of memory, so this job is continuing on the CPU. "
                              "It will be slow (often an hour or more) but it will finish. "
@@ -681,6 +700,12 @@ class Runner(QObject):
         self.notice.emit(f"Object Mode finished “{job.name}”: match {self._gate(job).get('iou', fit.get('iou', 0)):.2f} "
                          f"after {job.data['object']['tries']} {'try' if job.data['object']['tries'] == 1 else 'tries'}, "
                          f"{len(rep.get('game_files', []))} game files in its game/ folder.")
+        # what the sheet's request asked for after making: exact width / direction / colour, then straight into the game
+        recipe, target = spec_from_request(job.folder)
+        if target is None and self.settings.get("auto_install"):
+            target = ""
+        if recipe or target is not None:
+            self.tools.post(job.folder, recipe, target)
         self._finish(job)
 
     OM_TRIES = 3

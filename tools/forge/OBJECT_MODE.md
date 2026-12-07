@@ -45,8 +45,39 @@ A `name.sheet.json` next to the sheet can set `{"category": "car", "length": 4.5
 - **Characters:** rigged with MakeHuman bone names (the game's skeleton), weights solved on a watertight proxy,
   walk / run / idle / look / wave clips baked on (`name_npc.glb`).
 
-A model that does not match its own views (match below 0.7 for people, 0.55 for things) is refused, so a bad
-generation never reaches the game: use **Try again**.
+A model that does not match its own views (best three views below 0.75 for vehicles, 0.55 for everything else)
+is never installed. Since 3.1 the app makes it again by itself with a new seed, up to 3 tries, and keeps the best;
+if the best try is within 0.07 of the target it is finished, otherwise the job fails with the scores so you know
+the sheet itself needs fixing. Each try is kept as `model_tryN.glb`; `gate.json` holds the last score.
+
+## GPU + RAM together (3.1)
+
+Every GPU job runs with CUDA unified memory (`GGML_CUDA_ENABLE_UNIFIED_MEMORY=1`): the graphics card does the
+work and whatever does not fit in its memory lives in system RAM, so a big job slows down instead of being
+cancelled or dropped to a lower resolution. Measured on the RTX 3050: a 1024 job took 495 s, the same as GPU-only.
+Menu ☰ → *Use GPU + system RAM together* turns it off. The slow CPU path is only the last resort.
+
+## Adjust without Blender (3.2)
+
+Right-click a finished Object Mode model → **🛠 Adjust size, direction and colour…**
+
+- Length / width / height in metres (keep proportions, or stretch one axis), turn / tilt / lean in degrees.
+- Colour: brightness, contrast, saturation, hue shift or a new colour, for the whole model, one part (paint,
+  glass, trim…) or one colour range (e.g. only the oranges). Shine: roughness 0 = mirror, 0.6+ = matte.
+- Or type it: *6.5 m long, facing back, less orange, matte, paint taxi yellow*.
+- The mesh is never re-made: size and direction are one transform around it; colour edits touch only the chosen
+  pixels. Every adjustment starts from `game_original/`, so adjusting ten times is as clean as once.
+  Car wheels, doors (hinges) and lights in the json move with the body.
+- Tick *Install into Lumen City* to put it in the game in the same step. **Back to original** undoes everything.
+
+Without the window: drop `name.adjust.json` into the inbox, e.g.
+`{"text": "facing back, matte", "length": 4.6, "install": true}` (`"job"` picks a job by name or folder),
+or run `objectmode/adjust.py <job> --length 4.6 --yaw 180`.
+
+A sheet's `name.sheet.json` can ask for all of it before the model is made:
+`{"category": "car", "length": 6.5, "width": 2.4, "describe": "paint white, matte", "install": "food_truck"}` —
+length/height set the true size while fitting, the rest is applied after, then it goes straight into the game.
+Menu ☰ → *Install every finished Object Mode model into Lumen City* does the install for every job.
 
 ## Into Lumen City
 
