@@ -43,7 +43,7 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 				grid[ck].append([sg, i])
 
 # Materials: the far version uses the very same materials as the near one (one set of textures in video memory per person),
-# and every texture is brought down to 1024 px and block-compressed. Without this, twelve people's 4K textures loaded twice
+# and every texture is at most 1024 px (tools/chars/npc_shrink.py does it in the files; this is the safety net). Without this, twelve people's 4K textures loaded twice
 # overflowed the graphics card's memory and the whole game dropped to 4 fps.
 const TEX_PROPS = ["albedo_texture", "normal_texture", "roughness_texture", "metallic_texture", "ao_texture", "emission_texture", "orm_texture"]
 func _materials(n, shared: Dictionary):
@@ -66,7 +66,8 @@ func _materials(n, shared: Dictionary):
 
 var _tex_done = {}
 func _shrink(t: Texture2D, normal: bool) -> Texture2D:
-	if _tex_done.has(t): return _tex_done[t]
+	var key = t.get_rid().get_id()          # not the texture itself: holding it would keep the full-size original alive
+	if _tex_done.has(key): return _tex_done[key]
 	var img: Image = t.get_image()
 	if img == null: return t
 	if img.is_compressed(): img.decompress()
@@ -74,9 +75,8 @@ func _shrink(t: Texture2D, normal: bool) -> Texture2D:
 	if max(w, h) > 1024:
 		var k = 1024.0 / max(w, h); img.resize(int(w * k), int(h * k), Image.INTERPOLATE_LANCZOS)
 	img.generate_mipmaps()
-	img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else Image.COMPRESS_SOURCE_SRGB)
 	var nt = ImageTexture.create_from_image(img)
-	_tex_done[t] = nt
+	_tex_done[key] = nt
 	return nt
 
 func _find_anim(n):
