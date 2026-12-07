@@ -99,7 +99,7 @@ func _frame() -> void:
 			var dd = w.node.global_position.distance_to(main.player.global_position)
 			if dd < bd: bd = dd; best = w
 		if best:
-			var n: Node3D = best.node; var f3 = -n.global_transform.basis.z; var r3 = n.global_transform.basis.x
+			var n: Node3D = best.node; var f3 = n.global_transform.basis.z; var r3 = n.global_transform.basis.x     # people face +Z
 			cam.global_position = n.global_position + f3 * 2.6 + r3 * 1.4 + Vector3(0, 1.5, 0); cam.look_at(n.global_position + Vector3(0, 1.0, 0), Vector3.UP); cam.current = true
 			main.city.focus = n.global_position
 			dbg = "forge_ped file=%s dist=%.0f anim=%s" % [main.peds.files[best.kind], bd, best.aps[best.cur].current_animation]

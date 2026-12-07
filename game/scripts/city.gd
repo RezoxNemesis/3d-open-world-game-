@@ -265,7 +265,7 @@ func _props() -> void:
 		var bl: Array = P["bench"]
 		for i in range(3, bl.size(), 6):
 			var b = bl[i]; var a = deg_to_rad(float(b[3]))
-			carts.append([float(b[0]) + cos(a) * 2.6, float(b[1]) - sin(a) * 2.6, float(b[2]), float(b[3])])
+			carts.append([float(b[0]) + cos(a) * 2.6, float(b[1]) - sin(a) * 2.6, float(b[2]), float(b[3]) + 90.0])     # the cart's sheet 'front' is its long side: turn it along the kerb
 		P["hotdog_cart"] = carts
 	for kind in defs:
 		var src_kind = "tree" if kind == "tree_far" else kind
