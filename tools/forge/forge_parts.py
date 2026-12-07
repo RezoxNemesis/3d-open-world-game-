@@ -249,8 +249,9 @@ if CAT == 'car':
     wheel_faces = {k: [] for k in ('FL', 'FR', 'RL', 'RR')}
     outer = {}
     for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
-        xs_ = [f.calc_center_median().x * sd for f in bm.faces
-               if math.hypot(f.calc_center_median().y - yc, f.calc_center_median().z - R) < R * 0.95 and f.calc_center_median().x * sd > hw * 0.3]
+        # the lower half of the wheel circle is below the arch: only tyre there, so its outermost point is the tyre face
+        xs_ = [v.co.x * sd for v in bm.verts
+               if 0.04 < v.co.z < R * 0.9 and abs(v.co.y - yc) < R * 0.6 and v.co.x * sd > hw * 0.3]
         outer[k] = max(xs_) if xs_ else tx
     # the same track both sides of an axle (AI models are a little lopsided)
     for a_, b_ in (('FL', 'FR'), ('RL', 'RR')):
