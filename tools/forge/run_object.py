@@ -186,7 +186,8 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     log('measure: ' + ' '.join(cmd[2:])); r = subprocess.run(cmd, capture_output=True, text=True); log(r.stdout[-400:] + r.stderr[-800:])
     if r.returncode: raise RuntimeError('blueprint failed')
     fitted = f'{work}/{name}_fit.glb'
-    r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', 'prop' if cat == 'character' else cat],
+    yaw_fix = ['--yaw', os.environ['FORGE_YAW']] if os.environ.get('FORGE_YAW') else []      # manual turn when front/back is ambiguous
+    r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', 'prop' if cat == 'character' else cat] + yaw_fix,
                        capture_output=True, text=True); log(r.stdout[-600:] + r.stderr[-800:])
     if r.returncode: raise RuntimeError('fit failed')
     # quality gate: a model that doesn't match its own pictures (a flat card, a wrong shape) is not installed anywhere
