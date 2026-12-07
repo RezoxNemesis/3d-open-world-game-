@@ -93,7 +93,8 @@ func _physics_process(dt):
 			w.i += w.dir; w.k = 0.0 if w.dir > 0 else 1.0
 			if w.i < 0 or w.i >= P.size() - 1:
 				w.dir = -w.dir; w.i = clamp(w.i, 0, P.size() - 2); w.side = -w.side   # turn round the corner onto the other side
-			if randf() < 0.04: w.pause = randf_range(2.0, 6.0)
+			if randf() < 0.04:
+				w.pause = randf_range(2.0, 6.0)
 				for x in w.aps: x.play("idle", 0.4)
 			a = P[w.i]; b = P[w.i + 1]
 		var p = a.lerp(b, clamp(w.k, 0.0, 1.0)); var t = (b - a).normalized() * w.dir
