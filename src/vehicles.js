@@ -87,9 +87,15 @@ export function vehicleMaterial(instanced, lite = false) {
     s.uniforms.uNight = U.uNight; s.uniforms.uTint = { value: new THREE.Color(1, 1, 1) }; m.userData.uTint = s.uniforms.uTint; s.uniforms.uBrake = { value: 0 }; m.userData.uBrake = s.uniforms.uBrake;
     s.uniforms.uTime = U.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aPaint; attribute float aEmit; varying float vPaint; varying float vEmit; ${instanced ? 'attribute vec3 aTint; varying vec3 vTint;' : ''}`)
+      attribute float aPaint; attribute float aEmit; varying float vPaint; varying float vEmit; ${instanced ? 'attribute vec3 aTint; varying vec3 vTint; attribute vec3 aWheel; attribute float aRoll;' : ''}`)
       .replace('#include <color_vertex>', `#include <color_vertex>
-      vPaint = aPaint; vEmit = aEmit; ${instanced ? 'vTint = aTint;' : ''}`);
+      vPaint = aPaint; vEmit = aEmit; ${instanced ? 'vTint = aTint;' : ''}`)
+    // traffic wheels roll: rotate wheel vertices (and their normals) about the axle by distance / radius
+    if (instanced) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      float wA = aWheel.z > 0.0 ? aRoll / aWheel.z : 0.0; float wC = cos(wA), wS = sin(wA);
+      if (aWheel.z > 0.0) objectNormal = vec3(objectNormal.x, objectNormal.y * wC - objectNormal.z * wS, objectNormal.y * wS + objectNormal.z * wC);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (aWheel.z > 0.0) { vec2 wq = transformed.yz - aWheel.xy; transformed.yz = aWheel.xy + vec2(wq.x * wC - wq.y * wS, wq.x * wS + wq.y * wC); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uNight, uBrake, uTime; uniform vec3 uTint; varying float vPaint; varying float vEmit; ${instanced ? 'varying vec3 vTint;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>

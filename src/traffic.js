@@ -32,6 +32,11 @@ export class Traffic {
     for (const key in counts) {
       const vg = vehicleGeometry(key), mk = (src, shadow) => {
         const g = src.clone(); const tint = new THREE.InstancedBufferAttribute(new Float32Array(counts[key] * 3), 3); g.setAttribute('aTint', tint);
+        // turning wheels: every vertex inside a wheel gets that wheel's axle (y, z) and radius; the shader rolls it by the
+        // distance the car has travelled (aRoll, one float per car). Traffic wheels used to be frozen solid.
+        { const P = g.attributes.position, aw = new Float32Array(P.count * 3);
+          for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); for (const [wx, wr, wz] of vg.wheels) { if (Math.abs(x - wx) < 0.25 && Math.hypot(y - wr, z - wz) < wr + 0.015) { aw[i * 3] = wr; aw[i * 3 + 1] = wz; aw[i * 3 + 2] = wr; break; } } }
+          g.setAttribute('aWheel', new THREE.BufferAttribute(aw, 3)); g.setAttribute('aRoll', new THREE.InstancedBufferAttribute(new Float32Array(counts[key]), 1)); }
         const mesh = new THREE.InstancedMesh(g, mat, counts[key]); mesh.count = 0; mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false;
         game.scene.add(mesh); return { mesh, tint, n: 0 };
       };
@@ -86,7 +91,7 @@ export class Traffic {
         if (near) for (const j of near) { const d = this.cars[j]; if (d === c) continue; const rx = d.x - c.x, rz = d.z - c.z, along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx); if (along > 0 && along < 11 && side < 1.6) { tgt = Math.min(tgt, Math.max(0, (along - 5) * 1.2)); } }
         if (P) { const rx = P.x - c.x, rz = P.z - c.z, along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx); if (along > 0 && along < 12 && side < 2.2) { tgt = Math.min(tgt, Math.max(0, (along - 4) * 1.0)); if (along < 8 && Math.random() < 0.01) sfx('horn', 0.5, dist); } }
         c.speed = damp(c.speed, tgt, tgt < c.speed ? 4 : 1.2, step);
-        c.s += c.speed * step;
+        c.s += c.speed * step; c.roll = ((c.roll || 0) + c.speed * step) % 6000;
         while (c.s > M.edges[c.edge].len) { c.s -= M.edges[c.edge].len; this.nextEdge(c); }
         this.lanePos(c, o);
         if (dist < simFar) { c.x = damp(c.x, o.x, 7, step); c.z = damp(c.z, o.z, 7, step); c.y = o.y; } else { c.x = o.x; c.z = o.z; c.y = o.y; }
@@ -100,11 +105,11 @@ export class Traffic {
         for (const md of [dist < lodD + bw || !mm.lo ? mm.hi : null, mm.lo && dist > lodD - bw ? mm.lo : null]) {
           if (!md) continue;
           const i = md.n++; c.idx = i;
-          md.mesh.setMatrixAt(i, _m); md.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b);
+          md.mesh.setMatrixAt(i, _m); md.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); md.mesh.geometry.attributes.aRoll.array[i] = c.roll || 0;
         }
       } else c.idx = dist < far ? 0 : -1;
     }
-    for (const mm of Object.values(this.models)) for (const m of [mm.hi, mm.lo]) { if (!m) continue; m.mesh.count = m.n; m.mesh.instanceMatrix.clearUpdateRanges(); m.mesh.instanceMatrix.addUpdateRange(0, m.n * 16); m.mesh.instanceMatrix.needsUpdate = true; m.tint.needsUpdate = true; }
+    for (const mm of Object.values(this.models)) for (const m of [mm.hi, mm.lo]) { if (!m) continue; m.mesh.count = m.n; m.mesh.instanceMatrix.clearUpdateRanges(); m.mesh.instanceMatrix.addUpdateRange(0, m.n * 16); m.mesh.instanceMatrix.needsUpdate = true; m.tint.needsUpdate = true; m.mesh.geometry.attributes.aRoll.needsUpdate = true; }
   }
   respawnFar(c, focus) {
     for (let k = 0; k < 20; k++) { const ei = Math.floor(Math.random() * M.edges.length), e = M.edges[ei]; if (e.lanes < 1 || e.type === 'fort') continue; const A = M.nodes[e.a]; if (Math.hypot(A.x - focus.x, A.z - focus.z) > 400) { c.edge = ei; c.s = 0; c.dir = 1; c.speed = 0; this.place(c, true); return; } }
