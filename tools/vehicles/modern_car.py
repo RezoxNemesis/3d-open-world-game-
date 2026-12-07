@@ -68,9 +68,11 @@ def build(name, P):
         zb = min(belt, top - 0.02)
         incab = cab0 <= x <= cab1 and top > belt + 0.15
         zt = top
-        sec = [(w * 0.94, bot), (w, bot + 0.16), (w, zb - 0.12), (w * 0.985, zb)]
-        if incab: sec += [(w * 0.80, zt - 0.08), (w * 0.62, zt - 0.01), (0.0, zt)]
-        else: sec += [(w * 0.93, min(zt, zb + 0.04)), (w * 0.55, zt), (0.0, zt + 0.005)]
+        sec = [(w * 0.92, bot), (w * 0.985, bot + 0.07), (w, bot + 0.2), (w, (bot + zb) / 2), (w * 0.995, zb - 0.1), (w * 0.975, zb - 0.02), (w * 0.955, zb)]
+        if incab: sec += [(w * 0.84, zt - 0.2), (w * 0.76, zt - 0.07), (w * 0.68, zt - 0.025), (w * 0.45, zt - 0.003), (0.0, zt)]
+        else:
+            hz = max(zt, zb + 0.02)
+            sec += [(w * 0.93, zb + (hz - zb) * 0.35), (w * 0.86, zb + (hz - zb) * 0.7), (w * 0.7, hz - 0.004), (w * 0.4, hz), (0.0, hz + 0.004)]
         row = []
         for (yy, zz) in sec: row.append(bm.verts.new((-yy, -(x - L / 2), zz)))                # left side, bottom -> roof centre
         for (yy, zz) in reversed(sec[:-1]): row.append(bm.verts.new((yy, -(x - L / 2), zz)))  # right side, roof -> bottom
@@ -85,9 +87,9 @@ def build(name, P):
             k = j if j < n // 2 else n - 2 - j          # distance from the left bottom edge, mirrored
             xm = (xa + xb) / 2
             pillar = abs(xm - (cab0 + (cab1 - cab0) * 0.48)) < 0.07 or xm < cab0 + 0.18 or xm > cab1 - 0.14
-            if cab_a and cab_b and k == 3 and not pillar: faces_glass.append(f)
+            if cab_a and cab_b and k in (6, 7) and not pillar: faces_glass.append(f)
             # windscreen / back light: the sloping centre panels at the cabin ends
-            if cab_a and cab_b and k >= 4 and (xm < cab0 + 0.5 or xm > cab1 - 0.45) and abs(interp(P['prof'], xa) - interp(P['prof'], xb)) > 0.03: faces_glass.append(f)
+            if cab_a and cab_b and k >= 6 and (xm < cab0 + 0.5 or xm > cab1 - 0.45) and abs(interp(P['prof'], xa) - interp(P['prof'], xb)) > 0.03: faces_glass.append(f)
     # end caps (fan)
     for row in (rings[0][0], rings[-1][0]):
         c = bm.verts.new(sum((v.co for v in row), Vector()) / len(row)); c.co.z = bot + 0.25
@@ -185,10 +187,12 @@ def build(name, P):
     for o in bpy.context.view_layer.objects: o.select_set(False)
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); B = bpy.context.object
+    # built with the front at +Y; the game's convention is front = -Y: mirror along Y (left stays left)
+    B.data.transform(Matrix.Scale(-1, 4, (0, 1, 0))); B.data.flip_normals()
     info = {'name': name, 'radius': R, 'wheel_side': 'left', 'wheels': {}}
     for key, (wx, sx) in {'FL': (wf, -1), 'FR': (wf, 1), 'RL': (wr, -1), 'RR': (wr, 1)}.items():
-        info['wheels'][key] = [round(sx * (hw - 0.13), 4), round(-(wx - L / 2), 4), round(R, 4)]
-    sw = bpy.data.objects['SW_wheel']; pc = sw.location.copy()
+        info['wheels'][key] = [round(sx * (hw - 0.13), 4), round(wx - L / 2, 4), round(R, 4)]
+    sw = bpy.data.objects['SW_wheel']; pc = sw.location.copy(); pc.y = -pc.y; sw.rotation_euler.x = -sw.rotation_euler.x
     sw.data.transform(Matrix.Translation(Vector((0, 0, 0)))); sw.location = (0, 0, 0)
     info['steer'] = [round(pc.x, 4), round(pc.y, 4), round(pc.z, 4)]
     bb = [B.matrix_world @ Vector(b) for b in B.bound_box]
