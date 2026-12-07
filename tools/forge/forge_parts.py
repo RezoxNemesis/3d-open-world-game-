@@ -166,6 +166,15 @@ for f in bm.faces:
     c = face_colour(bm, f, uvl); cen = f.calc_center_median()
     k = classify_car(f, c, cen, f.normal) if CAT == 'car' else classify_prop(f, c, cen, f.normal)
     cls_of[f.index] = k
+# head lamps are small: if "head" covers far more than two lamps would (a white cab's bright front, a chrome bumper),
+# it is paint, not light - better no glow than a glowing bumper
+def _head_check(cls):
+    ha = sum(f.calc_area() for f in bm.faces if cls.get(f.index) == 'head')
+    if ha > 0.16:
+        print('head lamp area %.2f m2 is too big: treated as paint' % ha)
+        for f in bm.faces:
+            if cls.get(f.index) == 'head': cls[f.index] = 'paint'
+if CAT == 'car': _head_check(cls_of)
 # smooth labels: a face takes its neighbours' majority if it is isolated (removes speckle)
 for _ in range(2):
     new = {}
@@ -258,6 +267,8 @@ if CAT == 'car':
         c = face_colour(bm, f, uvl); cen = f.calc_center_median()
         lab[f] = classify_car(f, c, cen, f.normal)
     cls_of = {f.index: lab[f] for f in bm.faces}
+    _head_check(cls_of)
+    for f in bm.faces: lab[f] = cls_of[f.index]
     for f in bm.faces: f.material_index = ORDER.index(lab[f])
     used = set()
     # the tyre + rim: inside the wheel circle (the arch liner sits just outside it), outermost 0.3 m only
