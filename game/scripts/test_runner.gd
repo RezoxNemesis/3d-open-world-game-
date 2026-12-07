@@ -128,7 +128,7 @@ func _frame() -> void:
 	if s[0] == "police_chase":
 		if main.hud.big: main.hud.big.visible = false
 		Input.action_release("web"); main.player.web.active = false; main.player.web.airborne = false
-		main.wanted = 3; main.wanted_t = 0.0
+		main.law.heat = 3.0; main.law.seen_t = 0.0; main.law.last_seen = main.player.global_position
 		main.cam_rig.camera.current = true
 		await get_tree().create_timer(9.5).timeout
 		var best = null; var bd = 1e9
