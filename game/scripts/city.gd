@@ -284,8 +284,10 @@ func _props() -> void:
 			if items.is_empty(): continue
 			# one multimesh per 500 m cell so far cells are culled
 			var cells = {}
+			# small street props (dense Forge meshes) in small cells so the distance cut-off works per block, not per 500 m
+			var cs_ = 120.0 if kind in ["hydrant", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"] else 500.0
 			for it in items:
-				var ck = "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / 500.0)), int(floor((float(it[1]) - float(man.ya)) / 500.0))]
+				var ck = "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / cs_)), int(floor((float(it[1]) - float(man.ya)) / cs_))]
 				if not cells.has(ck): cells[ck] = []
 				cells[ck].append(it)
 			for ck in cells:
@@ -299,12 +301,12 @@ func _props() -> void:
 					if kind == "shed": basis = Basis(Vector3.UP, -deg_to_rad(float(it[3]))) * Basis.from_scale(Vector3(float(it[4]) / 6.0, 1, 1))
 					mm.set_instance_transform(i, Transform3D(basis, Vector3(float(it[0]), float(it[2]), -float(it[1]))))
 				var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "%s_%d_%s" % [kind, v, ck]
-				if kind == "hydrant": mmi.visibility_range_end = 250.0
+				if kind == "hydrant": mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
 				if kind == "tree": mmi.visibility_range_end = 260.0; mmi.visibility_range_end_margin = 20.0
 				if kind == "tree_far": mmi.visibility_range_begin = 260.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind == "hvac": mmi.visibility_range_end = 900.0
 				if kind == "awning": mmi.visibility_range_end = 450.0
-				if kind in ["litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 200.0; mmi.visibility_range_end_margin = 20.0
+				if kind in ["litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
 				if kind in ["bus_shelter", "shed", "steam_stack"]: mmi.visibility_range_end = 450.0
 				if kind == "water_tower": mmi.visibility_range_end = 3000.0
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
