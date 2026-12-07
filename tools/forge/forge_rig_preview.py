@@ -27,10 +27,7 @@ bpy.ops.mesh.primitive_plane_add(size=60); fl = bpy.context.object
 mt = bpy.data.materials.new('floor'); mt.use_nodes = True; mt.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.3, 0.3, 0.31, 1); fl.data.materials.append(mt)
 sc = bpy.context.scene
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-sky = w.node_tree.nodes.new('ShaderNodeTexSky')
-try: sky.sun_disc = False
-except Exception: pass
-w.node_tree.links.new(sky.outputs['Color'], w.node_tree.nodes['Background'].inputs['Color']); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.35
+w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.62, 0.62, 0.63, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.9     # neutral grey studio: true colours
 sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = 3.0; sun = bpy.data.objects.new('sun', sd); sc.collection.objects.link(sun); sun.rotation_euler = (math.radians(50), 0, math.radians(30))
 cd = bpy.data.cameras.new('c'); cd.lens = 35; cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True

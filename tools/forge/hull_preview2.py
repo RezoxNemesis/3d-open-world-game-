@@ -4,19 +4,11 @@ a = sys.argv[sys.argv.index('--') + 1:]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=a[0])
-for m in bpy.data.materials:
-    if m.use_nodes:
-        b = m.node_tree.nodes.get('Principled BSDF')
-        if b: b.inputs['Roughness'].default_value = 0.35
+# materials are shown exactly as exported (no forced gloss: what you see is what the game gets)
 bpy.ops.mesh.primitive_plane_add(size=60); fl = bpy.context.object
 m = bpy.data.materials.new('floor'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.32, 0.32, 0.33, 1); fl.data.materials.append(m)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-sky = w.node_tree.nodes.new('ShaderNodeTexSky')
-try: sky.sun_disc = False
-except Exception: pass
-try: sky.sun_intensity = 0.0
-except Exception: pass
-w.node_tree.links.new(sky.outputs['Color'], w.node_tree.nodes['Background'].inputs['Color']); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.35
+w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.62, 0.62, 0.63, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.9     # neutral grey studio: true colours
 sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = 3.0; sun = bpy.data.objects.new('sun', sd); sc.collection.objects.link(sun); sun.rotation_euler = (math.radians(45), 0, math.radians(30))
 cd = bpy.data.cameras.new('c'); cd.lens = 50; cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True
@@ -43,7 +35,7 @@ pts=[o.matrix_world @ Vector(b) for o in bpy.data.objects if o.type=='MESH' and 
 mn=Vector((min(p.x for p in pts),min(p.y for p in pts),min(p.z for p in pts))); mx=Vector((max(p.x for p in pts),max(p.y for p in pts),max(p.z for p in pts)))
 ctr=(mn+mx)/2; D=max((mx-mn).length,0.3)
 def look(dirv, h):
-    loc=ctr+Vector(dirv).normalized()*D*3.0+Vector((0,0,h*D)); d=ctr-loc
+    loc=ctr+Vector(dirv).normalized()*D*1.9+Vector((0,0,h*D)); d=ctr-loc
     return tuple(loc), d.to_track_quat('-Z','Y').to_euler()
 shots = {k: look(v, h) for k, (v, h) in {'34': ((0.75, 0.75, 0), 0.35), 'side': ((-1, 0, 0), 0.05), 'rear34': ((-0.7, -0.75, 0), 0.4)}.items()}
 for k,(loc,rot) in shots.items():
