@@ -180,8 +180,15 @@ def build(name, P):
         box('Bar', (1.3, 0.28, 0.06), (0, -((P['cab'][0] + 0.9) - L / 2), rz + 0.05), black)
         box('BarRed', (0.6, 0.24, 0.1), (-0.33, -((P['cab'][0] + 0.9) - L / 2), rz + 0.12), mat('Police_Red', (0.8, 0.05, 0.05), 0.1, 0.2, emit=(1.0, 0.05, 0.05)))
         box('BarBlue', (0.6, 0.24, 0.1), (0.33, -((P['cab'][0] + 0.9) - L / 2), rz + 0.12), mat('Police_Blue', (0.05, 0.1, 0.8), 0.1, 0.2, emit=(0.05, 0.2, 1.0)))
-        for sx in (-1, 1): box('Stripe', (0.012, 2.6, 0.12), (sx * (hw + 0.004), -((P['cab'][0] + 0.9) - L / 2), belt - 0.25), mat('Police_Stripe', (0.03, 0.08, 0.3), 0.3, 0.4))
-        box('PushBar', (1.0, 0.1, 0.35), (0, fy + 0.05, bot + 0.35), black)
+        navy = mat('Police_Stripe', (0.02, 0.06, 0.28), 0.3, 0.4); sky_ = mat('Police_Pin', (0.2, 0.55, 0.95), 0.3, 0.4)
+        for sx in (-1, 1):
+            box('Stripe', (0.014, 2.9, 0.2), (sx * (hw + 0.012), -((P['cab'][0] + 1.0) - L / 2), belt - 0.33), navy)
+            box('PinA', (0.016, 3.6, 0.025), (sx * (hw + 0.014), -((P['cab'][0] + 1.0) - L / 2), belt - 0.2), sky_)
+            box('PinB', (0.016, 3.2, 0.025), (sx * (hw + 0.014), -((P['cab'][0] + 1.0) - L / 2), belt - 0.46), sky_)
+            box('Spot', (0.12, 0.12, 0.12), (sx * (hw + 0.02), -((P['cab'][0] + 0.12) - L / 2), belt + 0.28), chrome) if sx < 0 else None
+        # push bumper: two uprights and two cross bars in front of the grille
+        for ux in (-0.32, 0.32): box('PushUp', (0.07, 0.08, 0.62), (ux, fy + 0.13, bot + 0.45), black)
+        box('PushX1', (0.8, 0.07, 0.06), (0, fy + 0.13, bot + 0.62), black); box('PushX2', (0.8, 0.07, 0.06), (0, fy + 0.13, bot + 0.3), black)
     # interior: two rows of seats, dash, steering wheel (SW_ = separate part the game turns)
     cx0 = P['cab'][0]
     for row, dx in ((0, 0.95), (1, 1.85)):
