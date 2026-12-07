@@ -1,0 +1,213 @@
+# Modern New York vehicles built from measurements: a yellow-cab sedan, a family SUV and a delivery van.
+# The body is lofted from cross-sections along the car (rocker, flank, shoulder, glasshouse with tumblehome, roof) following a
+# side profile (bumper, hood, windscreen, roof, back light, boot), closed at both ends, wheel arches cut out, then glass,
+# lamps, grille, mirrors, handles, plates, seats, dash and steering wheel added. Same output as car_forge.py:
+#   <out>/<name>_body.glb, _wheel.glb, _steer.glb, <name>.json   (front = Blender -Y, ground z = 0, origin between the axles)
+# Run in an open Blender (scene "Vehicles", watchable) or: blender -b -P modern_car.py -- <out dir> [names...]
+import bpy, bmesh, math, json, os, sys
+from mathutils import Vector, Matrix
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT = os.path.expanduser(args[0]) if args else os.path.expanduser('~/Games/LumenNYC/game_data/vehicles')
+WANT = args[1:] or ['taxi', 'suv', 'van']
+os.makedirs(OUT, exist_ok=True)
+
+# x along the car from the front bumper (0) to the rear (L); profile points (x, top height); belt = waist height
+PRESETS = {
+    'taxi': dict(L=4.88, W=1.84, R=0.335, wb=2.82, fo=0.98, bot=0.17, belt=0.98, paint=(0.98, 0.72, 0.02), sign=True,
+                 prof=[(0.0, 0.62), (0.06, 0.78), (0.25, 0.86), (1.05, 0.96), (1.55, 1.05), (2.05, 1.43), (2.35, 1.47), (3.25, 1.45), (3.85, 1.12), (4.25, 1.04), (4.82, 0.98), (4.88, 0.72)],
+                 cab=(1.55, 3.85)),
+    'suv': dict(L=4.62, W=1.88, R=0.37, wb=2.73, fo=0.93, bot=0.24, belt=1.08, paint=(0.10, 0.11, 0.12), sign=False,
+                prof=[(0.0, 0.72), (0.06, 0.92), (0.3, 1.02), (1.05, 1.12), (1.45, 1.18), (1.95, 1.68), (2.3, 1.72), (4.2, 1.68), (4.5, 1.45), (4.6, 1.2), (4.62, 0.8)],
+                cab=(1.45, 4.48)),
+    'van': dict(L=4.65, W=1.76, R=0.33, wb=2.73, fo=0.85, bot=0.2, belt=1.05, paint=(0.92, 0.93, 0.94), sign=False,
+                prof=[(0.0, 0.7), (0.05, 0.92), (0.25, 1.0), (0.8, 1.1), (1.25, 1.85), (1.55, 1.9), (4.55, 1.88), (4.62, 1.6), (4.65, 0.8)],
+                cab=(0.8, 1.9)),
+}
+
+def mat(name, col, metal=0.0, rough=0.5, alpha=1.0, emit=None):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True; b = m.node_tree.nodes.get('Principled BSDF')
+    b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
+    b.inputs['Alpha'].default_value = alpha
+    if alpha < 1.0: m.blend_method = 'BLEND' if hasattr(m, 'blend_method') else None
+    if emit: b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = 3.0
+    return m
+
+def interp(prof, x):
+    for (x0, z0), (x1, z1) in zip(prof, prof[1:]):
+        if x0 <= x <= x1:
+            t = (x - x0) / max(1e-6, x1 - x0); t = t * t * (3 - 2 * t)
+            return z0 + (z1 - z0) * t
+    return prof[-1][1] if x > prof[-1][0] else prof[0][1]
+
+def build(name, P):
+    sc = bpy.data.scenes.get('Vehicles') or bpy.data.scenes.new('Vehicles')
+    if bpy.context.window: bpy.context.window.scene = sc
+    for o in list(sc.objects): bpy.data.objects.remove(o, do_unlink=True)
+    L, W, R, bot, belt = P['L'], P['W'], P['R'], P['bot'], P['belt']
+    hw = W / 2
+    paint = mat(f'Paint_{name}', P['paint'], 0.6, 0.28)
+    glass = mat('Car_Glass_ALPHA', (0.05, 0.07, 0.08), 0.2, 0.05, 0.45)
+    black = mat('Car_Trim', (0.02, 0.02, 0.022), 0.1, 0.6)
+    chrome = mat('Car_Chrome', (0.8, 0.8, 0.82), 1.0, 0.12)
+    head = mat('Car_HeadLamp', (0.9, 0.9, 0.95), 0.3, 0.05, emit=(1.0, 0.95, 0.85))
+    tail = mat('Car_TailLamp', (0.6, 0.02, 0.02), 0.1, 0.2, emit=(0.9, 0.02, 0.02))
+    tyre = mat('Car_Tyre', (0.03, 0.03, 0.03), 0.0, 0.85)
+    rim = mat('Car_Rim', (0.55, 0.56, 0.58), 1.0, 0.25)
+    seatm = mat('Car_Seat', (0.08, 0.075, 0.07), 0.0, 0.8)
+    plate = mat('Car_Plate', (0.92, 0.9, 0.82), 0.0, 0.4)
+    # ---- loft
+    xs = [0.0, 0.02, 0.06, 0.12, 0.2] + [0.2 + i * (L - 0.4) / 40 for i in range(1, 40)] + [L - 0.2, L - 0.12, L - 0.06, L - 0.02, L]
+    cab0, cab1 = P['cab']
+    bm = bmesh.new()
+    rings = []
+    for x in xs:
+        top = interp(P['prof'], x)
+        endk = min(1.0, min(x, L - x) / 0.35)                 # ends taper in plan (rounded corners)
+        w = hw * (0.86 + 0.14 * math.sqrt(endk))
+        zb = min(belt, top - 0.02)
+        incab = cab0 <= x <= cab1 and top > belt + 0.15
+        zt = top
+        sec = [(w * 0.94, bot), (w, bot + 0.16), (w, zb - 0.12), (w * 0.985, zb)]
+        if incab: sec += [(w * 0.80, zt - 0.08), (w * 0.62, zt - 0.01), (0.0, zt)]
+        else: sec += [(w * 0.93, min(zt, zb + 0.04)), (w * 0.55, zt), (0.0, zt + 0.005)]
+        row = []
+        for (yy, zz) in sec: row.append(bm.verts.new((-yy, -(x - L / 2), zz)))                # left side, bottom -> roof centre
+        for (yy, zz) in reversed(sec[:-1]): row.append(bm.verts.new((yy, -(x - L / 2), zz)))  # right side, roof -> bottom
+        rings.append((row, incab, x))
+    n = len(rings[0][0])
+    faces_glass = []
+    for i in range(len(rings) - 1):
+        a, cab_a, xa = rings[i]; b, cab_b, xb = rings[i + 1]
+        for j in range(n - 1):
+            f = bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+            # side glass: between shoulder and roof edge on both sides inside the cabin, minus A/B/C pillars
+            k = j if j < n // 2 else n - 2 - j          # distance from the left bottom edge, mirrored
+            xm = (xa + xb) / 2
+            pillar = abs(xm - (cab0 + (cab1 - cab0) * 0.48)) < 0.07 or xm < cab0 + 0.18 or xm > cab1 - 0.14
+            if cab_a and cab_b and k == 3 and not pillar: faces_glass.append(f)
+            # windscreen / back light: the sloping centre panels at the cabin ends
+            if cab_a and cab_b and k >= 4 and (xm < cab0 + 0.5 or xm > cab1 - 0.45) and abs(interp(P['prof'], xa) - interp(P['prof'], xb)) > 0.03: faces_glass.append(f)
+    # end caps (fan)
+    for row in (rings[0][0], rings[-1][0]):
+        c = bm.verts.new(sum((v.co for v in row), Vector()) / len(row)); c.co.z = bot + 0.25
+        for j in range(n - 1): bm.faces.new((row[j], row[j + 1], c))
+        bm.faces.new((row[-1], row[0], c))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name + '_shell'); bm.to_mesh(me)
+    gi = set(f.index for f in faces_glass); bm.free()
+    body = bpy.data.objects.new(name + '_Body', me); sc.collection.objects.link(body)
+    body.data.materials.append(paint); body.data.materials.append(glass)
+    for p in me.polygons:
+        if p.index in gi: p.material_index = 1
+    sol = body.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = 0.012; sol.offset = -1
+    # wheel arches: cut cylinders a little larger than the tyre
+    wf = P['fo']; wr = wf + P['wb']
+    for wx in (wf, wr):
+        bpy.ops.mesh.primitive_cylinder_add(radius=R + 0.06, depth=W + 0.4, location=(0, -(wx - L / 2), R), rotation=(0, math.pi / 2, 0), vertices=40)
+        cutter = bpy.context.object
+        bo = body.modifiers.new('arch', 'BOOLEAN'); bo.object = cutter; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+        cutter.hide_set(True); cutter.hide_render = True; cutter.name = 'ArchCut'
+    bpy.context.view_layer.objects.active = body
+    for m in list(body.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
+    for o in [o for o in sc.objects if o.name.startswith('ArchCut')]: bpy.data.objects.remove(o, do_unlink=True)
+    body.data.shade_smooth_by_angle(angle=math.radians(40)) if hasattr(body.data, 'shade_smooth_by_angle') else None
+    parts = [body]
+    def box(nm, size, loc, m, rot=0.0):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc); o = bpy.context.object; o.name = nm; o.scale = size
+        o.rotation_euler.z = rot; bpy.ops.object.transform_apply(scale=True, rotation=True)
+        bv = o.modifiers.new('b', 'BEVEL'); bv.width = min(size) * 0.25; bv.segments = 2; bpy.ops.object.modifier_apply(modifier='b')
+        o.data.materials.append(m); parts.append(o); return o
+    fy = -(0 - L / 2); ry = -(L - L / 2)
+    hz = interp(P['prof'], 0.12)
+    for s in (-1, 1):
+        box('HeadL', (0.36, 0.06, 0.11), (s * (hw - 0.26), fy - 0.03, hz - 0.08), head)
+        box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, interp(P['prof'], L - 0.12) - 0.1), tail)
+        box('Mirror', (0.14, 0.08, 0.1), (s * (hw + 0.05), -(P['cab'][0] + 0.35 - L / 2), belt + 0.08), paint)
+        for dx in (0.35, 1.2):
+            if P['cab'][0] + dx < P['cab'][1] - 0.3:
+                box('Handle', (0.02, 0.16, 0.03), (s * (hw + 0.005), -(P['cab'][0] + dx + 0.2 - L / 2), belt - 0.06), chrome)
+    box('Grille', (W * 0.5, 0.05, 0.18), (0, fy - 0.02, hz - 0.2), black)
+    box('BumperF', (W * 0.96, 0.12, 0.16), (0, fy + 0.02, bot + 0.18), black)
+    box('BumperR', (W * 0.96, 0.12, 0.16), (0, ry - 0.02, bot + 0.18), black)
+    box('PlateF', (0.52, 0.02, 0.11), (0, fy - 0.05, bot + 0.3), plate)
+    box('PlateR', (0.52, 0.02, 0.11), (0, ry + 0.05, interp(P['prof'], L - 0.1) - 0.32), plate)
+    box('Sill', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (hw - 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
+    box('Sill2', (0.04, P['wb'] - 2 * R - 0.2, 0.1), (-hw + 0.02, -((wf + wr) / 2 - L / 2), bot + 0.08), black)
+    if P['sign']:
+        rz = interp(P['prof'], (P['cab'][0] + P['cab'][1]) / 2)
+        box('TaxiSign', (0.62, 0.16, 0.22), (0, -(((P['cab'][0] + P['cab'][1]) / 2) - L / 2), rz + 0.12), mat('Taxi_Sign', (0.95, 0.95, 0.9), 0, 0.3, emit=(1.0, 0.9, 0.6)))
+        box('Checker', (0.012, 1.6, 0.06), (hw + 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
+        box('Checker2', (0.012, 1.6, 0.06), (-hw - 0.004, -((P['cab'][0] + 1.0) - L / 2), belt - 0.22), black)
+    # interior: two rows of seats, dash, steering wheel (SW_ = separate part the game turns)
+    cx0 = P['cab'][0]
+    for row, dx in ((0, 0.95), (1, 1.85)):
+        if cx0 + dx > P['cab'][1] - 0.2: continue
+        for s in ((-1, 1) if row == 0 else (0,)):
+            wd = 0.5 if row == 0 else W * 0.8
+            box('SeatCushion', (wd, 0.5, 0.14), (s * 0.4 if row == 0 else 0, -(cx0 + dx - L / 2), bot + 0.32), seatm)
+            box('SeatBack', (wd, 0.12, 0.6), (s * 0.4 if row == 0 else 0, -(cx0 + dx + 0.28 - L / 2), bot + 0.68), seatm, 0)
+    box('Dash', (W * 0.86, 0.45, 0.22), (0, -(cx0 + 0.3 - L / 2), belt - 0.02), black)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.18, minor_radius=0.018, location=(-0.4, -(cx0 + 0.58 - L / 2), belt + 0.08), rotation=(math.radians(70), 0, 0))
+    swo = bpy.context.object; swo.name = 'SW_wheel'; swo.data.materials.append(black)
+    # ---- wheel: tyre (lathed profile with sidewall bulge) + 5-spoke alloy
+    bm = bmesh.new()
+    prof = [(R * 0.66, -0.11), (R * 0.9, -0.115), (R * 0.99, -0.095), (R, 0.0), (R * 0.99, 0.095), (R * 0.9, 0.115), (R * 0.66, 0.11)]
+    seg = 40; rings2 = []
+    for i in range(seg):
+        a = i / seg * math.tau
+        rings2.append([bm.verts.new((z, math.cos(a) * r, math.sin(a) * r)) for r, z in prof])
+    for i in range(seg):
+        A, B = rings2[i], rings2[(i + 1) % seg]
+        for j in range(len(prof) - 1): bm.faces.new((A[j], A[j + 1], B[j + 1], B[j]))
+    me = bpy.data.meshes.new('tyre'); bm.to_mesh(me); bm.free()
+    ty = bpy.data.objects.new('Wheel_FL', me); sc.collection.objects.link(ty); ty.data.materials.append(tyre)
+    ty.data.shade_smooth() if hasattr(ty.data, 'shade_smooth') else None
+    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.66, depth=0.2, vertices=40, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    disc = bpy.context.object; disc.data.materials.append(rim)
+    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.6, depth=0.3, vertices=40, location=(0.1, 0, 0), rotation=(0, math.pi / 2, 0))
+    hole = bpy.context.object
+    bo = disc.modifiers.new('h', 'BOOLEAN'); bo.object = hole; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = disc; bpy.ops.object.modifier_apply(modifier='h'); bpy.data.objects.remove(hole, do_unlink=True)
+    spokes = [disc]
+    for k in range(5):
+        a = k / 5 * math.tau
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.07, math.cos(a) * R * 0.32, math.sin(a) * R * 0.32))
+        sp = bpy.context.object; sp.scale = (0.04, 0.07, R * 0.62); sp.rotation_euler.x = a - math.pi / 2; bpy.ops.object.transform_apply(scale=True, rotation=True)
+        sp.data.materials.append(rim); spokes.append(sp)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.055, depth=0.09, vertices=20, location=(-0.08, 0, 0), rotation=(0, math.pi / 2, 0))
+    hub = bpy.context.object; hub.data.materials.append(chrome); spokes.append(hub)
+    for o in bpy.context.view_layer.objects: o.select_set(False)
+    for o in spokes + [ty]: o.select_set(True)
+    bpy.context.view_layer.objects.active = ty; bpy.ops.object.join()
+    wheel = bpy.context.object; wheel.name = name + '_Wheel'
+    # ---- join body parts, export like car_forge
+    for o in bpy.context.view_layer.objects: o.select_set(False)
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); B = bpy.context.object
+    info = {'name': name, 'radius': R, 'wheel_side': 'left', 'wheels': {}}
+    for key, (wx, sx) in {'FL': (wf, -1), 'FR': (wf, 1), 'RL': (wr, -1), 'RR': (wr, 1)}.items():
+        info['wheels'][key] = [round(sx * (hw - 0.13), 4), round(-(wx - L / 2), 4), round(R, 4)]
+    sw = bpy.data.objects['SW_wheel']; pc = sw.location.copy()
+    sw.data.transform(Matrix.Translation(Vector((0, 0, 0)))); sw.location = (0, 0, 0)
+    info['steer'] = [round(pc.x, 4), round(pc.y, 4), round(pc.z, 4)]
+    bb = [B.matrix_world @ Vector(b) for b in B.bound_box]
+    info['min'] = [round(min(p.x for p in bb), 3), round(min(p.y for p in bb), 3), round(min(p.z for p in bb), 3)]
+    info['max'] = [round(max(p.x for p in bb), 3), round(max(p.y for p in bb), 3), round(max(p.z for p in bb), 3)]
+    info['length'] = L; info['width'] = W; info['height'] = info['max'][2]
+    # the tyre's outer face is at -x (left wheel)
+    wheel.location = (0, 0, 0)
+    for part, file in [(B, 'body'), (wheel, 'wheel'), (sw, 'steer')]:
+        for o in bpy.context.view_layer.objects: o.select_set(False)
+        part.select_set(True); bpy.context.view_layer.objects.active = part
+        bpy.ops.export_scene.gltf(filepath=f'{OUT}/{name}_{file}.glb', export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+    json.dump(info, open(f'{OUT}/{name}.json', 'w'), indent=1)
+    # for the watcher: put the wheels on for the look
+    for key, p in info['wheels'].items():
+        w = wheel.copy(); sc.collection.objects.link(w); w.location = p
+        if p[0] > 0: w.rotation_euler.z = math.pi
+    B.location = (0, 0, 0); sw.location = pc
+    print('CAR OK', name, json.dumps(info), flush=True)
+    return info
+
+done = [build(n, PRESETS[n]) for n in WANT]
