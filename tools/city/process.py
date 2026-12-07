@@ -527,7 +527,7 @@ for ti in range(NX):
                 place_band(F, 'cornice_0' if kst == 'brick' else 'cornice_1', ext_r, top + para - 1.06)
                 if base < gref + 1.0: place_band(F, 'belt_0' if H(b['id'], 'belt') < 0.6 else 'belt_1', ext_r, gref + (3.8 if kst == 'brick' else 4.6) - 0.25)
             for ring, outw in [(p.exterior, True)] + [(r, False) for r in p.interiors]:
-                if OB is not None and ring is p.exterior:
+                if OB is not None and outw:          # (a fresh p.exterior is a new object: "is" never matched)
                     # the door edge in three pieces: left of the door, right of it, and the wall above it
                     R = np.asarray(ring.coords); e = OB['edge']; A, Bp = R[e], R[e + 1]; dd = OB['ex']; t0 = OB['t0']
                     rest = LineString(np.vstack([R[e + 1:], R[1:e + 1]]))
