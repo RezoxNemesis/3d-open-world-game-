@@ -68,6 +68,10 @@ for v, (img, m) in views.items():
     if m is None or v not in P: continue
     if v in ('front', 'back'):
         m = ndi.binary_dilation(m, iterations=max(1, int(a.slack * m.shape[1])))
+    if v == 'top' and a.category == 'car':
+        # mirrors stick out of the top silhouette and would extrude a fin down the door: open them away
+        k = max(3, int(0.06 * m.shape[0]))
+        m = ndi.binary_opening(m, structure=np.ones((k, k), bool))
     u, w = P[v](X, Y, Z)
     ui = np.round(u).astype(int); wi = np.round(w).astype(int)
     ok = (ui >= 0) & (ui < m.shape[1]) & (wi >= 0) & (wi < m.shape[0])
@@ -86,6 +90,11 @@ if a.category == 'car':
     occ &= Z > 0.13                                        # floor shadow left in the side mask / under-tray
     parts['wheels'] = [(bp['wheel_front'], R), (bp['wheel_rear'], R)]
 
+# thin fins (a mirror seen in the top + front views lines up with the body below it) -> open each cross-section
+rr = max(2, int(round(0.05 / r)))
+yy, zz = np.mgrid[-rr:rr + 1, -rr:rr + 1]
+st2 = (yy ** 2 + zz ** 2 <= rr * rr)[None]
+occ = ndi.binary_opening(occ, structure=st2)
 occ = ndi.binary_opening(occ, iterations=1)
 lab, n = ndi.label(occ)
 if n > 1:
@@ -99,42 +108,87 @@ if mesh.volume < 0: mesh.invert()
 trimesh.smoothing.filter_taubin(mesh, lamb=0.5, nu=-0.53, iterations=25)
 print('hull tris', len(mesh.faces))
 
-# projected texture atlas: side | top / front | back, one image; right side uses the side view mirrored in v? no:
-# a side view shows the car's left; the right side is its mirror image in x only when the car is symmetric, which
-# for the projection just means using the same side picture (u = x) - correct for symmetric cars.
-tiles = [v for v in ('side', 'top', 'front', 'back') if views[v][0] is not None]
-TW = 1024
-atlas = Image.new('RGB', (TW * 2, TW * 2), (40, 40, 40))
-slot = {}
-for i, v in enumerate(tiles):
-    img = Image.fromarray(views[v][0]); w0, h0 = img.size
-    k = min(TW / w0, TW / h0); img = img.resize((int(w0 * k), int(h0 * k)), Image.LANCZOS)
-    ox, oy = (i % 2) * TW, (i // 2) * TW
-    atlas.paste(img, (ox, oy)); slot[v] = (ox, oy, k)
-fn = mesh.face_normals
-tri = mesh.vertices[mesh.faces]                       # (F,3,3)
-choice = np.full(len(fn), 'side', object)
-ax, ay, az = np.abs(fn[:, 0]), np.abs(fn[:, 1]), fn[:, 2]
-choice[(az > ay * 0.9) & (az > ax) & ('top' in slot)] = 'top'
-if 'front' in slot: choice[(-fn[:, 0] > ay * 1.1) & (-fn[:, 0] > az)] = 'front'
-if 'back' in slot: choice[(fn[:, 0] > ay * 1.1) & (fn[:, 0] > az)] = 'back'
-uv = np.zeros((len(fn), 3, 2))
-for v in slot:
-    sel = choice == v
-    if not sel.any(): continue
-    t = tri[sel]
-    u, w = P[v](t[..., 0], t[..., 1], t[..., 2])
-    ox, oy, k = slot[v]
-    uv[sel, :, 0] = (ox + u * k) / atlas.width
-    uv[sel, :, 1] = 1 - (oy + w * k) / atlas.height
-under = fn[:, 2] < -0.6
-uv[under] = [1 - 2 / atlas.width, 1 - 2 / atlas.height]   # a dark corner pixel for the underside
-atlas.putpixel((atlas.width - 2, 1), (20, 20, 20))
-flat_v = tri.reshape(-1, 3); flat_f = np.arange(len(flat_v)).reshape(-1, 3)
-tm_ = trimesh.Trimesh(flat_v, flat_f, process=False)
-tm_.visual = trimesh.visual.TextureVisuals(uv=uv.reshape(-1, 2), image=atlas)
-tm_.merge_vertices(merge_tex=False, merge_norm=True)
+# ---- bake: unwrap, then every texel takes a weighted blend of all views that face it (no seams) ----
+import xatlas
+mesh = mesh.simplify_quadric_decimation(face_count=min(len(mesh.faces), 60000))
+vmap, idx, uvs = xatlas.parametrize(mesh.vertices, mesh.faces)
+V = mesh.vertices[vmap]; N = mesh.vertex_normals[vmap]
+TS = 2048
+pos = np.zeros((TS, TS, 3), np.float32); nor = np.zeros((TS, TS, 3), np.float32); cov = np.zeros((TS, TS), bool)
+puv = uvs * (TS - 1)
+for f in idx:
+    t = puv[f]
+    x0, y0 = np.floor(t.min(0)).astype(int); x1, y1 = np.ceil(t.max(0)).astype(int) + 1
+    gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+    px = gx.ravel() + 0.0; py = gy.ravel() + 0.0
+    (ax_, ay_), (bx, by), (cx, cy) = t
+    den = (by - cy) * (ax_ - cx) + (cx - bx) * (ay_ - cy)
+    if abs(den) < 1e-12: continue
+    l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den
+    l2 = ((cy - ay_) * (px - cx) + (ax_ - cx) * (py - cy)) / den
+    l3 = 1 - l1 - l2
+    e = -0.6 / max(1.0, abs(den)) ** 0.5            # include edge texels (conservative raster)
+    ins = (l1 >= e) & (l2 >= e) & (l3 >= e)
+    if not ins.any(): continue
+    L3 = np.stack([l1[ins], l2[ins], l3[ins]], 1)
+    xi = np.clip(gx.ravel()[ins], 0, TS - 1); yi = np.clip(gy.ravel()[ins], 0, TS - 1)
+    pos[yi, xi] = L3 @ V[f]; nor[yi, xi] = L3 @ N[f]; cov[yi, xi] = True
+nor /= np.linalg.norm(nor, axis=2, keepdims=True) + 1e-9
+dirs = {'side': None, 'top': np.array([0, 0, 1.0]), 'front': np.array([-1.0, 0, 0]), 'back': np.array([1.0, 0, 0])}
+acc = np.zeros((TS, TS, 3), np.float32); wsum = np.zeros((TS, TS), np.float32)
+P3 = pos[cov]; N3 = nor[cov]
+def sample(img, u, w):
+    h, wd = img.shape[:2]
+    u = np.clip(u, 0, wd - 1.001); w = np.clip(w, 0, h - 1.001)
+    i0 = np.floor(w).astype(int); j0 = np.floor(u).astype(int); fu = (u - j0)[:, None]; fw = (w - i0)[:, None]
+    im = img.astype(np.float32)
+    return (im[i0, j0] * (1 - fu) * (1 - fw) + im[i0, j0 + 1] * fu * (1 - fw) + im[i0 + 1, j0] * (1 - fu) * fw + im[i0 + 1, j0 + 1] * fu * fw)
+A = np.zeros((len(P3), 3), np.float32); Wt_ = np.zeros(len(P3), np.float32)
+for v, d in dirs.items():
+    img, m = views[v]
+    if img is None or v not in P: continue
+    c = np.abs(N3[:, 1]) if d is None else np.clip(N3 @ d, 0, 1)
+    w = c ** 3
+    u, ww = P[v](P3[:, 0], P3[:, 1], P3[:, 2])
+    ui = np.clip(np.round(u).astype(int), 0, m.shape[1] - 1); wi = np.clip(np.round(ww).astype(int), 0, m.shape[0] - 1)
+    w = w * m[wi, ui]
+    A += sample(img, u, ww) * w[:, None]; Wt_ += w
+under = Wt_ < 1e-3
+col = A / np.maximum(Wt_, 1e-6)[:, None]
+col[under] = (22, 22, 24)
+tex = np.zeros((TS, TS, 3), np.float32); tex[cov] = col
+# fill the gutters so mip-maps don't bleed black
+filled = cov.copy()
+for _ in range(8):
+    grow = ndi.binary_dilation(filled) & ~filled
+    if not grow.any(): break
+    for ch in range(3):
+        sm = ndi.uniform_filter(tex[..., ch] * filled, 3); cnt = ndi.uniform_filter(filled.astype(np.float32), 3)
+        tex[..., ch][grow] = (sm / np.maximum(cnt, 1e-6))[grow]
+    filled |= grow
+# de-light: the photos carry studio light (highlights, sky reflections). Pull the albedo down in linear space and
+# flatten the brightest highlights so engine lighting isn't applied twice; keep the hue.
+lin = (np.clip(np.nan_to_num(tex), 0, 255) / 255.0) ** 2.2
+lum_l = lin @ np.array([0.2126, 0.7152, 0.0722])
+k = np.where(lum_l > 0.45, 0.45 / np.maximum(lum_l, 1e-6), 1.0) ** 0.6
+lin = lin * k[..., None] * 0.78
+tex = 255.0 * np.clip(lin, 0, 1) ** (1 / 2.2)
+tex8 = np.clip(tex, 0, 255).astype(np.uint8)
+# material guess per texel: glass = dark, low-saturation, above the belt line; lights = bright red / white near ends
+hsv_s = (tex.max(2) - tex.min(2)) / np.maximum(tex.max(2), 1)
+lum = tex.mean(2)
+glass = cov & (lum < 90) & (hsv_s < 0.35) & (pos[..., 2] > H * 0.5)
+glass = ndi.binary_opening(glass, iterations=2)
+rough = np.full((TS, TS), 0.32, np.float32); rough[glass] = 0.04; rough[cov & under.reshape(-1).any() & False] = 0.9
+metal = np.zeros((TS, TS), np.float32)
+mr = np.zeros((TS, TS, 3), np.uint8); mr[..., 1] = (rough * 255).astype(np.uint8); mr[..., 2] = (metal * 255).astype(np.uint8)
+atlas = Image.fromarray(tex8[::-1].copy())     # uv v=0 at the bottom
 atlas.save(a.out.replace('.glb', '_atlas.png'))
+Image.fromarray(glass[::-1].astype(np.uint8) * 255).save(a.out.replace('.glb', '_glass.png'))
+mat = trimesh.visual.material.PBRMaterial(baseColorTexture=atlas, metallicRoughnessTexture=Image.fromarray(mr[::-1].copy()),
+                                          metallicFactor=1.0, roughnessFactor=1.0, alphaMode='OPAQUE', doubleSided=True)
+tm_ = trimesh.Trimesh(V, idx, process=False)
+tm_.visual = trimesh.visual.TextureVisuals(uv=uvs, material=mat)
 scene = trimesh.Scene()
 # game axes: Y up, -Z forward, centred
 Tm = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, -L / 2], [0, 0, 0, 1]], float)   # (x,y,z)->(y, z, x-L/2)
@@ -159,6 +213,6 @@ if 'wheels' in parts:
             c.visual = trimesh.visual.TextureVisuals(uv=uvw, image=wheel_img)
             c.apply_translation([wx, side * (W / 2 - 0.13), R])
             scene.add_geometry(c, node_name=f'wheel_{i}_{side}', transform=Tm)
-scene.export(a.out)
+scene.export(a.out, include_normals=True)
 json.dump({'L': L, 'W': W, 'H': H, 'R': bp.get('R'), 'wheels': parts.get('wheels')}, open(a.out.replace('.glb', '.json'), 'w'))
 print('wrote', a.out)
