@@ -33,6 +33,9 @@ func setup(data_dir: String, cam_rig: Node3D) -> void:
 		if doc.append_from_file(path, st) == OK:
 			model = doc.generate_scene(st); add_child(model)
 			anim = _find_anim(model)
+			var sk = _find_skel(model)
+			if sk:
+				var fik = preload("res://scripts/foot_ik.gd").new(); fik.body = self; sk.add_child(fik)
 			_fix_materials(model)
 			var meta_p = data_dir + "/chars/vikas_clips.json"
 			if FileAccess.file_exists(meta_p):
@@ -167,3 +170,10 @@ func _toggle_vehicle() -> void:
 		if au1: au1.play_at("door", best.global_position, -4.0); au1.set_car(best)
 		for c in get_children():
 			if c is CollisionShape3D: c.disabled = true
+
+func _find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D: return n
+	for c in n.get_children():
+		var r = _find_skel(c)
+		if r: return r
+	return null
