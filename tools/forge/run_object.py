@@ -161,7 +161,7 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
         return rep
     r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_parts.py'), '--', fitted, f'{work}/bp/bp.json',
                         gdir, name, cat], capture_output=True, text=True, timeout=3600)
-    log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l)[-1500:] + r.stderr[-600:])
+    log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l or 'wheel outer' in l or 'body colour' in l)[-2000:] + r.stderr[-600:])
     if 'PARTS OK' not in r.stdout: raise RuntimeError('parts failed')
     prev = os.path.join(HERE, 'forge_rig_preview.py' if cat == 'car' else 'hull_preview2.py')
     if cat == 'car':
