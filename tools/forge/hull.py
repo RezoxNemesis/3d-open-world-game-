@@ -176,7 +176,14 @@ for v, d in dirs.items():
     u, ww = P[v](P3[:, 0], P3[:, 1], P3[:, 2])
     ui = np.clip(np.round(u).astype(int), 0, m.shape[1] - 1); wi = np.clip(np.round(ww).astype(int), 0, m.shape[0] - 1)
     w = w * m[wi, ui]
-    A += sample(img, u, ww) * w[:, None]; Wt_ += w
+    smp = sample(img, u, ww)
+    if a.category != 'car':
+        # thin parts: the hull is fatter than the object, so some texels look through gaps at the studio backdrop
+        cr = np.concatenate([img[:6, :6].reshape(-1, 3), img[:6, -6:].reshape(-1, 3), img[-6:, :6].reshape(-1, 3), img[-6:, -6:].reshape(-1, 3)]).astype(np.float32)
+        bgc = np.median(cr, 0)
+        dist = np.sqrt(((smp - bgc) ** 2).sum(1))
+        w = w * np.clip((dist - 10) / 25, 0.02, 1.0)
+    A += smp * w[:, None]; Wt_ += w
 under = Wt_ < 1e-3
 col = A / np.maximum(Wt_, 1e-6)[:, None]
 col[under] = (22, 22, 24)
@@ -203,7 +210,7 @@ hsv_s = (tex.max(2) - tex.min(2)) / np.maximum(tex.max(2), 1)
 lum = tex.mean(2)
 glass = cov & (lum < 90) & (hsv_s < 0.35) & (pos[..., 2] > H * 0.5)
 glass = ndi.binary_opening(glass, iterations=2)
-rough = np.full((TS, TS), 0.32, np.float32); rough[glass] = 0.04; rough[cov & under.reshape(-1).any() & False] = 0.9
+rough = np.full((TS, TS), 0.32 if a.category == 'car' else 0.7, np.float32); rough[glass] = 0.04; rough[cov & under.reshape(-1).any() & False] = 0.9
 metal = np.zeros((TS, TS), np.float32)
 mr = np.zeros((TS, TS, 3), np.uint8); mr[..., 1] = (rough * 255).astype(np.uint8); mr[..., 2] = (metal * 255).astype(np.uint8)
 atlas = Image.fromarray(tex8[::-1].copy())     # uv v=0 at the bottom
@@ -248,7 +255,7 @@ if a.game and 'wheels' in parts:
     gd = os.path.dirname(os.path.abspath(a.out)); g = a.game
     (wf, R), (wr, _) = parts['wheels']; mid = (wf + wr) / 2
     G = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [-1, 0, 0, mid], [0, 0, 0, 1]], float)
-    b = tm_.copy(); b.apply_transform(G); b.invert()
+    b = tm_.copy(); b.apply_transform(G)          # trimesh re-winds faces itself for a mirroring transform
     trimesh.Scene({'body': b}).export(f'{gd}/{g}_body.glb', include_normals=True)
     # wheel: axle along x, textured disc on the outer (-x) face, centred
     c = trimesh.creation.cylinder(radius=R, height=0.22, sections=48)
