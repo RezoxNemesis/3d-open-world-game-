@@ -187,7 +187,35 @@ func _police_lights(body: Node3D) -> Array:
 	var b = OmniLight3D.new(); b.light_color = Color(0.15, 0.3, 1.0); b.omni_range = 9.0; b.position = Vector3(0.4, 2.1, -0.2); body.add_child(b)
 	return [r, b]
 
+var head_pool = []
+var head_t = 0.0
+func _headlights(dt: float) -> void:
+	# at dusk and night the nearest cars light the road ahead (a pool of real spotlights moved between them)
+	var main = get_parent()
+	var night = main.night_v if "night_v" in main else 0.0
+	if head_pool.is_empty():
+		for i in 10:
+			var sl = SpotLight3D.new(); sl.light_color = Color(1.0, 0.93, 0.8); sl.spot_range = 32.0; sl.spot_angle = 32.0; sl.spot_attenuation = 1.2
+			sl.shadow_enabled = false; sl.light_energy = 0.0; add_child(sl); head_pool.append([sl, null])
+	head_t -= dt
+	if head_t <= 0.0:
+		head_t = 0.5
+		var cam = get_viewport().get_camera_3d()
+		var near = []
+		if cam and night > 0.2:
+			for c in cars:
+				if is_instance_valid(c.body): near.append([c.body.global_position.distance_squared_to(cam.global_position), c])
+			near.sort_custom(func(a, b): return a[0] < b[0])
+		for i in head_pool.size(): head_pool[i][1] = near[i][1] if i < near.size() else null
+	for e in head_pool:
+		var sl: SpotLight3D = e[0]; var c = e[1]
+		if c == null or not is_instance_valid(c.body): sl.light_energy = 0.0; continue
+		var b: Basis = c.body.global_transform.basis
+		sl.global_transform = Transform3D(Basis.looking_at(-b.z * -1.0 + Vector3(0, -0.12, 0), Vector3.UP), c.body.global_position + b.z * 2.3 + Vector3(0, 0.75, 0))
+		sl.light_energy = 6.0 * clamp(night * 1.5, 0.0, 1.0)
+
 func _process(_dt: float) -> void:
+	_headlights(_dt)
 	var t = Time.get_ticks_msec() / 1000.0
 	var ph = fmod(t * 2.5, 1.0)
 	for c in cars:
