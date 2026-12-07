@@ -155,10 +155,18 @@ def leaf_tex(name, col, seed):
         if ((cx - 0.5) ** 2 + (cy - 0.5) ** 2) > 0.2: continue
         shade = rng.uniform(0.6, 1.15); img[m, :3] = np.array(col) * shade; img[m, 3] = 1.0
     im = bpy.data.images.new(name, S, S, alpha=True); im.pixels.foreach_set(img[::-1].ravel()); im.filepath_raw = f'{OUT}/{name}.png'; im.file_format = 'PNG'; im.save(); return im
+REFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'refs', 'trees')
+def ref_tex(name):
+    # leaf / crown pictures cut out of the street-tree reference sheet (tools/refs/ref_trees.jpg) when present
+    src = os.path.join(REFT, name + '.png')
+    if not os.path.exists(src): return None
+    import shutil; shutil.copy(src, f'{OUT}/{name}.png')
+    return bpy.data.images.load(f'{OUT}/{name}.png')
 bark = mat('Bark', (0.35, 0.3, 0.25), 0.95, 0, T('bark_d.jpg'))
 for k, (col, H, crown) in enumerate([((0.16, 0.3, 0.06), 11.0, 4.6), ((0.24, 0.38, 0.08), 9.0, 3.8), ((0.12, 0.26, 0.07), 12.5, 4.2)]):
     reset(); rng = random.Random(10 + k)
-    leaves = mat(f'Leaves{k}_ALPHA', (1, 1, 1), 0.7, 0, leaf_tex(f'leaves{k}', col, k), alpha=True)
+    leaves = mat(f'Leaves{k}_ALPHA', (1, 1, 1), 0.7, 0, ref_tex(f'leaves{k}') or leaf_tex(f'leaves{k}', col, k), alpha=True)
+    crown_m = mat(f'Crown{k}_ALPHA', (1, 1, 1), 0.7, 0, ref_tex(f'crown{k}'), alpha=True) if os.path.exists(os.path.join(REFT, f'crown{k}.png')) else leaves
     parts = []
     trunk_top = H * 0.42
     parts.append(tube_path('trunk', bark, [Vector((0, 0, 0)), Vector((0.05, 0.02, trunk_top * 0.5)), Vector((0.0, 0.08, trunk_top))], [0.22, 0.17, 0.13], 10))
@@ -195,7 +203,7 @@ for k, (col, H, crown) in enumerate([((0.16, 0.3, 0.06), 11.0, 4.6), ((0.24, 0.3
         vs = [bm.verts.new(c + rot @ Vector((x * s2, 0, z * s2 * 0.8))) for x, z in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
         f = bm.faces.new(vs)
         for l, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uv].uv = (u, v)
-    lo = obj_from_bm(bm, 'crown', leaves); me = lo.data
+    lo = obj_from_bm(bm, 'crown', crown_m); me = lo.data
     me.normals_split_custom_set_from_vertices([((v.co - c) + Vector((0, 0, 1.5))).normalized() for v in me.vertices]); far.append(lo)
     export(join(far, f'TreeFar{k}'), f'tree_far_{k}.glb')
 # ---------------------------------------------------------------- shop awnings (3 colours), 3 m wide (stretched in the game), out along +Y
