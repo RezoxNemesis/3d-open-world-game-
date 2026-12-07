@@ -98,7 +98,9 @@ func _physics_process(dt: float) -> void:
 		if anim: anim.speed_scale = 0.35
 		return
 	if weapon and weapon.ik and weapon.ik.web_w > 0.0: weapon.ik.web_w = move_toward(weapon.ik.web_w, 0.0, 0.1)
+	_melee(dt)
 	var input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if action_t > 0.0 and action in ["punch", "kick", "landing"]: input = Vector2.ZERO        # planted while striking
 	var cam_yaw: float = cam.yaw if cam else 0.0
 	var dir = Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw)
 	var target = 0.0
@@ -151,18 +153,90 @@ func _step_up(fwd: Vector3, dt: float, pre: Vector3) -> void:
 		global_position = t.origin + col.get_travel()
 		apply_floor_snap()
 
+var action = ""            # a one-shot that owns the body for a moment: punch, kick, land
+var action_t = 0.0
+var air_t = 0.0
+var combo = 0
 func _animate() -> void:
 	if anim == null: return
-	if not is_on_floor() and velocity.y > 0.5: _play("jump" if anim.has_animation("jump") else "idle", 0.12); return
+	var dt = get_physics_process_delta_time()
+	if action_t > 0.0:
+		action_t -= dt
+		if action_t > 0.0: return
+		action = ""
+	# airborne: the take-off, then the fall pose; a hard landing plays the landing
+	if not is_on_floor():
+		air_t += dt
+		if velocity.y > 0.5 and air_t < 0.6: _play("jump" if anim.has_animation("jump") else "idle", 0.1); anim.speed_scale = 1.3
+		elif air_t > 0.45 and anim.has_animation("fall"): _play("landing" if anim.has_animation("landing") else "fall", 0.3); anim.speed_scale = 0.0 if not anim.has_animation("landing") else 0.6
+		return
+	if air_t > 0.9 and anim.has_animation("landing"):
+		air_t = 0.0; _one_shot("landing", 0.55, 1.4); return
+	air_t = 0.0
 	if speed < 0.25:
-		# standing still a while: he looks around now and then
-		idle_t += get_physics_process_delta_time()
+		# standing still a while: he looks around now and then; with a gun he stays ready
+		idle_t += dt
 		var c0 = "look" if fmod(idle_t, 16.0) > 10.0 and anim.has_animation("look") else "idle"
 		_play(c0, 0.5); anim.speed_scale = 1.0; return
 	idle_t = 0.0
+	# aiming: strafe and back-pedal clips by the direction of travel relative to where he faces
+	if weapon and weapon.weight > 0.5 and anim.has_animation("strafe_l"):
+		var fwd = Vector3(sin(yaw), 0, cos(yaw)); var right = Vector3(-fwd.z, 0, fwd.x)
+		var mv = Vector3(velocity.x, 0, velocity.z).normalized()
+		var f = mv.dot(fwd); var r = mv.dot(right)
+		var c1 = "walk"
+		if f < -0.5: c1 = "walk_back"
+		elif r > 0.5: c1 = "strafe_r"
+		elif r < -0.5: c1 = "strafe_l"
+		_play(c1, 0.2)
+		anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c1, 1.2))), 0.6, 1.8)
+		return
 	var c = "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
 	_play(c, 0.25)
 	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6) * back_k     # feet keep pace with the ground
+
+func _one_shot(clip: String, dur: float, spd := 1.0) -> void:
+	if anim == null or not anim.has_animation(clip): return
+	action = clip; action_t = dur; anim.play(clip, 0.1); anim.speed_scale = spd; cur = clip
+
+# ---------------------------------------------------------------- fists: left click with no gun out
+var melee_cool = 0.0
+func _melee(dt: float) -> void:
+	melee_cool -= dt
+	if weapon and weapon.drawn: return
+	if not Input.is_action_just_pressed("attack") or melee_cool > 0.0 or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return
+	combo = (combo + 1) % 3
+	var clip = "kick" if combo == 2 and anim.has_animation("kick") else "punch"
+	melee_cool = 0.55 if clip == "punch" else 0.9
+	# face the camera direction (or the nearest person ahead) before swinging
+	var cam_yaw: float = cam.yaw if cam else yaw
+	yaw = cam_yaw + PI; want_yaw = yaw
+	if model: model.rotation.y = yaw
+	_one_shot(clip, melee_cool, 1.5 if clip == "punch" else 1.2)
+	get_tree().create_timer(0.22 if clip == "punch" else 0.35).timeout.connect(_melee_hit.bind(clip))
+
+func _melee_hit(clip: String) -> void:
+	var main = get_parent()
+	var fwd = Vector3(sin(yaw), 0, cos(yaw))
+	var reach = 1.4 if clip == "punch" else 1.7
+	var au = get_tree().get_first_node_in_group("audio")
+	if main.peds:
+		for w in main.peds.walkers:
+			if w.get("dead", false): continue
+			var rel: Vector3 = w.node.global_position - global_position; rel.y = 0
+			if rel.length() < reach and rel.normalized().dot(fwd) > 0.5:
+				main.peds.knock_down(w, fwd)
+				if au: au.play_at("impact", w.node.global_position + Vector3(0, 1.4, 0), 2.0, 0.7)
+				if main.law: main.law.crime("assault", w.node.global_position)
+				return
+	if main.law:
+		for o in main.law.officers:
+			if o.dead: continue
+			var rel2: Vector3 = o.node.global_position - global_position; rel2.y = 0
+			if rel2.length() < reach and rel2.normalized().dot(fwd) > 0.5:
+				main.law.hit_officer(o, 25.0, fwd)
+				if au: au.play_at("impact", o.node.global_position + Vector3(0, 1.4, 0), 2.0, 0.7)
+				return
 
 func _toggle_vehicle() -> void:
 	if in_vehicle:

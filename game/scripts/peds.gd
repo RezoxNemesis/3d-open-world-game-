@@ -284,7 +284,7 @@ func kill(w, from_dir: Vector3) -> void:
 	panic(n.global_position, n.global_position - from_dir * 10.0)
 
 func _remove_dead(w) -> void:
-	if not walkers.has(w): return
+	if not walkers.has(w) or not w.get("dead", false): return
 	walkers.erase(w)
 	for v in [w.hi, w.lo]:
 		if v != null and is_instance_valid(v) and not v.is_inside_tree(): v.queue_free()
@@ -312,3 +312,17 @@ func _flee(w, from: Vector3) -> void:
 	for x in w.aps:
 		var c = "dash" if x.has_animation("dash") else "run"
 		x.play(c, 0.2); x.speed_scale = w.speed / 3.3
+
+# punched: down on the ground, a few seconds, back on their feet and away (unless hit again)
+func knock_down(w, dir: Vector3) -> void:
+	if w.get("dead", false): return
+	kill(w, dir)
+	w.knocked = true
+	get_tree().create_timer(randf_range(4.0, 7.0)).timeout.connect(_get_up.bind(w))
+
+func _get_up(w) -> void:
+	if not walkers.has(w) or not w.get("knocked", false) or not is_instance_valid(w.node): return
+	w.knocked = false; w.dead = false
+	w.node.global_transform = Transform3D(w.fall_start.basis, w.fall_start.origin)
+	for x in w.aps: x.play()
+	_flee(w, w.node.global_position - w.fall_dir * 5.0)
