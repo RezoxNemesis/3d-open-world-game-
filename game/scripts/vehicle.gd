@@ -130,6 +130,7 @@ func _physics_process(dt: float) -> void:
 		engine_force = -drive * 0.45 * brake_in; brake = 0.0                                    # reverse
 	else:
 		engine_force = drive * throttle; brake = 0.0 if throttle > 0.0 else 1.2                # engine braking when off the pedal
+	if driver == null: brake = 10.0; engine_force = 0.0          # parked: handbrake on
 	var hb = driver != null and Input.is_action_pressed("handbrake")
 	for w in wheels:
 		if not w.use_as_steering: w.brake = 30.0 if hb else 0.0; w.wheel_friction_slip = 1.6 if hb else 3.8
