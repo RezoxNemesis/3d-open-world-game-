@@ -72,9 +72,9 @@ func _spawn() -> void:
 		if dd > RADIUS or dd < 60.0: continue
 		var dir = 1 if s.oneway or randf() < 0.5 else -1
 		var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
+		var md = _pick()
 		var car = {"model": md.name, "col": Color(), "pursue": false, "seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
 		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
-		var md = _pick()
 		var m = md.body.duplicate(); body.add_child(m)
 		var col = Color(0.98, 0.72, 0.02) if md.name == "taxi" else (Color(0.95, 0.95, 0.96) if md.name == "police" else cols[randi() % cols.size()])
 		_paint(m, col)
