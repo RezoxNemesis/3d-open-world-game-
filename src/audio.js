@@ -249,18 +249,33 @@ export function engineLoop(type) {
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 300; const og = ctx.createGain(); og.gain.value = 0.05; o.connect(og); og.connect(lp); s.start(); o.start();
     L.nodes = [s, o]; L.osc = o; L.bp = bp;
   } else {
-    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square';
-    const g2 = ctx.createGain(); g2.gain.value = 0.35; o1.connect(lp); o2.connect(g2); g2.connect(lp); o1.start(); o2.start();
-    L.nodes = [o1, o2]; L.osc = o1; L.osc2 = o2;
+    // piston engine: the firing note (saw), a sub-octave for body, a rough fifth above it, exhaust noise chopped at the
+    // firing rate, and a separate bed of tyre and wind noise that rises with road speed. The filter opens with revs and throttle.
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), o3 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'sawtooth';
+    const g1 = ctx.createGain(); g1.gain.value = 0.5; const g2 = ctx.createGain(); g2.gain.value = 0.32; const g3 = ctx.createGain(); g3.gain.value = 0.12;
+    o1.connect(g1); g1.connect(lp); o2.connect(g2); g2.connect(lp); o3.connect(g3); g3.connect(lp);
+    const ex = ctx.createBufferSource(); ex.buffer = noiseBuf; ex.loop = true; const exf = ctx.createBiquadFilter(); exf.type = 'bandpass'; exf.frequency.value = 320; exf.Q.value = 0.8;
+    const exg = ctx.createGain(); exg.gain.value = 0; const am = ctx.createGain(); am.gain.value = 0.5; o1.connect(am); am.connect(exg.gain); ex.connect(exf); exf.connect(exg); exg.connect(lp);
+    const rd = ctx.createBufferSource(); rd.buffer = noiseBuf; rd.loop = true; const rdf = ctx.createBiquadFilter(); rdf.type = 'lowpass'; rdf.frequency.value = 500; const rdg = ctx.createGain(); rdg.gain.value = 0; rd.connect(rdf); rdf.connect(rdg); rdg.connect(L.g);
+    o1.start(); o2.start(); o3.start(); ex.start(); rd.start();
+    L.nodes = [o1, o2, o3, ex, rd]; L.osc = o1; L.osc2 = o2; L.osc3 = o3; L.exg = exg; L.rdg = rdg; L.rdf = rdf;
   }
   L.lp = lp; L.type = type; return L;
 }
-export function updateEngine(L, rpm, load, vol) {
+export function updateEngine(L, rpm, load, vol, speedK = 0) {
   if (!L) return; const t = ctx.currentTime;
   L.g.gain.setTargetAtTime(vol, t, 0.05);
   if (L.type === 'heli') L.rate.setTargetAtTime(10 + rpm * 14, t, 0.1);
   else if (L.type === 'jet') { L.osc.frequency.setTargetAtTime(200 + rpm * 900, t, 0.1); L.bp.frequency.setTargetAtTime(500 + rpm * 2500, t, 0.1); }
-  else { const f = (L.type === 'auto' ? 70 : L.type === 'super' ? 55 : L.type === 'bike' ? 30 : 40) + rpm * (L.type === 'super' ? 260 : L.type === 'bike' ? 240 : 170); L.osc.frequency.setTargetAtTime(f, t, 0.04); L.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.04); L.lp.frequency.setTargetAtTime(500 + load * 2500 + rpm * 800, t, 0.05); }
+  else {
+    // firing frequency: idle to red line for the engine type; the tone brightens with revs and with an open throttle
+    const f = (L.type === 'auto' ? 34 : L.type === 'super' ? 46 : L.type === 'bike' ? 30 : 27) + rpm * (L.type === 'super' ? 250 : L.type === 'bike' ? 210 : L.type === 'auto' ? 110 : 150);
+    L.osc.frequency.setTargetAtTime(f, t, 0.045); L.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.045); if (L.osc3) L.osc3.frequency.setTargetAtTime(f * 1.502, t, 0.045);
+    L.lp.frequency.setTargetAtTime(420 + rpm * 1900 + load * 1300, t, 0.08);
+    if (L.exg) L.exg.gain.setTargetAtTime(0.25 + load * 0.5, t, 0.08);
+    if (L.rdg) { const sk = clamp(speedK, 0, 1.6); L.rdg.gain.setTargetAtTime(vol > 0 ? sk * 0.5 : 0, t, 0.2); L.rdf.frequency.setTargetAtTime(350 + sk * 900, t, 0.3); }
+    L.g.gain.setTargetAtTime(vol * (0.55 + 0.45 * load + 0.15 * rpm), t, 0.05);
+  }
 }
 // police siren: a wailing two-oscillator tone swept by a slow LFO (one shared voice for the whole pursuit)
 export function sirenLoop() {

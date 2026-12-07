@@ -1,3 +1,10 @@
+## Lumen City — v0.4.2 "Engine Note"
+
+- **Car and bike engines** are rebuilt: firing note with a sub-octave and a rough fifth, exhaust noise chopped at the firing rate, a filter that opens with revs and throttle, and tyre and wind noise that rises with road speed. Together with the gearbox the note climbs and drops through each gear.
+- `?audio=1` on the test page builds the audio graph in tests.
+
+---
+
 ## Lumen City — v0.4.1 "Moving Parts"
 
 - **Traffic wheels turn.** Every traffic car, bus, bike and cab now rolls its wheels by the distance it travels (they were frozen).

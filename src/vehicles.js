@@ -210,7 +210,7 @@ export class Vehicle {
     if (this.kind === 'car') this.updCar(dt, c); else if (this.kind === 'boat') this.updBoat(dt, c); else if (this.kind === 'heli') this.updHeli(dt, c); else this.updPlane(dt, c);
     this.updDoor(dt);
     this.sync();
-    if (this.loop) { const rpm = this.kind === 'heli' ? this.rotor : this.kind === 'car' && this.pw ? this.rpm * 1.05 : this.kind === 'car' || this.kind === 'boat' ? clamp(Math.abs(this.speed) / (this.spec.top * 0.35), 0, 1) % 1 * 0.7 + clamp(Math.abs(this.speed) / this.spec.top, 0, 1) * 0.5 : clamp(this.throttle + this.after * 0.5, 0, 1.5); updateEngine(this.loop, rpm, c ? Math.max(0, c.my) : 0, this.driver === this.game.player ? 0.5 : 0); }
+    if (this.loop) { const rpm = this.kind === 'heli' ? this.rotor : this.kind === 'car' && this.pw ? this.rpm * 1.05 : this.kind === 'car' || this.kind === 'boat' ? clamp(Math.abs(this.speed) / (this.spec.top * 0.35), 0, 1) % 1 * 0.7 + clamp(Math.abs(this.speed) / this.spec.top, 0, 1) * 0.5 : clamp(this.throttle + this.after * 0.5, 0, 1.5); updateEngine(this.loop, rpm, c ? Math.max(0, c.gas ?? c.my) : 0, this.driver === this.game.player ? 0.5 : 0, this.kind === 'car' ? Math.abs(this.speed) / 40 : 0); }
   }
   updDoor(dt) {
     if (!this.doorG) return; {

@@ -36,7 +36,7 @@ const hud = new HUD({});
 async function start(opts) {
   presetKey = opts.preset; try { localStorage.setItem('lumencity.preset', presetKey); localStorage.setItem('lumencity.crowd', String(opts.crowd)); } catch (e) {}
   const q = { ...PRESETS[presetKey], crowd: TEST ? Math.min(opts.crowd, 60000) : opts.crowd };
-  if (!TEST) { initAudio(); if (platform !== 'desktop' && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
+  if (!TEST || new URLSearchParams(location.search).has('audio')) { initAudio(); if (platform !== 'desktop' && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
   // cinematic colour grade baked into the ACES tone mapper: costs nothing extra (no post pass) and applies on every
   // device and path (direct rendering on phones, OutputPass on desktop): richer saturation, cool shadows,
   // warm highlights and a gentle filmic S-curve
