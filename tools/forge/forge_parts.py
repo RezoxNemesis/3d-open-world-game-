@@ -132,7 +132,7 @@ def classify_car(f, c, cen, n):
         return 'brake' if abs(cen.x) < hw * 0.7 else ('indL' if side < 0 else 'indR')
     if zr > belt and v < 0.42 and s < 0.45 and abs(n.z) < 0.97 and not (zr > 0.93 and n.z > 0.9):
         return 'glass'
-    if v > 0.78 and s < 0.12:
+    if v > 0.78 and s < 0.12 and not WHITE:
         return 'chrome'
     if v < 0.24 and s < 0.4:
         return 'trim'
@@ -144,6 +144,15 @@ def classify_prop(f, c, cen, n):
     if 15 < h < 50 and s > 0.35 and v < 0.6: return 'wood'
     return 'paint'
 
+# body colour: white / silver cars must not turn into chrome
+WHITE = False
+if CAT == 'car':
+    cols_ = [face_colour(bm, f, uvl) for f in bm.faces[::max(1, len(bm.faces) // 4000)]
+             if abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop]
+    if cols_:
+        med = np.median(np.array(cols_), 0); hh, ss, vv = hsv(med)
+        WHITE = vv > 0.62 and ss < 0.2
+        print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
 cls_of = {}
 for f in bm.faces:
     c = face_colour(bm, f, uvl); cen = f.calc_center_median()
@@ -233,12 +242,20 @@ if CAT == 'car':
     cls_of = {f.index: lab[f] for f in bm.faces}
     for f in bm.faces: f.material_index = ORDER.index(lab[f])
     used = set()
+    # the tyre + rim: inside the wheel circle (the arch liner sits just outside it), outermost 0.3 m only
     wheel_faces = {k: [] for k in ('FL', 'FR', 'RL', 'RR')}
+    outer = {}
+    for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
+        xs_ = [f.calc_center_median().x * sd for f in bm.faces
+               if math.hypot(f.calc_center_median().y - yc, f.calc_center_median().z - R) < R * 0.95 and f.calc_center_median().x * sd > hw * 0.3]
+        outer[k] = max(xs_) if xs_ else tx
+    tw = 0.30
     for f in bm.faces:
         c = f.calc_center_median()
         for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
-            if c.x * sd > tx - 0.30 and math.hypot(c.y - yc, c.z - R) < R * 1.04:
+            if outer[k] - tw < c.x * sd < outer[k] + 0.02 and math.hypot(c.y - yc, c.z - R) < R * 0.99:
                 wheel_faces[k].append(f); break
+    print('wheel outer faces', {k: round(v, 3) for k, v in outer.items()})
     W = split_off(wheel_faces['FL'], NAME + '_wheel')
     used |= set(f for g in wheel_faces.values() for f in g)
     door_faces = {k: [] for k in ('FL', 'FR', 'RL', 'RR')}
@@ -336,11 +353,12 @@ if CAT == 'car':
     # wheel template centred, outer face at -x
     wv = [v.co for v in W.data.vertices]
     wc = Vector((sum(v.x for v in wv) / len(wv), yfc, R)) if wv else Vector((0, yfc, R))
-    wcx = (min(v.x for v in wv) + max(v.x for v in wv)) / 2 if wv else -tx
+    # origin = the middle of the tyre (outer face at -x for the left-wheel template)
+    wcx = (min(v.x for v in wv) + max(v.x for v in wv)) / 2 if wv else -(outer['FL'] - tw / 2)
     W.data.transform(Matrix.Translation((-wcx, -yfc, -R)))
     info['radius'] = round(R, 4); info['wheel_side'] = 'left'; info['wheels'] = {}
     for k, yc, sd in (('FL', yfc, -1), ('FR', yfc, 1), ('RL', yrc, -1), ('RR', yrc, 1)):
-        info['wheels'][k] = [round(sd * abs(wcx), 4), round(yc, 4), round(R, 4)]
+        info['wheels'][k] = [round(sd * (outer[k] - tw / 2), 4), round(yc, 4), round(R, 4)]
     # door/bonnet/boot meshes: move each so its hinge is its origin (the game rotates the node)
     for o, hg in part_objs:
         h = Vector(hg['hinge']); o.data.transform(Matrix.Translation(-h))
