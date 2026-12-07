@@ -29,7 +29,7 @@ func _ready() -> void:
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["aim_fire", null, null, 17.5],
-		["aim_side", null, null, 17.5],
+		["shoot_ped", null, null, 17.0],
 		["web_swing", null, null, 16.0],
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
@@ -91,14 +91,24 @@ func _frame() -> void:
 		return
 	if s[0] == "rain_street" and main.weather:
 		main.weather.state = 3; main.weather.rain = 1.0; main.weather.cloud = 1.0
-	if s[0] == "aim_side":
-		var pl4 = main.player
-		Input.action_press("aim"); pl4.weapon.drawn = true
-		await get_tree().create_timer(0.8).timeout
-		var fw4 = Vector3(sin(pl4.yaw), 0, cos(pl4.yaw)); var rt4 = Vector3(-fw4.z, 0, fw4.x)
-		var gpos: Vector3 = pl4.weapon.gun.global_position
-		p = gpos + rt4 * -1.6 + fw4 * 0.9 + Vector3(0, 0.1, 0); l = gpos + fw4 * -0.35 + Vector3(0, -0.15, 0)
-		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
+	if s[0] == "shoot_ped":
+		var pl5 = main.player
+		var best = null; var bd = 40.0
+		for w in main.peds.walkers:
+			var dd = w.node.global_position.distance_to(pl5.global_position)
+			if dd > 6.0 and dd < bd and not w.get("dead", false): bd = dd; best = w
+		Input.action_press("aim"); pl5.weapon.drawn = true
+		if best:
+			for k in 40:
+				var tp = best.node.global_position + Vector3(0, 1.2, 0)
+				var c5 = get_viewport().get_camera_3d().global_position
+				var dv = tp - c5
+				main.cam_rig.yaw = atan2(-dv.x, -dv.z); main.cam_rig.pitch = atan2(dv.y, Vector2(dv.x, dv.z).length())
+				await get_tree().physics_frame
+			pl5.weapon.cool = 0.0; pl5.weapon._fire()
+			await get_tree().create_timer(0.25).timeout
+			pl5.weapon.cool = 0.0; pl5.weapon._fire()
+		return
 	if s[0] == "map":
 		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0
 		main.cam_rig.camera.current = true
