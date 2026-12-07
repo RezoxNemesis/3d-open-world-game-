@@ -13,7 +13,7 @@ PY = sys.executable
 
 SIZES = [
     (r'man|woman|girl|boy|person|vendor|officer|cop|character|npc|guard|hero|kid|lady|worker|tourist|jogger|runner|pedestrian|student|nurse|doctor|chef', ('character', 0, 1.75)),   # keyword -> (category, length m, height m)   used when the request gives no size
-    (r'boat|yacht|ferry', ('prop', 7.0, 0)), (r'box_?truck|delivery|npr', ('car', 6.5, 0)), (r'fire_?(truck|engine)|pumper', ('car', 10.0, 0)), (r'hot_?dog|food_?cart|cart|kiosk', ('prop', 0, 2.35)),
+    (r'boat|yacht|ferry', ('prop', 7.0, 0)), (r'box_?truck|delivery|npr|food_?truck', ('car', 6.5, 0)), (r'fire_?(truck|engine)|pumper', ('car', 10.0, 0)), (r'hot_?dog|food_?cart|cart|kiosk', ('prop', 0, 2.35)),
     (r'news_?box|newsbox|newspaper', ('prop', 0, 1.1)), (r'phone_?booth|booth', ('prop', 0, 2.2)),
     (r'taxi|sedan|cab\b|car\b', ('car', 4.86, 0)), (r'police|suv|cruiser|jeep', ('car', 5.05, 0)),
     (r'van|ambulance', ('car', 6.0, 0)), (r'bus', ('car', 12.0, 0)), (r'truck|lorry', ('car', 7.5, 0)),
