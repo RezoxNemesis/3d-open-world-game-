@@ -205,6 +205,7 @@ func _ground_at(p: Vector3):
 	return null if h.is_empty() else h.position
 
 func _process(delta: float) -> void:
+	if city == null: return
 	if not placed and city.ready_all: _place()
 	if wanted > 0 and player and traffic and "cars" in traffic:
 		var cornered = false
