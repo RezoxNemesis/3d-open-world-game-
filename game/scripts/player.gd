@@ -5,9 +5,9 @@ extends CharacterBody3D
 var cam: Node3D
 var model: Node3D
 var anim: AnimationPlayer
-var speed := 0.0
-var want_yaw := 0.0
-var yaw := 0.0
+var speed = 0.0
+var want_yaw = 0.0
+var yaw = 0.0
 var in_vehicle: Node = null
 const WALK := 1.6
 const RUN := 4.2
@@ -15,46 +15,46 @@ const SPRINT := 6.8
 const ACCEL := 9.0
 const GRAV := 22.0
 const JUMP_V := 5.4
-var clip_speed := {"walk": 1.45, "run": 3.9, "sprint": 6.4}     # ground speed of each clip as captured (set from the clips if known)
-var cur := ""
+var clip_speed = {"walk": 1.45, "run": 3.9, "sprint": 6.4}     # ground speed of each clip as captured (set from the clips if known)
+var cur = ""
 
 func setup(data_dir: String, cam_rig: Node3D) -> void:
 	cam = cam_rig
-	var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.78
-	var cs := CollisionShape3D.new(); cs.name = "CollisionShape3D"; cs.shape = cap; cs.position.y = 0.89; add_child(cs)
+	var cap = CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.78
+	var cs = CollisionShape3D.new(); cs.name = "CollisionShape3D"; cs.shape = cap; cs.position.y = 0.89; add_child(cs)
 	floor_snap_length = 0.45; floor_max_angle = deg_to_rad(48.0); floor_stop_on_slope = true; safe_margin = 0.02
 	collision_layer = 2; collision_mask = 1 | 4
-	var path := data_dir + "/chars/vikas.glb"
+	var path = data_dir + "/chars/vikas.glb"
 	if FileAccess.file_exists(path):
-		var doc := GLTFDocument.new(); var st := GLTFState.new()
+		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(path, st) == OK:
 			model = doc.generate_scene(st); add_child(model)
 			anim = _find_anim(model)
 			_fix_materials(model)
-			var meta_p := data_dir + "/chars/vikas_clips.json"
+			var meta_p = data_dir + "/chars/vikas_clips.json"
 			if FileAccess.file_exists(meta_p):
 				var m = JSON.parse_string(FileAccess.get_file_as_string(meta_p))
 				for k in m: clip_speed[k] = float(m[k].speed)
 	if model == null:
-		var mi := MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = 0.3; cm.height = 1.78; mi.mesh = cm; mi.position.y = 0.89; add_child(mi); model = mi
+		var mi = MeshInstance3D.new(); var cm = CapsuleMesh.new(); cm.radius = 0.3; cm.height = 1.78; mi.mesh = cm; mi.position.y = 0.89; add_child(mi); model = mi
 	if anim:
 		for a in anim.get_animation_list():
-			var A := anim.get_animation(a); A.loop_mode = Animation.LOOP_LINEAR
+			var A = anim.get_animation(a); A.loop_mode = Animation.LOOP_LINEAR
 		_play("idle", 0.0)
 
 func _find_anim(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer: return n
 	for c in n.get_children():
-		var r := _find_anim(c)
+		var r = _find_anim(c)
 		if r: return r
 	return null
 
 func _fix_materials(n: Node) -> void:
 	if n is MeshInstance3D:
 		for i in n.mesh.get_surface_count():
-			var m := n.mesh.surface_get_material(i)
+			var m: Material = n.mesh.surface_get_material(i)
 			if m is StandardMaterial3D:
-				var nm := String(m.resource_name)
+				var nm = String(m.resource_name)
 				if nm.ends_with("_ALPHA"):
 					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if "Hair" in nm else BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					m.alpha_scissor_threshold = 0.4; m.alpha_hash_scale = 1.2; m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -68,31 +68,31 @@ func _play(name: String, blend := 0.25) -> void:
 	if anim == null or not anim.has_animation(name): return
 	if cur != name: anim.play(name, blend); cur = name
 
-var frozen := true
+var frozen = true
 func _physics_process(dt: float) -> void:
 	if frozen: return
 	if Input.is_action_just_pressed("interact"): _toggle_vehicle()
 	if in_vehicle:
 		global_position = in_vehicle.global_position
 		return
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw: float = cam.yaw if cam else 0.0
-	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw)
-	var target := 0.0
+	var dir = Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw)
+	var target = 0.0
 	if dir.length() > 0.05:
 		target = SPRINT if Input.is_action_pressed("sprint") else WALK if Input.is_action_pressed("walk") else RUN
 		target *= min(1.0, dir.length())
 		want_yaw = atan2(dir.x, dir.z)
 	speed = move_toward(speed, target, ACCEL * dt * (1.6 if target < speed else 1.0))
 	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-12.0 * dt))
-	var fwd := Vector3(sin(yaw), 0, cos(yaw))
+	var fwd = Vector3(sin(yaw), 0, cos(yaw))
 	velocity.x = fwd.x * speed; velocity.z = fwd.z * speed
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"): velocity.y = JUMP_V
 		else: velocity.y = -0.5
 	else:
 		velocity.y -= GRAV * dt
-	var pre := global_position
+	var pre = global_position
 	move_and_slide()
 	_step_up(fwd, dt, pre)
 	if model: model.rotation.y = yaw
@@ -101,14 +101,14 @@ func _physics_process(dt: float) -> void:
 # kerbs and single steps (up to 35 cm): when the capsule is stopped by something low, try the same move from higher up
 func _step_up(fwd: Vector3, dt: float, pre: Vector3) -> void:
 	if speed < 0.3 or not is_on_wall(): return
-	var moved := Vector2(global_position.x - pre.x, global_position.z - pre.z).length()
+	var moved = Vector2(global_position.x - pre.x, global_position.z - pre.z).length()
 	if moved > speed * dt * 0.6: return
-	var up := Vector3(0, 0.36, 0); var ahead := fwd * max(0.12, speed * dt * 1.5)
+	var up = Vector3(0, 0.36, 0); var ahead: Vector3 = fwd * max(0.12, speed * dt * 1.5)
 	if test_move(global_transform, up): return
-	var t := global_transform.translated(up)
+	var t = global_transform.translated(up)
 	if test_move(t, ahead): return
 	t = t.translated(ahead)
-	var col := KinematicCollision3D.new()
+	var col = KinematicCollision3D.new()
 	if test_move(t, Vector3(0, -0.4, 0), col):
 		global_position = t.origin + col.get_travel()
 		apply_floor_snap()
@@ -117,7 +117,7 @@ func _animate() -> void:
 	if anim == null: return
 	if not is_on_floor() and velocity.y > 0.5: _play("jump" if anim.has_animation("jump") else "idle", 0.12); return
 	if speed < 0.25: _play("idle", 0.3); anim.speed_scale = 1.0; return
-	var c := "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
+	var c = "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
 	_play(c, 0.25)
 	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6)     # feet keep pace with the ground
 
@@ -128,7 +128,7 @@ func _toggle_vehicle() -> void:
 		global_position = v.global_position + side + Vector3(0, 0.6, 0)
 		v.driver = null; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
 		velocity = Vector3.ZERO; return
-	var best = null; var bd := 4.0
+	var best = null; var bd = 4.0
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var d: float = v.global_position.distance_to(global_position)
 		if d < bd: bd = d; best = v

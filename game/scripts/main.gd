@@ -1,18 +1,18 @@
 extends Node3D
 # Lumen City - New York. Sets up the world, the city, the player and the camera.
 
-var data_dir := ""
+var data_dir = ""
 var city: Node3D
 var player: CharacterBody3D
 var cam_rig: Node3D
 var sun: DirectionalLight3D
 var env: Environment
 var hud: CanvasLayer
-var quality := "ultra"
-var test_mode := false
+var quality = "ultra"
+var test_mode = false
 
 func _ready() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args = OS.get_cmdline_user_args()
 	data_dir = _find_data()
 	for a in args:
 		if a.begins_with("--quality="): quality = a.substr(10)
@@ -32,8 +32,8 @@ func _ready() -> void:
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _find_data() -> String:
-	var cands := []
-	var e := OS.get_environment("LUMEN_DATA")
+	var cands = []
+	var e = OS.get_environment("LUMEN_DATA")
 	if e != "": cands.append(e)
 	cands.append(OS.get_executable_path().get_base_dir() + "/data")
 	cands.append(ProjectSettings.globalize_path("res://") + "../data")
@@ -43,7 +43,7 @@ func _find_data() -> String:
 	return cands[-1]
 
 func _inputs() -> void:
-	var keys := {
+	var keys = {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "interact": [KEY_F, KEY_ENTER], "walk": [KEY_CTRL], "handbrake": [KEY_SPACE],
 		"camera": [KEY_V], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
@@ -51,14 +51,14 @@ func _inputs() -> void:
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a)
 		for k in keys[a]:
-			var ev := InputEventKey.new(); ev.physical_keycode = k; InputMap.action_add_event(a, ev)
+			var ev = InputEventKey.new(); ev.physical_keycode = k; InputMap.action_add_event(a, ev)
 	for pair in [["attack", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT]]:
 		if not InputMap.has_action(pair[0]): InputMap.add_action(pair[0])
-		var mb := InputEventMouseButton.new(); mb.button_index = pair[1]; InputMap.action_add_event(pair[0], mb)
+		var mb = InputEventMouseButton.new(); mb.button_index = pair[1]; InputMap.action_add_event(pair[0], mb)
 
 func _environment() -> void:
-	var we := WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we)
-	var sky := Sky.new(); var ps := PhysicalSkyMaterial.new()
+	var we = WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we)
+	var sky = Sky.new(); var ps = PhysicalSkyMaterial.new()
 	ps.rayleigh_coefficient = 2.0; ps.mie_coefficient = 0.005; ps.mie_eccentricity = 0.8; ps.turbidity = 8.0; ps.sun_disk_scale = 1.0; ps.ground_color = Color(0.25, 0.24, 0.22); ps.energy_multiplier = 1.0
 	sky.sky_material = ps; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.sky = sky
 	env.background_mode = Environment.BG_SKY
@@ -81,14 +81,14 @@ func _environment() -> void:
 	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 1.2
 	set_time(15.5)
 
-var hour := 15.5
+var hour = 15.5
 func set_time(h: float) -> void:
 	hour = fposmod(h, 24.0)
 	# New York in summer: sunrise ~5:40, sunset ~20:20. Sun path for latitude 40.76 N.
-	var day := (hour - 6.0) / 14.0 * PI
-	var elev := sin(day) * deg_to_rad(68.0)
-	var az := deg_to_rad(90.0 + (hour - 6.0) / 14.0 * 180.0)      # east -> south -> west
-	var dir := Vector3(sin(az) * cos(elev), sin(elev), -cos(az) * cos(elev))
+	var day = (hour - 6.0) / 14.0 * PI
+	var elev = sin(day) * deg_to_rad(68.0)
+	var az = deg_to_rad(90.0 + (hour - 6.0) / 14.0 * 180.0)      # east -> south -> west
+	var dir = Vector3(sin(az) * cos(elev), sin(elev), -cos(az) * cos(elev))
 	sun.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP if abs(dir.y) < 0.99 else Vector3.FORWARD)
 	var dayk = clamp(sin(day) * 3.0, 0.0, 1.0)
 	sun.light_energy = 2.6 * dayk
@@ -99,12 +99,12 @@ func set_time(h: float) -> void:
 	env.background_energy_multiplier = lerp(1.0, 0.05, night)
 	env.ambient_light_energy = lerp(1.0, 0.25, night)
 
-var placed := false
+var placed = false
 func _place() -> void:
 	# once the city is in and the ground near Times Square has collision: stand Vikas on it, and park cars on the street
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(0, 300, 0), Vector3(0, -50, 0)); q.collision_mask = 1
-	var hit := space.intersect_ray(q)
+	var space = get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(Vector3(0, 300, 0), Vector3(0, -50, 0)); q.collision_mask = 1
+	var hit = space.intersect_ray(q)
 	if hit.is_empty(): return
 	placed = true
 	var spawn: Vector3 = _street_point(Vector3(0, 0, 0))
@@ -114,24 +114,24 @@ func _place() -> void:
 
 func _street_point(around: Vector3) -> Vector3:
 	# nearest open ground (sidewalk or road, not a roof) around a point: rays in a spiral, take the lowest hit
-	var space := get_world_3d().direct_space_state; var best := Vector3.ZERO; var by := 1e9
+	var space = get_world_3d().direct_space_state; var best = Vector3.ZERO; var by = 1e9
 	for r in range(0, 60, 4):
 		for k in range(8):
-			var a := k * TAU / 8.0; var p := around + Vector3(cos(a), 0, sin(a)) * r
-			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 400, 0), p + Vector3(0, -50, 0)); q.collision_mask = 1
-			var h := space.intersect_ray(q)
+			var a = k * TAU / 8.0; var p = around + Vector3(cos(a), 0, sin(a)) * r
+			var q = PhysicsRayQueryParameters3D.create(p + Vector3(0, 400, 0), p + Vector3(0, -50, 0)); q.collision_mask = 1
+			var h = space.intersect_ray(q)
 			if not h.is_empty() and h.position.y < by and h.normal.y > 0.9: by = h.position.y; best = h.position
 		if by < 20.0: return best
 	return best
 
 func _spawn_cars(at: Vector3) -> void:
-	var vdir := data_dir + "/vehicles"
+	var vdir = data_dir + "/vehicles"
 	if not FileAccess.file_exists(vdir + "/classic.json"): return
-	var cols := [Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.75, 0.05, 0.05), Color(0.85, 0.86, 0.88), Color(0.08, 0.2, 0.45)]
+	var cols = [Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.75, 0.05, 0.05), Color(0.85, 0.86, 0.88), Color(0.08, 0.2, 0.45)]
 	for i in 5:
-		var v := VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
+		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
 		v.build(vdir, "classic", cols[i])
-		var p := _street_point(at + Vector3(8.0 + i * 7.0, 0, 4.0 + i * 3.0))
+		var p = _street_point(at + Vector3(8.0 + i * 7.0, 0, 4.0 + i * 3.0))
 		v.global_position = p + Vector3(0, 0.6, 0); v.rotation.y = randf() * TAU
 
 func _process(delta: float) -> void:

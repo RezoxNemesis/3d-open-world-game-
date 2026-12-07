@@ -1,10 +1,10 @@
 extends Node
 # Automatic pictures on the PC's graphics card: waits for the city, then frames a list of views and saves them as PNG.
 # Run: godot --path game -- --test --shots=<dir>
-var shots := []
-var out := ""
-var t := 0.0
-var i := -1
+var shots = []
+var out = ""
+var t = 0.0
+var i = -1
 var main: Node
 func _ready() -> void:
 	main = get_parent()
@@ -32,7 +32,7 @@ func _process(dt: float) -> void:
 		cam = Camera3D.new(); cam.far = 15000.0; cam.near = 0.1; add_child(cam); i = 0; t = 0.0; _frame()
 		return
 	if t > 2.5:
-		var img := get_viewport().get_texture().get_image()
+		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second())
 		i += 1; t = 0.0
@@ -43,7 +43,7 @@ func _frame() -> void:
 	main.set_time(s[3])
 	var p = s[1]; var l = s[2]
 	if s[0] == "hero_close":
-		var h: Node3D = main.player; var f := Vector3(sin(h.yaw), 0, cos(h.yaw))
+		var h: Node3D = main.player; var f = Vector3(sin(h.yaw), 0, cos(h.yaw))
 		p = h.global_position + f * 2.6 + Vector3(0.8, 1.5, 0); l = h.global_position + Vector3(0, 1.1, 0)
 	if s[0] == "car_close":
 		var vs = get_tree().get_nodes_in_group("vehicles")
