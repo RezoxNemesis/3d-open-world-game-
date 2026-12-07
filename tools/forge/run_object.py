@@ -226,8 +226,9 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
         json.dump(rep, open(os.path.join(job, 'object_report.json'), 'w'), indent=1)
         log('OBJECT DONE ' + json.dumps(rep['fit']))
         return rep
+    faces_ = ['30000'] if cat == 'prop' and length and length > 3.0 else []      # big props (boats) keep their curves
     r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_parts.py'), '--', fitted, f'{work}/bp/bp.json',
-                        gdir, name, cat], capture_output=True, text=True, timeout=3600)
+                        gdir, name, cat] + faces_, capture_output=True, text=True, timeout=3600)
     log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l or 'wheel outer' in l or 'body colour' in l)[-2000:] + r.stderr[-600:])
     if 'PARTS OK' not in r.stdout: raise RuntimeError('parts failed')
     prev = os.path.join(HERE, 'forge_rig_preview.py' if cat == 'car' else 'hull_preview2.py')
