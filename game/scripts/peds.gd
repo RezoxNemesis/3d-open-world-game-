@@ -182,6 +182,17 @@ func _physics_process(dt):
 				var au = get_tree().get_first_node_in_group("audio")
 				if au: au.play_at("crash", w.node.global_position, -4.0, 1.3)
 	_awareness(dt)
+	# cars people must walk round (parked ones and traffic near the camera): [centre, right axis, forward axis]
+	var obst = []
+	var ff = city.focus
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		if v is Node3D and v.global_position.distance_squared_to(ff) < 9000.0:
+			obst.append([v.global_position, v.global_transform.basis.x.normalized(), v.global_transform.basis.z.normalized()])
+	if main_ and main_.get("traffic") and main_.traffic.get("cars") != null:
+		for c in main_.traffic.cars:
+			if is_instance_valid(c.body) and c.body.global_position.distance_squared_to(ff) < 9000.0:
+				var bb: Basis = c.body.global_transform.basis
+				obst.append([c.body.global_position, bb.x.normalized(), bb.z.normalized()])
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
 		if w.get("fight", 0.0) > 0.0 and not w.get("dead", false):
@@ -232,6 +243,19 @@ func _physics_process(dt):
 			w.gt = 0.3; var g = _ground(pos)
 			if g != null: w.gy = g
 		w.y = lerp(w.y, w.gy, clamp(dt * 12.0, 0.0, 1.0)); pos.y = w.y
+		# step round cars instead of walking through them (eased, so they curve past the bumper)
+		var push = Vector3.ZERO
+		for o in obst:
+			var rel: Vector3 = pos - o[0]
+			if absf(rel.y) > 2.5: continue
+			var lx = rel.dot(o[1]); var lz = rel.dot(o[2])
+			if absf(lx) < 1.45 and absf(lz) < 2.9:
+				var dx = 1.45 - absf(lx); var dz = 2.9 - absf(lz)
+				if dx < dz: push += o[1] * (dx * signf(lx if absf(lx) > 0.01 else 1.0))
+				else: push += o[2] * (dz * signf(lz if absf(lz) > 0.01 else 1.0))
+		var av: Vector3 = w.get("avoid", Vector3.ZERO)
+		av = av.lerp(push, clamp(dt * 6.0, 0.0, 1.0)); w.avoid = av
+		pos += Vector3(av.x, 0, av.z)
 		if w.has("rejoin_from"):
 			w.rejoin_t += dt / 1.2
 			var e = smoothstep(0.0, 1.0, w.rejoin_t)
