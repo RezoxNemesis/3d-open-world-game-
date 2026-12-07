@@ -23,12 +23,13 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 	for m in JSON.parse_string(FileAccess.get_file_as_string(meta_p)):
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(data_dir + "/npcs/" + m.file, st) == OK:
-			var sc = doc.generate_scene(st); _materials(sc); people.append(sc)
+			var shared = {}
+			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc)
 			var lo = null
 			var lf = data_dir + "/npcs/" + String(m.file).replace(".glb", "_lo.glb")
 			if FileAccess.file_exists(lf) and not no_lo:
 				var d2 = GLTFDocument.new(); var s2 = GLTFState.new()
-				if d2.append_from_file(lf, s2) == OK: lo = d2.generate_scene(s2); _materials(lo)
+				if d2.append_from_file(lf, s2) == OK: lo = d2.generate_scene(s2); _materials(lo, shared)
 			people_lo.append(lo)
 	for r in city.man.get("roads", []):
 		if r.k == "service": continue
@@ -41,15 +42,42 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 				if not grid.has(ck): grid[ck] = []
 				grid[ck].append([sg, i])
 
-func _materials(n):
+# Materials: the far version uses the very same materials as the near one (one set of textures in video memory per person),
+# and every texture is brought down to 1024 px and block-compressed. Without this, twelve people's 4K textures loaded twice
+# overflowed the graphics card's memory and the whole game dropped to 4 fps.
+const TEX_PROPS = ["albedo_texture", "normal_texture", "roughness_texture", "metallic_texture", "ao_texture", "emission_texture", "orm_texture"]
+func _materials(n, shared: Dictionary):
 	if n is MeshInstance3D:
 		for i in n.mesh.get_surface_count():
 			var m = n.mesh.surface_get_material(i)
+			if m == null: continue
+			var key = String(m.resource_name)
+			if shared.has(key):
+				n.mesh.surface_set_material(i, shared[key]); continue
 			if m is StandardMaterial3D:
-				var nm = String(m.resource_name).to_lower()
+				var nm = key.to_lower()
 				if "hair" in nm or "eyebrow" in nm or "eyelash" in nm:
 					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.35; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for c in n.get_children(): _materials(c)
+				for pr in TEX_PROPS:
+					var t = m.get(pr)
+					if t is Texture2D: m.set(pr, _shrink(t, pr == "normal_texture"))
+			shared[key] = m
+	for c in n.get_children(): _materials(c, shared)
+
+var _tex_done = {}
+func _shrink(t: Texture2D, normal: bool) -> Texture2D:
+	if _tex_done.has(t): return _tex_done[t]
+	var img: Image = t.get_image()
+	if img == null: return t
+	if img.is_compressed(): img.decompress()
+	var w = img.get_width(); var h = img.get_height()
+	if max(w, h) > 1024:
+		var k = 1024.0 / max(w, h); img.resize(int(w * k), int(h * k), Image.INTERPOLATE_LANCZOS)
+	img.generate_mipmaps()
+	img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else Image.COMPRESS_SOURCE_SRGB)
+	var nt = ImageTexture.create_from_image(img)
+	_tex_done[t] = nt
+	return nt
 
 func _find_anim(n):
 	if n is AnimationPlayer: return n
