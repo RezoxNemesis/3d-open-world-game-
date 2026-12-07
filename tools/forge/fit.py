@@ -19,7 +19,8 @@ ap.add_argument('--tex', type=int, default=2048)
 ap.add_argument('--tris', type=int, default=0)
 ap.add_argument('--yaw', type=float, default=None)      # skip the search
 ap.add_argument('--report', default='')
-ap.add_argument('--paint', type=float, default=0.0)    # 0 = keep the AI texture only
+ap.add_argument('--paint', type=float, default=0.0)
+ap.add_argument('--rear', type=float, default=-1)      # paint the back view onto rear-facing surfaces (-1 = auto: cars)    # 0 = keep the AI texture only
 a = ap.parse_args()
 D = a.bp
 bp = json.load(open(f'{D}/bp.json'))
@@ -203,6 +204,61 @@ if a.paint <= 0:
     except Exception as e:
         print('colour match skipped:', e)
     Tm = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, -L / 2], [0, 0, 0, 1]], float)
+    # rear fill: the AI only saw the 3/4 front, so its rear is guessed. Where a surface faces straight back and the
+    # back picture really sees it (depth test), take the back picture's colour; feathered by how squarely it faces.
+    rear = a.rear if a.rear >= 0 else (1.0 if a.category == 'car' else 0.0)
+    if rear > 0 and 'back' in views and i0.get('back', 0) > 0.8:
+        import cv2
+        T = np.asarray(keep.visual.material.baseColorTexture.convert('RGB')).astype(np.float32)
+        TH_, TW_ = T.shape[:2]
+        uvk = keep.visual.uv; Fk = keep.faces; Vk = keep.vertices
+        Nk = trimesh.Trimesh(Vk, Fk, process=False).vertex_normals
+        d = DIR['back']
+        fn = trimesh.Trimesh(Vk, Fk, process=False).face_normals
+        sel = np.nonzero(fn @ d > 0.45)[0]                                  # faces turned toward the back camera
+        img, mk = views['back']
+        zb = np.full(mk.shape, np.inf, np.float32)
+        u_, w_ = P['back'](Vk[:, 0], Vk[:, 1], Vk[:, 2]); dep_ = -(Vk @ d)
+        order = np.argsort(-dep_[Fk].mean(1))
+        for i in order:
+            cv2.fillPoly(zb, [np.stack([u_[Fk[i]], w_[Fk[i]]], 1).astype(np.int32)], float(dep_[Fk[i]].min()))
+        acc = np.zeros((TH_, TW_, 3), np.float32); wt = np.zeros((TH_, TW_), np.float32)
+        puv = np.stack([uvk[:, 0] * (TW_ - 1), (1 - uvk[:, 1]) * (TH_ - 1)], 1)
+        for fi in sel:
+            f = Fk[fi]; t = puv[f]
+            x0, y0 = np.floor(t.min(0)).astype(int); x1, y1 = np.ceil(t.max(0)).astype(int) + 1
+            gx_, gy_ = np.meshgrid(np.arange(max(0, x0), min(TW_, x1)), np.arange(max(0, y0), min(TH_, y1)))
+            if gx_.size == 0: continue
+            px = gx_.ravel() + 0.0; py = gy_.ravel() + 0.0
+            (ax_, ay_), (bx, by), (cx, cy) = t
+            den = (by - cy) * (ax_ - cx) + (cx - bx) * (ay_ - cy)
+            if abs(den) < 1e-12: continue
+            l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den
+            l2 = ((cy - ay_) * (px - cx) + (ax_ - cx) * (py - cy)) / den
+            l3 = 1 - l1 - l2
+            ins = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+            if not ins.any(): continue
+            Lb = np.stack([l1[ins], l2[ins], l3[ins]], 1)
+            P3 = Lb @ Vk[f]; N3 = Lb @ Nk[f]; N3 /= np.linalg.norm(N3, axis=1, keepdims=True) + 1e-9
+            uu, ww = P['back'](P3[:, 0], P3[:, 1], P3[:, 2])
+            ui = np.clip(np.round(uu).astype(int), 0, mk.shape[1] - 1); wi = np.clip(np.round(ww).astype(int), 0, mk.shape[0] - 1)
+            vis = (-(P3 @ d)) <= zb[wi, ui] + 0.03 * max(L, H)
+            fac = np.clip((N3 @ d - 0.45) / 0.35, 0, 1) ** 2
+            w = rear * fac * vis * mk[wi, ui]
+            xi = gx_.ravel()[ins]; yi = gy_.ravel()[ins]
+            acc[yi, xi] = img[wi, ui].astype(np.float32) * w[:, None]; wt[yi, xi] = w
+        if wt.max() > 0:
+            # match the photo's brightness to the AI texture around it (photo light vs baked light)
+            m_ = wt > 0.5
+            if m_.sum() > 200:
+                ph = acc[m_] / wt[m_][:, None]; ai = T[m_]
+                gain = np.clip(np.median(ai, 0) / np.maximum(np.median(ph, 0), 1), 0.7, 1.3)
+                acc *= gain
+            wt_s = cv2.GaussianBlur(wt, (0, 0), 1.2)
+            col = acc / np.maximum(wt, 1e-6)[..., None]
+            T = T * (1 - wt_s[..., None]) + np.nan_to_num(col) * wt_s[..., None]
+            keep.visual.material.baseColorTexture = Image.fromarray(np.clip(T, 0, 255).astype(np.uint8))
+            print('rear fill: %d texels from the back view' % int((wt > 0.3).sum()))
     keep.apply_transform(Tm)
     if np.linalg.det(Tm[:3, :3]) < 0: pass
     keep.export(a.out, include_normals=True)
