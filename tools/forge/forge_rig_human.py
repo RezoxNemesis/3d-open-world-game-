@@ -118,12 +118,53 @@ if ok:
     for v in M.data.vertices:
         if any(g.weight > 0.01 for g in v.groups): vg_any[v.index] = True
     empty = int((~vg_any).sum())
-if not ok or empty > len(M.data.vertices) * 0.05:
-    print('heat weights incomplete (%d unweighted) -> envelope weights' % empty)
+method = 'heat' if ok and empty <= len(M.data.vertices) * 0.05 else ''
+if not method:
+    # AI meshes are rarely watertight, and bone heat needs that. Solve the weights on a watertight voxel copy of the body,
+    # then copy them onto the real mesh by nearest surface - smooth, complete weights instead of crude envelopes.
+    print('heat weights incomplete (%d unweighted) -> voxel proxy' % empty)
     for g in list(M.vertex_groups): M.vertex_groups.remove(g)
-    bpy.ops.object.parent_set(type='ARMATURE_ENVELOPE')
+    for md in list(M.modifiers):
+        if md.type == 'ARMATURE': M.modifiers.remove(md)
+    if M.parent is not None:
+        mw = M.matrix_world.copy(); M.parent = None; M.matrix_world = mw
+    try:
+        bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active = M
+        bpy.ops.object.duplicate(); P = bpy.context.object; P.name = 'WeightProxy'
+        for g in list(P.vertex_groups): P.vertex_groups.remove(g)
+        rm = P.modifiers.new('rm', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = max(0.006, H * 0.007); rm.use_smooth_shade = True
+        bpy.ops.object.modifier_apply(modifier='rm')
+        if len(P.data.polygons) > 60000:
+            dc = P.modifiers.new('dc', 'DECIMATE'); dc.ratio = 60000 / len(P.data.polygons); bpy.ops.object.modifier_apply(modifier='dc')
+        bpy.ops.object.select_all(action='DESELECT'); P.select_set(True); R.select_set(True); bpy.context.view_layer.objects.active = R
+        bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+        pv = np.zeros(len(P.data.vertices), bool)
+        for v in P.data.vertices:
+            if any(g.weight > 0.01 for g in v.groups): pv[v.index] = True
+        print('proxy weights: %d of %d vertices weighted' % (int(pv.sum()), len(pv)))
+        if pv.mean() > 0.97 and len(P.vertex_groups) > 10:
+            bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active = M
+            dt = M.modifiers.new('dt', 'DATA_TRANSFER'); dt.object = P; dt.use_vert_data = True
+            dt.data_types_verts = {'VGROUP_WEIGHTS'}; dt.vert_mapping = 'POLYINTERP_NEAREST'
+            dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
+            bpy.ops.object.datalayout_transfer(modifier='dt')
+            bpy.ops.object.modifier_apply(modifier='dt')
+            am = M.modifiers.new('Armature', 'ARMATURE'); am.object = R
+            mw = M.matrix_world.copy(); M.parent = R; M.matrix_parent_inverse = R.matrix_world.inverted(); M.matrix_world = mw
+            method = 'heat (voxel proxy)'
+        bpy.data.objects.remove(P, do_unlink=True)
+    except Exception as e:
+        print('proxy weights failed', e)
+    if not method:
+        print('-> envelope weights')
+        for g in list(M.vertex_groups): M.vertex_groups.remove(g)
+        for md in list(M.modifiers):
+            if md.type == 'ARMATURE': M.modifiers.remove(md)
+        bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); R.select_set(True); bpy.context.view_layer.objects.active = R
+        bpy.ops.object.parent_set(type='ARMATURE_ENVELOPE')
+        method = 'envelope'
 info = {'name': NAME, 'height': round(float(H), 3), 'skeleton': 'makehuman', 'bones': [b.name for b in arm_data.bones],
-        'weights': 'heat' if ok and empty <= len(M.data.vertices) * 0.05 else 'envelope', 'unweighted': empty}
+        'weights': method, 'unweighted': empty}
 # export rest pose
 bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); R.select_set(True)
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}_rigged.glb', export_format='GLB', use_selection=True, export_yup=True,
