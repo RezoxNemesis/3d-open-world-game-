@@ -211,6 +211,11 @@ func _fire() -> void:
 	# witnesses and their reactions: law.gd
 	if main.has_method("crime"): main.crime("gunshot", muzzle)
 
+# someone else's shot (officers): the same flash at their muzzle
+func muzzle_flash_at(p: Vector3, dir: Vector3) -> void:
+	flash_t = 0.045; flash.global_position = p + dir * 0.06; flash_q.global_position = flash.global_position
+	flash_q.rotation.z = randf() * TAU
+
 func _impact(hit: Dictionary) -> void:
 	var n: Vector3 = hit.normal; var p: Vector3 = hit.position
 	var col = hit.collider
