@@ -30,7 +30,7 @@ func setup(m, dir: String) -> void:
 			if st == null: continue
 			if not sfx.has(key): sfx[key] = []
 			sfx[key].append(st)
-	amb_day = _loop("amb_city", -8.0); amb_night = _loop("amb_night", -60.0); amb_rain = _loop("rain", -60.0)
+	amb_day = _loop("amb_city", -8.0); amb_night = _loop("amb_night", -60.0); amb_rain = _loop("rain" if sfx.has("rain") else "rain2", -60.0)
 	steps = AudioStreamPlayer3D.new(); steps.unit_size = 4.0; steps.max_polyphony = 3; add_child(steps)
 	for i in 12:
 		var p = AudioStreamPlayer3D.new(); p.unit_size = 12.0; p.max_distance = 600.0; add_child(p); pool3d.append(p)
