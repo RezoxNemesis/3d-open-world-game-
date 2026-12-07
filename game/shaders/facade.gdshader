@@ -72,6 +72,7 @@ void fragment() {
 	float lit = step(0.72, h31(vec3(cell * vec2(0.5, 1.0), seed * 13.0 + 3.0))) * night;
 	float px = length(fwidth(uv / vec2(bw, fh)));          // how big a window is on screen (far away: average it out)
 
+	vec2 jt = vec2(0.0);     // curtain-wall panels are never perfectly flat: each one tilts a hair, so reflections break up panel by panel
 	vec3 alb; float rough = 0.8; float metal = 0.0; vec3 em = vec3(0.0); float spec = 0.5;
 	vec3 wall_t = texture(wall_albedo, uv * wall_tex_scale).rgb;
 	vec3 wall = tint * mix(vec3(1.0), wall_t * 2.0, 0.55);
@@ -99,6 +100,8 @@ void fragment() {
 		alb = mix(tint * 0.35, frame_color, mul);
 		alb = mix(alb, tint * 0.22, span);
 		rough = 0.35; metal = 0.4;
+		jt = (vec2(h31(vec3(cell, seed * 31.0)), h31(vec3(cell.yx, seed * 17.0 + 5.0))) - 0.5) * 0.035;
+		tint *= 0.9 + 0.2 * h31(vec3(cell * vec2(1.0, 0.25), seed));   // panels from different batches
 	} else {
 		// masonry: punched windows with sills and lintels; brick walls get the brick picture
 		float ww = style == 2 ? 0.46 : style == 1 ? 0.52 : 0.6, wh = style == 3 ? 0.5 : 0.56;
@@ -125,10 +128,13 @@ void fragment() {
 		vec3 inside = room(clamp(wf, 0.0, 1.0), vt, rs, lit, e);
 		float blind = step(0.6, rs) * step(wf.y, 0.15 + 0.7 * fract(rs * 7.0)) * (1.0 - step(0.5, lit)) * (ground_floor ? 0.0 : 1.0);
 		inside = mix(inside, vec3(0.75, 0.72, 0.66) * 0.5, blind * 0.0);
-		vec3 glass_t = style == 0 ? tint * 0.5 : vec3(0.08, 0.09, 0.1);
-		alb = mix(glass_t, inside, 0.35 + 0.4 * lit);
+		vec3 glass_t = style == 0 ? tint * 0.2 : vec3(0.08, 0.09, 0.1);
+		// reflective glass: the room shows only when looked at square-on (or lit at night)
+		float facing = clamp(-dot(viewW, n), 0.0, 1.0);
+		float see = style == 0 ? mix(0.08, 0.35, facing) : 0.35;
+		alb = mix(glass_t, inside, see + 0.4 * lit);
 		em = max(em, inside * lit * 1.4 + inside * 0.25 * (1.0 - night) * float(ground_floor));
-		rough = 0.06; metal = style == 0 ? 0.6 : 0.2; spec = 0.75;
+		rough = style == 0 ? 0.03 : 0.06; metal = style == 0 ? 0.85 : 0.2; spec = 0.75;
 		// far away a window becomes its average: no shimmer
 		alb = mix(alb, mix(tint * 0.3, vec3(0.6, 0.5, 0.35), lit * 0.5), clamp(px * 0.6 - 0.2, 0.0, 0.8));
 	} else if (frame > 0.5) {
@@ -140,5 +146,9 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = spec;
 	EMISSION = em;
+	if (style == 0 && !ground_floor) {
+		vec3 nw = normalize(n + along * jt.x + vec3(0.0, 1.0, 0.0) * jt.y);
+		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	}
 	if (!(win > 0.5) && style != 0) NORMAL_MAP = texture(wall_normal, uv * wall_tex_scale).rgb;
 }
