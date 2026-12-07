@@ -148,10 +148,12 @@ def classify_prop(f, c, cen, n):
 WHITE = False
 if CAT == 'car':
     cols_ = [face_colour(bm, f, uvl) for f in list(bm.faces)[::max(1, len(bm.faces) // 4000)]
-             if abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop]
+             if (f.normal.z > 0.8 and f.calc_center_median().z > 0.55 * ztop) or (abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop)]
     if cols_:
         med = np.median(np.array(cols_), 0); hh, ss, vv = hsv(med)
-        WHITE = vv > 0.62 and ss < 0.2
+        # bonnet/roof + lower sides: a white or silver body is bright and grey across most of them
+        arr = np.array(cols_); sat_ = (arr.max(1) - arr.min(1)) / np.maximum(arr.max(1), 1e-3)
+        WHITE = float(((arr.max(1) > 0.6) & (sat_ < 0.18)).mean()) > 0.4
         print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
 cls_of = {}
 for f in bm.faces:
