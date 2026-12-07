@@ -834,6 +834,54 @@ for e in net:
             if LANDp.contains(pt) and not ROADp.contains(pt) and not BUILT1.contains(pt):
                 benches.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(math.degrees(math.atan2(nx * side, ny * side)), 1)]); break
 props['bench'] = benches
+# ------------------------------------------------------------------ the clutter of a New York sidewalk (tools/props/props2.py):
+# meters and bike racks at the kerb, bags of rubbish waiting for collection, news boxes and mailboxes at corners, bus shelters
+# on the avenues, sidewalk sheds (scaffolding) along some buildings, the orange-and-white steam stacks in the roadway.
+# [x, y, z, heading, variant | length]
+for k in ('meter', 'trash_bags', 'news_box', 'mailbox', 'bike_rack', 'steam_stack', 'bus_shelter', 'shed'): props[k] = []
+JZONEp = shapely.prepared.prep(JZONE)
+def side_ok(pt): return LANDp.contains(pt) and not ROADp.contains(pt) and not BUILT1.contains(pt)
+for r in roads:
+    if r['k'] in ('service', 'motorway', 'motorway_link'): continue
+    L = r['line']; rid = r.get('id', id(r))
+    for side in (-1, 1):
+        for off, kind, step, first, prob in ((0.6, 'meter', 38.0, 19.0, 0.8), (1.0, 'trash_bags', 23.0, 7.0, 0.35), (1.4, 'bike_rack', 57.0, 31.0, 0.3),
+                                             (1.8, 'bus_shelter', 260.0, 120.0, 0.6 if r['k'] in ('primary', 'secondary', 'trunk') else 0.0)):
+            if prob <= 0.0: continue
+            try: o = L.offset_curve(side * (r['w'] / 2 + off))
+            except Exception: continue
+            if o.is_empty or o.length < 12: continue
+            for s_ in np.arange(first, o.length - 8, step):
+                if H(f'{rid}{side}{s_:.0f}', kind) > prob: continue
+                pt = o.interpolate(s_)
+                if not side_ok(pt) or JZONEp.contains(pt): continue
+                a = o.interpolate(max(0, s_ - 1)); b_ = o.interpolate(min(o.length, s_ + 1)); dx, dy = b_.x - a.x, b_.y - a.y
+                hd = math.degrees(math.atan2(dx, dy)) + (90 if side > 0 else -90)        # facing the street
+                it = [round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(hd, 1)]
+                if kind == 'trash_bags': it.append(int(H(f'{rid}{s_:.0f}', 'bv') * 3) % 3)
+                props[kind].append(it)
+    if r['k'] in ('primary', 'secondary', 'tertiary', 'residential') and H(str(rid), 'steam') < 0.05 and L.length > 60:
+        pt = L.interpolate(L.length * (0.3 + 0.4 * H(str(rid), 'sp')))
+        if ROADp.contains(pt) and not JZONEp.contains(pt): props['steam_stack'].append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)), 2), round(H(str(rid), 'sh') * 360, 1)])
+for k_, (x, y) in manifest['junctions'].items():
+    for ang, kind, rad, prob in ((20, 'news_box', 9.5, 0.3), (160, 'mailbox', 9.0, 0.22), (250, 'news_box', 9.5, 0.2)):
+        if H(int(k_), f'{kind}{ang}') > prob: continue
+        a = math.radians(ang); pt = Point(x + math.cos(a) * rad, y + math.sin(a) * rad)
+        if side_ok(pt):
+            it = [round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(H(int(k_), kind + 'r') * 360, 1)]
+            if kind == 'news_box': it.append(int(H(int(k_), f'nv{ang}') * 3) % 3)
+            props[kind].append(it)
+for b in blds:
+    if b['mh'] > 1.0 or b['h'] < 9 or H(b['id'], 'shed') > 0.06: continue
+    ring = np.asarray(orient(b['poly'], True).exterior.coords)
+    for A, Bp in zip(ring[:-1], ring[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 8: continue
+        d = (Bp - A) / L; n_ = np.array([d[1], -d[0]]); mid = (A + Bp) / 2
+        if not faces_street(mid, n_): continue
+        c = mid + n_ * 0.05
+        props['shed'].append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(ground(c[0], c[1])) + 0.15, 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(L - 0.6, 2)])
+        break
 # ------------------------------------------------------------------ fire escapes on brick and stone walk-ups (and a way to the roof):
 # [x, y, ground z, heading (out of the wall), width, floors, floor height, first platform height]
 fe = []
