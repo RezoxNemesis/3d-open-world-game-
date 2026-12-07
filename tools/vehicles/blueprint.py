@@ -25,12 +25,25 @@ def cut(box):
     rows = np.median(np.concatenate([c[:, :6], c[:, -6:]], axis=1), axis=1)      # per-row bg colour
     d = np.sqrt(((c - rows[:, None, :]) ** 2).sum(2))
     sat = c.max(2) - c.min(2)
-    lum = c.mean(2)
-    bgl = rows.mean(1)[:, None]
-    # paint is saturated, glass/tyres/trim are much darker than the backdrop; the soft floor shadow is neither
-    m = (sat > 45) | ((lum < bgl - 70) & (lum < 95)) | ((d > 60) & (sat > 25))
-    m = ndi.binary_opening(m, iterations=1)
-    m = ndi.binary_fill_holes(ndi.binary_closing(m, iterations=6))
+    # GrabCut seeded from the crop border (background) - works for white / grey / black cars on grey studio floors
+    import cv2
+    img8 = c.astype(np.uint8)[:, :, ::-1].copy()
+    gm = np.full(img8.shape[:2], cv2.GC_PR_FGD, np.uint8)
+    e = 6
+    gm[:e] = gm[-e:] = cv2.GC_BGD; gm[:, :e] = gm[:, -e:] = cv2.GC_BGD
+    sat = c.max(2) - c.min(2)
+    strong = (d > 60) | (sat > 60)
+    gm[ndi.binary_erosion(strong, iterations=2)] = cv2.GC_FGD
+    gm[(d < 10) & (sat < 15)] = cv2.GC_PR_BGD
+    bgm = np.zeros((1, 65), np.float64); fgm = np.zeros((1, 65), np.float64)
+    cv2.grabCut(img8, gm, None, bgm, fgm, 6, cv2.GC_INIT_WITH_MASK)
+    m = (gm == cv2.GC_FGD) | (gm == cv2.GC_PR_FGD)
+    # soft floor shadow: low-saturation and only slightly darker than the floor, in the bottom band
+    lum = c.mean(2); bgl = rows.mean(1)[:, None]
+    shadow = (sat < 18) & (lum > bgl - 75) & (lum < bgl - 3)
+    hh = c.shape[0]; shadow[:int(hh * 0.8)] = False
+    m &= ~shadow
+    m = ndi.binary_fill_holes(ndi.binary_closing(m, iterations=3))
     m = ndi.binary_opening(m, iterations=2)
     lab, n = ndi.label(m)
     if n > 1:
@@ -63,7 +76,16 @@ cs = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1.2, minDist=W // 3, param1=120,
 cs = sorted([tuple(map(float, q)) for q in cs[0][:2]], key=lambda q: q[0]) if cs is not None else []
 if len(cs) == 2:
     (fx, fy, fr), (rx, ry, rr) = cs
-    r_px = min(fr, rr); ground = max(fy + fr, ry + rr)
+    # radius from the tyre itself: the lowest dark pixel under each centre (Hough often locks onto the wheel arch)
+    lum_ = c.mean(2)
+    def tyre_r(x0, y0, r0):
+        col = lum_[:, max(0, int(x0) - 4):int(x0) + 5].mean(1)
+        ys = np.nonzero(col[int(y0):] < 85)[0]
+        return float(ys.max()) if len(ys) else r0
+    r1, r2 = tyre_r(fx, fy, fr), tyre_r(rx, ry, rr)
+    r1, r2 = min(r1, fr), min(r2, rr)
+    r_px = (r1 + r2) / 2; ground = max(fy + r1, ry + r2)
+    print('hough r', fr, rr, 'tyre r', r1, r2)
 else:
     fx, rx, r_px, ground = W * 0.2, W * 0.78, H * 0.22, bot.max()
 fx, rx = int(fx), int(rx)

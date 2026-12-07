@@ -13,6 +13,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('bp'); ap.add_argument('out')
 ap.add_argument('--res', type=float, default=0.02)
 ap.add_argument('--category', default='car')
+ap.add_argument('--game', default='')                     # write <game>_body.glb/_wheel.glb/.json (game format) next to out
 ap.add_argument('--slack', type=float, default=0.03)     # front/back views are near-perspective: dilate them this much
 a = ap.parse_args()
 D = a.bp
@@ -84,9 +85,16 @@ for v, (img, m) in views.items():
 parts = {}
 if a.category == 'car':
     R = bp['R']; tw = 0.24
+    # body half-width at the axles at wheel-centre height (mirrors excluded): the tyre's outer face sits flush there
+    hws = []
+    for wx in (bp['wheel_front'], bp['wheel_rear']):
+        i = min(len(xs) - 1, int(wx / r)); k = min(len(zs) - 1, int(R / r))
+        cols = np.nonzero(occ[max(0, i - 3):i + 4, :, max(0, k - 3):k + 4].any((0, 2)))[0]
+        hws.append((ys[cols.max()] - ys[cols.min()]) / 2 if len(cols) else W / 2)
+    HWB = float(min(hws))
     for name, wx in (('front', bp['wheel_front']), ('rear', bp['wheel_rear'])):
         d = np.sqrt((X - wx) ** 2 + (Z - R) ** 2)
-        occ &= ~((d < R * 1.1) & (np.abs(Y) > W / 2 - tw - 0.06))
+        occ &= ~((d < R * 1.1) & (np.abs(Y) > HWB - tw - 0.06))
     occ &= Z > 0.13                                        # floor shadow left in the side mask / under-tray
     parts['wheels'] = [(bp['wheel_front'], R), (bp['wheel_rear'], R)]
 
@@ -186,7 +194,7 @@ atlas = Image.fromarray(tex8[::-1].copy())     # uv v=0 at the bottom
 atlas.save(a.out.replace('.glb', '_atlas.png'))
 Image.fromarray(glass[::-1].astype(np.uint8) * 255).save(a.out.replace('.glb', '_glass.png'))
 mat = trimesh.visual.material.PBRMaterial(baseColorTexture=atlas, metallicRoughnessTexture=Image.fromarray(mr[::-1].copy()),
-                                          metallicFactor=1.0, roughnessFactor=1.0, alphaMode='OPAQUE', doubleSided=True)
+                                          name='ForgeBody', metallicFactor=1.0, roughnessFactor=1.0, alphaMode='OPAQUE', doubleSided=True)
 tm_ = trimesh.Trimesh(V, idx, process=False)
 tm_.visual = trimesh.visual.TextureVisuals(uv=uvs, material=mat)
 scene = trimesh.Scene()
@@ -211,8 +219,34 @@ if 'wheels' in parts:
             uvw = np.where(cap[:, None], np.stack([cu, cv], 1), [[0.02, 0.02]])
             if side > 0: uvw[:, 0] = np.where(cap, 1 - uvw[:, 0], uvw[:, 0])
             c.visual = trimesh.visual.TextureVisuals(uv=uvw, image=wheel_img)
-            c.apply_translation([wx, side * (W / 2 - 0.13), R])
+            c.apply_translation([wx, side * (HWB - 0.13), R])
             scene.add_geometry(c, node_name=f'wheel_{i}_{side}', transform=Tm)
 scene.export(a.out, include_normals=True)
 json.dump({'L': L, 'W': W, 'H': H, 'R': bp.get('R'), 'wheels': parts.get('wheels')}, open(a.out.replace('.glb', '.json'), 'w'))
 print('wrote', a.out)
+
+# ---- game export (vehicle.gd format): Blender coords x = side (left -x), y = along (front -y), z up, origin between
+# the axles; glTF = (bx, bz, -by). Car frame (x front->rear, y right+, z) -> glTF (y, z, -(x - mid)): a mirror, so flip.
+if a.game and 'wheels' in parts:
+    import os
+    gd = os.path.dirname(os.path.abspath(a.out)); g = a.game
+    (wf, R), (wr, _) = parts['wheels']; mid = (wf + wr) / 2
+    G = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [-1, 0, 0, mid], [0, 0, 0, 1]], float)
+    b = tm_.copy(); b.apply_transform(G); b.invert()
+    trimesh.Scene({'body': b}).export(f'{gd}/{g}_body.glb', include_normals=True)
+    # wheel: axle along x, textured disc on the outer (-x) face, centred
+    c = trimesh.creation.cylinder(radius=R, height=0.22, sections=48)
+    c.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    c = trimesh.Trimesh(c.vertices[c.faces].reshape(-1, 3), np.arange(len(c.faces) * 3).reshape(-1, 3), process=False)
+    vv = c.vertices; fx = np.repeat(c.face_normals[:, 0], 3)
+    uvw = np.where((np.abs(fx) > 0.5)[:, None], np.stack([0.5 - vv[:, 2] / (2 * R) * 0.98, 0.5 + vv[:, 1] / (2 * R) * 0.98], 1), [[0.02, 0.02]])
+    c.visual = trimesh.visual.TextureVisuals(uv=uvw, material=trimesh.visual.material.PBRMaterial(name='ForgeWheel', baseColorTexture=wheel_img, roughnessFactor=0.8, metallicFactor=0.0))
+    trimesh.Scene({'wheel': c}).export(f'{gd}/{g}_wheel.glb', include_normals=True)
+    hw = W / 2
+    info = {'name': g, 'radius': round(R, 4), 'wheel_side': 'left', 'wheels': {}, 'forge': True}
+    for key, (wx, sx) in {'FL': (wf, -1), 'FR': (wf, 1), 'RL': (wr, -1), 'RR': (wr, 1)}.items():
+        info['wheels'][key] = [round(float(sx * (HWB - 0.13)), 4), round(wx - mid, 4), round(R, 4)]
+    info['min'] = [round(-hw, 3), round(-mid, 3), 0.0]; info['max'] = [round(hw, 3), round(L - mid, 3), round(H, 3)]
+    info['length'] = L; info['width'] = W; info['height'] = H
+    json.dump(info, open(f'{gd}/{g}.json', 'w'), indent=1)
+    print('game export', g, info['wheels'])

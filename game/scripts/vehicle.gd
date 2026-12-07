@@ -83,6 +83,9 @@ func _materials(n: Node) -> void:
 			var mm: StandardMaterial3D = m.duplicate()
 			if nm.begins_with("Paint"):
 				mm.albedo_color = paint_color; mm.metallic = 0.55; mm.roughness = 0.32; mm.clearcoat_enabled = true; mm.clearcoat = 1.0; mm.clearcoat_roughness = 0.05
+			elif nm.begins_with("ForgeBody"):
+				# OREZ Forge car: the paint is in the baked texture (roughness map keeps glass glossy); add a clear coat
+				mm.clearcoat_enabled = true; mm.clearcoat = 0.7; mm.clearcoat_roughness = 0.08
 			elif "Chrome" in nm: mm.albedo_color = Color(0.9, 0.9, 0.92); mm.metallic = 1.0; mm.roughness = 0.08
 			elif "Glass" in nm or "Greenhouse" in nm or "Window" in nm:
 				mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.albedo_color = Color(0.08, 0.1, 0.12, 0.35); mm.roughness = 0.02; mm.metallic = 0.2
