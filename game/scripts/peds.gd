@@ -145,7 +145,7 @@ func _physics_process(dt):
 		if w.pause > 0.0:
 			w.pause -= dt
 			if w.pause <= 0.0:
-				for x in w.aps: x.play("walk", 0.4)
+				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / 1.17
 			continue
 		var a = P[w.i]; var b = P[w.i + 1]; var L = max(0.01, a.distance_to(b))
 		w.k += w.speed * dt / L * w.dir
@@ -153,9 +153,11 @@ func _physics_process(dt):
 			w.i += w.dir; w.k = 0.0 if w.dir > 0 else 1.0
 			if w.i < 0 or w.i >= P.size() - 1:
 				w.dir = -w.dir; w.i = clamp(w.i, 0, P.size() - 2); w.side = -w.side   # turn round the corner onto the other side
-			if randf() < 0.04:
-				w.pause = randf_range(2.0, 6.0)
-				for x in w.aps: x.play("idle", 0.4)
+			if randf() < 0.05:
+				# a New Yorker stops: on the phone, looking around, a wave, or just standing
+				w.pause = randf_range(3.0, 9.0)
+				var g = ["phone", "look", "idle2", "idle", "wave", "phone"][randi() % 6]
+				for x in w.aps: x.play(g if x.has_animation(g) else "idle", 0.4); x.speed_scale = 1.0
 			a = P[w.i]; b = P[w.i + 1]
 		var p = a.lerp(b, clamp(w.k, 0.0, 1.0)); var t = (b - a).normalized() * w.dir
 		var right = Vector3(-t.z, 0, t.x) * -1.0

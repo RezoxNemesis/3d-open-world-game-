@@ -76,6 +76,7 @@ func _play(name: String, blend := 0.25) -> void:
 
 var frozen = true
 var step_d = 0.0
+var idle_t = 0.0
 func _physics_process(dt: float) -> void:
 	if frozen: return
 	if Input.is_action_just_pressed("interact"):
@@ -148,7 +149,12 @@ func _step_up(fwd: Vector3, dt: float, pre: Vector3) -> void:
 func _animate() -> void:
 	if anim == null: return
 	if not is_on_floor() and velocity.y > 0.5: _play("jump" if anim.has_animation("jump") else "idle", 0.12); return
-	if speed < 0.25: _play("idle", 0.3); anim.speed_scale = 1.0; return
+	if speed < 0.25:
+		# standing still a while: he looks around now and then
+		idle_t += get_physics_process_delta_time()
+		var c0 = "look" if fmod(idle_t, 16.0) > 10.0 and anim.has_animation("look") else "idle"
+		_play(c0, 0.5); anim.speed_scale = 1.0; return
+	idle_t = 0.0
 	var c = "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
 	_play(c, 0.25)
 	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6) * back_k     # feet keep pace with the ground
