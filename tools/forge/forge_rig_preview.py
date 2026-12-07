@@ -45,10 +45,15 @@ except Exception:
     _free = 9999
 sc.cycles.device = 'GPU' if _free > 2500 else 'CPU'      # never fight the 3-D generator for the 6 GB card
 if _free <= 2500: sc.cycles.samples = 24; sc.view_settings.view_transform = 'AgX'
-def shot(loc, tag):
-    cam.location = loc; d = Vector((0, 0, 0.7)) - Vector(loc); cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+# frame by the vehicle's own size (a 4.8 m taxi and a 12 m bus both fill the picture)
+_pts = [o.matrix_world @ Vector(b) for o in bpy.data.objects if o.type == 'MESH' for b in o.bound_box]
+_ext = max(max(p.y for p in _pts) - min(p.y for p in _pts), 2.0); _hgt = max(max(p.z for p in _pts), 1.0)
+_k = max(1.0, _ext / 4.8); _aim = Vector((0, (max(p.y for p in _pts) + min(p.y for p in _pts)) / 2, _hgt * 0.45))
+def shot(loc, tag, aim=None):
+    aim = aim or _aim
+    cam.location = loc; d = aim - Vector(loc); cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = OUTP + tag + '.png'; bpy.ops.render.render(write_still=True)
-shot((-5.2, -4.6, 2.3), 'front34')
-shot((-4.8, 4.6, 2.6), 'rear34')
-shot((-1.6, -0.4, 3.4), 'top_in')
+shot(tuple(_aim + Vector((-5.2, -4.6, 1.6)) * _k), 'front34')
+shot(tuple(_aim + Vector((-4.8, 4.6, 1.9)) * _k), 'rear34')
+shot((-1.6, -0.4 + (_aim.y if _k > 1.2 else 0), 3.4 * max(1.0, _hgt / 1.5)), 'top_in', Vector((0, _aim.y if _k > 1.2 else 0, 0.7)))
 print('RIG PREVIEW OK')

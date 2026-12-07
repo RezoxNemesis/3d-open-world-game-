@@ -125,10 +125,12 @@ def classify_car(f, c, cen, n):
     zr = cen.z / ztop
     side = -1 if cen.x < 0 else 1
     belt = 0.56
-    # lights first (position + colour)
-    if yr < 0.09 and 0.3 < zr < 0.72 and v > 0.62 and s < 0.35:
+    # lights first (position + colour). Head lamps sit 0.45-1.2 m up and must be brighter than the paint around them
+    # (on a white cab the whole front is bright: only near-white-hot pixels count there)
+    head_v = min(0.96, max(0.62, BODY_V + 0.16))
+    if yr < 0.09 and 0.45 < cen.z < 1.25 and zr < 0.72 and v > head_v and s < 0.35:
         return 'indL' if (abs(cen.x) > hw * 0.62 and side < 0) else ('indR' if abs(cen.x) > hw * 0.62 else 'head')
-    if yr > 0.88 and 0.3 < zr < 0.85 and (h < 25 or h > 330) and s > 0.3 and v > 0.12:
+    if yr > 0.88 and 0.35 < cen.z < 1.8 and zr < 0.85 and (h < 25 or h > 330) and s > 0.3 and v > 0.12:
         return 'brake' if abs(cen.x) < hw * 0.7 else ('indL' if side < 0 else 'indR')
     if zr > belt and v < 0.42 and s < 0.45 and abs(n.z) < 0.97 and not (zr > 0.93 and n.z > 0.9):
         return 'glass'
@@ -148,7 +150,7 @@ def classify_prop(f, c, cen, n):
     return 'paint'
 
 # body colour: white / silver cars must not turn into chrome
-WHITE = False
+WHITE = False; BODY_V = 0.5
 if CAT == 'car':
     cols_ = [face_colour(bm, f, uvl) for f in list(bm.faces)[::max(1, len(bm.faces) // 4000)]
              if (f.normal.z > 0.8 and f.calc_center_median().z > 0.55 * ztop) or (abs(f.normal.x) > 0.7 and 0.25 * ztop < f.calc_center_median().z < 0.5 * ztop)]
@@ -157,6 +159,7 @@ if CAT == 'car':
         # bonnet/roof + lower sides: a white or silver body is bright and grey across most of them
         arr = np.array(cols_); sat_ = (arr.max(1) - arr.min(1)) / np.maximum(arr.max(1), 1e-3)
         WHITE = float(((arr.max(1) > 0.6) & (sat_ < 0.18)).mean()) > 0.25
+        BODY_V = float(vv)
         print('body colour', np.round(med, 2), 'white/silver' if WHITE else '')
 cls_of = {}
 for f in bm.faces:
@@ -223,6 +226,16 @@ if CAT == 'car':
     side_gl = [f.calc_center_median().z for f in glass_f if abs(f.normal.x) > 0.5]
     roof_edge = (np.percentile(side_gl, 92) + 0.02) if side_gl else ztop * 0.88
     y_a = yf + R * 1.12; y_b = yr_ - R * 1.12; y_split = y_a + (y_b - y_a) * 0.52
+    # trucks, vans with a box, fire engines (long, cab at the front): one door each side on the cab only, no bonnet / boot.
+    # Buses (very long, glass all along): no opening doors at all.
+    LONG = L > 5.8; BUS = L > 9.5 and len([1 for f in glass_f if abs(f.normal.x) > 0.5 and f.calc_center_median().y > ymin + L * 0.6]) > 30
+    if LONG:
+        cab_gl = [f.calc_center_median().y for f in glass_f if abs(f.normal.x) > 0.5 and f.calc_center_median().y < ymin + L * 0.45]
+        cab_end = (np.percentile(cab_gl, 95) + 0.12) if len(cab_gl) > 5 else ymin + 2.2
+        cab_end = min(cab_end, ymin + L * 0.45)
+        y_a = max(ymin + 0.3, (np.percentile(cab_gl, 3) - 0.15) if len(cab_gl) > 5 else ymin + 0.4)
+        y_b = cab_end; y_split = y_b
+        print('long vehicle: cab', round(y_a - ymin, 2), '..', round(y_b - ymin, 2), 'm from the front', 'BUS' if BUS else '')
     z_lo = R * 0.55; z_hi = min(roof_edge, ztop - 0.06)
     x_in = hw * 0.5
     def cut(co, no):
@@ -269,7 +282,7 @@ if CAT == 'car':
     used |= set(f for g in wheel_faces.values() for f in g)
     door_faces = {k: [] for k in ('FL', 'FR', 'RL', 'RR')}
     for f in bm.faces:
-        if f in used: continue
+        if f in used or BUS: continue
         c = f.calc_center_median()
         if y_a < c.y < y_b and z_lo < c.z < z_hi and abs(c.x) > x_in:
             door_faces[('F' if c.y < y_split else 'R') + ('L' if c.x < 0 else 'R')].append(f)
@@ -277,7 +290,7 @@ if CAT == 'car':
     for f in bm.faces:
         if f in used: continue
         c = f.calc_center_median()
-        if abs(c.x) < hw * 0.78 and c.z > R * 1.7 and lab[f] != 'glass':
+        if not LONG and abs(c.x) < hw * 0.78 and c.z > R * 1.7 and lab[f] != 'glass':
             if bon_front < c.y < ws_front - 0.02 and f.normal.z > 0.3: bon.append(f)
             elif rw_back + 0.02 < c.y < ymax - L * 0.02 and f.normal.z > 0.35: boot.append(f)
     def hinge(fs, kind):
