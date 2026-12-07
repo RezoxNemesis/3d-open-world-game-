@@ -7,7 +7,9 @@ uniform sampler2D normal_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform float wind = 1.0;
 uniform float wave_amp = 1.0;     // 1 calm harbour .. 2.5 storm
-uniform vec3 focus = vec3(0.0);   // waves only near the camera, flat far away (the far plane is coarse)
+uniform vec3 focus = vec3(0.0);
+uniform bool is_far = false;     // the big plane leaves a hole where the near patch is
+uniform vec3 patch_center = vec3(0.0);   // waves only near the camera, flat far away (the far plane is coarse)
 varying vec3 w;
 varying float crest;
 // Gerstner waves: points move in circles, so crests sharpen and troughs flatten like real water
@@ -34,6 +36,7 @@ void vertex() {
 	w += d * near;
 }
 void fragment() {
+	if (is_far && abs(w.x - patch_center.x) < 598.0 && abs(w.z - patch_center.z) < 598.0) discard;
 	float t = TIME;
 	vec2 p = w.xz;
 	vec3 n1 = texture(normal_a, p * 0.035 + vec2(t * 0.012, t * 0.008) * wind).rgb;

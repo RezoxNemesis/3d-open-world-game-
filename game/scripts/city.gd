@@ -9,6 +9,7 @@ var tiles = {}            # key -> {node, body, pos}
 var focus = Vector3.ZERO
 var water_mat: ShaderMaterial
 var water_near: MeshInstance3D
+var water_far_mat: ShaderMaterial
 var anchor = Vector3.ZERO      # the player: its ground always keeps collision even when the camera (focus) is elsewhere
 var mats = {}
 var facade_mats = []
@@ -90,6 +91,7 @@ func _water() -> void:
 	water_mat = m
 	# a finely divided patch that follows the camera carries the waves (the big plane is too coarse for them)
 	var near = PlaneMesh.new(); near.size = Vector2(1200, 1200); near.subdivide_width = 240; near.subdivide_depth = 240
+	water_far_mat = m.duplicate(); water_far_mat.set_shader_parameter("is_far", true); mi.material_override = water_far_mat
 	water_near = MeshInstance3D.new(); water_near.mesh = near; water_near.material_override = m; water_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water_near.position.y = 0.02; add_child(water_near)
 
@@ -184,6 +186,7 @@ func _process(_d: float) -> void:
 		# snap to a 5 m grid so the waves do not swim with the camera
 		water_near.global_position = Vector3(snappedf(cam.global_position.x, 5.0), 0.02, snappedf(cam.global_position.z, 5.0))
 		water_mat.set_shader_parameter("focus", cam.global_position)
+		water_far_mat.set_shader_parameter("patch_center", water_near.global_position)
 
 func _physics_process(_d: float) -> void:
 	_update_pool(_d)
