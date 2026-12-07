@@ -6,7 +6,7 @@ var people = []           # Node3D scenes, one per kind (templates)
 var people_lo = []        # the same people at a quarter of the triangles, for beyond 18 m
 var anim_lib: AnimationLibrary
 var walkers = []
-var MAX = 70
+var MAX = 55
 const RADIUS = 150.0
 var segs = []
 var grid = {}             # 50 m cell -> [[segment, point index]] so spawning only looks near the camera
@@ -72,25 +72,27 @@ func _spawn():
 		var k = randi() % people.size()
 		var p = Node3D.new(); add_child(p)
 		var hi = people[k].duplicate(); p.add_child(hi)
-		_vis(hi, 0.0, 18.0 if people_lo[k] else 0.0)
-		if people_lo[k]:
-			var lo = people_lo[k].duplicate(); p.add_child(lo); _vis(lo, 18.0, 0.0)
+		var lo = people_lo[k].duplicate() if people_lo[k] else null
 		var gy = _ground(a)
 		if gy != null: a.y = gy
 		var aps = []
-		for c in p.get_children():
+		for c in [hi, lo]:
+			if c == null: continue
 			var ap = AnimationPlayer.new(); c.add_child(ap); aps.append(ap)
+			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			if anim_lib: ap.root_node = NodePath(".."); ap.add_animation_library("", anim_lib); ap.play("walk"); ap.seek(randf() * 1.2, true)
 		var ap = aps[0]
 		var spd = randf_range(1.05, 1.55)
 		for x in aps: x.speed_scale = spd / 1.17
-		walkers.append({"node": p, "anim": ap, "aps": aps, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
+		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
 func _physics_process(dt):
 	for _k in 3:
 		if walkers.size() < MAX: _spawn()
 	var f = city.focus
+	var cam = get_viewport().get_camera_3d()
+	var cam_p = cam.global_position if cam else f
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
 		if w.get("scared", 0.0) > 0.0:
@@ -124,16 +126,26 @@ func _physics_process(dt):
 		w.y = lerp(w.y, w.gy, clamp(dt * 12.0, 0.0, 1.0)); pos.y = w.y
 		w.node.global_position = pos
 		w.node.look_at(pos - t, Vector3.UP)
+		_detail(w, pos.distance_to(cam_p), dt)
 		if Vector2(pos.x - f.x, pos.z - f.z).length() > RADIUS + 60.0:
 			w.node.queue_free(); walkers.remove_at(wi)
 
-func _vis(n, begin: float, end: float):
-	if n is GeometryInstance3D:
-		n.visibility_range_begin = begin; n.visibility_range_end = end
-		n.visibility_range_begin_margin = 1.0 if begin > 0.0 else 0.0; n.visibility_range_end_margin = 1.0 if end > 0.0 else 0.0
-		n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if begin > 0.0: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for c in n.get_children(): _vis(c, begin, end)
+# near: the full person, animated every frame; far: the quarter-detail person, its animation stepped 10-20 times a second.
+# Only one of the two is ever in the scene, so the other costs nothing.
+func _detail(w, d: float, dt: float) -> void:
+	if w.lo != null:
+		var want = 0 if d < 16.0 else (1 if d > 20.0 else w.cur)
+		if want != w.cur:
+			var old = w.hi if w.cur == 0 else w.lo; var nw = w.hi if want == 0 else w.lo
+			var t = w.aps[w.cur].current_animation_position
+			w.node.remove_child(old); w.node.add_child(nw)
+			var ap: AnimationPlayer = w.aps[want]
+			if w.aps[w.cur].current_animation != "": ap.play(w.aps[w.cur].current_animation); ap.seek(t, true)
+			w.cur = want
+	var rate = 0.0 if d < 25.0 else (1.0 / 20.0 if d < 70.0 else 1.0 / 10.0)
+	w.acc += dt
+	if w.acc >= rate:
+		w.aps[w.cur].advance(w.acc); w.acc = 0.0
 
 func _ground(v: Vector3):
 	var space = get_world_3d().direct_space_state
