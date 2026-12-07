@@ -359,10 +359,10 @@ for ti in range(NX):
         if not land.is_empty:
             road = ROAD.intersection(TB); grn = GREEN.intersection(TB); pth = PATHS.intersection(TB)
             walk = land.difference(road).difference(grn).difference(pth).buffer(0)
-            flat_layer(M['Asphalt'], road, 0.0, ox, oy, uvs=0.25)
-            flat_layer(M['Sidewalk'], walk, 0.15, ox, oy, uvs=0.5)
-            flat_layer(M['Grass'], grn, 0.15, ox, oy, uvs=0.25)
-            flat_layer(M['Path'], pth, 0.17, ox, oy, uvs=0.5)
+            flat_layer(M['Asphalt'], road, 0.0, ox, oy, uvs=0.25, maxe=28.0)
+            flat_layer(M['Sidewalk'], walk, 0.15, ox, oy, uvs=0.5, maxe=30.0)
+            flat_layer(M['Grass'], grn, 0.15, ox, oy, uvs=0.25, maxe=24.0)
+            flat_layer(M['Path'], pth, 0.17, ox, oy, uvs=0.5, maxe=30.0)
             # curbs: every edge between the roadway and the raised ground
             for p in polys(land.difference(road).buffer(0)):
                 for ring in [p.exterior] + list(p.interiors):
@@ -373,7 +373,7 @@ for ti in range(NX):
                             q = orient(p, True); outward = True
                             wall_strip(M['Curb'], ls if ring is p.exterior else ls, lambda x, y: ground(x, y) - 0.02, lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior) == q.exterior.is_ccw)
         wat = WATER.intersection(TB)
-        if not wat.is_empty: flat_layer(M['Riverbed'], wat, 0.0, ox, oy, maxe=20.0, uvs=0.1, zfun=bed)
+        if not wat.is_empty: flat_layer(M['Riverbed'], wat, 0.0, ox, oy, maxe=60.0, uvs=0.1, zfun=bed)
         # buildings whose footprint centre is in this tile
         for idx in BTREE.query(TB):
             b = blds[idx]
@@ -405,7 +405,7 @@ for ti in range(NX):
                     cap = p.difference(inner).buffer(0)
                     flat_layer(M['Trim'], cap, 0, ox, oy, (*b['col'], 1), maxe=1e9, zfun=lambda x, y, z=top + para: np.full(len(x), z))
                 # cornice on masonry buildings
-                if b['mat'] in ('stone', 'brick') and 8 < b['h'] < 90 and p.area > 60:
+                if b['mat'] in ('stone', 'brick') and 8 < b['h'] < 90 and p.area > 150:
                     out_ = p.buffer(0.45, join_style='mitre', mitre_limit=2.0)
                     for q in polys(out_):
                         q = orient(q, True); zc0, zc1 = top - 0.9, top - 0.15
@@ -452,7 +452,7 @@ for ti in range(NX):
         arrs = {k: v for k, v in arrs.items() if v is not None}
         if not arrs: continue
         np.savez_compressed(f'{OUT}/tile_{ti}_{tj}.npz', **{f'{k}__{n}': a for k, v in arrs.items() for n, a in zip('PNUCI', v)})
-        manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()) // 3)})
+        manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()))})
         log('tile', ti, tj, 'tris', manifest['tiles'][-1]['tris'])
 
 # ------------------------------------------------------------------ street paint, crosswalks, lamps, signals (one pass, then cut into tiles)
@@ -558,7 +558,7 @@ if len(T):
 # paint into tiles
 for t in manifest['tiles']:
     TB = box(t['x'], t['y'], t['x'] + TILE, t['y'] + TILE); pm = Mesh()
-    flat_layer(pm, ALLPAINT.intersection(TB), 0.025, t['x'], t['y'], maxe=6.0, uvs=1.0)
+    flat_layer(pm, ALLPAINT.intersection(TB).simplify(0.02), 0.025, t['x'], t['y'], maxe=1e9, uvs=1.0)
     a = pm.arrays()
     if a is None: continue
     f = f'{OUT}/tile_{t["i"]}_{t["j"]}.npz'; d = dict(np.load(f)); d.update({f'Paint__{n}': x for n, x in zip('PNUCI', a)}); np.savez_compressed(f, **d)

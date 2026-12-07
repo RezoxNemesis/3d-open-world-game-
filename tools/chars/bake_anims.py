@@ -95,6 +95,11 @@ for name, rel in CLIPS + [(e.split(':')[0], e.split(':')[1]) for e in EXTRA]:
     meta[name] = {'speed': round(speed, 3), 'dur': round((f1 - f0) / fps, 3), 'frames': f1 - f0}
     print('CLIP', name, meta[name], flush=True)
     bpy.data.objects.remove(src, do_unlink=True)
+# ---- JPEG pictures must be 3-channel: a JPEG written from an RGBA picture is not readable by every decoder (Godot's is one)
+ims = sc.render.image_settings; ims.file_format = 'JPEG'; ims.color_mode = 'RGB'; ims.quality = 92
+for im in bpy.data.images:
+    if im.filepath and im.filepath.lower().endswith('.jpg') and im.size[0] > 0:
+        p = bpy.path.abspath(im.filepath); im.save_render(p, scene=sc); im.reload(); print('RGB JPEG', p)
 # ---- export: the hero with every action as an animation (NLA strips so glTF keeps them all)
 tgt.animation_data.action = None
 for a in actions:
@@ -105,6 +110,6 @@ for o in bpy.data.objects: o.select_set(False)
 for o in exp: o.hide_set(False); o.select_set(True)
 C.view_layer.objects.active = tgt
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_apply=False, export_animations=True, export_animation_mode='NLA_TRACKS', export_skins=True,
-                          export_morph=False, export_yup=True, export_image_format='AUTO', export_jpeg_quality=88, export_def_bones=False, export_optimize_animation_size=True)
+                          export_morph=False, export_yup=True, export_image_format='AUTO', export_jpeg_quality=90, export_def_bones=False, export_optimize_animation_size=True)
 json.dump(meta, open(OUT.replace('.glb', '_clips.json'), 'w'))
 print('ANIM OK', OUT, meta)
