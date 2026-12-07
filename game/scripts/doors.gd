@@ -103,7 +103,8 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, m: Material) -> void:
 func _pose(dr) -> void:
 	var a = ease(clamp(dr.open, 0.0, 1.0), -1.6) * deg_to_rad(95.0)
 	for L in dr.leaves:
-		L.hinge.rotation.y = a * float(L.side) if dr.open >= 0.0 else dr.open * float(L.side)
+		# turn the body itself (an AnimatableBody follows its own transform into physics, not its parent's)
+		L.leaf.rotation.y = a * float(L.side) if dr.open >= 0.0 else dr.open * float(L.side)
 
 # blows from Vikas: player.gd calls this from the punch and kick
 func melee(from: Vector3, fwd: Vector3, reach: float, kick: bool) -> bool:
