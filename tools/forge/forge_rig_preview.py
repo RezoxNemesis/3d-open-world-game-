@@ -46,7 +46,7 @@ except Exception:
 sc.cycles.device = 'GPU' if _free > 2500 else 'CPU'      # never fight the 3-D generator for the 6 GB card
 if _free <= 2500: sc.cycles.samples = 24; sc.view_settings.view_transform = 'AgX'
 # frame by the vehicle's own size (a 4.8 m taxi and a 12 m bus both fill the picture)
-_pts = [o.matrix_world @ Vector(b) for o in bpy.data.objects if o.type == 'MESH' for b in o.bound_box]
+_pts = [o.matrix_world @ Vector(b) for o in bpy.data.objects if o.type == 'MESH' and o is not fl for b in o.bound_box]
 _ext = max(max(p.y for p in _pts) - min(p.y for p in _pts), 2.0); _hgt = max(max(p.z for p in _pts), 1.0)
 _k = max(1.0, _ext / 4.8); _aim = Vector((0, (max(p.y for p in _pts) + min(p.y for p in _pts)) / 2, _hgt * 0.45))
 def shot(loc, tag, aim=None):
