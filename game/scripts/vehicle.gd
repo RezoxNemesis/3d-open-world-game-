@@ -18,6 +18,8 @@ var brake_in = 0.0
 var steer_in = 0.0
 var engine_audio: AudioStreamPlayer3D
 var paint_color = Color(0.8, 0.62, 0.05)
+var shift_t = 0.0
+var flip_t = 0.0
 
 var last_v = Vector3.ZERO
 var crash_cool = 0.0
@@ -48,7 +50,7 @@ func build(dir: String, name_: String, color: Color) -> void:
 		# Blender (x, y, z) -> game (x, z, -y); the wheel's ray starts above the axle and the spring holds it there at rest
 		w.position = Vector3(float(p[0]), float(p[2]) + 0.05, -float(p[1]))
 		w.wheel_radius = r; w.wheel_rest_length = 0.11; w.suspension_travel = 0.3
-		w.suspension_stiffness = 70.0; w.suspension_max_force = 18000.0; w.damping_compression = 2.6; w.damping_relaxation = 3.4
+		w.suspension_stiffness = 60.0; w.suspension_max_force = 18000.0; w.damping_compression = 2.2; w.damping_relaxation = 3.0
 		w.wheel_roll_influence = 0.04
 		var front = k.begins_with("F")
 		w.use_as_steering = front; w.use_as_traction = not front
@@ -113,29 +115,66 @@ func _physics_process(dt: float) -> void:
 		steer_in = Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 	else:
 		throttle = 0.0; brake_in = 0.0; steer_in = 0.0
-	# steering: full lock when slow, much less at speed, smoothed like a real rack
-	var lock = lerp(0.62, 0.1, clamp(abs(v) / 40.0, 0.0, 1.0))
-	steering = move_toward(steering, steer_in * lock, dt * 2.2)
-	# automatic gearbox
+	# steering: full lock when slow, less at speed, a rack that takes time to turn; counter-steer is quicker than turn-in
+	var lock = lerp(0.6, 0.13, clamp(abs(v) / 38.0, 0.0, 1.0))
+	var target_steer = steer_in * lock
+	var rate = 3.2 if sign(target_steer) != sign(steering) else 1.9
+	steering = move_toward(steering, target_steer, dt * rate)
+	# gearbox: shifts take a moment (no drive during the change), downshift under braking
+	shift_t -= dt
 	var wheel_rpm: float = abs(v) / max(0.1, float(info.get("radius", 0.33))) * 60.0 / TAU
-	rpm = max(850.0, wheel_rpm * GEARS[gear] * FINAL)
-	if rpm > 6200.0 and gear < 6: gear += 1
-	elif rpm < 2600.0 and gear > 1: gear -= 1
-	rpm = clamp(wheel_rpm * GEARS[gear] * FINAL, 850.0, REDLINE)
-	var torque = 230.0 * (0.72 + 0.28 * sin(clamp((rpm - 900.0) / 5400.0, 0.0, 1.0) * PI))  # Nm, peak mid-range
-	var drive = torque * GEARS[gear] * FINAL / float(info.get("radius", 0.33)) * 0.85         # N at the tyres
+	var free_rpm = wheel_rpm * GEARS[gear] * FINAL
+	if shift_t <= 0.0:
+		if free_rpm > 6300.0 and gear < 6: gear += 1; shift_t = 0.28
+		elif free_rpm < (2400.0 if throttle > 0.2 else 1500.0) and gear > 1: gear -= 1; shift_t = 0.2
+	var idle_rev = 900.0 + throttle * (3200.0 if abs(v) < 2.0 else 0.0)        # revving at a standstill
+	rpm = lerp(rpm, clamp(max(free_rpm, idle_rev), 850.0, REDLINE), 1.0 - exp(-12.0 * dt))
+	var torque = 260.0 * (0.7 + 0.3 * sin(clamp((rpm - 900.0) / 5400.0, 0.0, 1.0) * PI))   # Nm, peak mid-range
+	if rpm > REDLINE - 150.0: torque *= 0.2                                                    # limiter
+	var drive = torque * GEARS[gear] * FINAL / float(info.get("radius", 0.33)) * 0.85
+	if shift_t > 0.0: drive *= 0.15
+	# traction control: less drive while the driven wheels are spinning
+	var slip = 1.0
+	for w in wheels:
+		if w.use_as_traction: slip = min(slip, w.get_skidinfo())
+	if slip < 0.6 and abs(v) < 25.0: drive *= lerp(0.35, 1.0, slip / 0.6)
 	if brake_in > 0.05 and v > 1.0:
-		engine_force = 0.0; brake = brake_in * 140.0
+		# ABS: ease off when a wheel locks
+		var lockup = 1.0
+		for w in wheels: lockup = min(lockup, w.get_skidinfo())
+		engine_force = 0.0; brake = brake_in * (150.0 if lockup > 0.5 else 80.0)
 	elif brake_in > 0.05:
 		engine_force = -drive * 0.45 * brake_in; brake = 0.0                                    # reverse
 	else:
-		engine_force = drive * throttle; brake = 0.0 if throttle > 0.0 else 1.2                # engine braking when off the pedal
+		engine_force = drive * throttle; brake = 0.0 if throttle > 0.0 else 2.0                # engine braking off the pedal
 	if driver == null: brake = 10.0; engine_force = 0.0          # parked: handbrake on
 	var hb = driver != null and Input.is_action_pressed("handbrake")
 	for w in wheels:
-		if not w.use_as_steering: w.brake = 30.0 if hb else 0.0; w.wheel_friction_slip = 1.6 if hb else 3.8
-	# downforce and a little air drag
-	apply_central_force(-global_transform.basis.y * linear_velocity.length_squared() * 1.2)
-	apply_central_force(-linear_velocity * linear_velocity.length() * 0.42)
+		# rear grip falls away on the handbrake; fronts grip a bit less than rears (stable, slight understeer)
+		if not w.use_as_steering: w.brake = 35.0 if hb else 0.0; w.wheel_friction_slip = 1.3 if hb else 3.6
+		else: w.wheel_friction_slip = 3.3
+	# anti-roll bars: each axle resists one side compressing more than the other (no tipping in corners)
+	_anti_roll("FL", "FR", 9000.0); _anti_roll("RL", "RR", 7000.0)
+	# downforce and air drag
+	apply_central_force(-global_transform.basis.y * linear_velocity.length_squared() * 1.4)
+	apply_central_force(-linear_velocity * linear_velocity.length() * 0.38)
+	# keep it upright if a crash leaves it on its side for a while
+	if global_transform.basis.y.y < 0.3 and linear_velocity.length() < 1.0:
+		flip_t += dt
+		if flip_t > 3.0: flip_t = 0.0; global_transform = Transform3D(Basis(Vector3.UP, rotation.y), global_position + Vector3(0, 1.0, 0)); angular_velocity = Vector3.ZERO
+	else: flip_t = 0.0
 	if steer_mesh: steer_mesh.rotation.z = -steering * 6.0
 	last_v = linear_velocity
+
+func _anti_roll(a: String, b: String, k: float) -> void:
+	var wa = get_node_or_null("Wheel_" + a); var wb = get_node_or_null("Wheel_" + b)
+	if wa == null or wb == null: return
+	var diff = (_comp(wa) - _comp(wb)) * k
+	if wa.is_in_contact(): apply_force(-global_transform.basis.y * diff, wa.global_position - global_position)
+	if wb.is_in_contact(): apply_force(global_transform.basis.y * diff, wb.global_position - global_position)
+
+func _comp(w: VehicleWheel3D) -> float:
+	# how far the spring is compressed (0 = fully extended)
+	if not w.is_in_contact(): return 0.0
+	var d = w.global_position.distance_to(w.get_contact_point())
+	return clamp(w.wheel_rest_length + w.wheel_radius - d, 0.0, w.suspension_travel)
