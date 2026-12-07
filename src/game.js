@@ -844,7 +844,7 @@ export class Game {
       if (inV) { this.cockpit.enter(v); const fov = this.cockpit.update(dt, this.cam, look, U.uNight.value); if (Math.abs(this.cam.fov - fov) > 0.05) { this.cam.fov = fov; this.cam.near = 0.07; this.cam.updateProjectionMatrix(); } this.rig.fov = fov; }
       else if (this.cockpit.v) { this.cockpit.leave(); this.cam.near = 0.4; this.cam.updateProjectionMatrix(); if (!v) this.fpv = false; }
       const hide = !!this.cockpit.v; if (hide !== !!this.fpvHid) { this.fpvHid = hide; p.setVisible(!hide); } if (hide && p.avatar && p.avatar.obj.visible) p.avatar.setVisible(false); else if (!hide && p.avatar && this.fpvAv) p.avatar.setVisible(true); this.fpvAv = hide; }
-    if (this.camOverride) { const o = this.camOverride(); this.cam.position.copy(o.pos); this.cam.lookAt(o.look); }
+    if (this.camOverride) { const o = this.camOverride(); this.cam.position.copy(o.pos); this.cam.lookAt(o.look); if (o.fov) { this.cam.fov = o.fov; this.cam.updateProjectionMatrix(); } }
     if (this.cine) {
       const c = this.cine; c.t += dt; const T = c.target(), P = this.playerPos();
       const away = new V3(P.x - T.x, 0, P.z - T.z).normalize(), k = Math.min(1, c.t / 0.8) * Math.min(1, (c.dur - c.t) / 0.6);

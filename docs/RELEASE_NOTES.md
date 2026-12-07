@@ -1,3 +1,11 @@
+## Lumen City — v0.4.1 "Moving Parts"
+
+- **Traffic wheels turn.** Every traffic car, bus, bike and cab now rolls its wheels by the distance it travels (they were frozen).
+- **People walk with knees and elbows.** The crowd's legs fold at the knee as they swing forward and arms stay bent; people standing in groups talk with one hand. Limbs used to be straight sticks.
+- **Test:** `crowd_close`.
+
+---
+
 ## Lumen City — v0.4 "Solid Ground"
 
 Fixes for what the owner reported after playing 0.3.1, each traced to its cause.

@@ -40,13 +40,26 @@ void crowdBase(out vec2 base, out float y, out float yaw, out float ph, out floa
 `;
 // limb animation shared by the 3D crowd and the impostor baker
 const LIMB_GLSL = /* glsl */`
-void crowdPose(inout vec3 p, inout vec3 n, float aPart, vec3 aPivot, float sw, float amp, float idle, float style){
-  float ang = 0.0;
+// cw = cos of the gait phase (0 for the baked impostor frames): it times the knee of the leg that is swinging forward
+void crowdPose(inout vec3 p, inout vec3 n, float aPart, vec3 aPivot, float sw, float cw, float amp, float idle, float style){
+  float ang = 0.0; float y0 = p.y;
   if (aPart > 0.5 && aPart < 1.5) ang = sw*0.45*amp + idle*0.08;
   else if (aPart > 1.5 && aPart < 2.5) ang = -sw*0.45*amp - idle*(style > 0.5 ? 0.0 : 0.25);
   else if (aPart > 2.5 && aPart < 3.5) ang = -sw*0.5*amp*(style > 1.5 ? 0.4 : 1.0);
   else if (aPart > 3.5) ang = sw*0.5*amp*(style > 1.5 ? 0.4 : 1.0);
   if (aPart > 0.5) { vec3 q = p - aPivot; float c = cos(ang), s = sin(ang); p = aPivot + vec3(q.x, q.y*c - q.z*s, q.y*s + q.z*c); n = vec3(n.x, n.y*c - n.z*s, n.y*s + n.z*c); }
+  // second joint: knees fold as a leg swings forward and elbows stay bent, so limbs are no longer straight sticks.
+  // Standing people talk with one hand (the forearm lifts and drops with their idle rhythm).
+  if (aPart > 0.5) {
+    bool leg = aPart > 2.5; float jy = leg ? aPivot.y*0.52 : aPivot.y - 0.29;
+    if (y0 < jy) {
+      float k = leg ? (aPart < 3.5 ? max(0.0, cw) : max(0.0, -cw))*amp*0.95 + 0.06*amp
+                    : -(0.28*amp + 0.2*amp*abs(sw)) - (aPart < 1.5 ? 1.15*max(0.0, idle) : 0.0);
+      if (style > 1.5 && leg) k *= 0.35;
+      float c0 = cos(ang), s0 = sin(ang), qy = jy - aPivot.y; vec2 J = aPivot.yz + vec2(qy*c0, qy*s0);
+      vec2 d = p.yz - J; float c = cos(k), s2 = sin(k); p.yz = J + vec2(d.x*c - d.y*s2, d.x*s2 + d.y*c); n = vec3(n.x, n.y*c - n.z*s2, n.y*s2 + n.z*c);
+    }
+  }
   if (style > 1.5 && aPart > 2.5) { p.x *= 1.6; p.z *= 1.4; }
   if (style > 0.5 && aPart < 0.5 && p.y < 1.45 && p.y > 0.9) p.x *= 0.92;
 }
@@ -59,7 +72,7 @@ void crowdX(out vec3 P, out vec3 N, out vec3 C){
   vec3 p = position; vec3 n = normal;
   float amp = moving*(1.0+runK*0.7);
   float idle = (1.0-moving)*sin(uTime*1.1 + aMove.y*40.0);
-  crowdPose(p, n, aPart, aPivot, sw, amp, idle, aFlag.y);
+  crowdPose(p, n, aPart, aPivot, sw, cos(ph), amp, idle, aFlag.y);
   // near pool only: people outside the near radius are drawn as impostors instead
   float sc = aMove.z * aFlag.x * step(distance(base, uSelCam.xz), uNearR);
   p *= sc;
@@ -107,7 +120,7 @@ function bakeImpostorAtlas(renderer, hi, size) {
       varying float vMat; varying float vShade;
       void main(){
         vec3 p = position, n = normal; float sw = aCell.z, moving = step(0.001, abs(sw));
-        crowdPose(p, n, aPart, aPivot, sw, 1.0, 0.0, aCell.w);
+        crowdPose(p, n, aPart, aPivot, sw, 0.0, 1.0, 0.0, aCell.w);
         float c = cos(aCell.y), s = sin(aCell.y);
         p = vec3(p.x*c + p.z*s, p.y, -p.x*s + p.z*c); n = vec3(n.x*c + n.z*s, n.y, -n.x*s + n.z*c);
         vec2 cell = vec2(mod(aCell.x, uGrid.x), floor(aCell.x/uGrid.x));

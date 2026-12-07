@@ -175,6 +175,7 @@ function setupTests(game) {
         reset(); for (t = 0; t < 30 && v.speed < 13.9; t += 1 / 60) v.update(1 / 60, { mx: 0, my: 1 }); const y0 = v.yaw; let tt = 0; for (; tt < 20 && Math.abs(v.yaw - y0) < Math.PI; tt += 1 / 60) v.update(1 / 60, { mx: 1, my: v.speed < 13.9 ? 0.6 : 0 }); r.uturn50 = +tt.toFixed(1) + 's';
         v.driver = null; v.vel.set(0, 0, 0); v.speed = 0; out[key] = r; }
       window.__TEST.telemetryOut = out; },
+    crowd_close: () => { S.crowd_feet(); const f = game.camOverride; game.camOverride = () => { const o = f(); o.pos.y += 1.0; o.look.y += 0.5; o.fov = 13; return o; }; step(6); },
     lumen_street: () => { at(-2250, -1500, 0.2); game.sky.hour = 16.2; game.rig.pitch = -0.32; step(10); },
     lumen_skyline: () => { at(-2020, -1500, 0.4); game.sky.hour = 17.6; game.camOverride = () => ({ pos: new THREE.Vector3(-3500, 60, -900), look: new THREE.Vector3(-1900, 110, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
     lumen_night: () => { at(-2020, -1500, 0.4); game.sky.hour = 21.5; game.camOverride = () => ({ pos: new THREE.Vector3(-2250, 12, -2500), look: new THREE.Vector3(-2240, 70, -1500) }); step(6); undo.push(() => { game.camOverride = null; }); },
