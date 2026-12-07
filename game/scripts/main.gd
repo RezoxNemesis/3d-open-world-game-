@@ -6,6 +6,7 @@ var city: Node3D
 var player: CharacterBody3D
 var cam_rig: Node3D
 var sun: DirectionalLight3D
+var moon: DirectionalLight3D
 var env: Environment
 var hud: CanvasLayer
 var quality = "ultra"
@@ -66,7 +67,7 @@ func _environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.0; env.tonemap_white = 6.0
 	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.2; env.ssao_power = 1.6; env.ssao_detail = 0.6
-	env.ssil_enabled = quality == "ultra"; env.ssil_radius = 6.0; env.ssil_intensity = 0.8
+	env.ssil_enabled = false; env.ssil_radius = 6.0; env.ssil_intensity = 0.8
 	env.ssr_enabled = true; env.ssr_max_steps = 64; env.ssr_fade_in = 0.15; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.4
 	env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.2; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = Color(0.72, 0.78, 0.86); env.fog_density = 0.0
@@ -79,6 +80,8 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 600.0
 	sun.directional_shadow_split_1 = 0.04; sun.directional_shadow_split_2 = 0.14; sun.directional_shadow_split_3 = 0.4; sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 1.2
+	moon = DirectionalLight3D.new(); moon.name = "Moon"; add_child(moon); moon.light_color = Color(0.62, 0.72, 1.0); moon.light_energy = 0.0; moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 300.0; moon.rotation = Vector3(deg_to_rad(-48), deg_to_rad(210), 0)
 	set_time(15.5)
 
 var hour = 15.5
@@ -96,8 +99,12 @@ func set_time(h: float) -> void:
 	sun.visible = dayk > 0.01
 	var night = 1.0 - clamp(sin(day) * 4.0 + 0.3, 0.0, 1.0)
 	if city: city.set_night(night)
-	env.background_energy_multiplier = lerp(1.0, 0.05, night)
-	env.ambient_light_energy = lerp(1.0, 0.25, night)
+	env.background_energy_multiplier = lerp(1.0, 0.12, night)
+	env.ambient_light_energy = lerp(1.0, 0.55, night)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if night < 0.5 else Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.22, 0.26, 0.36)
+	env.tonemap_exposure = lerp(1.0, 1.8, night)
+	if moon: moon.light_energy = 0.22 * night; moon.visible = night > 0.05
 
 var placed = false
 func _place() -> void:
@@ -127,12 +134,32 @@ func _street_point(around: Vector3) -> Vector3:
 func _spawn_cars(at: Vector3) -> void:
 	var vdir = data_dir + "/vehicles"
 	if not FileAccess.file_exists(vdir + "/classic.json"): return
-	var cols = [Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.75, 0.05, 0.05), Color(0.85, 0.86, 0.88), Color(0.08, 0.2, 0.45)]
-	for i in 5:
+	var cols = [Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.75, 0.05, 0.05), Color(0.85, 0.86, 0.88), Color(0.08, 0.2, 0.45), Color(0.95, 0.72, 0.05), Color(0.3, 0.32, 0.34)]
+	var lamps = []
+	for it in city.man.props.lamp:
+		var p = Vector3(float(it[0]), float(it[2]), -float(it[1]))
+		if p.distance_to(at) < 140.0: lamps.append([p.distance_to(at), it])
+	lamps.sort_custom(func(a, b): return a[0] < b[0])
+	var n = 0
+	for k in range(0, lamps.size(), 2):
+		if n >= 10: break
+		var it = lamps[k][1]
+		var h = deg_to_rad(float(it[3]))
+		var toward_road = Vector3(sin(h), 0, -cos(h))            # the lamp's arm direction (Blender heading -> game)
+		var along = Vector3(-toward_road.z, 0, toward_road.x)
+		var p = Vector3(float(it[0]), float(it[2]), -float(it[1])) + toward_road * 2.4 + along * 4.0
+		var g = _ground_at(p)
+		if g == null: continue
 		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
-		v.build(vdir, "classic", cols[i])
-		var p = _street_point(at + Vector3(8.0 + i * 7.0, 0, 4.0 + i * 3.0))
-		v.global_position = p + Vector3(0, 0.6, 0); v.rotation.y = randf() * TAU
+		v.build(vdir, "classic", cols[n % cols.size()])
+		v.global_position = g + Vector3(0, 0.25, 0); v.look_at(v.global_position - along, Vector3.UP); v.rotate_object_local(Vector3.UP, PI)
+		n += 1
+
+func _ground_at(p: Vector3):
+	var space = get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(p + Vector3(0, 6, 0), p + Vector3(0, -6, 0)); q.collision_mask = 1
+	var h = space.intersect_ray(q)
+	return null if h.is_empty() else h.position
 
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()

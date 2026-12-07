@@ -67,6 +67,7 @@ func _materials() -> void:
 		mats[k] = m; facade_mats.append(m)
 
 func set_night(n: float) -> void:
+	night_k = n
 	for m in facade_mats: m.set_shader_parameter("night", n)
 	if mats.has("Lamp"): mats["Lamp"].emission_energy_multiplier = n * 6.0
 
@@ -99,6 +100,9 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if mats.has(kind): mi.material_override = mats[kind]
 		mi.set_meta("kind", kind)
 		if kind in GROUND and kind != "Curb": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind == "Paint": mi.visibility_range_end = 900.0; mi.visibility_range_end_margin = 100.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if kind == "Curb": mi.visibility_range_end = 700.0; mi.visibility_range_end_margin = 80.0
+		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
 	_check_all()
 
@@ -111,7 +115,34 @@ func _meshes(n: Node) -> Array:
 	for c in n.get_children(): out += _meshes(c)
 	return out
 
+var pool = []
+var night_k = 0.0
+var pool_t = 0.0
+func _update_pool(dt):
+	pool_t -= dt
+	if pool_t > 0.0: return
+	pool_t = 0.5
+	if pool.is_empty():
+		for i in 28:
+			var L = OmniLight3D.new(); L.omni_range = 16.0; L.light_color = Color(1.0, 0.78, 0.5); L.shadow_enabled = false; L.light_energy = 0.0; L.omni_attenuation = 1.2; add_child(L); pool.append(L)
+	if night_k < 0.05:
+		for L in pool: L.visible = false
+		return
+	var near = []
+	for it in man.props.lamp:
+		var p = Vector3(float(it[0]), float(it[2]), -float(it[1]))
+		var d = p.distance_squared_to(focus)
+		if d < 120.0 * 120.0: near.append([d, it])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for i in pool.size():
+		var L = pool[i]
+		if i < near.size():
+			var it = near[i][1]; var h = deg_to_rad(float(it[3])); var arm = Vector3(sin(h), 0, -cos(h))
+			L.global_position = Vector3(float(it[0]), float(it[2]) + 9.3, -float(it[1])) + arm * 2.0; L.visible = true; L.light_energy = 3.2 * night_k
+		else: L.visible = false
+
 func _physics_process(_d: float) -> void:
+	_update_pool(_d)
 	# collision only near the player: tiles within COLLIDE_R get a static body built from their own meshes
 	for key in tiles:
 		var t = tiles[key]
@@ -154,6 +185,13 @@ func _props() -> void:
 		for v in range(nv):
 			var mesh = _prop_mesh(file % v if "%d" in file else file)
 			if mesh == null: continue
+			for si in mesh.get_surface_count():
+				var sm = mesh.surface_get_material(si)
+				if sm is StandardMaterial3D and ("Lamp_Light" in String(sm.resource_name) or "Signal_" in String(sm.resource_name)):
+					sm.emission_enabled = true; sm.emission = sm.albedo_color if "Signal" in String(sm.resource_name) else Color(1.0, 0.8, 0.55)
+					if "Lamp" in String(sm.resource_name): mats["Lamp"] = sm
+				elif sm is StandardMaterial3D and "ALPHA" in String(sm.resource_name):
+					sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; sm.alpha_scissor_threshold = 0.4; sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var items = []
 			for it in P[kind]:
 				var var_i = 0
