@@ -35,3 +35,10 @@
 ## The owner's PC as build machine (7 Dec 2026)
 - `~/Games/LumenCity/` on the PC: `tools/node` (private Node 22), `src/` (clone of this branch), `LumenCity.AppImage` (what the desktop shortcut starts), `logs/`. The owner gave full permission to build, render and install there. Commands run through the Blender bridge (`subprocess` from Blender's Python): there is no shell tool.
 - **Real-GPU test:** `npx electron tools/gpu_test.cjs --quality ultra --only a,b --out test-out-gpu [--bench]` on the PC (after `npm run build`): a picture of each scenario on the RTX 3050, its real frame time, and `report.json`. Use it for anything about the picture or the frame rate; the sandbox's software renderer shows neither truthfully.
+
+
+## Film bodies and the asset forge (v0.5.0)
+- `tools/forge/film_character.py` (run in Blender on the PC) turns a film character (`~/Videos/VideoStudio/riders/*.blend`: MakeHuman/MPFB body, hair as curves, prefix `Hero` / `FriendA` / `Wife`...) into `assets/avatars/<name>/model.glb`. Material names matter: `*_Skin`, `*_ALPHA` (alpha-tested: hair ribbons, lashes, brows).
+- `src/filmbody.js` `FilmBody(scene, driverAvatar, height)`: the Rocketbox `Avatar` stays as the unseen driver (all animation, weapon IK, prop anchor); `follow(gripR, gripL, dt)` runs at the end of `Character.animate`. Bone pairs in `PAIR` (GLTFLoader strips the dots: `upperarm01.L` -> `upperarm01L`). Desktop presets only (or `?film=1`).
+- The owner's films are the source of realistic assets (all on the PC): `riders/` (hero, wife, three friends, the bike), `Papa3D/`, `hills/`, `~/beach_film/` (car, beach road). Work on copies under `~/Games/LumenCity/forge/`; never save a film file.
+- The owner wants Blender work done in his open Blender window so he can watch.

@@ -19,3 +19,10 @@ The walk, jog, run, sprint and idle cycles in `assets/anim/` are converted from 
 **Microsoft Rocketbox** library (MIT License, Copyright (c) 2020 Microsoft): `idle_breathe_01`, `walk_neutral_01`,
 `walk_fast_01`, `run_slow_01`, `run_neutral_01`, `run_fast_01` (male and female). `tools/anim/prep.mjs` removes the forward
 drift so they play in place, measures each cycle's ground speed and foot-plant phase and writes compact JSON clips.
+
+
+## Film bodies
+
+`vikas_film/model.glb` is the owner's own film character (the hero of his bike film), built in Blender on a
+**MakeHuman / MPFB** body with MakeHuman community clothes, shoes, teeth, brows and lashes (all **CC0**), with his own
+sculpt, skin, eye and hair work, converted by `tools/forge/film_character.py`.

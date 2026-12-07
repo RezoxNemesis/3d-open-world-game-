@@ -29,6 +29,7 @@ import { Makara, Rakshasa } from './bosses.js';
 import { Underwater, REEF, WRECK } from './underwater.js';
 import { Police } from './police.js';
 import { loadAvatar, Avatar , loadClips } from './avatars.js';
+import { FilmBody, loadFilmBody } from './filmbody.js';
 import { NPCs } from './npc.js';
 import { Cockpit } from './cockpit.js';
 const OUTFITS = ['Black shirt, olive cargos', 'White tee, blue jeans', 'Red jacket, black jeans', 'Grey hoodie, charcoal joggers', 'Navy shirt, sand chinos', 'Teal bomber, dark denim'];
@@ -645,7 +646,9 @@ export class Game {
     if (this.q.avatars === false) return;
     const list = [[this.vikas, 'vikas', 1.79], [this.mira, 'mira', 1.67], [this.arjun, 'arjun', 1.8]];
     await Promise.all(list.map(async ([c, n, h]) => {
-      try { const fbx = await loadAvatar(n); const av = new Avatar(n, fbx, c.h, h); if (!av.ok) return; av.calibrate(); av.attachMocap(await loadClips(n === 'mira' ? 'f' : 'm')); c.avatar = av; c.sync(); if (n === 'vikas' && this.outfit) av.setOutfit(this.outfit); }
+      try { const fbx = await loadAvatar(n); const av = new Avatar(n, fbx, c.h, h); if (!av.ok) return; av.calibrate(); av.attachMocap(await loadClips(n === 'mira' ? 'f' : 'm')); c.avatar = av; c.sync(); if (n === 'vikas' && this.outfit) av.setOutfit(this.outfit);
+        // the film-quality body (made in Blender for the owner's films) is drawn in place of the avatar; the avatar goes on doing the moving
+        if (n === 'vikas' && (this.q.desktop || new URLSearchParams(location.search).has('film'))) { try { const fb = new FilmBody(await loadFilmBody('vikas_film'), av, h); if (fb.ok) c.film = fb; } catch (e) { console.warn('film body unavailable, keeping the avatar', e && e.message); } } }
       catch (e) { console.warn('avatar ' + n + ' unavailable, using the procedural body', e && e.message); }
     }));
   }

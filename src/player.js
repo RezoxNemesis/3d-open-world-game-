@@ -566,6 +566,7 @@ export class Character {
       const S = this.avatar && this.avatar.cal ? this.avatar.rigBones() : this.procRig || (this.procRig = { upR: H.bones.armR, loR: H.bones.foreR, handR: H.bones.handR, upL: H.bones.armL, loL: H.bones.foreL, handL: H.bones.handL });
       if (S) this.rig.update(S, { gun: this.h.held, rifle: this.weapon === 2, held: gunOut, aim: aimNow, yaw: this.yaw, dir: aimDir, since, dt });
     }
+    if (this.film) this.film.follow(gunOut ? 1 : 0, gunOut && this.weapon === 2 ? 0.75 : 0, dt);
     if (this.gad) { this.obj.updateMatrixWorld(true); placeCuffs(this); }
   }
   remove() { this.game.scene.remove(this.obj); }
@@ -583,7 +584,8 @@ function launcherCuff() {
   return g;
 }
 export function placeCuffs(ch) {
-  if (!ch.gad) return; const H = ch.h, S = ch.avatar && ch.avatar.cal ? ch.avatar.rigBones() : { loR: H.bones.foreR, handR: H.bones.handR, loL: H.bones.foreL, handL: H.bones.handL };
+  if (!ch.gad) return; const H = ch.h, FB = ch.film && ch.film.ok ? ch.film.bones : null;   // the launchers sit on the wrists of the body that is drawn
+  const S = FB ? { loR: FB.lowerarm01R, handR: FB.wristR, loL: FB.lowerarm01L, handL: FB.wristL } : ch.avatar && ch.avatar.cal ? ch.avatar.rigBones() : { loR: H.bones.foreR, handR: H.bones.handR, loL: H.bones.foreL, handL: H.bones.handL };
   const vis = ch.obj.visible && ch.alive && (!ch.avatar || ch.avatar.obj.visible);
   [[S.loR, S.handR], [S.loL, S.handL]].forEach(([lo, hd], i) => { const g = ch.gad[i]; g.visible = vis; if (!vis || !lo || !hd) return; lo.getWorldPosition(_ga); hd.getWorldPosition(_gb); g.position.lerpVectors(_ga, _gb, 0.86); g.lookAt(_gb);
     const live = ch.state === 'web'; g.userData.ring.material.color.setHex(live ? 0xffffff : 0x66e6ff); g.userData.ring.scale.setScalar(live ? 1.12 : 1); });

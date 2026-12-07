@@ -1,3 +1,15 @@
+## Lumen City — v0.5.0 "Film Body"
+
+The owner asked for characters at the quality of his films (the bikers, Papa and Beti).
+
+- **Vikas is the film hero.** On the desktop presets the hero is drawn as the main character of the bike film: the same sculpted face, body, sweater, jeans, boots, stubble and hair, converted for the game on the owner's PC (`tools/forge/film_character.py`: skin and clothes baked to textures, the beard and hair roots painted into the skin from the film's own strands, the hair rebuilt as 3,200 ribbons along them; 68k triangles, one 9 MB file).
+- **He moves with everything the game already had.** The old avatar keeps doing the moving, unseen (mocap walk and run, every fight move, seats, weapon holds); the film body copies it bone by bone each frame (`src/filmbody.js`), keeps its feet on the ground and closes its hands around a weapon.
+- **Tests:** `film_hero`, `film_face`, `film_run`.
+
+**Not the film's picture, and why:** the films were ray-traced with light travelling under the skin and 150,000 real hair strands; the game lights the same model in real time. Phones keep the old avatar. The wardrobe (outfit colours) does not reach the film body yet. Mira, Arjun, the police and the crowd are still the old bodies.
+
+---
+
 ## Lumen City — v0.4.3 "Trigger"
 
 From the owner's recording of 0.4.2 (7 Dec 2026): "I aimed and no bullet came".
