@@ -580,6 +580,13 @@ class Runner(QObject):
             return
         step = self.ladder[self.idx]
         s = job.data["settings"]
+        if not os.path.isfile(job.image):
+            # the picture is gone (moved or deleted): the engine would wait for it forever and block the queue
+            job.data["status"] = "failed"; job.data["error"] = "picture missing: " + str(job.image); job.save()
+            self.current = None
+            self.jobFailed.emit(job, "The picture for this job is missing")
+            QTimer.singleShot(200, self._next)
+            return
         seed = s["seed"] if s["seed"] >= 0 else random.randint(0, 2**31 - 1)
         _, faces, atlas = USE[s["use"]]
         faces = min(faces, 150000) if step["res"] == 512 and s["use"] == "film" else faces
