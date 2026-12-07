@@ -308,7 +308,8 @@ func _frame() -> void:
 			main.city.focus = b.global_position
 			await get_tree().create_timer(2.5).timeout          # shore tiles load, the boat floats clear
 			pl.global_position = b.global_position + Vector3(0, 1.5, 0)
-			if pl.in_vehicle == null: pl.in_vehicle = b; b.driver = pl; pl.visible = false
+			if pl.in_vehicle and pl.in_vehicle != b: pl.in_vehicle.driver = null; pl.in_vehicle = null      # out of the car from the drive test
+			pl.in_vehicle = b; b.driver = pl; pl.visible = false
 			main.cam_rig.camera.current = true
 			Input.action_press("move_forward"); Input.action_press("move_right", 0.35)
 			await get_tree().create_timer(5.5).timeout
