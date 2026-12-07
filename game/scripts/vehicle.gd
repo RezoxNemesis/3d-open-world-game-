@@ -23,7 +23,7 @@ func build(dir: String, name_: String, color: Color) -> void:
 	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + name_ + ".json"))
 	paint_color = color
 	mass = 1450.0
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.45, 0.05)
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.05, 0.05)
 	continuous_cd = true
 	collision_layer = 4; collision_mask = 1 | 2 | 4
 	var body = _glb(dir + "/" + name_ + "_body.glb")
@@ -41,13 +41,13 @@ func build(dir: String, name_: String, color: Color) -> void:
 		var p: Array = info.wheels[k]
 		var w = VehicleWheel3D.new(); w.name = "Wheel_" + k
 		# Blender (x, y, z) -> game (x, z, -y); the wheel's ray starts above the axle and the spring holds it there at rest
-		w.position = Vector3(float(p[0]), float(p[2]) + 0.12, -float(p[1]))
-		w.wheel_radius = r; w.wheel_rest_length = 0.16; w.suspension_travel = 0.22
-		w.suspension_stiffness = 42.0; w.suspension_max_force = 18000.0; w.damping_compression = 2.6; w.damping_relaxation = 3.4
-		w.wheel_roll_influence = 0.12
+		w.position = Vector3(float(p[0]), float(p[2]) + 0.05, -float(p[1]))
+		w.wheel_radius = r; w.wheel_rest_length = 0.11; w.suspension_travel = 0.3
+		w.suspension_stiffness = 70.0; w.suspension_max_force = 18000.0; w.damping_compression = 2.6; w.damping_relaxation = 3.4
+		w.wheel_roll_influence = 0.04
 		var front = k.begins_with("F")
 		w.use_as_steering = front; w.use_as_traction = not front
-		w.wheel_friction_slip = 3.4 if front else 3.1
+		w.wheel_friction_slip = 3.6 if front else 3.8
 		add_child(w); wheels.append(w)
 		if wmesh:
 			var m = wmesh.duplicate(); w.add_child(m)
@@ -102,17 +102,17 @@ func _physics_process(dt: float) -> void:
 	if rpm > 6200.0 and gear < 6: gear += 1
 	elif rpm < 2600.0 and gear > 1: gear -= 1
 	rpm = clamp(wheel_rpm * GEARS[gear] * FINAL, 850.0, REDLINE)
-	var torque = 360.0 * (0.72 + 0.28 * sin(clamp((rpm - 900.0) / 5400.0, 0.0, 1.0) * PI))  # Nm, peak mid-range
+	var torque = 230.0 * (0.72 + 0.28 * sin(clamp((rpm - 900.0) / 5400.0, 0.0, 1.0) * PI))  # Nm, peak mid-range
 	var drive = torque * GEARS[gear] * FINAL / float(info.get("radius", 0.33)) * 0.85         # N at the tyres
 	if brake_in > 0.05 and v > 1.0:
-		engine_force = 0.0; brake = brake_in * 38.0
+		engine_force = 0.0; brake = brake_in * 140.0
 	elif brake_in > 0.05:
 		engine_force = -drive * 0.45 * brake_in; brake = 0.0                                    # reverse
 	else:
 		engine_force = drive * throttle; brake = 0.0 if throttle > 0.0 else 1.2                # engine braking when off the pedal
 	var hb = driver != null and Input.is_action_pressed("handbrake")
 	for w in wheels:
-		if not w.use_as_steering: w.brake = 30.0 if hb else 0.0; w.wheel_friction_slip = 1.6 if hb else 3.1
+		if not w.use_as_steering: w.brake = 30.0 if hb else 0.0; w.wheel_friction_slip = 1.6 if hb else 3.8
 	# downforce and a little air drag
 	apply_central_force(-global_transform.basis.y * linear_velocity.length_squared() * 1.2)
 	apply_central_force(-linear_velocity * linear_velocity.length() * 0.42)
