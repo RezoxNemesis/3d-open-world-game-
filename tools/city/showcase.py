@@ -19,6 +19,8 @@ else:
 bpy.data.collections['FacadeKit'].hide_render = True; bpy.data.collections['FacadeKit'].hide_viewport = True
 if 'KitWall' in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects['KitWall'])
 
+for m_ in list(bpy.data.materials):
+    if m_.name.startswith('SC_'): bpy.data.materials.remove(m_)
 def pbr(name, ph, tint=(1, 1, 1), rough=None, scale=1.0, metal=0.0, proj='BOX'):
     m = bpy.data.materials.get(name)
     if m: return m
@@ -138,7 +140,7 @@ def building(x0, nb, st, floors_h, mat, var, shop_signs, lit_p=0.12, cornice=Tru
         boxmesh('sign', SIGN2 if shop_signs[k % len(shop_signs)] else SIGN, a - 0.15, b_ + 0.15, 0.0, 0.08, shopH - 0.95, shopH - 0.15)
         word = random.choice(WORDS)
         cu = bpy.data.curves.new('signtext', 'FONT'); cu.body = word; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.size = 0.5; cu.extrude = 0.015
-        to = bpy.data.objects.new('signtext', cu); to.location = ((a + b_) / 2, 0.1, shopH - 0.55); to.rotation_euler = (math.pi / 2, 0, 0)
+        to = bpy.data.objects.new('signtext', cu); to.location = ((a + b_) / 2, 0.1, shopH - 0.55); to.rotation_euler = (math.pi / 2, 0, math.pi)
         cu.materials.append(flat('SC_Letters', (1.0, 0.95, 0.85), 0.3, 0.0, 1.5)); link(to)
     if st != 'concrete':
         for k in range(int(W)): inst('belt_0' if st == 'stone' else 'belt_1', x0 + k * W / int(W), shopH - 0.25, sx=W / int(W))
@@ -183,7 +185,7 @@ def props():
         if o.parent is None: o.scale = (12.0 / 6.0, 1, 1)
     imp('steam_stack', (12.0, 14.0, 0.0))
     for m in bpy.data.materials:
-        if 'ALPHA' in m.name and m.use_nodes:
+        if m.use_nodes and ('ALPHA' in m.name or 'eaf' in m.name or any(n.type == 'TEX_IMAGE' and n.image and 'leaves' in n.image.name for n in m.node_tree.nodes)):
             nt = m.node_tree; b = nt.nodes.get('Principled BSDF'); ti = [n for n in nt.nodes if n.type == 'TEX_IMAGE']
             if b and ti: nt.links.new(ti[0].outputs['Alpha'], b.inputs['Alpha'])
     import json
@@ -214,7 +216,7 @@ def lights_camera():
     except Exception: pass
     for k, v in (('sun_elevation', math.radians(24)), ('sun_rotation', math.radians(205)), ('altitude', 50.0), ('air_density', 1.4), ('dust_density', 2.5)):
         if hasattr(sky, k): setattr(sky, k, v)
-    bg = nt.nodes.new('ShaderNodeBackground'); bg.inputs['Strength'].default_value = 0.35
+    bg = nt.nodes.new('ShaderNodeBackground'); bg.inputs['Strength'].default_value = 0.25
     nt.links.new(sky.outputs['Color'], bg.inputs['Color']); nt.links.new(bg.outputs['Background'], nt.nodes['World Output'].inputs['Surface'])
     sun = bpy.data.objects.get('SC_Sun')
     if sun is None:
@@ -223,7 +225,8 @@ def lights_camera():
     sun.data.energy = 5.5; sun.data.color = (1.0, 0.86, 0.7); sun.data.angle = math.radians(0.6)
     sun.rotation_euler = (math.radians(66), 0, math.radians(205 - 180 + 90))
     cd = bpy.data.cameras.new('SC_Cam'); cam = bpy.data.objects.new('SC_Cam', cd); col.objects.link(cam)
-    cd.lens = 24; cam.location = (-9.0, 3.6, 1.62); cam.rotation_euler = (math.radians(93), 0, math.radians(-104))
+    cd.lens = 22; cam.location = (-4.5, 3.4, 1.65); cam.rotation_euler = (math.radians(98), 0, math.radians(-101))
+    sc.view_settings.exposure = -0.6
     sc.camera = cam
     sc.render.engine = 'CYCLES'; sc.render.resolution_x = 1920; sc.render.resolution_y = 1080; sc.render.resolution_percentage = 100
     sc.cycles.samples = 96; sc.cycles.use_denoising = True
