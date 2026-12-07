@@ -14,6 +14,8 @@ for dst, src in MAP.items():
         im = bpy.data.images.load(p)
         if b == 'n': im.colorspace_settings.name = 'Non-Color'
         im.scale(1024, 1024)
-        im.save_render(f'{TEX}/{dst}_{b}.jpg', scene=sc)
+        im.filepath_raw = f'{TEX}/{dst}_{b}.jpg'; im.file_format = 'JPEG'; 
+        try: im.save(quality=90)
+        except TypeError: im.save()
         bpy.data.images.remove(im)
         print('TEX', dst, b, flush=True)
