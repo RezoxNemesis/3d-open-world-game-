@@ -96,7 +96,8 @@ func _frame() -> void:
 		Input.action_press("aim"); pl4.weapon.drawn = true
 		await get_tree().create_timer(0.8).timeout
 		var fw4 = Vector3(sin(pl4.yaw), 0, cos(pl4.yaw)); var rt4 = Vector3(-fw4.z, 0, fw4.x)
-		p = pl4.global_position + rt4 * -2.2 + fw4 * 1.2 + Vector3(0, 1.5, 0); l = pl4.global_position + fw4 * 0.4 + Vector3(0, 1.35, 0)
+		var gpos: Vector3 = pl4.weapon.gun.global_position
+		p = gpos + rt4 * -1.3 + fw4 * 0.5 + Vector3(0, 0.15, 0); l = gpos + fw4 * -0.2
 		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
 	if s[0] == "map":
 		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0
