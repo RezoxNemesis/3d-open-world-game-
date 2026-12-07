@@ -71,7 +71,7 @@ func _spawn() -> void:
 		if dd > RADIUS or dd < 60.0: continue
 		var dir = 1 if s.oneway or randf() < 0.5 else -1
 		var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
-		var car = {"seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
+		var car = {"pursue": false, "seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
 		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
 		var md = _pick()
 		var m = md.body.duplicate(); body.add_child(m)
@@ -85,11 +85,15 @@ func _spawn() -> void:
 			w.position = Vector3(float(wp[0]), float(wp[2]), -float(wp[1]))
 			if (minfo.wheel_side == "left") != (float(wp[0]) < 0.0): w.rotate_y(PI)
 			car.wheels.append(w)
-		if md.name == "police": car.police = _police_lights(body)
+		if md.name == "police": car.police = _police_lights(body); car.lights_always = randf() < 0.3
 		add_child(body); car.body = body; cars.append(car)
 		return
 
 func _pick():
+	var wl = int(get_parent().get("wanted")) if get_parent().get("wanted") != null else 0
+	if wl > 0 and randf() < 0.12 * wl:
+		for md in models:
+			if md.name == "police": return md
 	var r = randf(); var acc = 0.0
 	for md in models:
 		acc += md.w
@@ -119,10 +123,14 @@ func _physics_process(dt: float) -> void:
 		if Vector2(pos.x - f.x, pos.z - f.z).length() > RADIUS + 120.0:
 			c.body.queue_free(); cars.remove_at(ci); continue
 		var want = (13.0 if s.w > 14.0 else 9.0) + float(hash(c.body.get_instance_id()) % 5)
+		var main_ = get_parent()
+		var target: Vector3 = (main_.player.in_vehicle.global_position if main_.player.in_vehicle else main_.player.global_position) if main_.player else pos
+		c.pursue = c.has("police") and int(main_.wanted) > 0 and pos.distance_to(target) < 450.0
+		if c.pursue: want = 21.0 if pos.distance_to(target) > 30.0 else max(0.0, (pos.distance_to(target) - 12.0) * 0.8)
 		var remain = s.len - c.dist
 		var end_node = s.b if c.dir == 1 else s.a
 		# red light at the end of this block
-		if city.man.junctions.has(end_node) and not green(end_node, s.axis) and remain < s.w * 0.5 + 12.0:
+		if not c.pursue and city.man.junctions.has(end_node) and not green(end_node, s.axis) and remain < s.w * 0.5 + 12.0:
 			want = 0.0 if remain < s.w * 0.5 + 5.0 else min(want, (remain - s.w * 0.5 - 5.0) * 0.8)
 		# the car in front (same segment, same direction, same lane)
 		for o in cars:
@@ -145,6 +153,13 @@ func _physics_process(dt: float) -> void:
 				if o[0] != c.seg: opts.append(o)
 			if opts.is_empty(): c.body.queue_free(); cars.remove_at(ci); continue
 			var pick = opts[randi() % opts.size()]
+			if c.pursue:
+				# chasing: take the street that ends nearest the player
+				var bd = 1e12
+				for o in opts:
+					var so = segs[o[0]]; var endp: Vector3 = so.pts[-1] if o[1] == 1 else so.pts[0]
+					var dd = endp.distance_squared_to(target)
+					if dd < bd: bd = dd; pick = o
 			c.dist -= s.len; c.seg = pick[0]; c.dir = pick[1]; s = segs[c.seg]
 			var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2)); c.lane = min(c.lane, n - 1)
 		var pt = _point(s, c.dist, c.dir, c.lane)
@@ -171,6 +186,8 @@ func _process(_dt: float) -> void:
 	var ph = fmod(t * 2.5, 1.0)
 	for c in cars:
 		if c.has("police") and is_instance_valid(c.body):
+			if not c.get("pursue", false) and not c.get("lights_always", false):
+				c.police[0].light_energy = 0.0; c.police[1].light_energy = 0.0; continue
 			c.police[0].light_energy = 4.0 if ph < 0.25 or (ph > 0.5 and ph < 0.62) else 0.0
 			c.police[1].light_energy = 4.0 if (ph > 0.25 and ph < 0.5) or ph > 0.75 else 0.0
 

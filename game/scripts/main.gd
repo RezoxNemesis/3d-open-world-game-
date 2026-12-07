@@ -16,6 +16,8 @@ var focus_lock = false   # the test camera moves the streaming centre itself
 var night_v = 0.0
 var weather_k = 0.0
 var inside = false
+var wanted = 0               # stars: police come after Vikas
+var wanted_t = 0.0           # seconds since the last crime
 var interior: Node3D
 var weather: Node3D
 var audio: Node
@@ -194,6 +196,9 @@ func _ground_at(p: Vector3):
 
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()
+	if wanted > 0:
+		wanted_t += delta
+		if wanted_t > 40.0 + wanted * 15.0: wanted -= 1; wanted_t = 0.0
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
 	elif weather and abs(weather_k - weather.cloud) > 0.0: weather_k = weather.cloud; set_time(hour)
 	if city and player:
@@ -201,3 +206,7 @@ func _process(delta: float) -> void:
 		if not focus_lock: city.focus = player.global_position
 	if Input.is_action_just_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+
+func crime(level: int) -> void:
+	wanted = clamp(max(wanted, level), 0, 5) if level > wanted else min(5, wanted + (1 if level >= wanted and randf() < 0.35 else 0))
+	wanted_t = 0.0

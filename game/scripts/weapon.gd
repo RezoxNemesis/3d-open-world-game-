@@ -178,6 +178,7 @@ func _fire() -> void:
 	if not ph.is_empty():
 		hp = ph.point; hit = {}
 		main.peds.kill(ph.w, d); hit_marker = 0.25
+		if main.has_method("crime"): main.crime(2)
 		_blood(ph.point, d)
 	if not hit.is_empty(): _impact(hit)
 	_tracer(muzzle, hp)
@@ -191,6 +192,7 @@ func _fire() -> void:
 	if au and au.has("pistol"): au.play_at("pistol", muzzle, 6.0, 1.0, 0.05)
 	else: snd.stream = shot_snd; snd.global_position = muzzle; snd.pitch_scale = randf_range(0.95, 1.05); snd.play()
 	if main.peds: main.peds.panic(hp, muzzle)
+	if main.has_method("crime"): main.crime(1)
 
 func _impact(hit: Dictionary) -> void:
 	var n: Vector3 = hit.normal; var p: Vector3 = hit.position
