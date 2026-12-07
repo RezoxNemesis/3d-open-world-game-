@@ -143,7 +143,7 @@ func _place_gun() -> void:
 	# the right shoulder from the body's own facing, not from the (already IK-bent) skeleton: reading the bent pose back
 	# fed each frame's correction into the next and could twist him sideways
 	var pf = Vector3(sin(player.yaw), 0, cos(player.yaw)); var pr = Vector3(-pf.z, 0, pf.x)
-	var sh = player.global_position + Vector3(0, 1.42, 0) - pr * 0.17
+	var sh = player.global_position + Vector3(0, 1.42, 0) + pr * 0.17
 	# what the crosshair is on, so the gun converges on it
 	var target = cam_o + cam_d * 60.0
 	var hit = _ray(cam_o + cam_d * 1.0, cam_o + cam_d * 400.0)
