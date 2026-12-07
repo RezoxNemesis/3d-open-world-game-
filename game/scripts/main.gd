@@ -135,6 +135,13 @@ func set_time(h: float) -> void:
 	env.ambient_light_color = Color(0.3, 0.32, 0.4)
 	env.tonemap_exposure = lerp(1.0, 1.8, night)
 	if moon: moon.light_energy = 0.22 * night; moon.visible = night > 0.05
+	# air colour through the day: hazy blue, golden at dusk, sodium-and-navy at night; a touch more contrast in daylight
+	var dusk_k = clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0) * (1.0 - night * 0.7)
+	if not (weather and weather.cloud > 0.3):
+		env.fog_light_color = Color(0.72, 0.78, 0.86).lerp(Color(0.95, 0.62, 0.42), dusk_k).lerp(Color(0.14, 0.15, 0.22), night)
+	env.adjustment_enabled = true
+	env.adjustment_saturation = lerp(1.08, 0.92, night) + dusk_k * 0.1
+	env.adjustment_contrast = lerp(1.06, 1.0, night)
 	if inside:
 		sun.visible = false; if_moon_off()
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.3, 0.26, 0.22); env.ambient_light_energy = 0.5; env.tonemap_exposure = 1.0
