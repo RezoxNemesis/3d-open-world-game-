@@ -205,7 +205,7 @@ func _spawn_cars(at: Vector3) -> void:
 		var g = _ground_at(p)
 		if g == null: continue
 		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
-		var kinds = ["taxi", "sedan", "suv", "classic", "taxi", "van", "sedan"]
+		var kinds = ["taxi", "sedan", "suv", "classic", "taxi", "food_truck", "van", "sedan"]
 		var kind = kinds[n % kinds.size()]
 		if not FileAccess.file_exists(vdir + "/" + kind + ".json"): kind = "classic"
 		v.build(vdir, kind, Color(0.98, 0.72, 0.02) if kind == "taxi" else cols[n % cols.size()])
