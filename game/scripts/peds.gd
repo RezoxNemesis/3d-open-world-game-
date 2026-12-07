@@ -87,10 +87,15 @@ func _spawn():
 		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
+var t_us = 0.0; var spawn_us = 0.0; var n_spawned = 0
 func _physics_process(dt):
 	if city == null: return
+	var t0 = Time.get_ticks_usec()
 	for _k in 3:
-		if walkers.size() < MAX: _spawn()
+		if walkers.size() < MAX:
+			var s0 = Time.get_ticks_usec(); var nb = walkers.size(); _spawn()
+			if walkers.size() > nb: n_spawned += 1
+			spawn_us = lerp(spawn_us, float(Time.get_ticks_usec() - s0), 0.05)
 	var f = city.focus
 	var cam = get_viewport().get_camera_3d()
 	var cam_p = cam.global_position if cam else f
@@ -130,6 +135,7 @@ func _physics_process(dt):
 		_detail(w, pos.distance_to(cam_p), dt)
 		if Vector2(pos.x - f.x, pos.z - f.z).length() > RADIUS + 60.0:
 			w.node.queue_free(); walkers.remove_at(wi)
+	t_us = lerp(t_us, float(Time.get_ticks_usec() - t0), 0.05)
 
 # near: the full person, animated every frame; far: the quarter-detail person, its animation stepped 10-20 times a second.
 # Only one of the two is ever in the scene, so the other costs nothing.
