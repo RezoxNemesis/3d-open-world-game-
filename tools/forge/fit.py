@@ -191,10 +191,14 @@ if a.paint <= 0:
         tl_all = cv2.cvtColor(T, cv2.COLOR_RGB2LAB).astype(float)
         tp = paint_px(T.reshape(-1, 3))
         tl = cv2.cvtColor(tp[None], cv2.COLOR_RGB2LAB)[0].astype(float)
-        if len(rl) > 500 and len(tl) > 500:
+        # only for a coloured body (yellow cab, blue sedan): on a white / grey / black body the "paint" pixels are just
+        # lamps and stickers, and pulling everything toward them turned black bumpers brown
+        frac_r = len(rl) / max(1, len(ref)); frac_t = len(tp) / max(1, T.shape[0] * T.shape[1])
+        print('colour match: coloured share picture %.2f texture %.2f' % (frac_r, frac_t))
+        if len(rl) > 500 and len(tl) > 500 and frac_r > 0.22 and frac_t > 0.12:
             mt, st_ = tl.mean(0), tl.std(0) + 1e-3; mr, sr = rl.mean(0), rl.std(0) + 1e-3
             k = np.clip(sr / st_, 0.7, 1.4)
-            mask = ((T.max(2).astype(float) - T.min(2)) / np.maximum(T.max(2), 1) > 0.25)[..., None]
+            mask = (((T.max(2).astype(float) - T.min(2)) / np.maximum(T.max(2), 1) > 0.25) & (T.max(2) > 60))[..., None]
             adj = (tl_all - mt) * k + mr
             adj[..., 0] = tl_all[..., 0] * 0.7 + adj[..., 0] * 0.3          # keep the AI shading/lightness mostly
             out_l = np.where(mask, adj, tl_all)
