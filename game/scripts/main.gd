@@ -266,6 +266,16 @@ func _exit_tree() -> void:
 	var p = OS.get_user_data_dir() + "/running.lock"
 	if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 
+# Closing the window: release the lock and leave at once. Tearing down a whole streamed city node by node took seconds and
+# ended in a heap error inside the renderer's teardown (a crash and a core dump on every quit); there is nothing to save.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: fast_quit()
+
+func fast_quit() -> void:
+	var p = OS.get_user_data_dir() + "/running.lock"
+	if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
+	OS.kill(OS.get_process_id())
+
 # video memory guard: if the card gets close to full, step the heaviest settings down before it can stall the PC
 var vram_t = 0.0
 var vram_level = 0
