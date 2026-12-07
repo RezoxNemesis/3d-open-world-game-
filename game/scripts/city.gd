@@ -71,7 +71,19 @@ func _materials() -> void:
 	paint.render_priority = 1; mats["Paint"] = paint
 	var roof = _std("cracked_d.jpg", "cracked_n.jpg", 0.3, Color(0.55, 0.55, 0.56), 0.95); roof.vertex_color_use_as_albedo = true; mats["Roof"] = roof
 	var iw = _std("plaster_d.jpg", "plaster_n.jpg", 0.45, Color(0.93, 0.9, 0.84), 0.9); iw.vertex_color_use_as_albedo = true; mats["Interior"] = iw
-	var ifl = _std("tiles_d.jpg" if FileAccess.file_exists(data_dir + "/tex/tiles_d.jpg") else "plaster_d.jpg", "plaster_n.jpg", 0.7, Color(0.78, 0.74, 0.68), 0.55); mats["IntFloor"] = ifl
+	# lobby floor: the black-and-white checkerboard tile of a tenement hall (reference board, panel 2)
+	var ck = Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for yy in 64:
+		for xx in 64:
+			var w_ = ((xx / 32) + (yy / 32)) % 2 == 0
+			var n_ = randf_range(-0.03, 0.03)
+			var cc = Color(0.86 + n_, 0.85 + n_, 0.82 + n_) if w_ else Color(0.08 + n_, 0.08 + n_, 0.09 + n_)
+			if xx % 32 == 0 or yy % 32 == 0: cc = Color(0.45, 0.44, 0.42)
+			ck.set_pixel(xx, yy, cc)
+	ck.generate_mipmaps()
+	var ifl = StandardMaterial3D.new(); ifl.albedo_texture = ImageTexture.create_from_image(ck); ifl.roughness = 0.25
+	ifl.uv1_scale = Vector3(1.0 / 0.6, 1.0 / 0.6, 1.0); ifl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mats["IntFloor"] = ifl
 	var stc = _std("stained_d.jpg", "stained_n.jpg", 0.6, Color(0.7, 0.69, 0.66), 0.88); var stc2 = stc.duplicate(); stc2.cull_mode = BaseMaterial3D.CULL_DISABLED; mats["Stairs"] = stc2; mats["Landing"] = stc
 	var rmp = StandardMaterial3D.new(); mats["Ramp"] = rmp
 	var trim = _std("plaster_d.jpg", "plaster_n.jpg", 0.5, Color(1, 1, 1), 0.8); trim.vertex_color_use_as_albedo = true; mats["Trim"] = trim

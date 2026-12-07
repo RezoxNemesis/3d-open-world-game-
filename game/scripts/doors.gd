@@ -75,6 +75,7 @@ func _build(i: int, it) -> Dictionary:
 	var w = float(it[4]) * 0.5
 	var dr = {"i": i, "root": root, "locked": int(it[5]) == 1 and not broken.has(i), "open": 0.0, "hp": 100.0, "rattle": 0.0,
 		"state": "broken" if broken.has(i) else "ok", "leaves": [], "w": w, "owner_node": self}
+	_decor(root)
 	if dr.state == "broken": return dr
 	for side in [-1, 1]:
 		var hinge = Node3D.new(); root.add_child(hinge); hinge.position = Vector3(side * w, 0.0, 0.17)
@@ -95,6 +96,24 @@ func _build(i: int, it) -> Dictionary:
 		dr.leaves.append({"hinge": hinge, "leaf": leaf, "side": side})
 	_pose(dr)
 	return dr
+
+# the entrance and the hall as in the reference board: a lantern either side of the door, and a glass globe lighting the
+# lobby (lit by night, a soft fill by day)
+var lamp_glass: StandardMaterial3D
+func _decor(root: Node3D) -> void:
+	if lamp_glass == null:
+		lamp_glass = StandardMaterial3D.new(); lamp_glass.albedo_color = Color(1.0, 0.9, 0.7); lamp_glass.emission_enabled = true
+		lamp_glass.emission = Color(1.0, 0.78, 0.45); lamp_glass.emission_energy_multiplier = 2.5
+	for sx in [-1.25, 1.25]:
+		_box(root, Vector3(0.18, 0.3, 0.18), Vector3(sx, 2.05, -0.14), lamp_glass)
+		_box(root, Vector3(0.22, 0.04, 0.22), Vector3(sx, 2.22, -0.14), brass)
+		_box(root, Vector3(0.05, 0.05, 0.16), Vector3(sx, 2.0, -0.05), brass)
+	var globe = MeshInstance3D.new(); var sm = SphereMesh.new(); sm.radius = 0.18; sm.height = 0.36; globe.mesh = sm
+	globe.material_override = lamp_glass; globe.position = Vector3(0, 2.75, 3.2); root.add_child(globe)
+	_box(root, Vector3(0.02, 0.35, 0.02), Vector3(0, 3.0, 3.2), brass)
+	var L = OmniLight3D.new(); L.position = Vector3(0, 2.6, 3.2); L.light_color = Color(1.0, 0.82, 0.6); L.light_energy = 1.4
+	L.omni_range = 7.0; L.shadow_enabled = false; L.distance_fade_enabled = true; L.distance_fade_begin = 40.0; L.distance_fade_length = 15.0
+	root.add_child(L)
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, m: Material) -> void:
 	var mi = MeshInstance3D.new(); var bm = BoxMesh.new(); bm.size = size; mi.mesh = bm; mi.material_override = m
