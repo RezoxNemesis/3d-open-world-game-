@@ -71,9 +71,11 @@ print('AI model', len(mesh.vertices), 'verts', len(mesh.faces), 'faces')
 # floaters: little bits of geometry the generator leaves away from the object stretch its bounding box (and then the
 # whole model gets squeezed to the measured size). Keep the main body and whatever touches its box.
 try:
-    cc = trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)), min_len=1)
+    # (not for people: their AI meshes come in many small pieces, and a ground disc would be the "main body")
+    cc = trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)), min_len=1) if not a.person else []
     if len(cc) > 1:
-        nF = len(mesh.faces); big = [c_ for c_ in cc if len(c_) > 0.02 * nF] or [max(cc, key=len)]
+        nF = len(mesh.faces); yall = np.ptp(mesh.vertices[:, 1])
+        big = [c_ for c_ in cc if len(c_) > 0.02 * nF and np.ptp(mesh.vertices[np.unique(mesh.faces[c_])][:, 1]) > 0.1 * yall] or [max(cc, key=len)]
         vm = mesh.vertices[np.unique(mesh.faces[np.concatenate(big)])]; lo_, hi_ = vm.min(0), vm.max(0); mg = (hi_ - lo_) * 0.12
         keep_faces = np.ones(len(mesh.faces), bool)
         for comp in cc:
