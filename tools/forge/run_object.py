@@ -1,0 +1,136 @@
+# OREZ Forge Object Mode runner (called by the app after TRELLIS made model.glb, or by hand).
+#   split:  python run_object.py split <sheet.png> <job_dir>        -> job_dir/views/{34,front,back,side,top}.png + boxes.json
+#   finish: python run_object.py finish <job_dir> [--category car|prop|auto] [--length m] [--height m]
+# finish = blueprint (measure the views) -> fit.py (turn, true size, ground, colour match; AI shape+texture kept)
+#        -> Blender forge_parts.py (materials, parts, rig, interior, decimate) -> previews -> object_report.json
+import sys, os, json, subprocess, argparse, re, shutil
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PY = sys.executable
+
+SIZES = [   # keyword -> (category, length m, height m)   used when the request gives no size
+    (r'taxi|sedan|cab\b|car\b', ('car', 4.86, 0)), (r'police|suv|cruiser|jeep', ('car', 5.05, 0)),
+    (r'van|ambulance', ('car', 6.0, 0)), (r'bus', ('car', 12.0, 0)), (r'truck|lorry', ('car', 7.5, 0)),
+    (r'rickshaw|auto', ('car', 2.7, 0)), (r'bike|scooter|motorcycle', ('car', 2.1, 0)),
+    (r'hydrant', ('prop', 0, 0.85)), (r'mailbox|postbox', ('prop', 0, 1.25)), (r'meter', ('prop', 0, 1.35)),
+    (r'bench', ('prop', 0, 0.86)), (r'bin|trash|dustbin', ('prop', 0, 1.0)), (r'lamp|streetlight', ('prop', 0, 6.0)),
+    (r'chair', ('prop', 0, 0.9)), (r'table', ('prop', 0, 0.75)), (r'tree', ('prop', 0, 8.0)), (r'door', ('prop', 0, 2.1)),
+]
+
+def guess(name):
+    for pat, v in SIZES:
+        if re.search(pat, name, re.I): return v
+    return ('prop', 0, 1.0)
+
+def split_sheet(sheet, out):
+    img = np.asarray(Image.open(sheet).convert('RGB')).astype(np.float32)
+    if img.shape[1] > 1400:
+        im = Image.open(sheet).convert('RGB'); k = 1400 / im.width
+        im = im.resize((1400, int(im.height * k)), Image.LANCZOS); img = np.asarray(im).astype(np.float32)
+    H, W = img.shape[:2]
+    border = np.concatenate([img[:8].reshape(-1, 3), img[-8:].reshape(-1, 3), img[:, :8].reshape(-1, 3), img[:, -8:].reshape(-1, 3)])
+    bg = np.median(border, 0)
+    d = np.sqrt(((img - bg) ** 2).sum(2)); sat = img.max(2) - img.min(2)
+    fg = (d > 30) | (sat > 45)
+    fg = ndi.binary_opening(fg, iterations=2)
+    # rows and columns separated by empty bands (projection cuts); soft floor shadows don't count
+    fg2 = (d > 42) | (sat > 50)
+    fg2 = ndi.binary_opening(fg2, iterations=2)
+    def runs(prof, mingap, minlen):
+        segs, on, st, gap = [], False, 0, 0
+        for i, v in enumerate(list(prof) + [False] * (mingap + 1)):
+            if v:
+                if not on: on, st = True, i
+                gap = 0; last = i
+            elif on:
+                gap += 1
+                if gap > mingap: on = False; segs.append((st, last + 1))
+        return [g for g in segs if g[1] - g[0] >= minlen]
+    rprof = ndi.uniform_filter1d(fg2.sum(1).astype(float), 3) > W * 0.004
+    rows = []
+    for (y0, y1) in runs(rprof, max(4, H // 120), H // 12):
+        cprof = ndi.uniform_filter1d(fg2[y0:y1].sum(0).astype(float), 3) > 1
+        r = []
+        for (x0, x1) in runs(cprof, max(6, W // 100), W // 25):
+            ys_ = np.nonzero(fg2[y0:y1, x0:x1].any(1))[0]
+            r.append([x0, y0 + ys_.min(), x1, y0 + ys_.max() + 1])
+        if r: rows.append(r)
+    names = {}
+    if len(rows) >= 2 and len(rows[0]) == 3 and len(rows[1]) == 2:
+        names = {'34': rows[0][0], 'front': rows[0][1], 'back': rows[0][2], 'side': rows[1][0], 'top': rows[1][1]}
+    else:      # unknown layout: biggest = 3/4, the rest by aspect (widest = side)
+        flat = sorted([b for r in rows for b in r], key=lambda b: -(b[2] - b[0]) * (b[3] - b[1]))
+        if flat: names['34'] = flat[0]
+        rest = sorted(flat[1:], key=lambda b: -(b[2] - b[0]) / max(1, b[3] - b[1]))
+        for k, b in zip(('side', 'top', 'front', 'back'), rest): names[k] = b
+    os.makedirs(out, exist_ok=True)
+    m = 8
+    for k, b in names.items():
+        x0, y0, x1, y1 = max(0, b[0] - m), max(0, b[1] - m), min(W, b[2] + m), min(H, b[3] + m)
+        names[k] = [int(x0), int(y0), int(x1), int(y1)]
+        Image.fromarray(img[y0:y1, x0:x1].astype(np.uint8)).save(f'{out}/{k}.png')
+    Image.fromarray(img.astype(np.uint8)).save(f'{out}/sheet.png')
+    json.dump(names, open(f'{out}/boxes.json', 'w'), indent=1)
+    return names
+
+def finish(job, cat='auto', length=0.0, height=0.0, log=print):
+    views = os.path.join(job, 'views')
+    jd = json.load(open(os.path.join(job, 'job.json'))) if os.path.exists(os.path.join(job, 'job.json')) else {}
+    name = re.sub(r'[^A-Za-z0-9_]+', '_', jd.get('name', os.path.basename(job))).strip('_').lower() or 'asset'
+    gcat, gl, gh = guess(name)
+    if cat == 'auto': cat = gcat
+    if not length and not height: length, height = gl, gh
+    boxes = json.load(open(f'{views}/boxes.json'))
+    work = os.path.join(job, 'object'); os.makedirs(work, exist_ok=True)
+    def box(k): return ','.join(str(int(v)) for v in boxes[k])
+    # top view turn: its horizontal extent should be the length (side) relative to the width (front)
+    rot = ''
+    if all(k in boxes for k in ('side', 'front', 'top')):
+        sw, sh = boxes['side'][2] - boxes['side'][0], boxes['side'][3] - boxes['side'][1]
+        fw, fh = boxes['front'][2] - boxes['front'][0], boxes['front'][3] - boxes['front'][1]
+        tw, th = boxes['top'][2] - boxes['top'][0], boxes['top'][3] - boxes['top'][1]
+        want = (sw / sh) / max(0.05, fw / fh)          # L / W
+        if abs(np.log((tw / th) / want)) > abs(np.log((th / tw) / want)): rot = 'top:-1'
+    cmd = [PY, os.path.join(HERE, 'blueprint.py'), f'{views}/sheet.png', f'{work}/bp', '--category', 'car' if cat == 'car' else 'prop']
+    for k in ('side', 'front', 'back', 'top'):
+        if k in boxes: cmd += [f'--{k}', box(k)]
+    if rot: cmd += ['--rot', rot]
+    if length: cmd += ['--length', str(length)]
+    elif height: cmd += ['--height', str(height)]
+    log('measure: ' + ' '.join(cmd[2:])); r = subprocess.run(cmd, capture_output=True, text=True); log(r.stdout[-400:] + r.stderr[-800:])
+    if r.returncode: raise RuntimeError('blueprint failed')
+    fitted = f'{work}/{name}_fit.glb'
+    r = subprocess.run([PY, os.path.join(HERE, 'fit.py'), os.path.join(job, 'model.glb'), f'{work}/bp', fitted, '--category', cat],
+                       capture_output=True, text=True); log(r.stdout[-600:] + r.stderr[-800:])
+    if r.returncode: raise RuntimeError('fit failed')
+    blender = shutil.which('blender') or '/usr/bin/blender'
+    gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
+    r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_parts.py'), '--', fitted, f'{work}/bp/bp.json',
+                        gdir, name, cat], capture_output=True, text=True, timeout=3600)
+    log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l)[-1500:] + r.stderr[-600:])
+    if 'PARTS OK' not in r.stdout: raise RuntimeError('parts failed')
+    prev = os.path.join(HERE, 'forge_rig_preview.py' if cat == 'car' else 'hull_preview2.py')
+    if cat == 'car':
+        subprocess.run([blender, '-b', '--factory-startup', '-P', prev, '--', gdir, name, f'{job}/object_preview_open_', '1.0'], capture_output=True, timeout=1800)
+        subprocess.run([blender, '-b', '--factory-startup', '-P', prev, '--', gdir, name, f'{job}/object_preview_', '0.0'], capture_output=True, timeout=1800)
+    else:
+        subprocess.run([blender, '-b', '--factory-startup', '-P', prev, '--', f'{gdir}/{name}.glb', f'{job}/object_preview_'], capture_output=True, timeout=1800)
+    rep = {'name': name, 'category': cat, 'size': {'length': length, 'height': height},
+           'fit': json.load(open(fitted.replace('.glb', '_report.json'))),
+           'game_files': sorted(os.listdir(gdir))}
+    json.dump(rep, open(os.path.join(job, 'object_report.json'), 'w'), indent=1)
+    log('OBJECT DONE ' + json.dumps(rep['fit']))
+    return rep
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('what'); ap.add_argument('a'); ap.add_argument('b', nargs='?')
+    ap.add_argument('--category', default='auto'); ap.add_argument('--length', type=float, default=0); ap.add_argument('--height', type=float, default=0)
+    x = ap.parse_args()
+    if x.what == 'split':
+        print(json.dumps(split_sheet(x.a, x.b)))
+    else:
+        finish(x.a, x.category, x.length, x.height)
