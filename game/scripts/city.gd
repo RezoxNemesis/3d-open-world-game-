@@ -81,8 +81,10 @@ func _materials() -> void:
 	for k in defs:
 		var d = defs[k]; var m = ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("style", d[0]); m.set_shader_parameter("floor_h", d[1]); m.set_shader_parameter("bay_w", d[2])
-		var wa = _tex(d[3]); if wa == null: wa = _tex("plaster_d.jpg")
-		var wn = _tex(d[4], false); if wn == null: wn = _tex("plaster_n.jpg", false)
+		var wa = _tex(d[3])
+		if wa == null: wa = _tex("plaster_d.jpg")
+		var wn = _tex(d[4], false)
+		if wn == null: wn = _tex("plaster_n.jpg", false)
 		m.set_shader_parameter("wall_albedo", wa); m.set_shader_parameter("wall_normal", wn)
 		m.set_shader_parameter("wall_tex_scale", [0.25, 0.42, 0.5, 0.33][d[0]])
 		mats[k] = m; facade_mats.append(m)
