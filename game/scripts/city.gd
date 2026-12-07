@@ -258,7 +258,15 @@ func _props() -> void:
 	var P: Dictionary = man.props
 	var defs = {"tree": ["tree_%d.glb", 3], "tree_far": ["tree_far_%d.glb", 3], "lamp": ["lamp.glb", 1], "traffic_light": ["traffic_light.glb", 1], "water_tower": ["water_tower.glb", 1], "hvac": ["hvac_%d.glb", 3], "hydrant": ["hydrant.glb", 1], "awning": ["awning_%d.glb", 3], "litter_bin": ["litter_bin.glb", 1], "bench": ["bench.glb", 1],
 		"meter": ["meter.glb", 1], "trash_bags": ["trash_bags_%d.glb", 3], "news_box": ["news_box_%d.glb", 3], "mailbox": ["mailbox.glb", 1], "bike_rack": ["bike_rack.glb", 1],
-		"steam_stack": ["steam_stack.glb", 1], "bus_shelter": ["bus_shelter.glb", 1], "shed": ["shed.glb", 1]}
+		"steam_stack": ["steam_stack.glb", 1], "bus_shelter": ["bus_shelter.glb", 1], "shed": ["shed.glb", 1], "hotdog_cart": ["hotdog_cart.glb", 1]}
+	# food carts (OREZ Forge) stand on the sidewalk beside every sixth bench, facing the street the way the bench does
+	if P.has("bench") and not P.has("hotdog_cart") and FileAccess.file_exists(data_dir + "/props/hotdog_cart.glb"):
+		var carts = []
+		var bl: Array = P["bench"]
+		for i in range(3, bl.size(), 6):
+			var b = bl[i]; var a = deg_to_rad(float(b[3]))
+			carts.append([float(b[0]) + cos(a) * 2.6, float(b[1]) - sin(a) * 2.6, float(b[2]), float(b[3])])
+		P["hotdog_cart"] = carts
 	for kind in defs:
 		var src_kind = "tree" if kind == "tree_far" else kind
 		if not P.has(src_kind): continue
@@ -285,7 +293,7 @@ func _props() -> void:
 			# one multimesh per 500 m cell so far cells are culled
 			var cells = {}
 			# small street props (dense Forge meshes) in small cells so the distance cut-off works per block, not per 500 m
-			var cs_ = 120.0 if kind in ["hydrant", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"] else 500.0
+			var cs_ = 120.0 if kind in ["hotdog_cart", "hydrant", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"] else 500.0
 			for it in items:
 				var ck = "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / cs_)), int(floor((float(it[1]) - float(man.ya)) / cs_))]
 				if not cells.has(ck): cells[ck] = []
@@ -306,7 +314,7 @@ func _props() -> void:
 				if kind == "tree_far": mmi.visibility_range_begin = 260.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind == "hvac": mmi.visibility_range_end = 900.0
 				if kind == "awning": mmi.visibility_range_end = 450.0
-				if kind in ["litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
+				if kind in ["hotdog_cart", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
 				if kind in ["bus_shelter", "shed", "steam_stack"]: mmi.visibility_range_end = 450.0
 				if kind == "water_tower": mmi.visibility_range_end = 3000.0
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
