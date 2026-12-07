@@ -26,6 +26,7 @@ func _ready() -> void:
 		["car_close", null, null, 14.0],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
+		["aim_fire", null, null, 17.5],
 	]
 var cam: Camera3D
 func _process(dt: float) -> void:
@@ -60,6 +61,17 @@ func _frame() -> void:
 		p = h2.global_position + f2 * 1.0 + r2 * 3.4 + Vector3(0, 1.1, 0); l = h2.global_position + Vector3(0, 0.95, 0)
 		Input.action_release("move_forward"); Input.action_release("sprint")
 		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
+	if s[0] == "aim_fire":
+		var pl2 = main.player
+		if pl2.in_vehicle: pl2._toggle_vehicle()
+		main.cam_rig.camera.current = true; main.cam_rig.yaw = pl2.yaw + PI + 0.4; main.cam_rig.pitch = -0.05
+		Input.action_press("aim")
+		await get_tree().create_timer(1.0).timeout
+		for k in 5:
+			pl2.weapon.cool = 0.0; pl2.weapon._fire(); await get_tree().create_timer(0.18).timeout
+		pl2.weapon._fire()
+		await get_tree().create_timer(0.02).timeout
+		return
 	if s[0] == "drive":
 		var vs2 = get_tree().get_nodes_in_group("vehicles")
 		if vs2.size():
