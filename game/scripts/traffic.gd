@@ -1,0 +1,129 @@
+extends Node3D
+# Traffic: cars drive the real street network in their lanes (right-hand, one-way avenues as mapped), keep their distance, stop
+# for red lights at signal junctions, and are solid (the player's car can hit them). Only cars near the player exist.
+var city
+var segs = []            # [{a, b, pts:PackedVector3Array, len, cum:[], w, lanes, oneway, axis}]
+var out_of = {}          # node -> [seg index, dir] that leave it
+var cars = []
+var body_scene: Node3D
+var wheel_scene: Node3D
+var info = {}
+var MAX = 46
+const RADIUS = 380.0
+var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.85, 0.86, 0.88), Color(0.55, 0.05, 0.05), Color(0.12, 0.2, 0.38), Color(0.3, 0.32, 0.34)]
+
+func setup(c, dir: String) -> void:
+	city = c
+	if not FileAccess.file_exists(dir + "/classic.json"): return
+	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/classic.json"))
+	body_scene = _glb(dir + "/classic_body.glb"); wheel_scene = _glb(dir + "/classic_wheel.glb")
+	for r in city.man.get("roads", []):
+		var P = PackedVector3Array()
+		for q in r.pts: P.append(Vector3(float(q[0]), float(q[2]), -float(q[1])))
+		var cum = [0.0]
+		for i in range(1, P.size()): cum.append(cum[-1] + P[i].distance_to(P[i - 1]))
+		var d = P[-1] - P[0]
+		segs.append({"a": r.a, "b": r.b, "pts": P, "len": cum[-1], "cum": cum, "w": float(r.w), "lanes": int(r.lanes), "oneway": bool(r.oneway), "axis": int(round(fposmod(atan2(d.x, d.z), PI) / (PI / 2.0))) % 2})
+	for i in segs.size():
+		var s = segs[i]
+		out_of.get_or_add(s.a, []).append([i, 1])
+		if not s.oneway: out_of.get_or_add(s.b, []).append([i, -1])
+
+func _glb(p):
+	if not FileAccess.file_exists(p): return null
+	var doc = GLTFDocument.new(); var st = GLTFState.new()
+	if doc.append_from_file(p, st) != OK: return null
+	return doc.generate_scene(st)
+
+func _point(s, dist: float, dir: int, lane: int):
+	# position on a segment at a distance along the driving direction, offset into the lane
+	var d = dist if dir == 1 else s.len - dist
+	d = clamp(d, 0.0, s.len)
+	var cum = s.cum; var i = 1
+	while i < cum.size() - 1 and cum[i] < d: i += 1
+	var a = s.pts[i - 1]; var b = s.pts[i]; var k = (d - cum[i - 1]) / max(0.001, cum[i] - cum[i - 1])
+	var p = a.lerp(b, k); var t = (b - a).normalized() * dir
+	var right = Vector3(-t.z, 0, t.x) * -1.0
+	var usable = s.w - (4.8 if s.w > 10.0 else 0.0)
+	var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
+	var lw = usable / (n if s.oneway else n * 2)
+	var off = (-usable / 2.0 + lw * (lane + 0.5)) if s.oneway else (lw * (lane + 0.5))
+	return [p + right * off, t]
+
+func green(node: String, axis: int) -> bool:
+	var ph = fmod(Time.get_ticks_msec() / 1000.0 + float(hash(node) % 30), 60.0)
+	return (ph < 27.0) == (axis == 0)
+
+func _spawn() -> void:
+	if segs.is_empty() or body_scene == null: return
+	var f = city.focus
+	for tries in 12:
+		var i = randi() % segs.size(); var s = segs[i]
+		var mid = s.pts[s.pts.size() / 2]
+		var dd = Vector2(mid.x - f.x, mid.z - f.z).length()
+		if dd > RADIUS or dd < 60.0: continue
+		var dir = 1 if s.oneway or randf() < 0.5 else -1
+		var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
+		var car = {"seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
+		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
+		var m = body_scene.duplicate(); body.add_child(m)
+		var col = cols[randi() % cols.size()]
+		_paint(m, col)
+		var bs = BoxShape3D.new(); bs.size = Vector3(1.9, 1.3, 4.6); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.75; body.add_child(cs)
+		car.wheels = []
+		for k in info.wheels:
+			var wp = info.wheels[k]; var w = wheel_scene.duplicate(); body.add_child(w)
+			w.position = Vector3(float(wp[0]), float(wp[2]), -float(wp[1]))
+			if (info.wheel_side == "left") != (float(wp[0]) < 0.0): w.rotate_y(PI)
+			car.wheels.append(w)
+		add_child(body); car.body = body; cars.append(car)
+		return
+
+func _paint(n, col):
+	if n is MeshInstance3D:
+		for i in n.mesh.get_surface_count():
+			var m = n.mesh.surface_get_material(i)
+			if m is StandardMaterial3D and String(m.resource_name).begins_with("Paint"):
+				var mm = m.duplicate(); mm.albedo_color = col; mm.metallic = 0.5; mm.roughness = 0.3; mm.clearcoat_enabled = true; mm.clearcoat = 1.0
+				n.set_surface_override_material(i, mm)
+			elif m is StandardMaterial3D and ("Glass" in String(m.resource_name)):
+				var g = m.duplicate(); g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.albedo_color = Color(0.05, 0.07, 0.08, 0.5); g.roughness = 0.02
+				n.set_surface_override_material(i, g)
+	for c in n.get_children(): _paint(c, col)
+
+func _physics_process(dt: float) -> void:
+	if segs.is_empty(): return
+	if cars.size() < MAX: _spawn()
+	var f = city.focus
+	for ci in range(cars.size() - 1, -1, -1):
+		var c = cars[ci]; var s = segs[c.seg]
+		var pos = c.body.global_position
+		if Vector2(pos.x - f.x, pos.z - f.z).length() > RADIUS + 120.0:
+			c.body.queue_free(); cars.remove_at(ci); continue
+		var want = (13.0 if s.w > 14.0 else 9.0) + float(hash(c.body.get_instance_id()) % 5)
+		var remain = s.len - c.dist
+		var end_node = s.b if c.dir == 1 else s.a
+		# red light at the end of this block
+		if city.man.junctions.has(end_node) and not green(end_node, s.axis) and remain < s.w * 0.5 + 12.0:
+			want = 0.0 if remain < s.w * 0.5 + 5.0 else min(want, (remain - s.w * 0.5 - 5.0) * 0.8)
+		# the car in front (same segment, same direction, same lane)
+		for o in cars:
+			if o == c or o.seg != c.seg or o.dir != c.dir or o.lane != c.lane: continue
+			var gap = o.dist - c.dist
+			if gap > 0.0 and gap < 14.0: want = min(want, max(0.0, (gap - 6.0) * 1.2))
+		c.v = move_toward(c.v, want, (6.0 if want < c.v else 2.5) * dt)
+		c.dist += c.v * dt
+		if c.dist >= s.len:
+			var nxt = out_of.get(end_node, [])
+			var opts = []
+			for o in nxt:
+				if o[0] != c.seg: opts.append(o)
+			if opts.is_empty(): c.body.queue_free(); cars.remove_at(ci); continue
+			var pick = opts[randi() % opts.size()]
+			c.dist -= s.len; c.seg = pick[0]; c.dir = pick[1]; s = segs[c.seg]
+			var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2)); c.lane = min(c.lane, n - 1)
+		var pt = _point(s, c.dist, c.dir, c.lane)
+		var p: Vector3 = pt[0]; var t: Vector3 = pt[1]
+		var tf = Transform3D(Basis.looking_at(-t, Vector3.UP), p)
+		c.body.global_transform = c.body.global_transform.interpolate_with(tf, 1.0 - exp(-10.0 * dt)) if c.body.global_position.distance_to(p) < 5.0 else tf
+		for w in c.wheels: w.rotate_object_local(Vector3.RIGHT, c.v * dt / 0.31)

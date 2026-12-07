@@ -27,6 +27,7 @@ func setup(dir: String, q: String) -> void:
 		loading += 1
 		WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
 	_props()
+	_billboards()
 
 func _tex(name: String, srgb := true) -> Texture2D:
 	var p = data_dir + "/tex/" + name
@@ -68,6 +69,7 @@ func _materials() -> void:
 
 func set_night(n: float) -> void:
 	night_k = n
+	for L in bb_lights: L.light_energy = 1.5 + 2.5 * n
 	for m in facade_mats: m.set_shader_parameter("night", n)
 	if mats.has("Lamp"): mats["Lamp"].emission_energy_multiplier = n * 6.0
 
@@ -218,6 +220,21 @@ func _props() -> void:
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
 				add_child(mmi)
 
+func _billboards() -> void:
+	var sh = load("res://shaders/billboard.gdshader")
+	for it in man.props.get("billboard", []):
+		var w = float(it[4]); var h = float(it[5])
+		var q = QuadMesh.new(); q.size = Vector2(w, h)
+		var m = ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("seed", float(it[6])); m.set_shader_parameter("size", Vector2(w, h))
+		var mi = MeshInstance3D.new(); mi.mesh = q; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hd = deg_to_rad(float(it[3])); var n = Vector3(sin(hd), 0, -cos(hd))
+		mi.position = Vector3(float(it[0]), float(it[2]) + h * 0.5, -float(it[1])) + n * 0.05
+		mi.look_at_from_position(mi.position, mi.position - n, Vector3.UP)
+		add_child(mi)
+		var L = OmniLight3D.new(); L.light_color = Color(0.9, 0.8, 1.0); L.light_energy = 0.0; L.omni_range = w * 1.2
+		L.position = mi.position + n * 3.0; L.set_meta("bb", true); add_child(L); bb_lights.append(L)
+
+var bb_lights = []
 func spawn_point() -> Vector3:
 	# Times Square (the map's origin), on the sidewalk / roadway, found by a ray once tiles exist; until then a safe height
 	return Vector3(0, 30, 0)

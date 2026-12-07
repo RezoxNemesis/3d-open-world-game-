@@ -562,6 +562,51 @@ for t in manifest['tiles']:
     a = pm.arrays()
     if a is None: continue
     f = f'{OUT}/tile_{t["i"]}_{t["j"]}.npz'; d = dict(np.load(f)); d.update({f'Paint__{n}': x for n, x in zip('PNUCI', a)}); np.savez_compressed(f, **d)
+# ------------------------------------------------------------------ traffic network: road segments between junctions, with lanes
+net = []
+junction_nodes = set(nid for nid, lst in deg.items() if len(lst) >= 2 or any(0 < i < len(rr['nodes']) - 1 for rr, i in lst) and len(lst) >= 2)
+for r in roads:
+    if r['k'] in ('service', 'living_street'): continue
+    nodes = r['nodes']; cut = [0] + [i for i in range(1, len(nodes) - 1) if nodes[i] in junction_nodes] + [len(nodes) - 1]
+    for a_, b_ in zip(cut[:-1], cut[1:]):
+        pts = [proj(NODES[n]['lat'], NODES[n]['lon']) for n in nodes[a_:b_ + 1] if n in NODES]
+        if len(pts) < 2: continue
+        L = LineString(pts)
+        if L.length < 4: continue
+        # resample every 6 m, with the road's height
+        d = np.arange(0, L.length, 6.0).tolist() + [L.length]
+        P = [L.interpolate(x) for x in d]; xs = np.array([p.x for p in P]); ys = np.array([p.y for p in P])
+        if not shapely.contains_xy(LAND, xs[len(xs) // 2], ys[len(ys) // 2]): continue
+        zs = ground(xs, ys)
+        net.append({'a': str(nodes[a_]), 'b': str(nodes[b_]), 'w': round(r['w'], 1), 'lanes': r['lanes'], 'oneway': r['oneway'], 'k': r['k'],
+                    'pts': [[round(float(x), 2), round(float(y), 2), round(float(z), 2)] for x, y, z in zip(xs, ys, zs)]})
+manifest['roads'] = net
+# junctions with signals (3 or more arms)
+arms = {}
+for e in net:
+    arms.setdefault(e['a'], []).append(e); arms.setdefault(e['b'], []).append(e)
+manifest['junctions'] = {k: [round(proj(NODES[int(k)]['lat'], NODES[int(k)]['lon'])[0], 2), round(proj(NODES[int(k)]['lat'], NODES[int(k)]['lon'])[1], 2)] for k, v in arms.items() if len(v) >= 3}
+log('road segments', len(net), 'signal junctions', len(manifest['junctions']))
+# ------------------------------------------------------------------ Times Square: the big screens on the buildings around the square
+bb = []
+TSQ = Point(0, 0).buffer(230)
+for b in blds:
+    p = b['poly']
+    if not TSQ.intersects(p) or b['h'] < 18: continue
+    ring = np.asarray(orient(p, True).exterior.coords)
+    gref = float(np.min(ground(ring[:, 0], ring[:, 1])))
+    for A, Bp in zip(ring[:-1], ring[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 9: continue
+        d = (Bp - A) / L; n_ = np.array([d[1], -d[0]]); mid = (A + Bp) / 2
+        if not ROAD.distance(Point(*(mid + n_ * 6))) < 4: continue          # faces a street
+        hh = H(b['id'], f'bb{A[0]:.0f}')
+        w = min(L - 2, 8 + hh * 22); h = min(b['h'] - 8, 6 + H(b['id'], f'bh{A[0]:.0f}') * 18)
+        if h < 5: continue
+        z0 = gref + 6 + H(b['id'], f'bz{A[0]:.0f}') * max(0, min(14, b['h'] - h - 8))
+        c = mid + n_ * 0.35
+        bb.append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(z0), 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(float(w), 1), round(float(h), 1), round(hh, 3)])
+props['billboard'] = bb
 for k, v in props.items(): log(k, len(v))
 manifest['bounds'] = [XA, YA, XB, YB]
 json.dump(manifest, open(f'{OUT}/manifest.json', 'w'))

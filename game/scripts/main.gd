@@ -9,6 +9,7 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
 var hud: CanvasLayer
+var traffic: Node3D
 var quality = "ultra"
 var test_mode = false
 
@@ -118,6 +119,7 @@ func _place() -> void:
 	player.global_position = spawn + Vector3(0, 0.05, 0); player.frozen = false
 	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
 	_spawn_cars(spawn)
+	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(city, data_dir + "/vehicles")
 
 func _street_point(around: Vector3) -> Vector3:
 	# nearest open ground (sidewalk or road, not a roof) around a point: rays in a spiral, take the lowest hit
