@@ -7,6 +7,8 @@ var grip = Vector3.ZERO       # world: where the right hand holds the gun
 var support = Vector3.ZERO    # world: the left hand under it
 var gun_fwd = Vector3.FORWARD
 var B = {}
+var web_w = 0.0              # right arm reaching up along the web line
+var web_point = Vector3.ZERO
 
 func _bone(n: String) -> int:
 	if not B.has(n): B[n] = get_skeleton().find_bone(n)
@@ -14,8 +16,17 @@ func _bone(n: String) -> int:
 
 func _process_modification() -> void:
 	var sk: Skeleton3D = get_skeleton()
-	if sk == null or weight < 0.01: return
+	if sk == null: return
 	var inv = sk.global_transform.affine_inverse()
+	if web_w > 0.01:
+		var si = _bone("upperarm01.R")
+		if si >= 0:
+			var shp: Vector3 = sk.get_bone_global_pose(si).origin
+			var to = (inv * web_point - shp).normalized()
+			var keep = weight; weight = web_w
+			_two_bone(sk, "upperarm01.R", "lowerarm01.R", "wrist.R", shp + to * 0.62, Vector3.BACK + Vector3.RIGHT * -0.5, to)
+			weight = keep
+	if weight < 0.01: return
 	var aim = (inv.basis * aim_dir).normalized()
 	# chest: spread the pitch over three spine bones so the shoulders come up with the gun
 	var pitch = asin(clamp(aim.y, -0.95, 0.95))

@@ -54,7 +54,7 @@ func _inputs() -> void:
 	var keys = {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "interact": [KEY_F, KEY_ENTER], "walk": [KEY_CTRL], "handbrake": [KEY_SPACE],
-		"camera": [KEY_V], "reload": [KEY_R], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
+		"camera": [KEY_V], "reload": [KEY_R], "web": [KEY_E], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a)
@@ -129,6 +129,7 @@ func _place() -> void:
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(city, data_dir + "/vehicles")
 	peds = preload("res://scripts/peds.gd").new(); add_child(peds); peds.setup(city, data_dir, player.anim)
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
+	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb
 	audio = preload("res://scripts/audio.gd").new(); audio.add_to_group("audio"); add_child(audio); audio.setup(self, data_dir + "/sfx")
 
 func _street_point(around: Vector3) -> Vector3:

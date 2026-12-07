@@ -10,6 +10,7 @@ var want_yaw = 0.0
 var yaw = 0.0
 var in_vehicle: Node = null
 var weapon: Node3D
+var web: Node3D
 var back_k = 1.0     # walking backwards while aiming plays the clip in reverse
 const WALK := 1.6
 const RUN := 4.2
@@ -78,6 +79,14 @@ func _physics_process(dt: float) -> void:
 	if in_vehicle:
 		global_position = in_vehicle.global_position
 		return
+	if web and web.busy():
+		# swinging / flying: the web drives the body; the arm reaches up the line, legs tucked
+		var ik = weapon.ik if weapon else null
+		if ik: ik.web_w = move_toward(ik.web_w, 1.0 if web.active else 0.0, 0.1); ik.web_point = web.anchor
+		_play("jog" if anim and anim.has_animation("jog") else "run", 0.3)
+		if anim: anim.speed_scale = 0.35
+		return
+	if weapon and weapon.ik and weapon.ik.web_w > 0.0: weapon.ik.web_w = move_toward(weapon.ik.web_w, 0.0, 0.1)
 	var input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw: float = cam.yaw if cam else 0.0
 	var dir = Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw)

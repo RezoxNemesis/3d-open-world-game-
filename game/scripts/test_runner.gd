@@ -27,6 +27,7 @@ func _ready() -> void:
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["aim_fire", null, null, 17.5],
+		["web_swing", null, null, 16.0],
 	]
 var cam: Camera3D
 func _process(dt: float) -> void:
@@ -71,6 +72,14 @@ func _frame() -> void:
 			pl2.weapon.cool = 0.0; pl2.weapon._fire(); await get_tree().create_timer(0.18).timeout
 		pl2.weapon._fire()
 		await get_tree().create_timer(0.02).timeout
+		return
+	if s[0] == "web_swing":
+		var pl3 = main.player
+		Input.action_release("aim"); pl3.weapon.drawn = false
+		main.cam_rig.yaw = pl3.yaw + PI
+		Input.action_press("web"); Input.action_press("move_forward")
+		await get_tree().create_timer(1.8).timeout
+		var c3 = main.cam_rig.camera; c3.current = true
 		return
 	if s[0] == "drive":
 		var vs2 = get_tree().get_nodes_in_group("vehicles")
