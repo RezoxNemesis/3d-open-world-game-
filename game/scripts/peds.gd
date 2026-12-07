@@ -138,6 +138,7 @@ func _spawn():
 		if d > 60.0 and randf() < 0.55: continue     # a bit more often close by, where people are actually seen
 		var side = 1.0 if randf() < 0.5 else -1.0
 		var k = randi() % people.size()
+		if files[k].begins_with("forge_vendor") and people.size() > 1: k = (k + 1) % people.size()     # the vendor keeps to his cart
 		var p = Node3D.new(); add_child(p)
 		var hi = people[k].duplicate(); p.add_child(hi)
 		var lo = people_lo[k].duplicate() if people_lo[k] else null
@@ -170,6 +171,7 @@ func _physics_process(dt):
 	var f = city.focus
 	var cam = get_viewport().get_camera_3d()
 	var cam_p = cam.global_position if cam else f
+	_vendors(dt, f)
 	# the player's car: anyone it hits at speed is knocked down
 	var main_ = get_parent()
 	var car = main_.player.in_vehicle if main_ and main_.player else null
@@ -307,7 +309,37 @@ func panic(hit: Vector3, from: Vector3) -> void:
 		for x in w.aps: x.play("run", 0.2); x.speed_scale = w.speed / 3.34
 
 # templates and the detail level that is out of the scene are not in the tree: free them ourselves when the game closes
+# A Forge street vendor (forge_vendor.glb) stands behind each food cart near the player, idling and looking around.
+var stands = {}       # cart index -> {node, ap}
+var vend_t = 0.0
+func _vendors(dt: float, f: Vector3) -> void:
+	vend_t -= dt
+	if vend_t > 0.0: return
+	vend_t = 0.8
+	var kv = files.find("forge_vendor.glb")
+	if kv < 0: return
+	var carts: Array = city.man.props.get("hotdog_cart", [])
+	for ci in stands.keys():
+		var st = stands[ci]
+		if st.node.global_position.distance_to(f) > 140.0: st.node.queue_free(); stands.erase(ci)
+	for ci in carts.size():
+		if stands.has(ci): continue
+		var it = carts[ci]; var q = Vector3(float(it[0]), float(it[2]), -float(it[1]))
+		if q.distance_to(f) > 110.0: continue
+		var b = Basis(Vector3.UP, -deg_to_rad(float(it[3]))); var fwd = b * Vector3(0, 0, -1)
+		var p = Node3D.new(); add_child(p)
+		var hi = people[kv].duplicate(); p.add_child(hi)
+		p.global_position = q - fwd * 0.95
+		p.look_at(q + fwd * 3.0, Vector3.UP); p.rotate_object_local(Vector3.UP, PI)     # people face +Z: turn to face the customers
+		var ap = AnimationPlayer.new(); hi.add_child(ap); ap.root_node = NodePath("..")
+		if own_libs[kv]:
+			ap.add_animation_library("", own_libs[kv])
+			ap.play("idle" if ap.has_animation("idle") else "walk"); ap.seek(randf() * 2.0, true)
+		stands[ci] = {"node": p, "ap": ap}
+
 func _exit_tree() -> void:
+	for ci in stands: if is_instance_valid(stands[ci].node): stands[ci].node.free()
+	stands.clear()
 	for w in walkers:
 		for v in [w.hi, w.lo]:
 			if v != null and is_instance_valid(v) and not v.is_inside_tree(): v.free()
