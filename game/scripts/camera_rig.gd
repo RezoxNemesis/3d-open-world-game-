@@ -8,6 +8,7 @@ var camera: Camera3D
 var dist = 3.6
 var sens = 0.0025
 var aim_k = 0.0
+var idle_t = 0.0        # seconds since the player last moved the camera
 var kick_p = 0.0
 func kick(up: float, side: float) -> void:
 	pitch = clamp(pitch + up * 0.6, -1.2, 0.9); kick_p += up * 0.4; yaw += side
@@ -21,7 +22,7 @@ func setup(t: Node3D) -> void:
 	global_position = t.global_position + Vector3(0, 1.6, 0)
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * sens; pitch = clamp(pitch - e.relative.y * sens, -1.2, 0.9)
+		yaw -= e.relative.x * sens; pitch = clamp(pitch - e.relative.y * sens, -1.2, 0.9); idle_t = 0.0
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: dist = max(1.6, dist - 0.4)
 		if e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist = min(14.0, dist + 0.4)
@@ -35,7 +36,19 @@ func _physics_process(dt: float) -> void:
 	want_dist = lerp(dist, 1.55, aim_k)
 	camera.fov = lerp(62.0, 48.0, aim_k)
 	kick_p = move_toward(kick_p, 0.0, dt * 0.35)
-	if v: focus = v.global_position + Vector3(0, 1.4, 0); want_dist = max(dist, v.get("cam_dist") if v.get("cam_dist") else 6.5)
+	idle_t += dt
+	if v:
+		focus = v.global_position + Vector3(0, 1.4, 0); want_dist = max(dist, v.get("cam_dist") if v.get("cam_dist") else 6.5)
+		# driving: the camera swings back behind the car after a moment, pulls out and widens with speed
+		var spd: float = v.linear_velocity.length()
+		if idle_t > 1.2 and spd > 3.0:
+			var fz: Vector3 = v.global_transform.basis.z
+			if v.forward_speed() < -1.0: fz = -fz
+			var behind = atan2(-fz.x, -fz.z)
+			yaw = lerp_angle(yaw, behind, 1.0 - exp(-2.2 * dt))
+			pitch = lerp(pitch, -0.12, 1.0 - exp(-1.5 * dt))
+		want_dist += clamp(spd / 40.0, 0.0, 1.0) * 1.6
+		camera.fov = 62.0 + clamp(spd / 45.0, 0.0, 1.0) * 14.0
 	var rs = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.15: yaw -= rs.x * dt * 2.6; pitch = clamp(pitch - rs.y * dt * 1.8, -1.2, 0.9)
 	global_position = global_position.lerp(focus, 1.0 - exp(-18.0 * dt))

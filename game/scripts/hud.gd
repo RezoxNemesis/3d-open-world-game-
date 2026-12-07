@@ -8,6 +8,7 @@ var mini_mat: ShaderMaterial
 var big: TextureRect
 var mapinfo = {}
 var marks: Control
+var speedo: Label
 func setup(m: Node) -> void:
 	main = m
 	lab = Label.new(); lab.position = Vector2(20, 16); lab.add_theme_font_size_override("font_size", 16)
@@ -15,6 +16,9 @@ func setup(m: Node) -> void:
 	ammo = Label.new(); ammo.add_theme_font_size_override("font_size", 30); ammo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	ammo.anchor_left = 1.0; ammo.anchor_right = 1.0; ammo.anchor_top = 1.0; ammo.anchor_bottom = 1.0; ammo.offset_left = -220; ammo.offset_top = -70
 	add_child(ammo)
+	speedo = Label.new(); speedo.add_theme_font_size_override("font_size", 44); speedo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	speedo.anchor_left = 1.0; speedo.anchor_right = 1.0; speedo.anchor_top = 1.0; speedo.anchor_bottom = 1.0; speedo.offset_left = -260; speedo.offset_top = -120
+	add_child(speedo)
 	cross = Control.new(); cross.set_anchors_preset(Control.PRESET_FULL_RECT); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(_draw_cross); add_child(cross)
 	_map_setup()
@@ -29,6 +33,9 @@ func _process(_d: float) -> void:
 	ammo.visible = w != null and w.drawn
 	if w: ammo.text = "%d  /  %d" % [w.ammo, w.reserve] + ("   reloading" if w.reloading > 0.0 else "")
 	cross.queue_redraw()
+	var v = main.player.in_vehicle if main.player else null
+	speedo.visible = v != null
+	if v: speedo.text = "%d km/h\n%s  %d rpm" % [int(v.speed_kmh()), ("R" if v.forward_speed() < -0.5 else str(v.gear)), int(v.rpm)]
 func _draw_cross() -> void:
 	var w = main.player.weapon if main.player else null
 	if w == null or not w.drawn or w.weight < 0.5: return
