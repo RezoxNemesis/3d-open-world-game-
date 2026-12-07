@@ -130,6 +130,18 @@ func _physics_process(dt):
 	var f = city.focus
 	var cam = get_viewport().get_camera_3d()
 	var cam_p = cam.global_position if cam else f
+	# the player's car: anyone it hits at speed is knocked down
+	var main_ = get_parent()
+	var car = main_.player.in_vehicle if main_ and main_.player else null
+	if car and car.linear_velocity.length() > 4.0:
+		for w in walkers:
+			if w.get("dead", false): continue
+			var rel: Vector3 = w.node.global_position - car.global_position
+			if abs(rel.y) < 2.0 and Vector2(rel.x, rel.z).length() < 2.3:
+				kill(w, car.linear_velocity.normalized())
+				if main_.has_method("crime"): main_.crime(1)
+				var au = get_tree().get_first_node_in_group("audio")
+				if au: au.play_at("crash", w.node.global_position, -4.0, 1.3)
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
 		if w.get("dead", false):
