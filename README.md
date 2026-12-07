@@ -41,3 +41,19 @@ The game loads everything at run time from `game_data/` (next to the executable 
 
 `LumenCity.x86_64 -- --test --shots=<dir> [--only=a,b] [--off=peds,traffic,props,billboards]` renders a set of pictures on the
 graphics card and writes frame statistics to `<dir>/stats.txt`.
+
+## Lessons (things that cost time once)
+
+- **Textures and video memory**: MakeHuman people ship 2K–4K textures. Twelve people loaded twice (near and far versions)
+  overflowed the RTX 3050's memory and the whole game fell to 4 fps while the profiler showed nothing in scripts.
+  Keep character textures at 1K in the files (`npc_shrink.py`) and share materials between detail levels.
+- **Runtime GLTF templates** (`GLTFDocument.generate_scene` kept only to `duplicate()`) are not in the tree: free them
+  yourself, or the engine crashes on exit ("corrupted size vs. prev_size").
+- **JPEGs with ICC profiles** inside GLBs do not load in Godot (the hero rendered white): run `tools/glb_strip_icc.py`.
+- **Parked VehicleBody3D cars fall asleep**; engine force alone never wakes them (set `sleeping = false` while driven).
+- **IK targets** must come from the body's facing, not from the already-bent skeleton, or each frame's correction feeds the
+  next and the character twists away.
+- **Big shapely unions** (roads, buildings): use prepared geometry for point tests; a plain `buffer()` or `distance()` per
+  point turned a 2-minute processing run into 15+ minutes.
+- **Disabling a node's process mode** removes its physics bodies too: never disable the city in a test.
+- The exported release templates have no texture block-compression at run time (`Image.compress` fails).
