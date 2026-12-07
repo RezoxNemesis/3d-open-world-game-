@@ -112,7 +112,7 @@ func _decor(root: Node3D) -> void:
 		_box(root, Vector3(0.05, 0.05, 0.16), Vector3(sx, 2.0, -0.05), brass)
 	# stone door surround: two pilasters and an entablature with a cornice, as on a tenement entrance
 	if stone == null:
-		stone = StandardMaterial3D.new(); stone.albedo_color = Color(0.72, 0.68, 0.6); stone.roughness = 0.85
+		stone = StandardMaterial3D.new(); stone.albedo_color = Color(1.25, 1.2, 1.1); stone.roughness = 0.85
 		var t = main.city._tex("k_stone_d.jpg") if main.city.has_method("_tex") else null
 		if t: stone.albedo_texture = t; stone.uv1_triplanar = true; stone.uv1_scale = Vector3(0.8, 0.8, 0.8)
 		wains = StandardMaterial3D.new(); wains.albedo_color = Color(0.2, 0.12, 0.07); wains.roughness = 0.4
