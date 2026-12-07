@@ -310,9 +310,9 @@ func _frame() -> void:
 			pl.global_position = b.global_position + Vector3(0, 1.5, 0)
 			if pl.in_vehicle == null: pl.in_vehicle = b; b.driver = pl; pl.visible = false
 			main.cam_rig.camera.current = true
-			Input.action_press("move_forward"); Input.action_press("move_left", 0.4)
+			Input.action_press("move_forward"); Input.action_press("move_right", 0.35)
 			await get_tree().create_timer(5.5).timeout
-			Input.action_release("move_left")
+			Input.action_release("move_right")
 			dbg = "boat at %s v=%.1f plane=%.2f" % [b.global_position, b.v, b.plane]
 			await get_tree().create_timer(0.8).timeout
 			Input.action_release("move_forward")

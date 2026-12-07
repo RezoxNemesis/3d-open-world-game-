@@ -39,7 +39,7 @@ func setup(m, glb_path: String, at: Vector3, yaw: float) -> void:
 			var aabb = _aabb(body)
 			if aabb.size.length() > 0.1:
 				info = {"min": [-aabb.size.x * 0.5, -aabb.size.z * 0.5, 0.0], "max": [aabb.size.x * 0.5, aabb.size.z * 0.5, aabb.size.y]}
-				body.position.y = -aabb.position.y - aabb.size.y * 0.32      # a third of the hull sits below the water line
+				body.position.y = -aabb.position.y - aabb.size.y * 0.42      # the hull sits well down in the water
 	var bs = BoxShape3D.new(); bs.size = Vector3(float(info.max[0]) * 2.0, 1.0, float(info.max[1]) * 2.0)
 	var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.4; add_child(cs)
 	_make_wake()
