@@ -70,9 +70,17 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #guide .f{margin-top:6px;font-size:11px;opacity:.6}
 #guidehint{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:260px;font-size:12px;opacity:.75;display:none;text-shadow:0 1px 4px #000}
 #guidehint kbd{display:inline-block;background:#f4f4f4;color:#111;border-radius:4px;padding:0 5px;font:700 10px/16px system-ui,sans-serif;margin-right:4px;text-shadow:none}
-#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;display:none}
-#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
-#cross:before{left:12px;top:0;width:2px;height:26px}#cross:after{top:12px;left:0;height:2px;width:26px}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0;display:none;--g:6px;pointer-events:none}
+#cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000,0 0 1px #000;opacity:.92;transition:all .05s linear}
+#cross i.d{left:-1px;top:-1px;width:2px;height:2px;border-radius:1px}
+#cross i.l{right:var(--g);top:-1px;width:8px;height:2px}#cross i.r{left:var(--g);top:-1px;width:8px;height:2px}
+#cross i.t{bottom:var(--g);left:-1px;width:2px;height:8px}#cross i.b{top:var(--g);left:-1px;width:2px;height:8px}
+#cross b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;opacity:0;color:#fff;
+  background:linear-gradient(45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%);
+  -webkit-mask:radial-gradient(circle,transparent 5px,#000 5.5px);mask:radial-gradient(circle,transparent 5px,#000 5.5px);filter:drop-shadow(0 0 2px #000)}
+#cross u{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;display:none;
+  -webkit-mask:radial-gradient(circle,transparent 18.5px,#000 19px);mask:radial-gradient(circle,transparent 18.5px,#000 19px)}
+#cross s{position:absolute;left:-60px;top:30px;width:120px;text-align:center;font:600 10px/1 system-ui,sans-serif;letter-spacing:2px;color:#fff;text-decoration:none;text-shadow:0 0 3px #000;display:none}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:4;background:#f00;opacity:0;transition:opacity .25s}
 #cine{position:fixed;inset:0;pointer-events:none;z-index:30}#cine .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}#cine .t{top:0}#cine .b{bottom:0}#cine.on .bar{height:11vh}body.cine #hud>*:not(#subtitle):not(#toast){opacity:0;transition:opacity .5s}
 #cine .card{position:absolute;left:0;right:0;top:20vh;text-align:center;opacity:0;transition:opacity .8s;text-shadow:0 3px 12px #000}#cine.on .card{opacity:1}

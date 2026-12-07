@@ -44,7 +44,7 @@ const UPGRADES = [
 import { Interiors } from './interiors.js';
 import { Weather, SEASONS } from './weather.js';
 import { Missions } from './missions.js';
-import { initFx, updateFx, burst, explosion, emit, tracer, setWeb, fx, initRain, updateRain, setWebMark } from './fx.js';
+import { initFx, updateFx, burst, explosion, emit, tracer, setWeb, fx, initRain, updateRain, setWebMark, muzzleFlash, shellCase, impact } from './fx.js';
 import { audio, initAudio, sfx, setMood, say, updateAmbience, setVolumes } from './audio.js';
 import { input, pollInput, endFrame } from './input.js';
 import { clamp, lerp, damp, dampAngle, angDiff, nextFrame } from './util.js';
@@ -76,7 +76,7 @@ export class Game {
   async init(progress) {
     const S = this.scene, q = this.q;
     this.sky = new SkySystem(S, this.renderer); this.sky.setShadowQuality(q.shadowMap, q.shadowRange);
-    initFx(S);
+    initFx(S, { muzzleLight: !!q.desktop });
     await buildWorld(S, q, progress, this.renderer);
     await progress('Populating Lumen City with people', 0.95);
     crowd.renderer = this.renderer; this.crowdN = buildCrowd(S, q);
@@ -281,28 +281,45 @@ export class Game {
     for (const b of this.bosses) { const ts = b.ray(o, d, Math.min(tW, maxT)); if (ts && (!hit || ts.t < hit.t)) hit = { t: ts.t, boss: b, part: ts.part }; }
     if (team === 'hero' && !this.interior.active) { const cp = crowdRay(o, d, Math.min(tW, maxT, 120)); if (cp && (!hit || cp.t < hit.t)) hit = { t: cp.t, person: cp }; }
     const tEnd = hit ? hit.t : tW, end = o.clone().addScaledVector(d, tEnd);
+    const back = new V3(-d.x, -d.y + 0.25, -d.z).normalize(), mine = from === this.player;
     if (hit) {
-      if (hit.char) hit.char.damage(dmg * (hit.head ? 2 : 1), from, 1.5, false);
-      else if (hit.animal) hit.animal.hurt(dmg, from);
-      else if (hit.car) this.traffic.hit(hit.car, dmg * 0.5, from);
-      else if (hit.veh) { hit.veh.damage(dmg * 0.25); burst('spark', end.x, end.y, end.z, 6); sfx('hit', 0.6, this.camDist(end)); }
-      else if (hit.boss) { hit.boss.hurt(dmg, hit.part); burst(hit.part === hit.boss.weak || hit.part === 'gem' ? 'venom' : 'spark', end.x, end.y, end.z, 6, 1); }
-      else if (hit.person) { this.npcs.knockCivilian(hit.person, o, new V3(d.x * 3, 2, d.z * 3)); this.npcs.crime(2); }
-    } else if (tW < maxT) burst('spark', end.x, end.y, end.z, 5, 0.6);
+      if (hit.char) { const was = hit.char.alive; hit.char.damage(dmg * (hit.head ? 2 : 1), from, 1.5, false); impact(end, back, 'flesh'); if (mine) this.hitMark = { t: 0.22, kill: was && !hit.char.alive, head: !!hit.head }; }
+      else if (hit.animal) { hit.animal.hurt(dmg, from); impact(end, back, 'flesh'); if (mine) this.hitMark = { t: 0.22 }; }
+      else if (hit.car) { this.traffic.hit(hit.car, dmg * 0.5, from); impact(end, back, 'metal'); sfx('ricochet', 0.5, this.camDist(end)); if (mine) this.hitMark = { t: 0.16 }; }
+      else if (hit.veh) { hit.veh.damage(dmg * 0.25); impact(end, back, 'metal'); sfx('hit', 0.6, this.camDist(end)); if (mine) this.hitMark = { t: 0.16 }; }
+      else if (hit.boss) { hit.boss.hurt(dmg, hit.part); burst(hit.part === hit.boss.weak || hit.part === 'gem' ? 'venom' : 'spark', end.x, end.y, end.z, 6, 1); if (mine) this.hitMark = { t: 0.22, head: hit.part === hit.boss.weak }; }
+      else if (hit.person) { this.npcs.knockCivilian(hit.person, o, new V3(d.x * 3, 2, d.z * 3)); this.npcs.crime(2); impact(end, back, 'flesh'); if (mine) this.hitMark = { t: 0.22 }; }
+    } else if (tW < maxT) {
+      // the world: water throws a splash, open ground throws earth, everything built throws stone dust and a spark
+      const gy = M.terrainH(end.x, end.z), sea = M.waterLevelAt(end.x, end.z);
+      const kind = end.y < sea + 0.25 && gy < sea ? 'water' : Math.abs(end.y - gy) < 0.35 && densityAt(end.x, end.z) < 0.15 ? 'earth' : 'stone';
+      impact(end, back, kind); if (kind === 'stone' && Math.random() < 0.35) sfx('ricochet', 0.35, this.camDist(end));
+    }
     return end;
   }
   shoot(sh, W, c) {
     // the shot leaves from the real muzzle of the gun in the shooter's hands
     const gun = sh.h.held; if (gun) gun.updateWorldMatrix(true, false);
     const hand = gun ? gun.localToWorld((sh.weapon === 2 ? GUNS.rifle : GUNS.pistol).muzzle.clone()) : sh.h.bones.handR.getWorldPosition(new V3()).add(sh.forward().multiplyScalar(0.25));
-    let dir;
-    if (sh === this.player) {
-      if (c.aim) { const cf = this.rig.forward, cp = this.cam.position.clone(); const far = this.rayWorld(cp, cf, 300); const tgt = cp.addScaledVector(cf, Math.max(far, 4)); dir = tgt.sub(hand).normalize(); }
+    let dir; const mine = sh === this.player;
+    if (mine) {
+      if (c.aim || c.camAim) { const cf = this.rig.forward, cp = this.cam.position.clone(); const far = this.rayWorld(cp, cf, 300); const tgt = cp.addScaledVector(cf, Math.max(far, 4)); dir = tgt.sub(hand).normalize(); if (!c.aim) sh.yaw = Math.atan2(cf.x, cf.z); }
       else { const foe = this.nearestFoe(sh, 45); if (foe) { sh.yaw = Math.atan2(foe.pos.x - sh.pos.x, foe.pos.z - sh.pos.z); dir = new V3(foe.pos.x, foe.pos.y + 1.2, foe.pos.z).sub(hand).normalize(); } else { dir = this.rig.forward.clone(); dir.y = Math.max(dir.y, -0.2); dir.normalize(); sh.yaw = Math.atan2(dir.x, dir.z); } }
     } else dir = c.aimDir ? c.aimDir.clone() : sh.forward();
-    dir.x += (Math.random() - 0.5) * W.spread; dir.y += (Math.random() - 0.5) * W.spread; dir.z += (Math.random() - 0.5) * W.spread; dir.normalize();
-    const end = this.rayHit(hand, dir, W.range, sh.team === 'hero' ? 'hero' : 'foe', W.dmg * (sh === this.player ? 1 : 0.55) * (sh.team === 'hero' && this.choices.rift === 'lab' ? 1.6 : 1), sh);
-    burst('muzzle', hand.x, hand.y, hand.z, 1); tracer(hand, end); sfx(W.sound, 1, this.camDist(hand));
+    // spread: the first shot goes where the sights are; holding the trigger opens the group (sh.bloom, 0..1), aiming tightens it
+    const sp = mine ? W.spread * ((c.aim ? 0.18 : 0.55) + (sh.bloom || 0) * (c.aim ? 0.9 : 1.5)) : W.spread;
+    dir.x += (Math.random() - 0.5) * sp; dir.y += (Math.random() - 0.5) * sp; dir.z += (Math.random() - 0.5) * sp; dir.normalize();
+    const end = this.rayHit(hand, dir, W.range, sh.team === 'hero' ? 'hero' : 'foe', W.dmg * (mine ? 1 : 0.55) * (sh.team === 'hero' && this.choices.rift === 'lab' ? 1.6 : 1), sh);
+    const rifle = sh.weapon === 2, cd = this.camDist(hand);
+    if (cd < 260) { muzzleFlash(hand, dir, rifle ? 1 : 0.8); tracer(hand, end); if (cd < 40) { const r = new V3(Math.cos(sh.yaw), 0, -Math.sin(sh.yaw)); shellCase(hand.clone().addScaledVector(dir, -0.3), r.multiplyScalar(-1)); } }
+    sfx(W.sound, 1, cd);
+    if (mine) {
+      // recoil: the sights climb and wander, the picture punches, and the group opens while the trigger is held
+      const k = (rifle ? 1 : 1.5) * (c.aim ? 1 : 1.25);
+      this.rig.kick(0.0085 * k * (1 + (sh.bloom || 0) * 0.8), (Math.random() - 0.5) * 0.007 * k);
+      sh.bloom = Math.min(1, (sh.bloom || 0) + (rifle ? 0.11 : 0.3));
+      fx.shake = Math.max(fx.shake, rifle ? 0.018 : 0.028);
+    }
     this.addThreat(hand, 70);
     if (sh.team === 'hero' && !this.interior.active) { setPanic(hand.x, hand.z, 120); if (densityAt(hand.x, hand.z) > 0.3) this.npcs.crime(1); }
   }
@@ -715,14 +732,16 @@ export class Game {
     const tool = this.toolOf(p), gun = tool.id === 'pistol' || tool.id === 'rifle';
     p.weapon = tool.id === 'pistol' ? 1 : tool.id === 'rifle' ? 2 : 0;
     const aiming = held('aim'), click = pr('click');
-    const use = desk ? (aiming ? pr('attack') : click) : pr('attack');          // one-shot use of the selected tool
-    const useHeld = desk ? aiming && held('lmb') : held('attack');            // held (auto-fire / keep swinging)
+    const use = desk ? (aiming ? pr('attack') : gun ? false : click) : pr('attack');   // one-shot use of the selected tool (a gun fires from the held button below, not from the click on release)
+    const useHeld = desk ? (aiming || gun) && held('lmb') : held('attack');   // held (auto-fire / keep swinging); a gun fires on the left button with or without aim
     const shiftKick = desk && click && held('sprint') && !gun && tool.id === 'fists';
+    const rKey = gun && p.state === 'ground' && !p.vehicle && !p.mount;       // R with a gun in the hands, feet on the ground = reload
     // player control
-    const ctl = this.lastCtl = { move, walk: held('walk'), sprint: held('sprint'), jump: pr('jump'), up: held('jump'), aim: aiming, down: held('down'), camYaw, aimDir: cf, pitch: this.rig.pitch * 0.6, turn: I.mx,
+    const ctl = this.lastCtl = { move, walk: held('walk'), sprint: held('sprint'), jump: pr('jump'), up: held('jump'), aim: aiming, camAim: desk && gun, down: held('down'), camYaw, aimDir: cf, pitch: this.rig.pitch * 0.6, turn: I.mx,
       attack: (tool.id === 'fists' && use && !shiftKick) || (gun && use), fire: gun && (useHeld || use),
       kick: pr('kick') || shiftKick, roll: pr('roll'), counter: tool.id === 'fists' && (pr('counter') || pr('aim')),
-      web: held('web') || (tool.id === 'web' && useHeld) || (tool.id === 'web' && desk && held('lmb')), webPress: pr('web') || (tool.id === 'web' && use),
+      reload: gun && (pr('reload') || (rKey && pr('web'))),
+      web: (!rKey && held('web')) || (tool.id === 'web' && useHeld) || (tool.id === 'web' && desk && held('lmb')), webPress: (!rKey && pr('web')) || (tool.id === 'web' && use),
       chute: pr('chute') || (pr('jump') && (p.state === 'glide' || (p.state === 'air' && (p.usedFlip || p.pos.y - M.groundAt(p.pos.x, p.pos.z) > 25) && p.vel.y < -6))) };
     if (tool.power && use) this.usePower(p, tool.power);
     // mouse turns the hero (unless holding LMB to look around freely)
@@ -810,7 +829,7 @@ export class Game {
     this.hud.guide(p.state === 'web' ? 'swing' : v && v.spec && v.spec.bike ? 'bike' : mode, { nitro: !!(v && v.spec && v.spec.nitro), fighter: !!(v && v.fighter), web: !!p.powers, dt });
     this.hud.update(dt, {
       hour: this.sky.hour, season: SEASONS[this.weather.season].name, rain: this.weather.rain, money: this.money, weaponName: v || p.mount ? '' : (() => { const t = this.toolOf(p); return t.id === 'pistol' || t.id === 'rifle' ? `${W.name}  ${p.clip[W.id]}/${p.ammo[W.id]}` : t.name + (t.power === 'flash' && p.flash > 0 ? ` ${Math.ceil(p.flash)}s` : ''); })(),
-      speed, speedUnit: unit, aim: ctl.aim && !v && p.weapon > 0, prompt: act ? act.label : null, objective: this.missions.objective, fps: this.fps, fpsOn: this.fpsOn, res: this.gov && this.gov.enabled ? Math.round(this.gov.scale * 100) : 0,
+      speed, speedUnit: unit, aim: !v && !p.mount && p.weapon > 0 && (ctl.aim || desk) && (p.state === 'ground' || p.state === 'air'), aimed: !!ctl.aim, bloom: p.bloom || 0, hitMark: this.hitMark, reload: p.reloadT > 0 ? 1 - p.reloadT / (p.reloadDur || 1) : -1, prompt: act ? act.label : null, objective: this.missions.objective, fps: this.fps, fpsOn: this.fpsOn, res: this.gov && this.gov.enabled ? Math.round(this.gov.scale * 100) : 0,
       markers: this.markers(), enemies: this.npcs.enemies.filter((e) => e.alive && e.ai && e.ai.alert).map((e) => ({ x: e.pos.x, z: e.pos.z, team: e.team })), serpent: (this.bosses.find((b) => b.active) || {}).head || null, mmZoom: v && v.kind !== 'car' ? 1.0 : v ? 1.8 : 2.6,
     });
     // auto-save every 60 s

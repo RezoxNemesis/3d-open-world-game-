@@ -383,6 +383,15 @@ function buildBuildings(scene, q) {
         vBW = (modelMatrix*instanceMatrix*vec4(position, 1.)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uTime, uWet; uniform vec3 uHorizon, uZenith, uSunDir; uniform sampler2D uPlD, uPlN, uStD, uStN, uBrD, uBrN, uShD, uTinD, uCrD;\nvarying vec3 vFac; varying vec2 vInfo; varying float vHt; varying vec3 vBW; varying vec3 vBN; vec3 bTN; float bWin; float bNearK;\n' + NOISE + TEX_GLSL + `
       // interior mapping: a fake room behind each window (walls, floor, ceiling, curtain, ceiling light)
+      // Which windows are lit at night. About a quarter of them (it was 40-65 %, every one at full brightness: a checkerboard), more on
+      // some floors than others (an office keeps a whole floor on, flats a room here and there), each at its own brightness; far away,
+      // where a window is smaller than a pixel, the pattern melts into its average instead of sparkling.
+      float winLit(float seed, float fl, float cell, float frac, float px){
+        float hh = h31(vec3(seed, fl, cell)), fk = h31(vec3(seed, fl, 91.7));
+        float on = step(1.0 - frac*mix(0.3, 2.0, fk*fk), hh);
+        float br = 0.3 + 0.7*h31(vec3(cell, seed, fl + 3.3)); br *= br*1.35;
+        return mix(on*br, frac*0.5, clamp(px, 0., 1.));
+      }
       vec3 room(vec2 f, float cw, float fh, float seed, float lit, out float emis){
         vec3 V = normalize(vBW - cameraPosition);
         vec3 Uw = abs(vBN.x) > 0.5 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
@@ -437,7 +446,7 @@ function buildBuildings(scene, q) {
               float cw = 1.65, cl = floor(vFac.x/cw);
               vec2 f = vec2(fract(vFac.x/cw), fract(y/fh));
               float bay = floor(cl/2.), wseed = seed + fl*13.1 + bay*7.7;
-              float hh = h31(vec3(seed, fl, bay)), lit = step(casino ? 0.35 : 0.62, hh);
+              float hh = h31(vec3(seed, fl, bay)), lit = winLit(seed, fl, bay, casino ? 0.55 : 0.27, (fwidth(vFac.x/(cw*2.)) + fwidth(y/fh) - 0.4)*2.);
               vec3 tint = mix(vec3(0.42,0.56,0.66), paint, 0.7);
               float e = 0.;
               vec3 inside = detail ? room(vec2(fract(vFac.x/(cw*2.)), clamp((f.y - 0.2)/0.8, 0., 1.)), cw*2., fh, wseed, lit, e) : vec3(0.12,0.14,0.16);
@@ -449,7 +458,7 @@ function buildBuildings(scene, q) {
               vec3 col = mix(glass, spanC, span);
               col = mix(col, frameC, mull);
               float winA = (1. - span)*(1. - mull);
-              bEm += (detail ? inside*0.9 : mix(vec3(1.,0.8,0.55), vec3(0.8,0.9,1.), step(0.7, h31(vec3(seed, bay, 9.))))*(0.35 + 0.6*hh)) * winA * lit * uNight * (casino ? 0.55 : 0.8);
+              bEm += (detail ? inside*0.9 : mix(vec3(1.,0.78,0.5), vec3(0.8,0.9,1.), step(0.84, h31(vec3(seed, bay, 9.))))*0.95) * winA * lit * uNight * (casino ? 0.55 : 0.8);
               // lobby: a double-height glass ground floor, warm inside, with a stone base and entrance canopy line
               if (y < fh*1.6) {
                 float lb = step(0.06, fract(vFac.x/6.6))*step(fract(vFac.x/6.6), 0.94)*step(0.5, y)*step(y, fh*1.45);
@@ -495,7 +504,7 @@ function buildBuildings(scene, q) {
               float mid = step(abs(f.x - 0.5), 0.025);
               float span = step(0.2, f.x)*step(f.x, 0.8)*step(f.y, 0.3);
               vec3 bronze = vec3(0.2,0.14,0.08)*(0.7 + 0.5*step(0.5, fract(f.x*9.)));
-              float hh = h31(vec3(seed, fl, cl)), lit = step(0.6, hh), e = 0.;
+              float hh = h31(vec3(seed, fl, cl)), lit = winLit(seed, fl, cl, 0.27, (fwidth(vFac.x/cw) + fwidth(y/fh) - 0.4)*2.), e = 0.;
               vec3 col = stone*(1.0 - 0.12*(1. - pier));
               col = mix(col, bronze, span);
               vec3 glass = detail ? room(vec2((f.x - 0.2)/0.6, (f.y - 0.3)/0.6), cw*0.6*1.6, fh*0.9, seed + fl*13.1 + cl*7.7, lit, e) : mix(vec3(0.14,0.17,0.2), skyR, 0.35);
@@ -531,7 +540,7 @@ function buildBuildings(scene, q) {
               float lint = step(0.26, f.x)*step(f.x, 0.74)*(step(0.8, f.y)*step(f.y, 0.88) + step(0.2, f.y)*step(f.y, 0.26));
               col = mix(col, vec3(0.8,0.77,0.7)*(0.85 + 0.15*vn(vFac.xy*3.)), lint);
               float sash = isW*step(abs(f.y - 0.53), 0.012) + isW*step(abs(f.x - 0.5), 0.01);
-              float hh = h31(vec3(seed, fl, cl)), lit = step(0.55, hh), e = 0.;
+              float hh = h31(vec3(seed, fl, cl)), lit = winLit(seed, fl, cl, 0.3, (fwidth(vFac.x/cw) + fwidth(y/fh) - 0.4)*2.), e = 0.;
               vec3 glass = detail ? room(vec2((f.x - 0.3)/0.4, (f.y - 0.26)/0.54), cw*0.4*1.6, fh*0.9, seed + fl*13.1 + cl*7.7, lit, e) : mix(vec3(0.14,0.17,0.2), skyR, 0.3);
               col = mix(col, glass, isW); col = mix(col, vec3(0.9,0.88,0.84), clamp(sash, 0., 1.));
               bEm += (detail ? glass*0.9 : vec3(1.,0.76,0.48)*(0.4 + 0.6*hh))*isW*lit*uNight*0.85;
@@ -585,7 +594,7 @@ function buildBuildings(scene, q) {
           vec2 f = vec2(fract(vFac.x/cw), fract(y/fh));
           float hh = h31(vec3(seed, fl, cl));
           float wseed = seed + fl*13.1 + cl*7.7;
-          float lit = step(0.52, hh);
+          float lit = winLit(seed, fl, cl, 0.3, (fwidth(vFac.x/cw) + fwidth(y/fh) - 0.4)*2.);
           if (style > 2.5 && style < 3.5) {
             float strip = step(vHt-3.6, vFac.y)*step(vFac.y, vHt-2.2)*step(0.1,fract(vFac.x/6.))*step(fract(vFac.x/6.),0.9);
             bWin = strip; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15,0.18,0.2), strip);

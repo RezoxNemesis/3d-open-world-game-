@@ -199,8 +199,19 @@ export function sfx(name, vol = 1, dist = 0) {
     case 'step': noise(t, 0.08, 900, 300, 0.12 * v, 'lowpass'); break;
     case 'punch': tone(t, 0.12, 160, 50, 0.7 * v); noise(t, 0.06, 2500, 400, 0.4 * v); break;
     case 'whoosh': noise(t, 0.22, 600, 2400, 0.18 * v, 'bandpass', 2); break;
-    case 'pistol': noise(t, 0.18, 3000, 200, 0.9 * v, 'lowpass'); tone(t, 0.1, 220, 60, 0.5 * v, 'square'); break;
-    case 'rifle': noise(t, 0.14, 4000, 300, 0.75 * v, 'lowpass'); tone(t, 0.07, 160, 50, 0.45 * v, 'square'); break;
+    // gunshots in layers: the crack (a few ms of bright noise), the body (a falling band of noise), the thump (a falling sine),
+    // the mechanism (the action cycling) and the report rolling off the buildings; far away only the thump and the tail are left
+    case 'pistol': { const nr = clamp(1 - dist / 60, 0, 1), p = 1 + (R() - 0.5) * 0.06;
+      noise(t, 0.012, 7000, 5000, 1.1 * v * nr, 'highpass'); noise(t, 0.11, 2600 * p, 260, 1.0 * v, 'lowpass'); tone(t, 0.09, 190 * p, 48, 0.85 * v);
+      noise(t + 0.03, 0.03, 3800, 2600, 0.16 * v * nr, 'bandpass', 5); noise(t + 0.02, 0.5, 900, 140, 0.16 * v, 'lowpass'); noise(t + 0.09, 0.7, 420, 90, 0.07 * v, 'lowpass'); break; }
+    case 'rifle': { const nr = clamp(1 - dist / 70, 0, 1), p = 1 + (R() - 0.5) * 0.08;
+      noise(t, 0.01, 8000, 5500, 1.0 * v * nr, 'highpass'); noise(t, 0.085, 3400 * p, 320, 0.95 * v, 'lowpass'); tone(t, 0.075, 150 * p, 42, 0.95 * v); tone(t, 0.03, 420 * p, 120, 0.3 * v, 'triangle');
+      noise(t + 0.028, 0.025, 4200, 3000, 0.14 * v * nr, 'bandpass', 6); noise(t + 0.02, 0.45, 800, 120, 0.14 * v, 'lowpass'); noise(t + 0.1, 0.8, 380, 80, 0.06 * v, 'lowpass'); break; }
+    case 'dry': noise(t, 0.018, 3500, 2500, 0.35 * v, 'bandpass', 6); tone(t, 0.02, 1400, 900, 0.08 * v, 'square'); break;
+    case 'magout': noise(t, 0.03, 2600, 1400, 0.3 * v, 'bandpass', 4); tone(t, 0.03, 520, 300, 0.1 * v, 'triangle'); noise(t + 0.09, 0.05, 900, 500, 0.14 * v, 'bandpass', 2); break;
+    case 'magin': noise(t, 0.022, 1800, 900, 0.34 * v, 'bandpass', 3); tone(t, 0.035, 300, 170, 0.22 * v, 'triangle'); noise(t + 0.045, 0.02, 3600, 2400, 0.3 * v, 'bandpass', 6); break;
+    case 'bolt': noise(t, 0.02, 3000, 2200, 0.32 * v, 'bandpass', 5); noise(t + 0.075, 0.028, 2300, 1300, 0.42 * v, 'bandpass', 4); tone(t + 0.075, 0.03, 380, 200, 0.16 * v, 'triangle'); break;
+    case 'ricochet': { const f = 2200 + R() * 2600; tone(t, 0.22 + R() * 0.15, f, f * 0.35, 0.07 * v, 'sine'); noise(t, 0.03, 5000, 3000, 0.22 * v, 'highpass'); break; }
     case 'cannon': noise(t, 0.09, 5000, 600, 0.5 * v, 'lowpass'); break;
     case 'boom': noise(t, 1.6, 600, 30, 1.2 * v, 'lowpass'); tone(t, 1.0, 70, 25, 0.9 * v); break;
     case 'thunder': noise(t, 3.5, 300, 30, 1.0 * v, 'lowpass'); noise(t + 0.15, 2.5, 900, 60, 0.4 * v, 'lowpass'); break;

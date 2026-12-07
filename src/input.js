@@ -11,7 +11,7 @@ const KEYMAP = {
   Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Enter: 'interact', NumpadEnter: 'interact', Tab: 'weapon', Escape: 'pause', KeyM: 'map',
   KeyE: 'kick', KeyF: 'interact', KeyR: 'web', KeyC: 'down', ControlLeft: 'down', KeyX: 'roll',
   KeyH: 'horn', KeyV: 'camera', KeyG: 'chute', KeyT: 'wait', KeyN: 'nitro', KeyB: 'brake', KeyZ: 'yawL', KeyY: 'yawR',
-  CapsLock: 'walk', AltLeft: 'walk', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', KeyP: 'photo',
+  CapsLock: 'walk', AltLeft: 'walk', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', KeyP: 'photo', KeyQ: 'reload',
 };
 const ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
 let lmb = null, shiftAt = 0, wheelAt = 0;

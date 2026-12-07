@@ -25,3 +25,12 @@
 - **Doors.** `doorOf()` in `src/vehicles.js` clips the driver's door out of a car body (`clipGeo`, plane clipping) and hangs it on `v.doorG`; set `v.doorWant` 0/1, `updDoor(dt)` animates (parked cars too). Scenarios `car_door*`, `hijack`.
 - **Music.** `assets/music/*.ogg` + `TRACK_OF` in `src/audio.js`; `setMood()` cross-fades. Chrome tests and ACE-Step cannot run at the same time in a 7 GB workspace (OOM).
 - **Upgrades.** `UPGRADES` in `src/game.js`, bought at the lab bench, applied by `applyUpgrades()`.
+
+
+## Guns (v0.4.3)
+- **Weapon timers use `Character.clock`**, which never restarts. `Character.t` restarts on roll, knock-down, glide, dive, parachute and death: never store a "next time" against it.
+- `fx.js`: `tracer(a, b)` (pooled streaks), `muzzleFlash(p, dir, big)`, `shellCase`, `impact(p, n, 'stone'|'metal'|'flesh'|'water'|'earth')`. `game.shoot()` aims the player's shot through the camera whenever `c.aim || c.camAim`; `game.hitMark` drives the X on the sights; `CameraRig.kick(up, side)` is recoil.
+- Reload: `startReload()` / `updReload(dt)` in `player.js`; `WEAPONS[].reload` seconds.
+
+## The owner's PC as build machine (7 Dec 2026)
+- `~/Games/LumenCity/` on the PC: `tools/node` (private Node 22), `src/` (clone of this branch), `LumenCity.AppImage` (what the desktop shortcut starts), `logs/`. The owner gave full permission to build, render and install there. Commands run through the Blender bridge (`subprocess` from Blender's Python): there is no shell tool.

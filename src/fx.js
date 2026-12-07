@@ -5,9 +5,10 @@ import { U } from './shaders.js';
 const MAXP = 6000;
 export const fx = { shake: 0, flashes: [] };
 let geo, pts, P, life, maxLife, vel, kind, size0, col0, cursor = 0, scene;
-export function initFx(sc) {
+export function initFx(sc, opts = {}) {
   initWebMark(sc);
   initSkids(sc);
+  initTracers(sc);
   scene = sc;
   geo = new THREE.BufferGeometry();
   P = new Float32Array(MAXP * 3); life = new Float32Array(MAXP); maxLife = new Float32Array(MAXP); vel = new Float32Array(MAXP * 3); kind = new Uint8Array(MAXP);
@@ -27,6 +28,8 @@ export function initFx(sc) {
   fx.mat = mat;
   fx.pool = [new THREE.PointLight(0xffa040, 0, 80, 2), new THREE.PointLight(0xffa040, 0, 80, 2)]; fx.pi = 0;
   for (const L of fx.pool) { L.position.set(0, -3000, 0); sc.add(L); }
+  // the gun's own light (a third, short-range lamp that is dark except for the instant of a shot)
+  if (opts.muzzleLight) { fx.muzzleL = new THREE.PointLight(0xffb060, 0, 9, 2); fx.muzzleL.position.set(0, -3000, 0); sc.add(fx.muzzleL); }
 }
 // kinds: 0 spark, 1 smoke, 2 fire, 3 splash, 4 dust, 5 steam, 6 blood-ish hit puff (dark red mist), 7 leaf, 8 debris
 export function emit(k, x, y, z, vx, vy, vz, l, sz, r, g, b) {
@@ -74,11 +77,52 @@ export function skidMark(ax, ay, az, bx, by, bz, w = 0.2) {
   p.set([ax - nx, y0, az - nz, ax + nx, y0, az + nz, bx + nx, y1, bz + nz, ax - nx, y0, az - nz, bx + nx, y1, bz + nz, bx - nx, y1, bz - nz], o);
   SK.cur = (SK.cur + 1) % SK.n; SK.mesh.geometry.attributes.position.needsUpdate = true;
 }
-const tracers = [];
-const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9 });
+// ---- bullets you can see: a pool of bright streaks that fly from the muzzle to where the shot lands ----
+// (the old tracer was a one-pixel line that lived 60 ms: at night, in rain, nobody could tell the gun had fired)
+const TR = { n: 32, list: [], cur: 0, speed: 380 };
+function initTracers(sc) {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);   // unit streak along +Z
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(7.5, 5.0, 2.0), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  for (let i = 0; i < TR.n; i++) { const m = new THREE.Mesh(g, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; sc.add(m); TR.list.push({ m, a: new THREE.Vector3(), d: new THREE.Vector3(), len: 0, t: 0, on: false }); }
+}
 export function tracer(a, b) {
-  const g = new THREE.BufferGeometry().setFromPoints([a.clone(), b.clone()]);
-  const l = new THREE.Line(g, tracerMat); scene.add(l); tracers.push({ l, t: 0.06 });
+  if (!TR.list.length) return;
+  const T = TR.list[TR.cur]; TR.cur = (TR.cur + 1) % TR.n;
+  T.a.copy(a); T.d.copy(b).sub(a); T.len = T.d.length(); if (T.len < 0.05) return; T.d.multiplyScalar(1 / T.len); T.t = 0; T.on = true;
+}
+function updTracers(dt, cam) {
+  for (const T of TR.list) {
+    if (!T.on) continue;
+    const head = Math.min(T.len, 1.5 + TR.speed * T.t), tail = Math.max(0, head - Math.min(16, 3 + T.len * 0.12)); T.t += dt;
+    if (head >= T.len && T.t > T.len / TR.speed + 0.05) { T.on = false; T.m.visible = false; continue; }
+    const m = T.m; m.visible = true; m.position.copy(T.a).addScaledVector(T.d, tail); m.lookAt(T.a.x + T.d.x * (head + 1), T.a.y + T.d.y * (head + 1), T.a.z + T.d.z * (head + 1));
+    // thick enough to cover a pixel and a half wherever it is on screen
+    const r = Math.max(0.011, (cam ? cam.distanceTo(m.position) : 10) * 0.0011); m.scale.set(r, r, Math.max(0.3, head - tail));
+  }
+}
+// the flash at the muzzle: a hot core, a tongue of flame along the barrel, sparks, a wisp of smoke, and a light on what is near
+export function muzzleFlash(p, d, big = 1) {
+  emit(0, p.x + d.x * 0.08, p.y + d.y * 0.08, p.z + d.z * 0.08, 0, 0, 0, 0.055, 0.5 * big, 9, 6, 2.2);
+  emit(0, p.x + d.x * 0.3, p.y + d.y * 0.3, p.z + d.z * 0.3, d.x * 6, d.y * 6, d.z * 6, 0.045, 0.34 * big, 8, 4.4, 1.3);
+  emit(0, p.x + d.x * 0.55, p.y + d.y * 0.55, p.z + d.z * 0.55, d.x * 9, d.y * 9, d.z * 9, 0.035, 0.2 * big, 7, 3.2, 0.9);
+  for (let i = 0; i < 3; i++) emit(0, p.x, p.y, p.z, d.x * (14 + Math.random() * 16) + rnd(5), d.y * 20 + rnd(5), d.z * (14 + Math.random() * 16) + rnd(5), 0.09 + Math.random() * 0.08, 0.035, 6, 3.4, 1.2);
+  emit(1, p.x + d.x * 0.25, p.y + d.y * 0.25, p.z + d.z * 0.25, d.x * 1.6 + rnd(0.3), 0.5, d.z * 1.6 + rnd(0.3), 0.5, 0.16, 0.5, 0.5, 0.5);
+  if (fx.muzzleL) { const L = fx.muzzleL; L.position.set(p.x + d.x * 0.4, p.y + 0.12, p.z + d.z * 0.4); L.intensity = 9 * big; fx.muzzleT = 0.06; }
+}
+// a spent case thrown to the shooter's right
+export function shellCase(p, right) { emit(8, p.x, p.y, p.z, right.x * (2.2 + Math.random()) + rnd(0.6), 1.6 + Math.random() * 1.2, right.z * (2.2 + Math.random()) + rnd(0.6), 0.7, 0.035, 1.5, 1.1, 0.35); }
+// what a bullet does to what it hits: kind = 'stone' (walls, road), 'metal' (cars), 'flesh', 'water', 'earth'
+export function impact(p, n, kind = 'stone') {
+  const x = p.x, y = p.y, z = p.z, nx = n ? n.x : 0, ny = n ? n.y : 1, nz = n ? n.z : 0;
+  if (kind === 'metal') { for (let i = 0; i < 9; i++) emit(0, x, y, z, nx * 7 + rnd(9), ny * 7 + Math.random() * 4, nz * 7 + rnd(9), 0.12 + Math.random() * 0.25, 0.05, 7, 4.5, 1.6); emit(0, x, y, z, 0, 0, 0, 0.05, 0.3, 8, 6, 3); }
+  else if (kind === 'flesh') { for (let i = 0; i < 5; i++) emit(6, x, y, z, nx * 1.5 + rnd(2.2), Math.random() * 1.6, nz * 1.5 + rnd(2.2), 0.28, 0.13, 0.45, 0.06, 0.05); }
+  else if (kind === 'water') { for (let i = 0; i < 6; i++) emit(3, x + rnd(0.2), y, z + rnd(0.2), rnd(1.4), 2.5 + Math.random() * 3, rnd(1.4), 0.5, 0.16, 0.85, 0.92, 1.0); }
+  else {
+    const c = kind === 'earth' ? [0.45, 0.36, 0.26] : [0.62, 0.6, 0.57];
+    for (let i = 0; i < 4; i++) emit(4, x + nx * 0.05, y + ny * 0.05, z + nz * 0.05, nx * 2.2 + rnd(1.6), ny * 2.2 + 0.6 + Math.random(), nz * 2.2 + rnd(1.6), 0.55 + Math.random() * 0.4, 0.22, c[0], c[1], c[2]);
+    for (let i = 0; i < 4; i++) emit(8, x, y, z, nx * 4 + rnd(5), ny * 4 + 1 + Math.random() * 3, nz * 4 + rnd(5), 0.5 + Math.random() * 0.4, 0.04, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6);
+    if (kind === 'stone') for (let i = 0; i < 3; i++) emit(0, x, y, z, nx * 5 + rnd(7), ny * 5 + Math.random() * 3, nz * 5 + rnd(7), 0.1 + Math.random() * 0.15, 0.04, 6, 4, 1.6);
+  }
 }
 // where the web would attach: a small ring on the wall the player is aiming at (shown only when a web can be fired)
 let webMark;
@@ -110,7 +154,8 @@ export function updateFx(dt, camPos) {
     aSize[i] = sz; aCol[i * 4] = col0[i * 3] * (k === 1 ? amb : 1) * (k === 2 ? 1 - t * 0.6 : 1); aCol[i * 4 + 1] = col0[i * 3 + 1] * (k === 1 ? amb : 1) * (k === 2 ? 1 - t * 0.7 : 1); aCol[i * 4 + 2] = col0[i * 3 + 2] * (k === 1 ? amb : 1); aCol[i * 4 + 3] = a;
   }
   geo.attributes.position.needsUpdate = true; geo.attributes.aSize.needsUpdate = true; geo.attributes.aCol.needsUpdate = true;
-  for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].l); tracers[i].l.geometry.dispose(); tracers.splice(i, 1); } }
+  updTracers(dt, camPos);
+  if (fx.muzzleL && fx.muzzleL.intensity > 0) { fx.muzzleT -= dt; if (fx.muzzleT <= 0) { fx.muzzleL.intensity = 0; fx.muzzleL.position.set(0, -3000, 0); } else fx.muzzleL.intensity *= Math.exp(-28 * dt); }
   for (let i = fx.flashes.length - 1; i >= 0; i--) { const f = fx.flashes[i]; f.t -= dt; f.L.intensity *= Math.exp(-6 * dt); if (f.t <= 0) { f.L.intensity = 0; f.L.position.set(0, -3000, 0); fx.flashes.splice(i, 1); } }
   fx.shake = Math.max(0, fx.shake - dt * 1.5);
 }

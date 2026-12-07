@@ -394,6 +394,16 @@ function setupTests(game) {
     cave: () => { const c = world.caves[0]; game.enterInterior(game.interior.enterCave(c)); step(12); game.leaveInterior(); },
     monsoon_night: () => { at(-2238, -1170, Math.PI); game.weather.setSeason('monsoon'); game.weather.targetRain = 1; game.weather.rain = 1; U.uWet.value = 1; game.sky.hour = 21.5; step(10); game.weather.targetRain = 0; game.weather.rain = 0; U.uWet.value = 0; game.weather.setSeason('postmonsoon'); },
     city_aerial: () => { at(-2400, -1500, Math.PI); game.player.pos.y += 180; game.player.state = 'chute'; game.rig.zoom = 2; game.rig.pitch = 0.6; game.sky.hour = 18.0; step(4); game.rig.zoom = 1; },
+    // the gun fires from the hip on the held left button (no right button), at night, with its streaks, flash and light in the picture
+    gun_hip: () => { const p = game.player, T = window.__TEST; at(M.coastX(-3900) + 96, -3960, 0); game.sky.hour = 22; game.rig.yaw = Math.PI; game.rig.pitch = 0.05; game.setTool(p, 'rifle'); input.held.delete('aim');
+      for (let i = 0; i < 6; i++) game.update(1 / 30); const c0 = p.clip.rifle; input.pressed.add('lmb'); input.held.add('lmb'); for (let i = 0; i < 13; i++) game.update(1 / 30);
+      T.last = { fired: c0 - p.clip.rifle, bloom: +p.bloom.toFixed(2) }; undo.push(() => { input.held.delete('lmb'); game.npcs.wanted = 0; game.hud.stars(0); p.hp = p.maxHp; }); },
+    // the fault behind "the gun stops firing": after a dodge roll (which restarts the body's own clock) the gun must still fire
+    gun_roll: () => { const p = game.player, T = window.__TEST; at(M.coastX(-3900) + 96, -3960, 0); game.sky.hour = 16.8; game.rig.yaw = Math.PI; game.setTool(p, 'rifle'); p.t = 400; p.clock = 400;
+      const hold = (on) => { for (const k of ['aim', 'attack', 'lmb']) { if (on) { if (!input.held.has(k)) input.pressed.add(k); input.held.add(k); } else input.held.delete(k); } };
+      for (let i = 0; i < 4; i++) game.update(1 / 30); const c0 = p.clip.rifle; hold(true); for (let i = 0; i < 6; i++) game.update(1 / 30); hold(false); const c1 = p.clip.rifle;
+      input.ty = 1; input.pressed.add('roll'); for (let i = 0; i < 30; i++) game.update(1 / 30); input.ty = 0; for (let i = 0; i < 6; i++) game.update(1 / 30);
+      hold(true); for (let i = 0; i < 8; i++) game.update(1 / 30); T.last = { before: c0 - c1, afterRoll: c1 - p.clip.rifle, state: p.state }; undo.push(() => { hold(false); game.npcs.wanted = 0; game.hud.stars(0); p.hp = p.maxHp; }); },
   };
   // ---- video capture: a scripted plan per clip; tick() advances one 30 fps frame and renders it ----
   let vhook = null, vt = 0;

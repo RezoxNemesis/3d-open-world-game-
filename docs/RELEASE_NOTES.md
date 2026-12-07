@@ -1,3 +1,21 @@
+## Lumen City — v0.4.3 "Trigger"
+
+From the owner's recording of 0.4.2 (7 Dec 2026): "I aimed and no bullet came".
+
+- **The gun that would not fire.** Weapon timers ran on a clock that restarts on every dodge roll (a tap of Shift), knock-down, glide, dive and parachute. After any of those the gun stayed silent for as long as the game had been running. They now run on a clock that never restarts. Test `gun_roll` (0 rounds after a roll before, 3 now).
+- **Bullets you can see.** The tracer was a one-pixel line that lived 0.06 s. Now a bright streak flies from the muzzle to where the shot lands; the muzzle has a flash, sparks, smoke and (desktop) its own light; a case is thrown; walls throw stone dust and a spark, cars sparks, water a splash, open ground earth.
+- **Hold the left button to fire.** With a gun out, the left button fires from the hip toward the sights (it used to need the right button held, or a click with a still mouse). The right button aims for a tight group.
+- **Sights.** A four-tick crosshair that opens from the hip and under sustained fire, an X when a shot lands (yellow: head, red: down), a ring that fills while reloading.
+- **Recoil and spread.** The view climbs and settles; the first shot goes where the sights are, holding the trigger opens the group.
+- **Reload.** `R` (gun in hand, feet on the ground) or `Q`; takes 1.35 s (pistol) / 1.9 s (rifle), the gun drops to low-ready, magazine out, magazine in and bolt can be heard; an empty gun clicks.
+- **Gun sound** in layers (crack, body, thump, action, tail off the buildings), different near and far; ricochets.
+- **Night windows.** About a quarter of windows are lit (it was 40-65 %, all at full brightness), floors differ, each window has its own brightness, and far towers no longer sparkle.
+- **Tests:** `gun_hip`, `gun_roll`.
+
+**Seen in the recording and not done yet:** box buildings with one repeated facade, flat ground and beach, the sea invisible in the shallows at night, the boat hull and taxi glowing white, rain as thick white streaks, the room washed out to white, crowd people in single flat colours walking in files, the cockpit as flat black panels, all sound made from oscillators. These go to the asset rework (Blender-made kit) and the picture pass.
+
+---
+
 ## Lumen City — v0.4.2 "Engine Note"
 
 - **Car and bike engines** are rebuilt: firing note with a sub-octave and a rough fifth, exhaust noise chopped at the firing rate, a filter that opens with revs and throttle, and tyre and wind noise that rises with road speed. Together with the gearbox the note climbs and drops through each gear.

@@ -29,8 +29,8 @@ export const ATK = {
 };
 export const WEAPONS = [
   { id: 'fists', name: 'Fists' },
-  { id: 'pistol', name: 'Pistol', dmg: 26, rate: 0.22, mag: 14, spread: 0.012, range: 160, sound: 'pistol' },
-  { id: 'rifle', name: 'Assault Rifle', dmg: 19, rate: 0.085, mag: 32, spread: 0.02, range: 260, sound: 'rifle' },
+  { id: 'pistol', name: 'Pistol', dmg: 26, rate: 0.2, mag: 14, spread: 0.016, range: 160, sound: 'pistol', reload: 1.35 },
+  { id: 'rifle', name: 'Assault Rifle', dmg: 19, rate: 0.09, mag: 32, spread: 0.022, range: 260, sound: 'rifle', reload: 1.9 },
 ];
 // guns: the Blender models once they are loaded (carmodels.js), simple blocks until then
 const EARLY = []; let gunMat = null;
@@ -61,7 +61,7 @@ export class Character {
     this.game = game; this.look = look; this.name = opts.name || 'NPC'; this.team = opts.team || 'civ';
     this.h = new Human(look, opts.detail ?? 1); this.obj = this.h.root; this.obj.userData.character = true; game.scene.add(this.obj);
     this.pos = new THREE.Vector3(opts.x || 0, 0, opts.z || 0); this.pos.y = M.groundAt(this.pos.x, this.pos.z) ;
-    this.vel = new THREE.Vector3(); this.yaw = opts.yaw || 0; this.state = 'ground'; this.t = 0; this.ph = 0; this.spd = 0;
+    this.vel = new THREE.Vector3(); this.yaw = opts.yaw || 0; this.state = 'ground'; this.t = 0; this.clock = 0; this.ph = 0; this.spd = 0;
     this.maxHp = opts.hp || 100; this.hp = this.maxHp; this.armor = 0;
     this.runSpeed = opts.runSpeed || 5.2; this.sprintSpeed = opts.sprintSpeed || 7.6; this.jumpV = opts.jumpV || 7; this.climbSpeed = opts.climbSpeed || 3.4;
     this.powers = opts.powers ?? false; this.weapon = 0; this.ammo = { pistol: 126, rifle: 256 }; this.clip = { pistol: 14, rifle: 32 };
@@ -124,7 +124,7 @@ export class Character {
   revive(x, z) { this.hp = this.maxHp; this.state = 'ground'; this.pos.set(x, M.groundAt(x, z), z); this.vel.set(0, 0, 0); this.stun = 0; this.inv = 2; this.setVisible(true); }
   // ---------------- main update ----------------
   update(dt, c) {
-    this.t += dt; this.webChain = this.state === 'web' ? 1.5 : Math.max(0, (this.webChain || 0) - dt); this.inv = Math.max(0, this.inv - dt); this.stun = Math.max(0, this.stun - dt); this.webCd = Math.max(0, this.webCd - dt); this.comboT = Math.max(0, this.comboT - dt);
+    this.t += dt; this.clock += dt; this.webChain = this.state === 'web' ? 1.5 : Math.max(0, (this.webChain || 0) - dt); this.inv = Math.max(0, this.inv - dt); this.stun = Math.max(0, this.stun - dt); this.webCd = Math.max(0, this.webCd - dt); this.comboT = Math.max(0, this.comboT - dt);
     if (this.state === 'seated') { this.chute.visible = false; this.animate(dt, c); return; }
     const g = this.groundY(), wl = this.waterY();
     if (this.state === 'dead') { this.vel.multiplyScalar(Math.exp(-4 * dt)); this.pos.addScaledVector(this.vel, dt); this.pos.y = Math.max(g, this.pos.y + this.vel.y * dt); this.animate(dt, c); this.sync(); return; }
@@ -299,8 +299,11 @@ export class Character {
       if (this.weapon === 0 || this.state === 'air') {
         if (c.attack && this.state === 'ground') this.queueAttack(this.combo && this.comboT > 0 ? ATK[this.combo].next || 'jab' : 'jab');
         if (c.kick && this.state === 'ground') this.queueAttack(this.combo === 'kick' && this.comboT > 0 ? 'round' : 'kick');
-      } else if (c.fire || c.attack) this.fireGun(c);
+      } else { if (c.reload) this.startReload(); if (c.fire || c.attack) this.fireGun(c); }
     }
+    this.updReload(dt);
+    // the group closes again once the trigger is let go
+    if (this.bloom > 0) this.bloom = Math.max(0, this.bloom - dt * (this.clock - (this.lastShot ?? -9) > 0.14 ? 2.8 : 0.5));
     if (this.atk) {
       if (!(this.lunge > 0)) this.atk.t += dt; const A = ATK[this.atk.id];
       if (!this.atk.done && this.atk.t >= A.dur * A.hit) { this.atk.done = true; this.game.meleeHit(this, A); }
@@ -329,14 +332,33 @@ export class Character {
     }
     if (isP && ATK[id].fin) g.slowmo && g.slowmo(0.45, 0.35);
   }
+  // Weapon timers use this.clock, which never restarts. They used to use this.t, which restarts on every dodge roll, knock-down,
+  // glide, dive and parachute: after any of those the gun stayed silent for as long as the game had been running.
   fireGun(c) {
-    const W = WEAPONS[this.weapon]; if (this.t < (this.nextShot || 0)) return;
-    if (this.clip[W.id] <= 0) { if (this.ammo[W.id] > 0) { const n = Math.min(W.mag, this.ammo[W.id]); this.clip[W.id] = n; this.ammo[W.id] -= n; this.nextShot = this.t + 1.2; sfx('ui', 0.6); if (this === this.game.player) this.game.hud.toast('Reloading', 1.1, '#cfd8dc'); }
-      // the gun is empty and there is nothing to reload: say so (it used to just stop firing without a word)
-      else if (this === this.game.player && this.t > (this.dryT || 0)) { this.dryT = this.t + 1.5; sfx('ui', 0.35); this.game.hud.toast('Out of ammo · buy more at a gun shop', 2.2, '#ff8a80'); }
+    const W = WEAPONS[this.weapon]; if (this.reloadT > 0 || this.clock < (this.nextShot || 0)) return;
+    if (this.clip[W.id] <= 0) {
+      if (this.ammo[W.id] > 0) this.startReload();
+      // the gun is empty and there is nothing to reload: a dry click and a message (it used to just stop firing without a word)
+      else if (this === this.game.player && this.clock > (this.dryT || 0)) { this.dryT = this.clock + 0.6; sfx('dry', 0.7); this.game.hud.toast('Out of ammo · buy more at a gun shop', 2.2, '#ff8a80'); }
       return; }
-    this.clip[W.id]--; this.nextShot = this.t + W.rate; this.lastShot = this.t;
+    this.clip[W.id]--; this.nextShot = this.clock + W.rate; this.lastShot = this.clock;
     this.game.shoot(this, W, c);
+    if (this.clip[W.id] <= 0 && this.ammo[W.id] > 0) this.startReload(0.25);     // the last round out: reload on its own
+  }
+  // a reload takes real time and can be heard: magazine out, magazine in, bolt. The gun drops to low-ready meanwhile.
+  startReload(wait = 0) {
+    const W = WEAPONS[this.weapon]; if (!W.mag || this.reloadT > 0 || this.clip[W.id] >= W.mag || this.ammo[W.id] <= 0) return;
+    this.reloadDur = (W.reload || 1.5) + wait; this.reloadT = this.reloadDur; this.reloadW = this.weapon; this.reloadS = 0;
+  }
+  updReload(dt) {
+    if (!(this.reloadT > 0)) return;
+    if (this.weapon !== this.reloadW || this.vehicle || this.mount || !this.alive) { this.reloadT = 0; return; }     // put away: start again next time
+    const W = WEAPONS[this.weapon], d = this.game.camDist ? this.game.camDist(this.pos) : 0, k = 1 - (this.reloadT -= dt) / this.reloadDur, w0 = 1 - (W.reload || 1.5) / this.reloadDur;
+    const ph = (k - w0) / Math.max(1e-3, 1 - w0);
+    if (this.reloadS === 0 && ph > 0.06) { this.reloadS = 1; sfx('magout', 0.8, d); }
+    if (this.reloadS === 1 && ph > 0.58) { this.reloadS = 2; sfx('magin', 0.9, d); }
+    if (this.reloadS === 2 && ph > 0.86) { this.reloadS = 3; sfx('bolt', 0.9, d); }
+    if (this.reloadT <= 0) { const n = Math.min(W.mag - this.clip[W.id], this.ammo[W.id]); this.clip[W.id] += n; this.ammo[W.id] -= n; this.reloadT = 0; this.nextShot = this.clock + 0.05; }
   }
   land(ng) {
     const vy = this.vel.y; this.pos.y = ng; this.vel.y = 0; this.flipT = -1; this.anchor = null; setWeb(null);
@@ -524,8 +546,8 @@ export class Character {
     if (this.atk && (this.state === 'ground' || this.state === 'air')) { const A = ATK[this.atk.id]; P = Pose.attack(this.atk.id, this.atk.t / A.dur); }
     // guns: the torso takes a stance and the arms are solved onto the weapon (aimrig.js); the rifle is carried at low-ready
     const gunOut = this.weapon > 0 && !!this.h.held && (this.state === 'ground' || this.state === 'air') && !this.atk && !this.busy && this.stun <= 0 && !this.vehicle && !this.mount;
-    const aimNow = gunOut && (c && (c.aim || c.fire || c.attack) || this.t - (this.nextShot || -9) < 1.5);
-    const aimDir = c && c.aimDir ? c.aimDir : null, since = this.t - (this.lastShot ?? -9);
+    const aimNow = gunOut && !(this.reloadT > 0.12) && (c && (c.aim || c.fire || c.attack) || this.clock - (this.nextShot || -9) < 1.5);
+    const aimDir = c && c.aimDir ? c.aimDir : null, since = this.clock - (this.lastShot ?? -9);
     if (gunOut && (this.weapon === 2 || aimNow)) { P = overlay(P, Pose.gun(this.weapon === 2, aimNow, aimNow && aimDir ? Math.asin(clamp(aimDir.y, -0.9, 0.9)) : 0, since), UPPER); upper = true; }
     if (this.blocking) upper = true;
     if (this.stun > 0) P = blendPose(P, Pose.hit(this.stun / 0.35), 0.6);
@@ -571,7 +593,10 @@ function angDelta(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; w
 // ---------------- camera rig ----------------
 export class CameraRig {
   constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.18; this.dist = 4.3; this.target = new THREE.Vector3(); this.pos = new THREE.Vector3(); this.idle = 0; this.fov = 62; this.zoom = 1; }
+  // recoil: the view climbs at once and most of the climb settles back by itself
+  kick(up, side = 0) { this.pitch = clamp(this.pitch - up, -1.25, 1.35); this.yaw += side; this.recP = Math.min(0.12, (this.recP || 0) + up * 0.62); }
   update(dt, look, focus, mode, opts = {}) {
+    if (this.recP > 1e-5) { const r = this.recP * (1 - Math.exp(-6.5 * dt)); this.pitch += r; this.recP -= r; }
     const lx = look.x, ly = look.y; this.idle = Math.abs(lx) + Math.abs(ly) > 0.0005 ? 0 : this.idle + dt;
     this.yaw -= lx; this.pitch = clamp(this.pitch + ly, -1.25, 1.35);
     const fd = opts.followDelay ?? 1.0;

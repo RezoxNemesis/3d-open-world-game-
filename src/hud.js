@@ -8,7 +8,7 @@ const $ = (tag, attrs = {}, parent) => { const e = document.createElement(tag); 
 const TIPS = ['Chai is how Vikas unwinds: make a cup at any stall or home kitchen to heal and stay relaxed for a while.', 'Hold WEB in the air to swing between buildings and trees.', 'Climb any wall: run into it and keep pushing, or jump onto it.', 'Jump off the Lumen Spire and open your parachute with CHUTE.', 'Bosses are marked ☠ on the map — tap one on the map, or use Menu → Bosses → FIGHT.', 'Palm Estates is full of mansions you can walk into.', 'Kaala Naag sleeps beneath Naag Sarovar on the plateau…', 'Fighter jets wait at Lumen International Airport. Missiles lock on to big targets.', 'Horses graze on Palm Shore beach and at the Jungle Camp.', 'Monsoon brings storms; winter brings fog and mustard fields.'];
 // the keys for each activity (keyboard and mouse). A third entry is a condition: the row shows only when it is true.
 const GUIDES = {
-  foot: ['ON FOOT', [['W A S D', 'Move'], ['Mouse', 'Look around'], ['Shift', 'Sprint (tap: dodge roll)'], ['Space', 'Jump · hold in the air to glide'], ['LMB', 'Punch / use weapon'], ['RMB', 'Aim'], ['Tab', 'Next weapon (1 2 3 4 pick)'], ['E', 'Kick'], ['R', 'Web swing', 'web'], ['F', 'Enter car / talk / use'], ['M', 'Map'], ['Esc', 'Menu']]],
+  foot: ['ON FOOT', [['W A S D', 'Move'], ['Mouse', 'Look around'], ['Shift', 'Sprint (tap: dodge roll)'], ['Space', 'Jump · hold in the air to glide'], ['LMB', 'Punch / fire (hold)'], ['RMB', 'Aim'], ['R', 'Reload (gun in hand)'], ['Tab', 'Next weapon (1 2 3 4 pick)'], ['E', 'Kick'], ['R', 'Web swing', 'web'], ['F', 'Enter car / talk / use'], ['M', 'Map'], ['Esc', 'Menu']]],
   car: ['DRIVING', [['W', 'Accelerate'], ['S', 'Brake, then reverse'], ['A D', 'Steer'], ['Space', 'Handbrake: hold in a turn to drift'], ['Shift', 'Nitro boost', 'nitro'], ['B', 'Brake only (no reverse)'], ['H', 'Horn'], ['V', 'Change view'], ['F', 'Get out']]],
   bike: ['RIDING', [['W', 'Accelerate'], ['S', 'Brake, then reverse'], ['A D', 'Steer (the bike leans by itself)'], ['Space', 'Rear brake: slide the back wheel'], ['Shift', 'Nitro boost', 'nitro'], ['H', 'Horn'], ['F', 'Get off']]],
   boat: ['BOAT', [['W S', 'Throttle forward / back'], ['A D', 'Steer'], ['F', 'Leave the boat']]],
@@ -31,7 +31,7 @@ export class HUD {
     const mb = $('div', { id: 'mapbtn', text: 'MAP' }, this.root); mb.onclick = () => this.openMap();
     this.promptEl = $('div', { id: 'prompt' }, this.root); this.promptEl.onclick = () => { touchApi.down('interact'); setTimeout(() => touchApi.up('interact'), 80); };
     this.obj = $('div', { id: 'objective' }, this.root); this.sub = $('div', { id: 'subtitle' }, this.root); this.toastEl = $('div', { id: 'toast' }, this.root);
-    this.speedo = $('div', { id: 'speedo' }, this.root); this.cross = $('div', { id: 'cross' }, this.root);
+    this.speedo = $('div', { id: 'speedo' }, this.root); this.cross = $('div', { id: 'cross' }, this.root); this.cross.innerHTML = '<i class="d"></i><i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><b></b><u></u><s>RELOADING</s>'; this.hitEl = this.cross.querySelector('b'); this.relEl = this.cross.querySelector('u'); this.relTx = this.cross.querySelector('s');
     // controls guide: a card of the keys for what you are doing now (on foot, driving, flying, swinging ...). It appears
     // whenever that changes and fades after a while; K pins it open or hides it.
     this.guideEl = $('div', { id: 'guide' }, this.root); this.guideHint = $('div', { id: 'guidehint', html: '<kbd>K</kbd>controls' }, this.root);
@@ -189,6 +189,13 @@ export class HUD {
     this.weapon.textContent = W ? W : '';
     if (s.speed !== null) { this.speedo.style.display = 'block'; this.speedo.innerHTML = `${Math.round(s.speed)}<small>${s.speedUnit}</small>`; } else this.speedo.style.display = 'none';
     this.cross.style.display = s.aim ? 'block' : 'none';
+    if (s.aim) {
+      // the sights: the gap opens from the hip and under sustained fire; an X marks a hit (yellow: head, red: down); a ring fills while reloading
+      this.cross.style.setProperty('--g', (4 + (s.aimed ? 0 : 5) + s.bloom * 15).toFixed(1) + 'px');
+      const hm = s.hitMark; if (hm && hm.t > 0) { hm.t -= dt; this.hitEl.style.opacity = Math.min(1, hm.t / 0.09).toFixed(2); this.hitEl.style.color = hm.kill ? '#ff5a4d' : hm.head ? '#ffd84d' : '#fff'; } else if (this.hitEl.style.opacity !== '0') this.hitEl.style.opacity = '0';
+      const rl = s.reload >= 0; this.relEl.style.display = this.relTx.style.display = rl ? 'block' : 'none';
+      if (rl) this.relEl.style.background = `conic-gradient(#fff ${(s.reload * 100).toFixed(0)}%, rgba(255,255,255,.2) 0)`;
+    }
     if (s.prompt) { this.promptEl.style.display = 'block'; this.promptEl.textContent = (this.touchOn ? 'Tap F: ' : '[F] ') + s.prompt; } else this.promptEl.style.display = 'none';
     if (s.objective) { this.obj.style.display = 'block'; this.obj.textContent = s.objective; } else this.obj.style.display = 'none';
     const st = audio.subtitle; if (st && performance.now() - st.t < 9000) { this.sub.style.display = 'block'; this.sub.innerHTML = `<b>${st.who}:</b> ${st.text}`; } else this.sub.style.display = 'none';
@@ -321,7 +328,7 @@ export class HUD {
     const h = this.helpEl = $('div', { id: 'help' }, document.body), p = $('div', { class: 'panel' }, h);
     p.innerHTML = `<h3>CONTROLS</h3>
     <p><b>Phone:</b> left stick moves, drag the right side to look. Buttons change with what you're doing (on foot, driving, flying, riding, swimming). F appears when you can interact.</p>
-    <p><b>Desktop — on foot:</b> <kbd>WASD</kbd>/<kbd>Arrows</kbd> move · <b>roll the mouse wheel forward</b> to walk · <b>move the mouse</b> to turn · <b>hold Left mouse + drag</b> to look around freely · <b>Left click</b> punch / shoot / use the selected power · <b>Right mouse</b> aim (then Left click fires; hold to keep firing) · <kbd>Tab</kbd> next weapon or power (Fists, Pistol, Rifle, Web Shooter + unlocked powers) · <kbd>Shift</kbd> sprint (tap = dodge roll, Shift + click = kick) · <kbd>Space</kbd> jump / double-jump flip / in the air: wingsuit, again: parachute · <kbd>Enter</kbd> enter vehicles and buildings, ride, make chai, talk · <kbd>Esc</kbd> menu · <kbd>M</kbd> map</p>
+    <p><b>Desktop — on foot:</b> <kbd>WASD</kbd>/<kbd>Arrows</kbd> move · <b>roll the mouse wheel forward</b> to walk · <b>move the mouse</b> to turn · <b>hold Left mouse + drag</b> to look around freely · <b>Left click</b> punch / shoot / use the selected power · with a gun: <b>hold Left mouse</b> to fire (from the hip, where the sights point) · <b>Right mouse</b> aims for a tight group · <kbd>R</kbd> or <kbd>Q</kbd> reloads · <kbd>Tab</kbd> next weapon or power (Fists, Pistol, Rifle, Web Shooter + unlocked powers) · <kbd>Shift</kbd> sprint (tap = dodge roll, Shift + click = kick) · <kbd>Space</kbd> jump / double-jump flip / in the air: wingsuit, again: parachute · <kbd>Enter</kbd> enter vehicles and buildings, ride, make chai, talk · <kbd>Esc</kbd> menu · <kbd>M</kbd> map</p>
     <p><b>Fighting (freeflow):</b> click to strike — Vikas locks onto the enemy you push toward and lunges in (jab → cross → hook → elbow → uppercut) · every 6th hit becomes a <b>finisher</b> (spinning kick or ground slam, slow motion) · when a red <b>!</b> ring flashes over an enemy, <b>right-click</b> (phone: <b>COUNTER</b>) to counter · tap <kbd>Shift</kbd> into an attack for a <b>perfect dodge</b> · hold right mouse to block · click a knocked-down enemy for a takedown.</p>
     <p><b>Web Shooter:</b> select it with <kbd>Tab</kbd>, then Left click to zip up and swing (hold to keep swinging). <b>Powers</b> (beat the bosses to unlock): <b>Flash Speed</b> (click to run like lightning), <b>Thunder Slam</b> (click: leap and smash), <b>Flight</b> (click to take off · <kbd>Space</kbd> climb · <kbd>Shift</kbd> boost · steer with the mouse · click again to drop).</p>
     <p><b>Cars:</b> <kbd>W</kbd>/<kbd>S</kbd> gas/brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Space</kbd> handbrake drift · <kbd>Shift</kbd> nitro · Left click horn · <kbd>Enter</kbd> exit.<br>
