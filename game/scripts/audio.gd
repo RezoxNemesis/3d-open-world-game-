@@ -10,6 +10,8 @@ var amb_rain: AudioStreamPlayer
 var steps: AudioStreamPlayer3D
 var pool3d = []
 var rain = 0.0
+var traffic_snd = []        # engine loops riding on the nearest traffic cars
+var traffic_t = 0.0
 
 # engine synth
 var eng_player: AudioStreamPlayer3D
@@ -72,6 +74,7 @@ func _process(dt: float) -> void:
 	if randf() < dt / 45.0: play_at("siren", main.city.focus + Vector3(randf_range(-300, 300), 20, randf_range(-300, 300)), 4.0, 1.0, 0.03)
 	if randf() < dt / 9.0: play_at("horn", main.city.focus + Vector3(randf_range(-80, 80), 1, randf_range(-80, 80)), -2.0, 1.0, 0.1)
 	_engine()
+	_traffic(dt)
 
 func set_car(v) -> void:
 	car = v
@@ -104,3 +107,28 @@ func _engine() -> void:
 		var s = lp2 * (0.55 + 0.45 * thr_s) * 0.9
 		buf[i] = Vector2(s, s)
 	eng_pb.push_buffer(buf)
+
+func _traffic(dt: float) -> void:
+	if not sfx.has("engine_idle") or main.traffic == null or not ("cars" in main.traffic): return
+	if traffic_snd.is_empty():
+		for i in 5:
+			var p = AudioStreamPlayer3D.new(); var st = sfx["engine_idle"][i % sfx["engine_idle"].size()].duplicate()
+			if st is AudioStreamOggVorbis: st.loop = true
+			p.stream = st; p.unit_size = 5.0; p.max_distance = 70.0; p.volume_db = -6.0; add_child(p); p.play(randf() * 5.0)
+			traffic_snd.append([p, null])
+	traffic_t -= dt
+	if traffic_t <= 0.0:
+		traffic_t = 0.5
+		var cam = get_viewport().get_camera_3d()
+		if cam == null: return
+		var near = []
+		for c in main.traffic.cars:
+			if c.get("body") and is_instance_valid(c.body): near.append([c.body.global_position.distance_squared_to(cam.global_position), c])
+		near.sort_custom(func(a, b): return a[0] < b[0])
+		for i in traffic_snd.size(): traffic_snd[i][1] = near[i][1] if i < near.size() else null
+	for e in traffic_snd:
+		var p: AudioStreamPlayer3D = e[0]; var c = e[1]
+		if c == null or not is_instance_valid(c.body): p.volume_db = -80.0; continue
+		p.global_position = c.body.global_position + Vector3(0, 0.5, 0)
+		var v = float(c.get("v", 0.0))
+		p.pitch_scale = clamp(0.8 + v / 14.0, 0.7, 2.2); p.volume_db = lerp(-12.0, -3.0, clamp(v / 15.0, 0.0, 1.0))
