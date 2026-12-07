@@ -19,10 +19,6 @@ func _ready() -> void:
 	# [name, camera (x, metres above the ground there, z), look at (x, metres above ground, z), hour]
 	shots = [
 		["times_square_street", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
-		["prof_no_peds", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
-		["prof_no_traffic", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
-		["prof_no_props", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
-		["prof_no_lights", Vector3(-6, 1.7, 30), Vector3(20, 14, -80), 15.5],
 		["hero_close", null, null, 15.5],
 		["midtown_aerial", Vector3(-700, 380, 900), Vector3(150, 40, -200), 16.5],
 		["esb_from_street", Vector3(560, 1.8, 760), Vector3(380, 140, 620), 10.0],
@@ -62,20 +58,6 @@ func _process(dt: float) -> void:
 func _frame() -> void:
 	var s = shots[i]
 	main.set_time(s[3])
-	if s[0] == "prof_no_peds": main.peds.process_mode = Node.PROCESS_MODE_DISABLED; main.peds.visible = false
-	if s[0] == "prof_no_traffic": main.traffic.process_mode = Node.PROCESS_MODE_DISABLED; main.traffic.visible = false
-	if s[0] == "prof_no_props":
-		for c in main.city.get_children():
-			if c is MultiMeshInstance3D: c.visible = false
-	if s[0] == "prof_no_lights":
-		for c in main.city.get_children():
-			if c is OmniLight3D: c.visible = false
-		main.city.process_mode = Node.PROCESS_MODE_DISABLED
-	if s[0] == "hero_close":
-		main.peds.process_mode = Node.PROCESS_MODE_INHERIT; main.peds.visible = true; main.traffic.process_mode = Node.PROCESS_MODE_INHERIT; main.traffic.visible = true
-		main.city.process_mode = Node.PROCESS_MODE_INHERIT
-		for c in main.city.get_children():
-			if c is MultiMeshInstance3D: c.visible = true
 	main.city.focus = Vector3(s[1].x, 0, s[1].z) if s[1] != null else main.player.global_position
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var p = s[1]; var l = s[2]
