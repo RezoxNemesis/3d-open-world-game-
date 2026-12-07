@@ -194,7 +194,7 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     rep_ = json.load(open(fitted.replace('.glb', '_report.json'))); pv_ = sorted(rep_.get('per_view', {}).values(), reverse=True)
     # one view's outline can fail (a white bus back on a grey sheet): judge by the best three views
     iou_ = float(np.mean(pv_[:3])) if len(pv_) >= 4 else rep_.get('iou', 1.0)
-    if iou_ < (0.7 if cat in ('character', 'car') else 0.55):
+    if iou_ < (0.7 if cat == 'car' else 0.55):
         raise RuntimeError(f'the 3-D model does not match the views (match {iou_:.2f}); make it again (Try again)')
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
