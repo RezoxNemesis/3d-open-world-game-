@@ -97,7 +97,7 @@ func _frame() -> void:
 		await get_tree().create_timer(0.8).timeout
 		var fw4 = Vector3(sin(pl4.yaw), 0, cos(pl4.yaw)); var rt4 = Vector3(-fw4.z, 0, fw4.x)
 		var gpos: Vector3 = pl4.weapon.gun.global_position
-		p = gpos + rt4 * -1.3 + fw4 * 0.5 + Vector3(0, 0.15, 0); l = gpos + fw4 * -0.2
+		p = gpos + rt4 * -1.6 + fw4 * 0.9 + Vector3(0, 0.1, 0); l = gpos + fw4 * -0.35 + Vector3(0, -0.15, 0)
 		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
 	if s[0] == "map":
 		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0

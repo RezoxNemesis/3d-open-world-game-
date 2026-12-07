@@ -66,7 +66,7 @@ func _two_bone(sk: Skeleton3D, na: String, nb: String, nc: String, target: Vecto
 	if u1.dot(u2) < 0.9999: sk.set_bone_global_pose(b, Transform3D(Basis(Quaternion(u1, u2)) * Bt.basis, Bt.origin))
 	# the hand lines up with the gun: bone axis (+Y) along the barrel, tipped down a little toward the grip
 	C = sk.get_bone_global_pose(c)
-	var want = (hand_fwd.normalized() + Vector3.DOWN * 0.35).normalized()
+	var want = (hand_fwd.normalized() + Vector3.DOWN * 0.12).normalized()
 	var cy = C.basis.y.normalized()
 	if cy.dot(want) < 0.9999:
 		var q = Quaternion(cy, want).slerp(Quaternion.IDENTITY, 1.0 - weight)

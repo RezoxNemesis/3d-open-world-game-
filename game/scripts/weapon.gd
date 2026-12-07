@@ -145,7 +145,7 @@ func _place_gun() -> void:
 	var fwd = (target - sh).normalized()
 	var face = Vector3(fwd.x, 0, fwd.z).normalized()
 	var left = Vector3.UP.cross(face).normalized()
-	var g = sh + fwd * 0.5 + left * 0.17 + Vector3(0, -0.06, 0)
+	var g = sh + fwd * 0.62 + left * 0.09 + Vector3(0, 0.03, 0)      # arm out at shoulder height, gun just right of the eye line
 	var basis = Basis.looking_at(-fwd, Vector3.UP)
 	# idle carry: low ready, pointed at the ground ahead
 	if weight < 0.999:
