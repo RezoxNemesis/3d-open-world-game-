@@ -47,6 +47,8 @@ def cut(box):
     shadow = (sat < 18) & (lum > bgl - 75) & (lum < bgl - 3)
     hh = c.shape[0]; shadow[:int(hh * 0.8)] = False
     m &= ~shadow
+    global RAW
+    RAW = ndi.binary_opening(m, iterations=1)          # gaps kept (slats, spokes, legs) for shape fitting
     m = ndi.binary_fill_holes(ndi.binary_closing(m, iterations=3))
     m = ndi.binary_opening(m, iterations=2)
     lab, n = ndi.label(m)
@@ -66,6 +68,7 @@ for v in ('side', 'front', 'back', 'top'):
     c, m = c[y0:y1, x0:x1], m[y0:y1, x0:x1]
     Image.fromarray(c.astype(np.uint8)).save(f'{a.out}/{v}.png')
     Image.fromarray((m * 255).astype(np.uint8)).save(f'{a.out}/{v}_mask.png')
+    Image.fromarray(((RAW[y0:y1, x0:x1] & m) * 255).astype(np.uint8)).save(f'{a.out}/{v}_mask_raw.png')
     views[v] = (c, m)
 
 bp = {'views': {}}

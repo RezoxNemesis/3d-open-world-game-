@@ -1,0 +1,289 @@
+# OREZ Forge "object mode" stage 2: take the AI (TRELLIS) model and make it match every reference view.
+#   1. register: find the turn of the AI model that best matches the views, then scale each axis to the measured size
+#   2. fit: pull the outline of the model onto each view's outline (silhouette-driven vertex moves + smoothing)
+#   3. paint: every texel of the AI model's own UV atlas takes colour from the views that really SEE it
+#      (orthographic depth test + facing weight); texels no view sees keep the AI texture
+#   4. glass (cars): dark, low-saturation texels above the belt line become a separate glossy glass material
+#   python3 fit.py <model.glb from TRELLIS> <blueprint dir> out.glb [--category car|prop] [--iters 8]
+import argparse, json, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+import trimesh
+
+ap = argparse.ArgumentParser()
+ap.add_argument('model'); ap.add_argument('bp'); ap.add_argument('out')
+ap.add_argument('--category', default='prop')
+ap.add_argument('--iters', type=int, default=0)        # outline fitting OFF by default: it damages the AI shape
+ap.add_argument('--tex', type=int, default=2048)
+ap.add_argument('--tris', type=int, default=0)
+ap.add_argument('--yaw', type=float, default=None)      # skip the search
+ap.add_argument('--report', default='')
+ap.add_argument('--paint', type=float, default=0.0)    # 0 = keep the AI texture only
+a = ap.parse_args()
+D = a.bp
+bp = json.load(open(f'{D}/bp.json'))
+L, H = bp['L'], bp['H']
+s_side = bp['scale']
+
+def load(v):
+    p = f'{D}/{v}.png'
+    if not os.path.exists(p): return None
+    return (np.asarray(Image.open(p).convert('RGB')), np.asarray(Image.open(f'{D}/{v}_mask.png')) > 127)
+views = {v: load(v) for v in ('side', 'top', 'front', 'back')}
+views = {k: v for k, v in views.items() if v is not None}
+
+# ---- view geometry (same conventions as hull.py: x front->rear, y = right, z up; front of object at x=0)
+gpx = bp['ground_px']
+def bot_of(m): return np.nonzero(m.any(1))[0].max()
+def top_of(m): return np.nonzero(m.any(1))[0].min()
+P = {'side': lambda x, y, z: (x / s_side, gpx - z / s_side)}
+DIR = {'side': np.array([0, -1.0, 0]), 'front': np.array([-1.0, 0, 0]), 'back': np.array([1.0, 0, 0]), 'top': np.array([0, 0, 1.0])}
+W = bp.get('W', 1.0)
+if 'front' in views:
+    fm = views['front'][1]; sf = H / (bot_of(fm) - top_of(fm)); gf = bot_of(fm); ucf = fm.shape[1] / 2
+    P['front'] = lambda x, y, z, sf=sf, gf=gf, ucf=ucf: (ucf - y / sf, gf - z / sf)
+    W = fm.shape[1] * sf
+if 'back' in views:
+    bm = views['back'][1]; sb = H / (bot_of(bm) - top_of(bm)); gb = bot_of(bm); ucb = bm.shape[1] / 2
+    P['back'] = lambda x, y, z, sb=sb, gb=gb, ucb=ucb: (ucb + y / sb, gb - z / sb)
+if 'top' in views:
+    tm = views['top'][1]; Ht, Wt = tm.shape; st = W / Ht
+    P['top'] = lambda x, y, z, Wt=Wt, st=st, Ht=Ht: (x / L * Wt, Ht / 2 - y / st)
+# a side view shows the object's LEFT (y<0) side; the right side is assumed mirror-alike
+SDF = {}
+RAWM = {}
+for v, (img, m) in views.items():
+    rp = f'{D}/{v}_mask_raw.png'
+    if os.path.exists(rp): m = np.asarray(Image.open(rp)) > 127      # with the gaps: fit to the real outline
+    RAWM[v] = m
+    inside = ndi.distance_transform_edt(m); outside = ndi.distance_transform_edt(~m)
+    SDF[v] = outside - inside                                    # >0 outside the picture outline (px)
+
+# ---- load the AI model (keep its UVs + texture)
+sc = trimesh.load(a.model, force='scene')
+geoms = [g for g in sc.dump() if isinstance(g, trimesh.Trimesh)]
+mesh = trimesh.util.concatenate(geoms) if len(geoms) > 1 else geoms[0]
+V0 = mesh.vertices.copy()                                        # glTF frame: Y up
+print('AI model', len(mesh.vertices), 'verts', len(mesh.faces), 'faces')
+
+def to_obj(Vg, yaw):
+    # glTF (X, Y up, Z) -> object frame (x along length, y right, z up) after turning by yaw about the up axis
+    c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    X, Yu, Z = Vg[:, 0], Vg[:, 1], Vg[:, 2]
+    xr = c * X - s * Z; zr = s * X + c * Z
+    return np.stack([zr, xr, Yu], 1)
+
+def normalise(Vo):
+    mn, mx = Vo.min(0), Vo.max(0)
+    tgt = np.array([L, W, H])
+    out = (Vo - mn) / np.maximum(mx - mn, 1e-6) * tgt
+    out[:, 1] -= W / 2
+    return out
+
+def raster_sil(Vo, F, v, shape):
+    u, w = P[v](Vo[:, 0], Vo[:, 1], Vo[:, 2])
+    import cv2
+    img = np.zeros(shape, np.uint8)
+    tri = np.stack([u, w], 1)[F].astype(np.int32)
+    cv2.fillPoly(img, list(tri), 1)
+    return img > 0
+
+def score(Vo, F):
+    ious = {}
+    for v, (img, m) in views.items():
+        mr_ = RAWM.get(v, m)
+        s = raster_sil(Vo, F, v, mr_.shape)
+        ious[v] = (s & mr_).sum() / max(1, (s | mr_).sum())
+    return float(np.mean(list(ious.values()))), ious
+
+F = mesh.faces
+Fs = F[np.random.default_rng(0).choice(len(F), min(len(F), 40000), replace=False)]
+if a.yaw is None:
+    best = None
+    for yaw in range(0, 360, 15):
+        sc_, _ = score(normalise(to_obj(V0, yaw)), Fs)
+        if best is None or sc_ > best[0]: best = (sc_, yaw)
+    y0 = best[1]
+    for yaw in np.arange(y0 - 12, y0 + 13, 3):
+        sc_, _ = score(normalise(to_obj(V0, yaw)), Fs)
+        if sc_ > best[0]: best = (sc_, yaw)
+    yaw = best[1]
+else:
+    yaw = a.yaw
+Vo = normalise(to_obj(V0, yaw))
+s0, i0 = score(Vo, F)
+print('registered yaw %.0f  IoU %.3f' % (yaw, s0), {k: round(x, 3) for k, x in i0.items()})
+
+# ---- silhouette fit: move outline vertices onto each picture's outline (in that picture's plane only)
+def grad_px(sdf, u, w):
+    gy, gx = np.gradient(sdf)
+    ui = np.clip(np.round(u).astype(int), 0, sdf.shape[1] - 1); wi = np.clip(np.round(w).astype(int), 0, sdf.shape[0] - 1)
+    return sdf[wi, ui], gx[wi, ui], gy[wi, ui]
+adj = mesh.vertex_neighbors
+nbr_idx = np.concatenate([np.array(n, int) for n in adj]); nbr_cnt = np.array([len(n) for n in adj])
+nbr_row = np.repeat(np.arange(len(adj)), nbr_cnt)
+def laplace(Vx, k=0.5):
+    acc = np.zeros_like(Vx); np.add.at(acc, nbr_row, Vx[nbr_idx])
+    avg = acc / np.maximum(nbr_cnt, 1)[:, None]
+    return Vx + k * (avg - Vx)
+PXS = {}
+for v in views:   # metres per pixel in that view
+    if v == 'side': PXS[v] = s_side
+    elif v == 'front': PXS[v] = sf
+    elif v == 'back': PXS[v] = sb
+    else: PXS[v] = st
+AX = {'side': (0, 2), 'front': (1, 2), 'back': (1, 2), 'top': (0, 1)}
+SGN = {'side': (1, -1), 'front': (-1, -1), 'back': (1, -1), 'top': (L, -1)}
+bestV, bestS = Vo.copy(), score(Vo, Fs)[0]
+for it in range(a.iters):
+    tmp = trimesh.Trimesh(Vo, F, process=False)
+    N = tmp.vertex_normals
+    disp = np.zeros_like(Vo); wsum = np.zeros(len(Vo))
+    for v in views:
+        d = DIR[v]
+        rim = 1.0 - np.abs(N @ d)                             # 1 on the outline as this picture sees it
+        rim = np.clip((rim - 0.55) / 0.45, 0, 1)
+        u, w = P[v](Vo[:, 0], Vo[:, 1], Vo[:, 2])
+        sdv, gx, gy = grad_px(SDF[v], u, w)
+        gn = np.sqrt(gx ** 2 + gy ** 2) + 1e-6
+        step = -np.clip(sdv, -40, 40)                         # px to move along the outward gradient (neg = inward)
+        mu, mw = step * gx / gn, step * gy / gn               # pixel move
+        # pixel move -> metres in object axes
+        i0_, i1_ = AX[v]; ps = PXS[v]
+        dm = np.zeros_like(Vo)
+        if v == 'top':
+            dm[:, 0] = mu * (L / views['top'][1].shape[1]); dm[:, 1] = -mw * ps
+        elif v == 'side':
+            dm[:, 0] = mu * ps; dm[:, 2] = -mw * ps
+        elif v == 'front':
+            dm[:, 1] = -mu * ps; dm[:, 2] = -mw * ps
+        else:
+            dm[:, 1] = mu * ps; dm[:, 2] = -mw * ps
+        # outside the picture: everyone pulls in; inside: only outline vertices push out
+        wgt = np.where(sdv > 0, 1.0, rim)
+        disp += dm * wgt[:, None]; wsum += wgt
+    dsp = disp / np.maximum(wsum, 1)[:, None]
+    for _ in range(6): dsp = laplace(dsp, 0.6)              # smooth the move field, not the shape: keeps detail
+    Vo = Vo + 0.5 * dsp
+    s1, i1 = score(Vo, Fs)
+    print(' fit iter', it, 'IoU %.3f' % s1, {k: round(float(x), 3) for k, x in i1.items()})
+    if s1 > bestS: bestV, bestS = Vo.copy(), s1
+    elif s1 < bestS - 0.01: break
+Vo = bestV
+Vo[:, 2] -= Vo[:, 2].min()
+s1, i1 = score(Vo, F)
+
+if a.paint <= 0:
+    keep = mesh.copy(); keep.vertices = Vo
+    Tm = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, -L / 2], [0, 0, 0, 1]], float)
+    keep.apply_transform(Tm)
+    if np.linalg.det(Tm[:3, :3]) < 0: pass
+    keep.export(a.out, include_normals=True)
+    json.dump({'yaw': float(yaw), 'iou': s0, 'per_view': {k: float(x) for k, x in i0.items()}, 'size': [L, W, H]}, open(a.out.replace('.glb', '_report.json'), 'w'), indent=1)
+    print('wrote', a.out, '(AI shape + texture kept) IoU %.3f' % s0); sys.exit(0)
+# ---- paint: bake the views into the AI model's own UV atlas with an orthographic depth test
+mat = mesh.visual.material
+uv = mesh.visual.uv
+try:
+    base = mat.baseColorTexture
+except AttributeError:
+    base = getattr(mat, 'image', None)
+TS = a.tex
+base_img = np.asarray(base.convert('RGB').resize((TS, TS), Image.LANCZOS)).astype(np.float32) if base is not None else np.full((TS, TS, 3), 128, np.float32)
+# texel -> 3-D position + normal via UV rasterisation
+pos = np.zeros((TS, TS, 3), np.float32); nor = np.zeros((TS, TS, 3), np.float32); cov = np.zeros((TS, TS), bool)
+Nv = trimesh.Trimesh(Vo, F, process=False).vertex_normals
+puv = np.stack([uv[:, 0] * (TS - 1), (1 - uv[:, 1]) * (TS - 1)], 1)
+for f in F:
+    t = puv[f]
+    x0, y0 = np.floor(t.min(0)).astype(int); x1, y1 = np.ceil(t.max(0)).astype(int) + 1
+    gx_, gy_ = np.meshgrid(np.arange(max(0, x0), min(TS, x1)), np.arange(max(0, y0), min(TS, y1)))
+    if gx_.size == 0: continue
+    px = gx_.ravel() + 0.0; py = gy_.ravel() + 0.0
+    (ax_, ay_), (bx, by), (cx, cy) = t
+    den = (by - cy) * (ax_ - cx) + (cx - bx) * (ay_ - cy)
+    if abs(den) < 1e-12: continue
+    l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den
+    l2 = ((cy - ay_) * (px - cx) + (ax_ - cx) * (py - cy)) / den
+    l3 = 1 - l1 - l2; e = -0.5 / max(1.0, abs(den)) ** 0.5
+    ins = (l1 >= e) & (l2 >= e) & (l3 >= e)
+    if not ins.any(): continue
+    Lb = np.stack([l1[ins], l2[ins], l3[ins]], 1)
+    xi = gx_.ravel()[ins]; yi = gy_.ravel()[ins]
+    pos[yi, xi] = Lb @ Vo[f]; nor[yi, xi] = Lb @ Nv[f]; cov[yi, xi] = True
+nor /= np.linalg.norm(nor, axis=2, keepdims=True) + 1e-9
+P3 = pos[cov]; N3 = nor[cov]
+# depth buffers per view (orthographic): depth along the view direction, rendered at the picture's resolution
+import cv2
+def depth_map(v):
+    img, m = views[v]; Hh, Ww = m.shape
+    d = DIR[v]
+    u, w = P[v](Vo[:, 0], Vo[:, 1], Vo[:, 2])
+    depth = -(Vo @ d)                                           # smaller = nearer the camera
+    zb = np.full((Hh, Ww), np.inf, np.float32)
+    tri_u = u[F]; tri_w = w[F]; tri_d = depth[F]
+    order = np.argsort(-tri_d.mean(1))                          # far first, near overwrite (painter's)
+    for i in order:
+        pts = np.stack([tri_u[i], tri_w[i]], 1).astype(np.int32)
+        cv2.fillPoly(zb, [pts], float(tri_d[i].min()))
+    return zb, u, w, depth
+acc = base_img[cov] * 1.0; wsum = np.full(len(P3), 1.0, np.float32)    # the AI texture is the base
+def sample(img, u, w):
+    h, wd = img.shape[:2]
+    u = np.clip(u, 0, wd - 1.001); w = np.clip(w, 0, h - 1.001)
+    i0 = np.floor(w).astype(int); j0 = np.floor(u).astype(int); fu = (u - j0)[:, None]; fw = (w - i0)[:, None]
+    im = img.astype(np.float32)
+    return im[i0, j0] * (1 - fu) * (1 - fw) + im[i0, j0 + 1] * fu * (1 - fw) + im[i0 + 1, j0] * (1 - fu) * fw + im[i0 + 1, j0 + 1] * fu * fw
+for v, (img, m) in views.items():
+    zb, _, _, _ = depth_map(v)
+    d = DIR[v]
+    u, w = P[v](P3[:, 0], P3[:, 1], P3[:, 2])
+    facing = np.clip(N3 @ d, 0, 1)                           # DIR points from the object toward that camera
+    dep = -(P3 @ d)
+    ui = np.clip(np.round(u).astype(int), 0, m.shape[1] - 1); wi = np.clip(np.round(w).astype(int), 0, m.shape[0] - 1)
+    visible = dep <= zb[wi, ui] + 0.02 * max(L, H)
+    wv = 4.0 * a.paint * np.clip((facing - 0.55) / 0.35, 0, 1) ** 2 * visible * m[wi, ui]
+    if v == 'side':                                          # ... and the mirrored right side (y>0)
+        Pm = P3.copy(); Pm[:, 1] *= -1; Nm = N3.copy(); Nm[:, 1] *= -1
+        dm_ = -(Pm @ d); fm_ = np.clip(Nm @ d, 0, 1)
+        um, wm = P[v](Pm[:, 0], Pm[:, 1], Pm[:, 2])
+        uim = np.clip(np.round(um).astype(int), 0, m.shape[1] - 1); wim = np.clip(np.round(wm).astype(int), 0, m.shape[0] - 1)
+        vis_m = dm_ <= zb[wim, uim] + 0.02 * max(L, H)
+        wm_ = 4.0 * a.paint * np.clip((fm_ - 0.55) / 0.35, 0, 1) ** 2 * vis_m * m[wim, uim]
+        use_m = wm_ > wv
+        u = np.where(use_m, um, u); w = np.where(use_m, wm, w); wv = np.maximum(wv, wm_)
+    smp = sample(img, u, w)
+    diff = np.sqrt(((smp - base_img[cov]) ** 2).sum(1))
+    wv = wv * np.exp(-np.maximum(diff - 40, 0) / 40)
+    acc += smp * wv[:, None]; wsum += wv
+col = acc / wsum[:, None]
+tex = base_img.copy(); tex[cov] = col
+# de-light like hull.py
+lin = (np.clip(tex, 0, 255) / 255.0) ** 2.2
+lum_l = lin @ np.array([0.2126, 0.7152, 0.0722])
+k = np.where(lum_l > 0.45, 0.45 / np.maximum(lum_l, 1e-6), 1.0) ** 0.6
+tex = 255.0 * np.clip(lin * k[..., None] * 0.85, 0, 1) ** (1 / 2.2)
+# glass / roughness
+satv = (tex.max(2) - tex.min(2)) / np.maximum(tex.max(2), 1); lumv = tex.mean(2)
+rough = np.full((TS, TS), 0.35 if a.category == 'car' else 0.7, np.float32)
+glass = np.zeros((TS, TS), bool)
+if a.category == 'car':
+    glass = cov & (lumv < 95) & (satv < 0.4) & (pos[..., 2] > H * 0.48)
+    glass = ndi.binary_opening(glass, iterations=2)
+    rough[glass] = 0.03
+mr = np.zeros((TS, TS, 3), np.uint8); mr[..., 1] = (rough * 255).astype(np.uint8)
+atlas = Image.fromarray(np.clip(tex, 0, 255).astype(np.uint8))
+mat_out = trimesh.visual.material.PBRMaterial(name='ForgeBody', baseColorTexture=atlas, metallicRoughnessTexture=Image.fromarray(mr),
+                                              metallicFactor=1.0, roughnessFactor=1.0, alphaMode='OPAQUE')
+out = trimesh.Trimesh(Vo, F, visual=trimesh.visual.TextureVisuals(uv=uv, material=mat_out), process=False)
+if a.tris and len(out.faces) > a.tris:
+    pass   # decimation that keeps UVs: done in Blender by the app (Decimate keeps UV seams)
+Tm = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, -L / 2], [0, 0, 0, 1]], float)
+out.apply_transform(Tm)
+out.export(a.out, include_normals=True)
+atlas.save(a.out.replace('.glb', '_atlas.png'))
+rep = {'yaw': float(yaw), 'iou_registered': s0, 'iou_fitted': s1, 'per_view': {k: float(x) for k, x in i1.items()}, 'size': [L, W, H],
+       'glass_texels': int(glass.sum())}
+json.dump(rep, open(a.report or a.out.replace('.glb', '_report.json'), 'w'), indent=1)
+print('wrote', a.out, 'IoU %.3f -> %.3f' % (s0, s1))
