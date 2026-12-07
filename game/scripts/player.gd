@@ -80,6 +80,7 @@ var idle_t = 0.0
 var health = 100.0
 var hurt_t = 0.0           # seconds since last hit (health comes back after a while)
 var dead = false
+var climbing = null        # the ladder being climbed (fire_escapes.gd)
 func _physics_process(dt: float) -> void:
 	if frozen or dead: return
 	hurt_t += dt
@@ -99,6 +100,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if weapon and weapon.ik and weapon.ik.web_w > 0.0: weapon.ik.web_w = move_toward(weapon.ik.web_w, 0.0, 0.1)
 	_melee(dt)
+	if _climb(dt): return
 	var input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if action_t > 0.0 and action in ["punch", "kick", "landing"]: input = Vector2.ZERO        # planted while striking
 	var cam_yaw: float = cam.yaw if cam else 0.0
@@ -325,3 +327,30 @@ func _respawn() -> void:
 	global_position = main._street_point(Vector3(-195.0, 0, -1325.0)) + Vector3(0, 0.1, 0)
 	velocity = Vector3.ZERO; health = 100.0; dead = false; speed = 0.0
 	if weapon: weapon.drawn = false
+
+# ladders: walk into one and press forward (or jump) to climb; at the top he steps off onto the platform or the roof
+func _climb(dt: float) -> bool:
+	var main = get_parent()
+	var fe = main.get("fire_escapes")
+	if fe == null: return false
+	if climbing == null:
+		var L = fe.ladder_near(global_position)
+		if L == null: return false
+		var want_up = Input.is_action_pressed("move_forward") and Vector3(sin(yaw), 0, cos(yaw)).dot(L.wall) > 0.3
+		if not (want_up or Input.is_action_just_pressed("jump")): return false
+		climbing = L; velocity = Vector3.ZERO; speed = 0.0
+	var L2 = climbing
+	var up = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	global_position.x = L2.a.x - L2.wall.x * 0.35; global_position.z = L2.a.z - L2.wall.z * 0.35
+	global_position.y += up * 1.6 * dt
+	yaw = atan2(L2.wall.x, L2.wall.z); want_yaw = yaw
+	if model: model.rotation.y = yaw
+	if anim and anim.has_animation("climb"):
+		_play("climb", 0.2); anim.speed_scale = up * 1.2
+	if global_position.y >= L2.b.y - 0.9:
+		global_position = L2.step; climbing = null; velocity = Vector3.ZERO
+	elif global_position.y <= L2.a.y - 0.05 and up < 0.0:
+		climbing = null
+	elif Input.is_action_just_pressed("jump") and up <= 0.0:
+		climbing = null; velocity = -L2.wall * 3.0 + Vector3(0, 3.0, 0)
+	return true

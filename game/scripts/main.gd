@@ -21,6 +21,7 @@ var wanted_t = 0.0           # seconds since the last crime
 var bust_t = 0.0             # how long a cruiser has had him cornered
 var interior: Node3D
 var law: Node
+var fire_escapes: Node3D
 var weather: Node3D
 var audio: Node
 func night_k() -> float: return night_v
@@ -156,6 +157,7 @@ func _place() -> void:
 	if not "peds" in off: peds.setup(city, data_dir, player.anim)
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
 	weather = preload("res://scripts/weather.gd").new(); add_child(weather); weather.setup(self)
+	fire_escapes = preload("res://scripts/fire_escapes.gd").new(); add_child(fire_escapes); fire_escapes.setup(city)
 	law = preload("res://scripts/law.gd").new(); add_child(law); law.setup(self, data_dir)
 	interior = preload("res://scripts/interior.gd").new(); add_child(interior); interior.setup(self, data_dir)
 	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb
