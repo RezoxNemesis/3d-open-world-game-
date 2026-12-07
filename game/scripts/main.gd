@@ -91,6 +91,11 @@ func _environment() -> void:
 	env.fog_depth_begin = 900.0; env.fog_depth_end = 9000.0; env.fog_depth_curve = 1.6; env.fog_aerial_perspective = 0.75; env.fog_sky_affect = 0.0
 	env.volumetric_fog_enabled = quality == "ultra"; env.volumetric_fog_density = 0.0016; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_length = 200.0; env.volumetric_fog_anisotropy = 0.5; env.volumetric_fog_sky_affect = 0.0
 	env.sdfgi_enabled = false
+	if quality == "cinematic":
+		# real-time global illumination: light bouncing off streets and walls into the canyons (heavier)
+		env.volumetric_fog_enabled = true
+		env.sdfgi_enabled = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.5; env.sdfgi_use_occlusion = true; env.sdfgi_energy = 1.0
+		env.ssil_enabled = true
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.04
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; add_child(sun)
 	sun.light_energy = 2.6; sun.light_color = Color(1.0, 0.96, 0.9); sun.shadow_enabled = true; sun.light_angular_distance = 0.5
