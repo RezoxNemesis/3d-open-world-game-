@@ -145,18 +145,21 @@ func _spawn():
 		var gy = _ground(a)
 		if gy != null: a.y = gy
 		var aps = []
+		# joggers (Forge jogger_*) run their laps instead of walking
+		var gait = "run" if files[k].contains("jogger") and own_libs[k] and own_libs[k].has_animation("run") else "walk"
 		for c in [hi, lo]:
 			if c == null: continue
 			var ap = AnimationPlayer.new(); c.add_child(ap); aps.append(ap)
 			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			var L = own_libs[k] if own_libs[k] else (libs[genders[k]].lib if libs.has(genders[k]) else anim_lib)
 			if c == lo and people_lo[k].has_meta("lib"): L = people_lo[k].get_meta("lib")
-			if L: ap.root_node = NodePath(".."); ap.add_animation_library("", L); ap.play("walk"); ap.seek(randf() * 1.2, true)
+			if L: ap.root_node = NodePath(".."); ap.add_animation_library("", L); ap.play(gait if ap.has_animation(gait) else "walk"); ap.seek(randf() * 1.2, true)
 		var ap = aps[0]
-		var spd = randf_range(1.05, 1.55)
+		var spd = randf_range(1.05, 1.55) if gait == "walk" else randf_range(2.6, 3.2)
 		var ws = (0.86 if genders[k] == "f" else 1.2) if own_libs[k] else (libs[genders[k]].walk if libs.has(genders[k]) else 1.17)
+		if gait == "run": ws = 3.0
 		for x in aps: x.speed_scale = spd / ws
-		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "kind": k, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
+		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "female": genders[k] == "f", "kind": k, "gait": gait, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
 var t_us = 0.0; var spawn_us = 0.0; var n_spawned = 0
@@ -210,7 +213,7 @@ func _physics_process(dt):
 			w.scared -= dt
 			if w.scared <= 0.0:
 				w.speed = randf_range(1.05, 1.55)
-				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / w.ws
+				for x in w.aps: x.play(w.get("gait", "walk"), 0.5); x.speed_scale = w.speed / w.ws
 		if w.pause > 0.0:
 			w.pause -= dt
 			if w.has("face"):
@@ -222,7 +225,7 @@ func _physics_process(dt):
 			if w.pause <= 0.0 and w.has("after_pause_flee"):
 				_flee(w, w.after_pause_flee); w.erase("after_pause_flee")
 			elif w.pause <= 0.0:
-				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
+				for x in w.aps: x.play(w.get("gait", "walk"), 0.4); x.speed_scale = w.speed / w.ws
 			_detail(w, w.node.global_position.distance_to(cam_p), dt)      # gestures play while they stand
 			continue
 		var a = P[w.i]; var b = P[w.i + 1]; var L = max(0.01, a.distance_to(b))
@@ -537,7 +540,7 @@ func _fight(w, dt: float, cam_p: Vector3) -> void:
 		w.rejoin_from = np; w.rejoin_t = 0.0
 		_snap_to_path(w, np)
 		w.speed = randf_range(1.4, 1.8)
-		for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
+		for x in w.aps: x.play(w.get("gait", "walk"), 0.4); x.speed_scale = w.speed / w.ws
 
 func _npc_punch_lands(w) -> void:
 	if not walkers.has(w) or w.get("dead", false) or w.get("fight", 0.0) <= 0.0: return
