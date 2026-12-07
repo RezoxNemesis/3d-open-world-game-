@@ -38,6 +38,7 @@ func _ready() -> void:
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
 		["map", null, null, 12.0],
 		["police_chase", null, null, 21.0, 10.5],
+		["fire_escape", null, null, 16.5, 7.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 	]
@@ -161,6 +162,31 @@ func _frame() -> void:
 			var cp: Vector3 = best.body.global_position
 			p = cp + (main.player.global_position - cp).normalized() * -9.0 + Vector3(0, 2.5, 0); l = cp + Vector3(0, 1.0, 0)
 			p = cp + Vector3(6, 3, 6); cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+		return
+	if s[0] == "fire_escape" and main.fire_escapes:
+		Input.action_release("aim"); main.player.weapon.drawn = false
+		var fe = main.fire_escapes
+		# nearest fire escape to the player: wait for it to be built, put him at its drop ladder, climb
+		var best = -1; var bd = 1e12
+		for k in fe.items.size():
+			var it = fe.items[k]; var d = Vector2(float(it[0]) - main.player.global_position.x, -float(it[1]) - main.player.global_position.z).length()
+			if d < bd: bd = d; best = k
+		if best >= 0:
+			var it2 = fe.items[best]
+			main.player.global_position = Vector3(float(it2[0]), float(it2[2]) + 0.2, -float(it2[1])) + Vector3(0, 0, 0)
+			await get_tree().create_timer(1.2).timeout
+			var L = null
+			for lad in fe.ladders:
+				if lad.idx == best and lad.a.y < float(it2[2]) + 1.0: L = lad
+			if L:
+				main.player.global_position = L.a - L.wall * 0.35 + Vector3(0, 0.05, 0)
+				main.player.yaw = atan2(L.wall.x, L.wall.z)
+				Input.action_press("move_forward")
+				await get_tree().create_timer(4.5).timeout
+				var pp = main.player.global_position
+				p = pp - L.wall * 6.0 + Vector3(0, 1.5, 0); l = pp + Vector3(0, 1.0, 0)
+				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+				Input.action_release("move_forward")
 		return
 	if s[0] == "lab" and main.interior and main.interior.lab:
 		if main.hud.big: main.hud.big.visible = false
