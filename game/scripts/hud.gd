@@ -3,6 +3,11 @@ var lab: Label
 var ammo: Label
 var cross: Control
 var main: Node
+var mini: TextureRect
+var mini_mat: ShaderMaterial
+var big: TextureRect
+var mapinfo = {}
+var marks: Control
 func setup(m: Node) -> void:
 	main = m
 	lab = Label.new(); lab.position = Vector2(20, 16); lab.add_theme_font_size_override("font_size", 16)
@@ -12,11 +17,12 @@ func setup(m: Node) -> void:
 	add_child(ammo)
 	cross = Control.new(); cross.set_anchors_preset(Control.PRESET_FULL_RECT); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(_draw_cross); add_child(cross)
+	_map_setup()
 func _process(_d: float) -> void:
 	var c = main.city
 	var s = "LUMEN CITY  ·  New York\n%02d:%02d   %d fps" % [int(main.hour), int(fmod(main.hour, 1.0) * 60), Engine.get_frames_per_second()]
 	if c and not c.ready_all: s += "\nBuilding the city %d / %d" % [c.loaded, c.tiles.size()]
-	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · Right mouse aim · Left mouse fire · R reload · K weather · T time · Esc mouse"
+	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · Right mouse aim · Left mouse fire · R reload · M map · K weather · T time · Esc mouse"
 	if main.weather: s = s.replace("New York", "New York  ·  " + main.weather.NAMES[main.weather.state])
 	lab.text = s
 	var w = main.player.weapon if main.player else null
@@ -36,3 +42,60 @@ func _draw_cross() -> void:
 	if w.hit_marker > 0.0:
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			cross.draw_line(c + d * 7.0, c + d * 14.0, Color(1, 0.3, 0.2), 2.5)
+
+func _map_setup() -> void:
+	var c = main.city
+	if c == null or not c.man.has("map"): return
+	mapinfo = c.man.map
+	var p = c.data_dir + "/" + String(mapinfo.file)
+	if not FileAccess.file_exists(p): return
+	var img = Image.load_from_file(p)
+	if img == null: return
+	img.generate_mipmaps()
+	var tex = ImageTexture.create_from_image(img)
+	mini_mat = ShaderMaterial.new(); mini_mat.shader = load("res://shaders/minimap.gdshader")
+	mini_mat.set_shader_parameter("map", tex); mini_mat.set_shader_parameter("aspect", float(mapinfo.w) / float(mapinfo.h))
+	mini = TextureRect.new(); mini.texture = tex; mini.material = mini_mat; mini.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mini.anchor_top = 1.0; mini.anchor_bottom = 1.0; mini.offset_left = 28; mini.offset_top = -268; mini.offset_right = 268; mini.offset_bottom = -28
+	add_child(mini)
+	big = TextureRect.new(); big.texture = tex; big.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; big.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	big.set_anchors_preset(Control.PRESET_FULL_RECT); big.offset_left = 80; big.offset_right = -80; big.offset_top = 80; big.offset_bottom = -80
+	big.modulate = Color(1, 1, 1, 0.95); big.visible = false; add_child(big)
+	marks = Control.new(); marks.set_anchors_preset(Control.PRESET_FULL_RECT); marks.mouse_filter = Control.MOUSE_FILTER_IGNORE; marks.draw.connect(_draw_marks); add_child(marks)
+
+func _map_uv(g: Vector3) -> Vector2:
+	return Vector2((g.x - float(mapinfo.x0)) / float(mapinfo.mpp) / float(mapinfo.w), (float(mapinfo.y1) + g.z) / float(mapinfo.mpp) / float(mapinfo.h))
+
+func _physics_process(_d: float) -> void:
+	if mini == null or main.player == null: return
+	if Input.is_action_just_pressed("map"): big.visible = not big.visible
+	var pp: Vector3 = main.player.global_position
+	if main.player.in_vehicle: pp = main.player.in_vehicle.global_position
+	mini_mat.set_shader_parameter("center", _map_uv(pp))
+	var spd = main.player.in_vehicle.linear_velocity.length() if main.player.in_vehicle else main.player.speed
+	mini_mat.set_shader_parameter("radius", lerp(140.0, 320.0, clamp(spd / 25.0, 0.0, 1.0)) / float(mapinfo.mpp) / float(mapinfo.w))
+	mini_mat.set_shader_parameter("rot", -main.cam_rig.yaw)
+	marks.queue_redraw()
+
+func _draw_marks() -> void:
+	if mini == null: return
+	var yaw = main.player.yaw
+	var cam_yaw = main.cam_rig.yaw
+	# the player arrow in the middle of the minimap, pointing where he faces relative to the camera
+	var c = mini.get_global_rect().get_center()
+	var a = yaw - cam_yaw + PI
+	var f = Vector2(sin(a), -cos(a)) * -1.0
+	var r = Vector2(-f.y, f.x)
+	marks.draw_colored_polygon(PackedVector2Array([c + f * 11, c - f * 7 + r * 7, c - f * 3, c - f * 7 - r * 7]), Color(1.0, 0.85, 0.25))
+	# north marker on the rim
+	var n = Vector2(sin(cam_yaw), -cos(cam_yaw)) * -1.0
+	marks.draw_string(ThemeDB.fallback_font, c + Vector2(n.x, n.y) * 108 - Vector2(5, -6), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.9))
+	if big.visible:
+		var rect = big.get_global_rect()
+		var tw = float(mapinfo.w); var th = float(mapinfo.h)
+		var k = min(rect.size.x / tw, rect.size.y / th)
+		var o = rect.position + (rect.size - Vector2(tw, th) * k) * 0.5
+		var pp: Vector3 = main.player.global_position
+		var uv = _map_uv(pp)
+		var at = o + Vector2(uv.x * tw, uv.y * th) * k
+		marks.draw_circle(at, 7.0, Color(1.0, 0.85, 0.25)); marks.draw_arc(at, 11.0, 0, TAU, 24, Color(0, 0, 0, 0.7), 2.0)

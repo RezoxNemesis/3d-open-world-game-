@@ -32,6 +32,7 @@ func _ready() -> void:
 		["web_swing", null, null, 16.0],
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
+		["map", null, null, 12.0],
 	]
 var cam: Camera3D
 func _filter():
@@ -87,6 +88,11 @@ func _frame() -> void:
 		return
 	if s[0] == "rain_street" and main.weather:
 		main.weather.state = 3; main.weather.rain = 1.0; main.weather.cloud = 1.0
+	if s[0] == "map":
+		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0
+		main.cam_rig.camera.current = true
+		if main.hud.big: main.hud.big.visible = true
+		return
 	if s[0] == "web_swing":
 		var pl3 = main.player
 		Input.action_release("aim"); pl3.weapon.drawn = false

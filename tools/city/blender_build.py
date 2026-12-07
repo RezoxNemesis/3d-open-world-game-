@@ -58,4 +58,6 @@ for t in man['tiles']:
         bpy.data.collections.remove(tc)
     print(f'TILE {key} {sum(len(o.data.polygons) for o in objs) if SHOW else ""} {time.time() - T0:.0f}s', flush=True)
 json.dump(man, open(DST + '/city.json', 'w'))
+if os.path.exists(SRC + '/map.jpg'):
+    import shutil; shutil.copy(SRC + '/map.jpg', DST + '/map.jpg')
 print(f'BUILD OK {len(man["tiles"])} tiles, {total} triangles, {time.time() - T0:.0f}s')

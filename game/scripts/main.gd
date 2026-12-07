@@ -58,7 +58,7 @@ func _inputs() -> void:
 	var keys = {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "interact": [KEY_F, KEY_ENTER], "walk": [KEY_CTRL], "handbrake": [KEY_SPACE],
-		"camera": [KEY_V], "reload": [KEY_R], "web": [KEY_E], "weather": [KEY_K], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
+		"camera": [KEY_V], "reload": [KEY_R], "web": [KEY_E], "weather": [KEY_K], "map": [KEY_M], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a)

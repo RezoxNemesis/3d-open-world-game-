@@ -633,5 +633,27 @@ for b in blds:
 props['billboard'] = bb
 for k, v in props.items(): log(k, len(v))
 manifest['bounds'] = [XA, YA, XB, YB]
+
+# ---------------------------------------------------------------- the map (minimap and full map in the game): 2 m per pixel
+try:
+    from PIL import Image, ImageDraw, ImageFilter
+    MPP = 2.0
+    MW, MH = int((XB - XA) / MPP), int((YB - YA) / MPP)
+    im = Image.new('RGB', (MW, MH), (18, 40, 58)); dr = ImageDraw.Draw(im)
+    def px(c): return [((x - XA) / MPP, (YB - y) / MPP) for x, y in c]
+    def fill(geom, col, outline=None):
+        for g in polys(geom):
+            dr.polygon(px(g.exterior.coords), fill=col, outline=outline)
+            for h in g.interiors: dr.polygon(px(h.coords), fill=(18, 40, 58) if col != (18, 40, 58) else col)
+    fill(LAND, (58, 60, 62)); fill(GREEN, (52, 82, 50)); fill(WOOD, (40, 70, 42)); fill(ROAD, (112, 114, 118))
+    for b in blds: fill(b['poly'], (int(150 + 60 * min(1, b['h'] / 200)), int(146 + 50 * min(1, b['h'] / 200)), 140))
+    for r in roads:
+        if r['w'] >= 15: dr.line(px(r['line'].coords), fill=(214, 186, 120), width=3)
+    im = im.filter(ImageFilter.SMOOTH)
+    im.save(f'{OUT}/map.jpg', quality=88)
+    manifest['map'] = {'file': 'map.jpg', 'mpp': MPP, 'x0': XA, 'y1': YB, 'w': MW, 'h': MH}
+    log('map', MW, MH)
+except Exception as e:
+    log('map failed', e)
 json.dump(manifest, open(f'{OUT}/manifest.json', 'w'))
 log('DONE tiles', len(manifest['tiles']), 'tris', sum(t['tris'] for t in manifest['tiles']))
