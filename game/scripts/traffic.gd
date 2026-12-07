@@ -19,7 +19,7 @@ var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 
 func setup(c, dir: String) -> void:
 	city = c; vdir = dir
 	# the fleet: yellow cabs most of all (it is Manhattan), SUVs, delivery vans and the odd classic
-	for mk in [["taxi", 0.40], ["suv", 0.20], ["van", 0.13], ["classic", 0.21], ["police", 0.06]]:
+	for mk in [["taxi", 0.36], ["sedan", 0.16], ["suv", 0.14], ["van", 0.09], ["box_truck", 0.07], ["classic", 0.12], ["police", 0.06]]:
 		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
 		var inf = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + mk[0] + ".json"))
 		var bsc = _glb(dir + "/" + mk[0] + "_body.glb"); var wsc = _glb(dir + "/" + mk[0] + "_wheel.glb")
@@ -100,7 +100,9 @@ func _pick():
 	if wl > 0 and randf() < 0.12 * wl:
 		for md in models:
 			if md.name == "police": return md
-	var r = randf(); var acc = 0.0
+	var tot = 0.0
+	for md in models: tot += md.w
+	var r = randf() * tot; var acc = 0.0
 	for md in models:
 		acc += md.w
 		if r <= acc: return md
