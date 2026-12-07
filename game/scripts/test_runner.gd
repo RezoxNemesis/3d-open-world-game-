@@ -80,6 +80,7 @@ func _process(dt: float) -> void:
 		_frame()
 func _face(dir: Vector3) -> void:
 	main.player.yaw = atan2(dir.x, dir.z); main.player.velocity = Vector3.ZERO
+	if main.player.cam: main.player.cam.yaw = atan2(-dir.x, -dir.z)      # forward input is relative to the camera rig
 
 func _frame() -> void:
 	var s = shots[i]
