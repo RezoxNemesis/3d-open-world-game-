@@ -142,3 +142,10 @@ func _physics_process(dt: float) -> void:
 		var tf = Transform3D(Basis.looking_at(-t, Vector3.UP), p)
 		c.body.global_transform = c.body.global_transform.interpolate_with(tf, 1.0 - exp(-10.0 * dt)) if c.body.global_position.distance_to(p) < 5.0 else tf
 		for w in c.wheels: w.rotate_object_local(Vector3.RIGHT, c.v * dt / 0.31)
+
+# the model templates were never in the scene: free them when the game closes (leaks here crashed the exit)
+func _exit_tree() -> void:
+	for md in models:
+		for k in ["body", "wheel"]:
+			if md[k] and is_instance_valid(md[k]) and not md[k].is_inside_tree(): md[k].free()
+	models.clear()

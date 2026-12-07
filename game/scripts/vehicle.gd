@@ -54,6 +54,7 @@ func build(dir: String, name_: String, color: Color) -> void:
 			var left = float(p[0]) < 0.0
 			if (info.wheel_side == "left") != left: m.rotate_y(PI)
 			_materials(m)
+	if wmesh: wmesh.free()          # the template, never in the scene
 	if info.has("steer"):
 		steer_mesh = _glb(dir + "/" + name_ + "_steer.glb")
 		if steer_mesh:
