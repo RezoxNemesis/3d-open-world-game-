@@ -274,8 +274,8 @@ class Inbox(QObject):
         # 1b) Object Mode: a reference sheet (name.sheet.png) or a folder of photos (name/ with front/side/back/top/34)
         for n in names:
             p = os.path.join(self.dir, n)
-            if n in ("faces", "processed"):
-                continue
+            if n in ("faces", "processed") or n.startswith("."):
+                continue                      # hidden = still being copied in
             is_sheet = os.path.isfile(p) and n.lower().endswith(IMAGE_EXTS) and os.path.splitext(n)[0].lower().endswith((".sheet", "_sheet"))
             is_dir = os.path.isdir(p) and any(f.lower().endswith(IMAGE_EXTS) for f in os.listdir(p))
             if not (is_sheet or is_dir) or not self._settled(p):

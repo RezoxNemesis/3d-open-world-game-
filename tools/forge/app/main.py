@@ -13,7 +13,9 @@ import glob
 import http.server
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -28,7 +30,7 @@ os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-gpu-blocklist")
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-                               QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
@@ -625,6 +627,9 @@ class MainWindow(QMainWindow):
         a = QAction("Open assets folder", self); a.triggered.connect(lambda: self._open_path(ASSETS_DIR)); m.addAction(a)
         a = QAction("Open inbox folder", self); a.triggered.connect(lambda: self._open_path(INBOX_DIR)); m.addAction(a)
         m.addSeparator()
+        a = QAction("🧩 Object Mode: make from a reference sheet…", self); a.triggered.connect(self._object_sheet); m.addAction(a)
+        a = QAction("🧩 Object Mode: make from a folder of photos…", self); a.triggered.connect(self._object_photos); m.addAction(a)
+        m.addSeparator()
         self.cpu_act = QAction("Allow CPU fallback when GPU memory runs out", self, checkable=True)
         self.cpu_act.setChecked(bool(self.settings.get("allow_cpu", True)))
         self.cpu_act.toggled.connect(self._toggle_cpu); m.addAction(self.cpu_act)
@@ -955,10 +960,44 @@ class MainWindow(QMainWindow):
             m.addAction("✨ Make Ultra with more pictures / instructions…", lambda: self._make_ultra(job, True))
             if os.path.isfile(os.path.join(job.folder, "score_sheet.jpg")):
                 m.addAction("Open match report", lambda: self._open_path(os.path.join(job.folder, "score_sheet.jpg")))
+            if os.path.isfile(os.path.join(job.folder, "object_report.json")):
+                m.addAction("🎮 Install into Lumen City", lambda: self._install_game(job))
+                m.addAction("Open game files", lambda: self._open_path(os.path.join(job.folder, "game")))
             m.addSeparator()
         if job is not self.runner.current:
             m.addAction("Delete", lambda: self._delete(job, it))
         m.exec(self.list.mapToGlobal(pos))
+
+    # ---- Object Mode (exact size, true colour, separate parts + rig): the sheet or photo folder goes through the inbox
+    def _object_sheet(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Reference sheet (3/4, front, back / side, top views)", os.path.expanduser("~/Pictures"),
+                                           "Images (*.png *.jpg *.jpeg *.webp)")
+        if not p:
+            return
+        name, ok = QInputDialog.getText(self, "Object Mode", "Name (e.g. taxi, sedan, bench, vendor, woman_pedestrian):",
+                                        text=re.sub(r"[^A-Za-z0-9_]+", "_", os.path.splitext(os.path.basename(p))[0]).strip("_").lower())
+        if not ok or not name.strip():
+            return
+        ext = os.path.splitext(p)[1].lower()
+        tmp = os.path.join(INBOX_DIR, "." + name + ".sheet" + ext)
+        shutil.copy2(p, tmp); os.replace(tmp, os.path.join(INBOX_DIR, name + ".sheet" + ext))
+        self._show_notice(f"“{name}” queued in Object Mode — size, parts and rig are made automatically.", "noticeOk", 6000)
+
+    def _object_photos(self):
+        d = QFileDialog.getExistingDirectory(self, "Folder with photos named front / side / back / top / 34", os.path.expanduser("~/Pictures"))
+        if not d:
+            return
+        name = re.sub(r"[^A-Za-z0-9_]+", "_", os.path.basename(d.rstrip("/"))).strip("_").lower() or "object"
+        tmp = os.path.join(INBOX_DIR, "." + name)
+        shutil.copytree(d, tmp, dirs_exist_ok=True); os.replace(tmp, os.path.join(INBOX_DIR, name))
+        self._show_notice(f"“{name}” photos queued in Object Mode.", "noticeOk", 6000)
+
+    def _install_game(self, job: Job):
+        tool = os.path.join(APP_DIR, "objectmode", "install_to_game.py")
+        r = subprocess.run([sys.executable, tool, job.folder], capture_output=True, text=True)
+        ok = r.returncode == 0
+        self._show_notice(("Installed into Lumen City: " if ok else "Install failed: ") + (r.stdout + r.stderr).strip()[-160:],
+                          "noticeOk" if ok else "notice", 8000)
 
     def _retry(self, job: Job):
         job.data["status"] = "queued"; job.data["attempts"] = []; job.save()
