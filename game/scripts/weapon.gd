@@ -8,6 +8,8 @@ var main
 var gun: Node3D
 var slide: Node3D
 var slide_base = Vector3.ZERO
+var arsenal = {}            # name -> {node, info, slide, slide_base, ammo, reserve}
+var current = ""
 var info = {"mag": 17, "rpm": 420, "damage": 34, "muzzle": [0, -0.156, 0.028], "eject": [0.012, -0.038, 0.042]}
 var ik
 var drawn = false
@@ -34,18 +36,22 @@ const RELOAD_T = 1.7
 func setup(p, rig, m, data_dir: String) -> void:
 	player = p; cam_rig = rig; main = m
 	var gp = data_dir + "/weapons/pistol.glb"
-	gun = Node3D.new(); add_child(gun)
-	if FileAccess.file_exists(gp):
+	for wname in ["pistol", "rifle"]:
+		var node = Node3D.new(); add_child(node); node.visible = false
+		var winfo = {"mag": 17, "rpm": 420, "damage": 34, "auto": false}
+		var sl = null
+		var gp = data_dir + "/weapons/" + wname + ".glb"
+		if not FileAccess.file_exists(gp): continue
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(gp, st) == OK:
-			var sc = doc.generate_scene(st); gun.add_child(sc)
-			slide = sc.find_child("PistolSlide", true, false)
-			if slide: slide_base = slide.position
-	if FileAccess.file_exists(data_dir + "/weapons/pistol.json"):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(data_dir + "/weapons/pistol.json"))
-		for k in j: info[k] = j[k]
-	ammo = int(info.mag)
-	gun.visible = false
+			var sc = doc.generate_scene(st); node.add_child(sc)
+			sl = sc.find_child("PistolSlide", true, false)
+		if FileAccess.file_exists(data_dir + "/weapons/" + wname + ".json"):
+			var j = JSON.parse_string(FileAccess.get_file_as_string(data_dir + "/weapons/" + wname + ".json"))
+			for k in j: winfo[k] = j[k]
+		arsenal[wname] = {"node": node, "info": winfo, "slide": sl, "slide_base": sl.position if sl else Vector3.ZERO,
+			"ammo": int(winfo.mag), "reserve": int(winfo.mag) * (5 if wname == "pistol" else 4)}
+	_select("pistol")
 	# the aim pose runs on the hero's skeleton after the clip
 	var sk = _find_skel(player.model) if player.model else null
 	if sk:
@@ -96,9 +102,11 @@ func _physics_process(dt: float) -> void:
 		aiming = false; drawn = false; gun.visible = false; weight = 0.0
 		if ik: ik.weight = 0.0
 		return
-	if Input.is_action_just_pressed("weapon_toggle"): drawn = not drawn
+	if Input.is_action_just_pressed("weapon_toggle"): _switch("pistol")
+	if Input.is_action_just_pressed("weapon_2"): _switch("rifle")
 	aiming = Input.is_action_pressed("aim") and not player.frozen
 	var firing = Input.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if not bool(info.get("auto", false)) and not Input.is_action_just_pressed("attack"): firing = firing and cool < -0.25
 	if aiming or firing: drawn = true
 	if Input.is_action_just_pressed("reload") and ammo < int(info.mag) and reserve > 0 and reloading <= 0.0: _start_reload()
 	var want = 1.0 if (aiming or firing or cool > -0.6) and drawn else 0.0
@@ -146,6 +154,7 @@ func _place_gun() -> void:
 	var face = Vector3(fwd.x, 0, fwd.z).normalized()
 	var left = Vector3.UP.cross(face).normalized()
 	var g = sh + fwd * 0.62 + left * 0.09 + Vector3(0, 0.03, 0)      # arm out at shoulder height, gun just right of the eye line
+	if current == "rifle": g = sh + fwd * 0.27 + left * 0.06 + Vector3(0, -0.06, 0)   # stock in the shoulder, cheek on the gun
 	var basis = Basis.looking_at(-fwd, Vector3.UP)
 	# idle carry: low ready, pointed at the ground ahead
 	if weight < 0.999:
@@ -157,6 +166,8 @@ func _place_gun() -> void:
 		ik.weight = clamp(weight * 1.2, 0.0, 1.0) if drawn else 0.0
 		ik.aim_dir = fwd; ik.gun_fwd = basis.z; ik.grip = g - basis.y * 0.03
 		ik.support = g - basis.y * 0.06 + basis.x * 0.035 + basis.z * 0.015
+		if current == "rifle":
+			var sp: Array = info.get("support", [0, 0.012, 0.22]); ik.support = gun.global_transform * Vector3(sp[0], sp[1] - 0.03, sp[2])
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	var q = PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1 | 4; q.exclude = [player.get_rid()]
@@ -166,7 +177,9 @@ func _fire() -> void:
 	ammo -= 1; cool = 60.0 / float(info.rpm)
 	var r = _aim_ray(); var o: Vector3 = r[0]; var d: Vector3 = r[1]
 	d = (d + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * spread).normalized()
-	var muzzle = gun.global_transform * Vector3(0, 0.028, 0.162)
+	var mz: Array = info.get("muzzle", [0, 0.028, 0.162])
+	if current == "pistol": mz = [0, 0.028, 0.162]
+	var muzzle = gun.global_transform * Vector3(mz[0], mz[1], mz[2])
 	var end = o + d * 800.0
 	var hit = _ray(o + d * 0.5, end)
 	var hp = end if hit.is_empty() else hit.position
@@ -187,9 +200,11 @@ func _fire() -> void:
 	_eject()
 	spread += 0.012
 	if slide: slide.position = slide_base + Vector3(0, 0, -0.035)          # the slide cycles back (barrel is +Z)
-	cam_rig.kick(0.018 + randf() * 0.008, randf_range(-0.006, 0.006))
+	if current == "rifle": cam_rig.kick(0.009 + randf() * 0.005, randf_range(-0.004, 0.004))
+	else: cam_rig.kick(0.018 + randf() * 0.008, randf_range(-0.006, 0.006))
 	var au = get_tree().get_first_node_in_group("audio")
-	if au and au.has("pistol"): au.play_at("pistol", muzzle, 6.0, 1.0, 0.05)
+	var snd_key = "rifle" if current == "rifle" else "pistol"
+	if au and au.has(snd_key): au.play_at(snd_key, muzzle, 6.0, 1.0, 0.05)
 	else: snd.stream = shot_snd; snd.global_position = muzzle; snd.pitch_scale = randf_range(0.95, 1.05); snd.play()
 	if main.peds: main.peds.panic(hp, muzzle)
 	if main.has_method("crime"): main.crime(1)
@@ -301,3 +316,19 @@ func _synth_shot() -> AudioStreamWAV:
 		data.encode_s16(i * 2, int(s * 32000))
 	var w = AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = sr; w.data = data
 	return w
+
+func _select(wname: String) -> void:
+	if not arsenal.has(wname): return
+	if current != "" and arsenal.has(current):
+		var a = arsenal[current]; a.ammo = ammo; a.reserve = reserve; a.node.visible = false
+	current = wname
+	var b = arsenal[wname]
+	gun = b.node; info = b.info; slide = b.slide; slide_base = b.slide_base; ammo = b.ammo; reserve = b.reserve
+	reloading = 0.0
+
+func _switch(wname: String) -> void:
+	# the same key again holsters; another weapon's key swaps to it
+	if drawn and current == wname: drawn = false; return
+	_select(wname); drawn = true
+	var au = get_tree().get_first_node_in_group("audio")
+	if au: au.play_at("reload", gun.global_position, -10.0, 1.3)

@@ -15,7 +15,7 @@ func setup(m: Node) -> void:
 	lab = Label.new(); lab.position = Vector2(20, 16); lab.add_theme_font_size_override("font_size", 16)
 	lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); add_child(lab)
 	ammo = Label.new(); ammo.add_theme_font_size_override("font_size", 30); ammo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	ammo.anchor_left = 1.0; ammo.anchor_right = 1.0; ammo.anchor_top = 1.0; ammo.anchor_bottom = 1.0; ammo.offset_left = -220; ammo.offset_top = -70
+	ammo.anchor_left = 1.0; ammo.anchor_right = 1.0; ammo.anchor_top = 1.0; ammo.anchor_bottom = 1.0; ammo.offset_left = -330; ammo.offset_top = -70
 	add_child(ammo)
 	speedo = Label.new(); speedo.add_theme_font_size_override("font_size", 44); speedo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	speedo.anchor_left = 1.0; speedo.anchor_right = 1.0; speedo.anchor_top = 1.0; speedo.anchor_bottom = 1.0; speedo.offset_left = -260; speedo.offset_top = -120
@@ -30,12 +30,12 @@ func _process(_d: float) -> void:
 	var c = main.city
 	var s = "LUMEN CITY  ·  New York\n%02d:%02d   %d fps" % [int(main.hour), int(fmod(main.hour, 1.0) * 60), Engine.get_frames_per_second()]
 	if c and not c.ready_all: s += "\nBuilding the city %d / %d" % [c.loaded, c.tiles.size()]
-	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · Right mouse aim · Left mouse fire · R reload · M map · K weather · T time · Esc mouse"
+	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · 2 rifle · Right mouse aim · Left mouse fire · R reload · M map · K weather · T time · Esc mouse"
 	if main.weather: s = s.replace("New York", "New York  ·  " + main.weather.NAMES[main.weather.state])
 	lab.text = s
 	var w = main.player.weapon if main.player else null
 	ammo.visible = w != null and w.drawn
-	if w: ammo.text = "%d  /  %d" % [w.ammo, w.reserve] + ("   reloading" if w.reloading > 0.0 else "")
+	if w: ammo.text = ("RIFLE   " if w.current == "rifle" else "PISTOL   ") + "%d  /  %d" % [w.ammo, w.reserve] + ("   reloading" if w.reloading > 0.0 else "")
 	cross.queue_redraw()
 	stars.text = "★".repeat(main.wanted) + "☆".repeat(5 - main.wanted) if main.wanted > 0 else ""
 	if main.wanted > 0 and fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.25 and main.wanted_t < 3.0: stars.modulate.a = 0.3
