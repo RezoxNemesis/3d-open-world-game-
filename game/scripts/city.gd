@@ -7,6 +7,7 @@ var quality = "ultra"
 var man = {}
 var tiles = {}            # key -> {node, body, pos}
 var focus = Vector3.ZERO
+var anchor = Vector3.ZERO      # the player: its ground always keeps collision even when the camera (focus) is elsewhere
 var mats = {}
 var facade_mats = []
 var loading = 0
@@ -176,7 +177,7 @@ func _physics_process(_d: float) -> void:
 	for key in tiles:
 		var t = tiles[key]
 		if t.node == null: continue
-		var near = Vector2(t.center.x - focus.x, t.center.z - focus.z).length() < COLLIDE_R + 360.0
+		var near = Vector2(t.center.x - focus.x, t.center.z - focus.z).length() < COLLIDE_R + 360.0 or Vector2(t.center.x - anchor.x, t.center.z - anchor.z).length() < 760.0
 		if near and t.body == null: t.body = _collider(t.node)
 		elif not near and t.body != null: t.body.queue_free(); t.body = null
 

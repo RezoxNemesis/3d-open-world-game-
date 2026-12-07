@@ -175,6 +175,8 @@ func _ground_at(p: Vector3):
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
-	if city and player and not focus_lock: city.focus = player.global_position
+	if city and player:
+		city.anchor = player.global_position
+		if not focus_lock: city.focus = player.global_position
 	if Input.is_action_just_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
