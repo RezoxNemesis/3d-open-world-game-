@@ -3,7 +3,8 @@ extends Node3D
 # the hero's motion capture, their own pace, stopping now and then, turning at corners.
 var city
 var people = []           # Node3D scenes, one per kind (templates)
-var people_lo = []        # the same people at a quarter of the triangles, for beyond 18 m
+var people_lo = []
+var no_lo = false        # the same people at a quarter of the triangles, for beyond 18 m
 var anim_lib: AnimationLibrary
 var walkers = []
 var MAX = 55
@@ -14,7 +15,9 @@ const CELL = 50.0
 
 func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 	city = c
-	if hero_anim: anim_lib = hero_anim.get_animation_library("")
+	var off = get_parent().get("off")
+	if hero_anim and not "pedanim" in off: anim_lib = hero_anim.get_animation_library("")
+	if "pedlo" in off: no_lo = true
 	var meta_p = data_dir + "/npcs/npcs.json"
 	if not FileAccess.file_exists(meta_p): return
 	for m in JSON.parse_string(FileAccess.get_file_as_string(meta_p)):
@@ -23,7 +26,7 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 			var sc = doc.generate_scene(st); _materials(sc); people.append(sc)
 			var lo = null
 			var lf = data_dir + "/npcs/" + String(m.file).replace(".glb", "_lo.glb")
-			if FileAccess.file_exists(lf):
+			if FileAccess.file_exists(lf) and not no_lo:
 				var d2 = GLTFDocument.new(); var s2 = GLTFState.new()
 				if d2.append_from_file(lf, s2) == OK: lo = d2.generate_scene(s2); _materials(lo)
 			people_lo.append(lo)
