@@ -156,6 +156,8 @@ def street():
 def props():
     def imp(name, loc, rot=0.0, sc_=1.0):
         p = f'{R}/game_data/props/{name}.glb'
+        if not os.path.exists(p): p = f'/tmp/p2/props/{name}.glb'
+        if not os.path.exists(p): p = f'{R}/game_data/vehicles/{name}.glb'
         if not os.path.exists(p): return None
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=p)
@@ -172,6 +174,14 @@ def props():
     imp('tree_0', (17.0, 4.2, 0.15), 0.4, 1.0)
     imp('tree_1', (40.0, 4.2, 0.15), 1.4, 0.9)
     imp('awning_0', (2.2, 0.0, 3.0), 0.0)
+    imp('meter', (8.0, 4.4, 0.15), math.pi); imp('meter', (27.0, 4.4, 0.15), math.pi)
+    imp('trash_bags_1', (14.0, 4.1, 0.15), math.pi); imp('trash_bags_0', (29.5, 4.0, 0.15), math.pi + 0.3)
+    imp('news_box_0', (-8.0, 3.9, 0.15), math.pi); imp('news_box_1', (-7.3, 3.9, 0.15), math.pi); imp('mailbox', (-10.0, 3.8, 0.15), math.pi)
+    imp('bike_rack', (20.0, 3.7, 0.15), math.pi); imp('bike_rack', (21.0, 3.7, 0.15), math.pi)
+    shed = imp('shed', (18.0, 0.0, 0.15), 0.0)
+    for o in shed or []:
+        if o.parent is None: o.scale = (12.0 / 6.0, 1, 1)
+    imp('steam_stack', (12.0, 14.0, 0.0))
     for m in bpy.data.materials:
         if 'ALPHA' in m.name and m.use_nodes:
             nt = m.node_tree; b = nt.nodes.get('Principled BSDF'); ti = [n for n in nt.nodes if n.type == 'TEX_IMAGE']
