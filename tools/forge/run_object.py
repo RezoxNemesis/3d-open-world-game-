@@ -110,6 +110,29 @@ def split_sheet(sheet, out):
         canvas = np.empty((ph_ + 2 * pad, pw_ + 2 * pad, 3), np.uint8); canvas[:] = bg.astype(np.uint8)
         canvas[pad:pad + ph_, pad:pad + pw_] = crop
         Image.fromarray(canvas).save(f'{out}/{k}.png')
+        if k in ('34', 'front'):
+            # a ready-cut (RGBA) copy: the 3-D engine uses it as is instead of guessing the background
+            # (a beige coat on a grey sheet came back as a flat card when the engine cut it out itself)
+            try:
+                bl_ = blob[y0:y1, x0:x1]
+                lab2, n2 = ndi.label(bl_)
+                if n2 > 1:
+                    sizes = ndi.sum(bl_, lab2, range(1, n2 + 1)); bl_ = lab2 == (1 + int(np.argmax(sizes)))
+                import cv2
+                gm = np.where(ndi.binary_erosion(bl_, iterations=6), cv2.GC_FGD,
+                              np.where(bl_, cv2.GC_PR_FGD, np.where(ndi.binary_dilation(bl_, iterations=10), cv2.GC_PR_BGD, cv2.GC_BGD))).astype(np.uint8)
+                bgd, fgd = np.zeros((1, 65)), np.zeros((1, 65))
+                cv2.grabCut(np.ascontiguousarray(crop[..., ::-1]), gm, None, bgd, fgd, 4, cv2.GC_INIT_WITH_MASK)
+                al = np.isin(gm, (cv2.GC_FGD, cv2.GC_PR_FGD))
+                al = ndi.binary_fill_holes(ndi.binary_opening(al, iterations=1))
+                if al.sum() < 0.9 * bl_.sum():
+                    al = ndi.binary_fill_holes(bl_)          # colour cut ate a white panel: the outline blob is safer
+                a8 = (ndi.gaussian_filter(al.astype(np.float32), 0.8) * 255).astype(np.uint8)
+                rgba = np.zeros((ph_ + 2 * pad, pw_ + 2 * pad, 4), np.uint8); rgba[..., :3] = canvas
+                rgba[pad:pad + ph_, pad:pad + pw_, 3] = a8
+                Image.fromarray(rgba, 'RGBA').save(f'{out}/{k}_cut.png')
+            except Exception as e:
+                print('cut-out skipped for', k, e)
     Image.fromarray(img.astype(np.uint8)).save(f'{out}/sheet.png')
     json.dump(names, open(f'{out}/boxes.json', 'w'), indent=1)
     return names

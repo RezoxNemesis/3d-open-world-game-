@@ -357,6 +357,8 @@ class Inbox(QObject):
         person = settings.get("category") == "character" or re.search(
             r"man|woman|girl|boy|person|vendor|officer|cop|character|npc|guard|hero|kid|lady|worker", name, re.I)
         main_pic = os.path.join(views, "front.png" if person and os.path.isfile(os.path.join(views, "front.png")) else "34.png")
+        if person and os.path.isfile(os.path.join(views, "front_cut.png")):
+            main_pic = os.path.join(views, "front_cut.png")      # ready-cut person: no flat-card models
         job = self.lib.create(main_pic, normalize_settings(settings), name=name, source="inbox",
                               move=False, extras=[], prompt="")
         shutil.copytree(views, os.path.join(job.folder, "views"), dirs_exist_ok=True)
