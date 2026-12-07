@@ -162,12 +162,18 @@ func _animate() -> void:
 func _toggle_vehicle() -> void:
 	if in_vehicle:
 		var v = in_vehicle
-		var side: Vector3 = v.global_transform.basis.x * (-1.4 if true else 1.4)
-		global_position = v.global_position + side + Vector3(0, 0.6, 0)
+		# step out on a side that is actually free. Appearing inside the car's own collision made the physics push the
+		# car out at huge speed (the "blast into the sky"); the car also ignores Vikas for a moment while he steps clear.
+		var spot = _free_exit_spot(v)
+		if spot == null: return                          # boxed in on every side: stay in the car
+		add_collision_exception_with(v); v.add_collision_exception_with(self)
+		get_tree().create_timer(0.8).timeout.connect(_clear_exception.bind(v))
+		global_position = spot
+		v.linear_velocity = v.linear_velocity * 0.5; v.angular_velocity = Vector3.ZERO
 		var au0 = get_tree().get_first_node_in_group("audio")
 		if au0: au0.set_car(null); au0.play_at("door", v.global_position, -4.0)
-		v.driver = null; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
-		velocity = Vector3.ZERO; return
+		v.driver = null; v.brake = 6.0; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
+		velocity = Vector3.ZERO; yaw = atan2(v.global_transform.basis.x.x * -1.0, v.global_transform.basis.x.z * -1.0); return
 	var best = null; var bd = 4.0
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var d: float = v.global_position.distance_to(global_position)
@@ -184,4 +190,28 @@ func _find_skel(n: Node) -> Skeleton3D:
 	for c in n.get_children():
 		var r = _find_skel(c)
 		if r: return r
+	return null
+
+func _clear_exception(v) -> void:
+	if is_instance_valid(v):
+		remove_collision_exception_with(v); v.remove_collision_exception_with(self)
+
+# driver's door first (left), then the other side, then behind and in front; each spot is tested with the capsule
+func _free_exit_spot(v) -> Variant:
+	var b: Basis = v.global_transform.basis
+	var half_w = 1.0; var half_l = 2.5
+	if v.info.has("min"): half_w = max(abs(float(v.info.min[0])), abs(float(v.info.max[0]))); half_l = max(abs(float(v.info.min[1])), abs(float(v.info.max[1])))
+	var cands = [-b.x * (half_w + 0.55), b.x * (half_w + 0.55), -b.z * (half_l + 0.6), b.z * (half_l + 0.6)]
+	var space = get_world_3d().direct_space_state
+	var shape = CapsuleShape3D.new(); shape.radius = 0.32; shape.height = 1.78
+	for off in cands:
+		var p: Vector3 = v.global_position + off
+		# ground under the spot
+		var q = PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, -3.0, 0)); q.collision_mask = 1; q.exclude = [v.get_rid()]
+		var h = space.intersect_ray(q)
+		if h.is_empty(): continue
+		p = h.position + Vector3(0, 0.05, 0)
+		var sq = PhysicsShapeQueryParameters3D.new(); sq.shape = shape; sq.collision_mask = 1 | 4
+		sq.transform = Transform3D(Basis(), p + Vector3(0, 0.95, 0)); sq.exclude = [v.get_rid(), get_rid()]
+		if space.intersect_shape(sq, 1).is_empty(): return p
 	return null

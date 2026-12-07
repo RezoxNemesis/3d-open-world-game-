@@ -23,6 +23,7 @@ var last_v = Vector3.ZERO
 var crash_cool = 0.0
 func build(dir: String, name_: String, color: Color) -> void:
 	contact_monitor = true; max_contacts_reported = 4
+	collision_layer = 1 | 8; collision_mask = 1 | 4 | 8          # solid against the city, traffic (4) and other cars (8)
 	body_entered.connect(_on_hit)
 	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + name_ + ".json"))
 	paint_color = color
