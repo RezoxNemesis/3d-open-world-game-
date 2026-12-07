@@ -326,7 +326,8 @@ func _vendors(dt: float, f: Vector3) -> void:
 		if stands.has(ci): continue
 		var it = carts[ci]; var q = Vector3(float(it[0]), float(it[2]), -float(it[1]))
 		if q.distance_to(f) > 110.0: continue
-		var b = Basis(Vector3.UP, -deg_to_rad(float(it[3]))); var fwd = b * Vector3(0, 0, -1)
+		# the cart stands along the kerb (turned 90 degrees from its bench): the vendor works its long side
+		var b = Basis(Vector3.UP, -deg_to_rad(float(it[3]) - 90.0)); var fwd = b * Vector3(0, 0, -1)
 		var p = Node3D.new(); add_child(p)
 		var hi = people[kv].duplicate(); p.add_child(hi)
 		p.global_position = q - fwd * 0.95
