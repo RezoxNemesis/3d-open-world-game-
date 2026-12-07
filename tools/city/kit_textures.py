@@ -19,3 +19,6 @@ for dst, src in MAP.items():
         except TypeError: im.save()
         bpy.data.images.remove(im)
         print('TEX', dst, b, flush=True)
+
+import subprocess
+subprocess.run([sys.executable if False else 'python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'jpg_strip_icc.py')] + [f'{TEX}/{d}_{b}.jpg' for d in MAP for b in 'dn' if os.path.exists(f'{TEX}/{d}_{b}.jpg')])
