@@ -23,6 +23,8 @@ func _ready() -> void:
 		["avenue_dusk", Vector3(-300, 1.8, 250), Vector3(-160, 12, -120), 19.6],
 		["night_skyline", Vector3(-3200, 70, 300), Vector3(0, 90, 0), 22.0],
 		["car_close", null, null, 14.0],
+		["hero_walk", null, null, 11.0],
+		["drive", null, null, 12.0],
 	]
 var cam: Camera3D
 func _process(dt: float) -> void:
@@ -48,6 +50,20 @@ func _frame() -> void:
 	if s[0] == "hero_close":
 		var h: Node3D = main.player; var f = Vector3(sin(h.yaw), 0, cos(h.yaw))
 		p = h.global_position + f * 2.6 + Vector3(0.8, 1.5, 0); l = h.global_position + Vector3(0, 1.1, 0)
+	if s[0] == "hero_walk":
+		Input.action_press("move_forward"); Input.action_press("sprint")
+		await get_tree().create_timer(1.6).timeout
+		var h2: Node3D = main.player; var f2 = Vector3(sin(h2.yaw), 0, cos(h2.yaw)); var r2 = Vector3(cos(h2.yaw), 0, -sin(h2.yaw))
+		p = h2.global_position + f2 * 1.0 + r2 * 3.4 + Vector3(0, 1.1, 0); l = h2.global_position + Vector3(0, 0.95, 0)
+		Input.action_release("move_forward"); Input.action_release("sprint")
+		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
+	if s[0] == "drive":
+		var vs2 = get_tree().get_nodes_in_group("vehicles")
+		if vs2.size():
+			var pl = main.player; pl.global_position = vs2[0].global_position + Vector3(1, 0, 0); pl._toggle_vehicle()
+			main.cam_rig.camera.current = true
+			Input.action_press("move_forward"); await get_tree().create_timer(3.0).timeout; Input.action_release("move_forward")
+			return
 	if s[0] == "car_close":
 		var vs = get_tree().get_nodes_in_group("vehicles")
 		if vs.size():

@@ -550,8 +550,17 @@ for r in roads:
         for s in np.arange(40, o.length - 5, 95.0):
             pt = o.interpolate(s)
             if LAND.contains(pt) and not ROAD.contains(pt) and not BUILT.contains(pt): props['hydrant'].append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2)])
-# trees: mapped street trees, rows, and woods/lawns scattered
+# trees: mapped street trees, rows, and woods/lawns scattered, plus tree pits along the side streets (NYC plants them at the kerb)
 trees = []
+for r in roads:
+    if r['k'] not in ('residential', 'tertiary', 'secondary', 'unclassified'): continue
+    for side in (-1, 1):
+        try: o = r['line'].offset_curve(side * (r['w'] / 2 + 1.3))
+        except Exception: continue
+        if o.is_empty or not isinstance(o, LineString): continue
+        for d in np.arange(6 + 5 * (side > 0), o.length - 6, 11.0):
+            if H(r['id'], f't{side}{d:.0f}') < 0.35: continue
+            pt = o.interpolate(d); trees.append((pt.x, pt.y))
 for n in sn.values():
     if n.get('tags', {}).get('natural') == 'tree': trees.append(proj(n['lat'], n['lon']))
 for w in sw.values():

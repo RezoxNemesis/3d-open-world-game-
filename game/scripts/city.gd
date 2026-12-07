@@ -158,8 +158,20 @@ func _update_pool(dt):
 			L.global_position = Vector3(float(it[0]), float(it[2]) + 9.3, -float(it[1])) + arm * 2.0; L.visible = true; L.light_energy = 3.2 * night_k
 		else: L.visible = false
 
+var probe: ReflectionProbe
+var probe_at = Vector3(1e9, 0, 0)
+func _update_probe():
+	# city reflections in glass and wet streets: one box probe around the player, refreshed when he has moved on
+	if probe == null:
+		probe = ReflectionProbe.new(); probe.size = Vector3(700, 400, 700); probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.box_projection = false
+		probe.max_distance = 1500.0; probe.intensity = 1.0; probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; add_child(probe)
+	if probe_at.distance_to(focus) > 160.0:
+		probe_at = focus; probe.global_position = focus + Vector3(0, 30, 0); probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.size = probe.size + Vector3(0.001, 0, 0)        # any change makes it render again
+
 func _physics_process(_d: float) -> void:
 	_update_pool(_d)
+	if ready_all: _update_probe()
 	# collision only near the player: tiles within COLLIDE_R get a static body built from their own meshes
 	for key in tiles:
 		var t = tiles[key]
