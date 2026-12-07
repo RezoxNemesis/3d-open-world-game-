@@ -76,13 +76,15 @@ func _materials() -> void:
 	var rmp = StandardMaterial3D.new(); mats["Ramp"] = rmp
 	var trim = _std("plaster_d.jpg", "plaster_n.jpg", 0.5, Color(1, 1, 1), 0.8); trim.vertex_color_use_as_albedo = true; mats["Trim"] = trim
 	var sh = load("res://shaders/facade.gdshader")
-	var defs = {"Facade_Glass": [0, 3.9, 1.5, "plaster_d.jpg", "plaster_n.jpg"], "Facade_Stone": [1, 3.6, 1.9, "plaster_d.jpg", "plaster_n.jpg"],
-		"Facade_Brick": [2, 3.2, 2.2, "brick_d.jpg", "brick_n.jpg"], "Facade_Concrete": [3, 3.5, 2.5, "stained_d.jpg", "stained_n.jpg"]}
+	var defs = {"Facade_Glass": [0, 3.9, 1.5, "plaster_d.jpg", "plaster_n.jpg"], "Facade_Stone": [1, 3.6, 1.9, "k_stone_d.jpg", "k_stone_n.jpg"],
+		"Facade_Brick": [2, 3.2, 2.2, "brick_d.jpg", "brick_n.jpg"], "Facade_Concrete": [3, 3.5, 2.5, "k_precast_d.jpg", "k_precast_n.jpg"]}
 	for k in defs:
 		var d = defs[k]; var m = ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("style", d[0]); m.set_shader_parameter("floor_h", d[1]); m.set_shader_parameter("bay_w", d[2])
-		m.set_shader_parameter("wall_albedo", _tex(d[3])); m.set_shader_parameter("wall_normal", _tex(d[4], false))
-		m.set_shader_parameter("wall_tex_scale", 0.5 if d[0] == 2 else 0.25)
+		var wa = _tex(d[3]); if wa == null: wa = _tex("plaster_d.jpg")
+		var wn = _tex(d[4], false); if wn == null: wn = _tex("plaster_n.jpg", false)
+		m.set_shader_parameter("wall_albedo", wa); m.set_shader_parameter("wall_normal", wn)
+		m.set_shader_parameter("wall_tex_scale", [0.25, 0.42, 0.5, 0.33][d[0]])
 		mats[k] = m; facade_mats.append(m)
 
 func set_night(n: float) -> void:
