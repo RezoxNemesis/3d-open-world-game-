@@ -41,7 +41,13 @@ for t in ('OPTIX', 'CUDA'):
     except Exception: pass
 prefs.get_devices()
 for d_ in prefs.devices: d_.use = d_.type != 'CPU'
-sc.cycles.device = 'GPU'; sc.view_settings.view_transform = 'AgX'
+import subprocess as _sp
+try:
+    _free = int(_sp.run(['nvidia-smi', '--query-gpu=memory.free', '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=10).stdout.split()[0])
+except Exception:
+    _free = 9999
+sc.cycles.device = 'GPU' if _free > 2500 else 'CPU'      # never fight the 3-D generator for the 6 GB card
+if _free <= 2500: sc.cycles.samples = 24; sc.view_settings.view_transform = 'AgX'
 def shot(loc, tag):
     cam.location = loc; d = Vector((0, 0, 0.7)) - Vector(loc); cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = OUTP + tag + '.png'; bpy.ops.render.render(write_still=True)
