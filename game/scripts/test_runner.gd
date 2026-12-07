@@ -34,6 +34,7 @@ func _ready() -> void:
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
 		["map", null, null, 12.0],
+		["police_chase", null, null, 21.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 	]
@@ -56,6 +57,10 @@ func _process(dt: float) -> void:
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
 		var line = "SHOT %s proc=%.1fms phys=%.1fms nav=%d fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
+		if main.traffic and "cars" in main.traffic:
+			var np = 0
+			for c in main.traffic.cars: np += 1 if c.get("pursue", false) else 0
+			line += " wanted=%d pursuing=%d" % [main.wanted, np]
 		if main.player and main.player.web: line += " web_active=%s anchor=%s" % [main.player.web.active, main.player.web.anchor]
 		if main.player and main.player.weapon: line += " gun=%s ikw=%.2f" % [main.player.weapon.gun.global_position, main.player.weapon.ik.weight if main.player.weapon.ik else -1.0]
 		if main.peds and main.peds.get("t_us") != null: line += " peds_us=%d spawn_us=%d spawned=%d frame_ms=%.1f" % [main.peds.t_us, main.peds.spawn_us, main.peds.n_spawned, 1000.0 / max(1.0, Engine.get_frames_per_second())]
@@ -110,6 +115,22 @@ func _frame() -> void:
 			pl5.weapon.cool = 0.0; pl5.weapon._fire()
 			await get_tree().create_timer(0.25).timeout
 			pl5.weapon.cool = 0.0; pl5.weapon._fire()
+		return
+	if s[0] == "police_chase":
+		if main.hud.big: main.hud.big.visible = false
+		Input.action_release("web"); main.player.web.active = false; main.player.web.airborne = false
+		main.wanted = 3; main.wanted_t = 0.0
+		main.cam_rig.camera.current = true
+		await get_tree().create_timer(9.0).timeout
+		var best = null; var bd = 1e9
+		for c in main.traffic.cars:
+			if c.get("pursue", false) and is_instance_valid(c.body):
+				var dd = c.body.global_position.distance_to(main.player.global_position)
+				if dd < bd: bd = dd; best = c
+		if best:
+			var cp: Vector3 = best.body.global_position
+			p = cp + (main.player.global_position - cp).normalized() * -9.0 + Vector3(0, 2.5, 0); l = cp + Vector3(0, 1.0, 0)
+			p = cp + Vector3(6, 3, 6); cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 		return
 	if s[0] == "lab" and main.interior and main.interior.lab:
 		if main.hud.big: main.hud.big.visible = false
