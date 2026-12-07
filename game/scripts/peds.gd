@@ -181,8 +181,12 @@ func _physics_process(dt):
 				if main_.has_method("crime"): main_.crime("hit_and_run", w.node.global_position)
 				var au = get_tree().get_first_node_in_group("audio")
 				if au: au.play_at("crash", w.node.global_position, -4.0, 1.3)
+	_awareness(dt)
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
+		if w.get("fight", 0.0) > 0.0 and not w.get("dead", false):
+			_fight(w, dt, cam_p)
+			continue
 		if w.get("dead", false):
 			if w.fall_t < 1.0:
 				w.fall_t = min(1.0, w.fall_t + dt / 0.55); var e = w.fall_t * w.fall_t
@@ -195,10 +199,17 @@ func _physics_process(dt):
 				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / w.ws
 		if w.pause > 0.0:
 			w.pause -= dt
+			if w.has("face"):
+				var np: Vector3 = w.node.global_position; var fp: Vector3 = w.face; fp.y = np.y
+				if fp.distance_to(np) > 0.3:
+					var want = Basis.looking_at(np - fp, Vector3.UP)
+					w.node.global_basis = w.node.global_basis.slerp(want, clamp(dt * 5.0, 0.0, 1.0)).orthonormalized()
+				if w.pause <= 0.0: w.erase("face")
 			if w.pause <= 0.0 and w.has("after_pause_flee"):
 				_flee(w, w.after_pause_flee); w.erase("after_pause_flee")
 			elif w.pause <= 0.0:
 				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
+			_detail(w, w.node.global_position.distance_to(cam_p), dt)      # gestures play while they stand
 			continue
 		var a = P[w.i]; var b = P[w.i + 1]; var L = max(0.01, a.distance_to(b))
 		w.k += w.speed * dt / L * w.dir
@@ -221,6 +232,11 @@ func _physics_process(dt):
 			w.gt = 0.3; var g = _ground(pos)
 			if g != null: w.gy = g
 		w.y = lerp(w.y, w.gy, clamp(dt * 12.0, 0.0, 1.0)); pos.y = w.y
+		if w.has("rejoin_from"):
+			w.rejoin_t += dt / 1.2
+			var e = smoothstep(0.0, 1.0, w.rejoin_t)
+			pos = w.rejoin_from.lerp(pos, e)
+			if w.rejoin_t >= 1.0: w.erase("rejoin_from")
 		w.node.global_position = pos
 		w.node.look_at(pos - t, Vector3.UP)
 		_detail(w, pos.distance_to(cam_p), dt)
@@ -291,7 +307,7 @@ func ray_hit(o: Vector3, d: Vector3, max_d: float) -> Dictionary:
 
 # shot: the body drops - knees give, it twists and falls to the side it was hit from, then lies still
 func kill(w, from_dir: Vector3) -> void:
-	w.dead = true; w.pause = 1e9; w.speed = 0.0
+	w.dead = true; w.pause = 1e9; w.speed = 0.0; w.fight = 0.0
 	for x in w.aps: x.pause()
 	var n: Node3D = w.node
 	var axis = Vector3(from_dir.z, 0, -from_dir.x).normalized()
@@ -343,6 +359,10 @@ func _get_up(w) -> void:
 	w.knocked = false; w.dead = false
 	w.node.global_transform = Transform3D(w.fall_start.basis, w.fall_start.origin)
 	for x in w.aps: x.play()
+	var pl = get_parent().player
+	if not w.get("female", false) and randf() < 0.35 and pl and not pl.dead and pl.in_vehicle == null and pl.global_position.distance_to(w.node.global_position) < 10.0:
+		w.fight = randf_range(8.0, 14.0); w.hit_t = 0.6; w.pause = 0.0; w.scared = 0.0
+		return
 	_flee(w, w.node.global_position - w.fall_dir * 5.0)
 
 # someone thrown out of their car: a person appears at the door and runs from it
@@ -354,7 +374,13 @@ func spawn_fleeing(at: Vector3, from: Vector3) -> void:
 		if walkers.size() > nb: break
 	if walkers.size() == nb: return
 	var w = walkers[-1]
-	# put them on the nearest street segment point to the door
+	_snap_to_path(w, at)
+	w.off = 1.0; w.y = at.y; w.gy = at.y
+	w.node.global_position = at
+	_flee(w, from)
+
+func _snap_to_path(w, at: Vector3) -> void:
+	# put them on the nearest street segment point
 	var best_d = 1e9
 	var ck = Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 	for dx in [-1, 0, 1]:
@@ -363,7 +389,104 @@ func spawn_fleeing(at: Vector3, from: Vector3) -> void:
 			if not grid.has(key): continue
 			for e in grid[key]:
 				var d = e[0].pts[e[1]].distance_to(at)
-				if d < best_d: best_d = d; w.seg = e[0]; w.i = e[1]; w.k = 0.0
-	w.off = 1.0; w.y = at.y; w.gy = at.y
-	w.node.global_position = at
-	_flee(w, from)
+				if d < best_d: best_d = d; w.seg = e[0]; w.i = min(e[1], e[0].pts.size() - 2); w.k = 0.0
+
+# ------------------------------------------------------------------ what people notice around Vikas
+var aware_t = 0.0
+func _awareness(dt: float) -> void:
+	aware_t -= dt
+	if aware_t > 0.0: return
+	aware_t = 0.25
+	var pl = get_parent().player
+	if pl == null or pl.dead: return
+	var now = Time.get_ticks_msec() * 0.001
+	var pp: Vector3 = pl.global_position
+	var swinging = pl.web != null and (pl.web.active or pl.web.airborne)
+	var gun = pl.weapon != null and pl.weapon.drawn and pl.in_vehicle == null
+	var running = pl.in_vehicle == null and Vector2(pl.velocity.x, pl.velocity.z).length() > 4.0
+	for w in walkers:
+		if w.get("dead", false) or w.get("fight", 0.0) > 0.0 or w.get("scared", 0.0) > 0.0: continue
+		if w.get("cool", 0.0) > now: continue
+		var np: Vector3 = w.node.global_position
+		var d = np.distance_to(pp)
+		if swinging and d < 50.0 and pp.y > np.y + 3.0:
+			# a man flying between the buildings: people stop, look up, point, film it
+			w.cool = now + randf_range(12.0, 20.0)
+			if randf() < 0.65:
+				w.pause = randf_range(2.5, 5.0); w.face = pp
+				var g = ["look", "phone", "wave", "look", "phone"][randi() % 5]
+				for x in w.aps: x.play(g if x.has_animation(g) else "idle", 0.3); x.speed_scale = 1.0
+		elif gun and d < 14.0 and _sees(np, pp):
+			# a drawn gun: most back off, some freeze
+			w.cool = now + 8.0
+			if randf() < 0.7: _flee(w, pp)
+			else:
+				w.pause = randf_range(1.5, 3.0); w.scared = 8.0; w.after_pause_flee = pp; w.face = pp
+				for x in w.aps: x.play("idle2" if x.has_animation("idle2") else "idle", 0.15); x.speed_scale = 1.6
+		elif running and d < 1.6:
+			# nearly knocked over by someone running past: they stop and stare after him
+			w.cool = now + 6.0
+			w.pause = randf_range(1.2, 2.2); w.face = pp
+			for x in w.aps: x.play("look" if x.has_animation("look") else "idle", 0.2); x.speed_scale = 1.2
+		elif d < 3.0 and pl.in_vehicle == null and randf() < 0.04:
+			# a glance at a passer-by
+			w.cool = now + 15.0
+			w.pause = randf_range(0.8, 1.5); w.face = pp
+			for x in w.aps: x.play("idle", 0.3); x.speed_scale = 1.0
+
+func _sees(a: Vector3, b: Vector3) -> bool:
+	var q = PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.2, 0)); q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+# someone Vikas knocked down gets up angry: closes in and throws punches until it is over or he gets away
+func _fight(w, dt: float, cam_p: Vector3) -> void:
+	var pl = get_parent().player
+	w.fight -= dt
+	var np: Vector3 = w.node.global_position
+	var pp: Vector3 = pl.global_position
+	var to = pp - np; to.y = 0.0; var dist = to.length()
+	if dist > 16.0 or pl.dead or pl.in_vehicle != null: w.fight = 0.0
+	var clip = ""
+	if w.fight > 0.0:
+		if dist > 1.15:
+			np += to / max(dist, 0.01) * min(dist - 1.0, 3.4 * dt)
+			clip = "run" if dist > 3.0 else "walk"
+		else:
+			w.hit_t -= dt
+			if w.hit_t <= 0.0:
+				w.hit_t = randf_range(1.0, 1.6)
+				for x in w.aps:
+					var pc = "punch" if x.has_animation("punch") else "wave"
+					x.play(pc, 0.12); x.speed_scale = 1.15
+				get_tree().create_timer(0.32).timeout.connect(_npc_punch_lands.bind(w))
+			clip = ""
+		w.gt -= dt
+		if w.gt <= 0.0:
+			w.gt = 0.25; var g = _ground(np)
+			if g != null: w.gy = g
+		w.y = lerp(w.y, w.gy, clamp(dt * 12.0, 0.0, 1.0)); np.y = w.y
+		w.node.global_position = np
+		if dist > 0.2: w.node.global_basis = Basis.looking_at(-to, Vector3.UP)
+		if clip != "":
+			for x in w.aps:
+				if x.current_animation != clip and x.has_animation(clip): x.play(clip, 0.25); x.speed_scale = 1.0
+		elif w.hit_t > 0.5:
+			for x in w.aps:
+				if x.current_animation != "punch" and x.current_animation != "idle": x.play("idle", 0.25)
+	_detail(w, np.distance_to(cam_p), dt)
+	if w.fight <= 0.0:
+		# it is over: back to the pavement and on their way, a little faster than before
+		w.rejoin_from = np; w.rejoin_t = 0.0
+		_snap_to_path(w, np)
+		w.speed = randf_range(1.4, 1.8)
+		for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
+
+func _npc_punch_lands(w) -> void:
+	if not walkers.has(w) or w.get("dead", false) or w.get("fight", 0.0) <= 0.0: return
+	var pl = get_parent().player
+	if pl == null or pl.dead: return
+	var np: Vector3 = w.node.global_position
+	if np.distance_to(pl.global_position) < 1.5:
+		pl.damage(randf_range(6.0, 11.0), np)
+		var au = get_tree().get_first_node_in_group("audio")
+		if au: au.play_at("impact", pl.global_position + Vector3(0, 1.5, 0), 0.0, 0.8)
