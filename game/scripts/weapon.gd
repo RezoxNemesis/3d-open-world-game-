@@ -184,12 +184,15 @@ func _fire() -> void:
 	# the muzzle has to see the point too (a wall right beside the hero takes the bullet)
 	var h2 = _ray(muzzle, hp + (hp - muzzle).normalized() * 0.05)
 	if not h2.is_empty() and h2.position.distance_to(hp) > 0.3: hit = h2; hp = h2.position
-	# people in the line of fire before the wall
+	# officers and people in the line of fire before the wall
+	var oh = main.law.ray_hit(o, d, o.distance_to(hp)) if main.law else {}
+	if not oh.is_empty():
+		hp = oh.point; hit = {}; main.law.hit_officer(oh.o, float(info.damage), d); hit_marker = 0.25; _blood(oh.point, d)
 	var ph = main.peds.ray_hit(o, d, o.distance_to(hp)) if main.peds else {}
 	if not ph.is_empty():
 		hp = ph.point; hit = {}
 		main.peds.kill(ph.w, d); hit_marker = 0.25
-		if main.has_method("crime"): main.crime(2)
+		if main.has_method("crime"): main.crime("murder", ph.point)
 		_blood(ph.point, d)
 	if not hit.is_empty(): _impact(hit)
 	_tracer(muzzle, hp)
@@ -204,8 +207,8 @@ func _fire() -> void:
 	var snd_key = "rifle" if current == "rifle" else "pistol"
 	if au and au.has(snd_key): au.play_at(snd_key, muzzle, 6.0, 1.0, 0.05)
 	else: snd.stream = shot_snd; snd.global_position = muzzle; snd.pitch_scale = randf_range(0.95, 1.05); snd.play()
-	if main.peds: main.peds.panic(hp, muzzle)
-	if main.has_method("crime"): main.crime(1)
+	# witnesses and their reactions: law.gd
+	if main.has_method("crime"): main.crime("gunshot", muzzle)
 
 func _impact(hit: Dictionary) -> void:
 	var n: Vector3 = hit.normal; var p: Vector3 = hit.position

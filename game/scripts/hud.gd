@@ -12,6 +12,8 @@ var speedo: Label
 var stars: Label
 var big_msg: Label
 var msg_t = 0.0
+var hurt: ColorRect
+var hp_bar: ColorRect
 func setup(m: Node) -> void:
 	main = m
 	lab = Label.new(); lab.position = Vector2(20, 16); lab.add_theme_font_size_override("font_size", 16)
@@ -29,6 +31,13 @@ func setup(m: Node) -> void:
 	big_msg.add_theme_constant_override("shadow_offset_x", 4); big_msg.add_theme_constant_override("shadow_offset_y", 4)
 	big_msg.set_anchors_preset(Control.PRESET_CENTER); big_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big_msg.offset_left = -400; big_msg.offset_right = 400; big_msg.offset_top = -160
 	big_msg.visible = false; add_child(big_msg)
+	# red at the screen edges when hurt
+	hurt = ColorRect.new(); hurt.set_anchors_preset(Control.PRESET_FULL_RECT); hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm = ShaderMaterial.new(); var sh = Shader.new()
+	sh.code = "shader_type canvas_item; uniform float k = 0.0; void fragment(){ vec2 p = UV - 0.5; float v = smoothstep(0.25, 0.75, length(p * vec2(1.2, 1.0)) * 1.3); COLOR = vec4(0.55, 0.0, 0.0, v * k); }"
+	sm.shader = sh; hurt.material = sm; add_child(hurt)
+	hp_bar = ColorRect.new(); hp_bar.color = Color(0.3, 0.85, 0.35, 0.85); hp_bar.anchor_top = 1.0; hp_bar.anchor_bottom = 1.0
+	hp_bar.offset_left = 28; hp_bar.offset_top = -22; hp_bar.offset_right = 268; hp_bar.offset_bottom = -16; add_child(hp_bar)
 	cross = Control.new(); cross.set_anchors_preset(Control.PRESET_FULL_RECT); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(_draw_cross); add_child(cross)
 	_map_setup()
@@ -43,6 +52,10 @@ func _process(_d: float) -> void:
 	ammo.visible = w != null and w.drawn
 	if w: ammo.text = ("RIFLE   " if w.current == "rifle" else "PISTOL   ") + "%d  /  %d" % [w.ammo, w.reserve] + ("   reloading" if w.reloading > 0.0 else "")
 	cross.queue_redraw()
+	if main.player:
+		var hp = main.player.health / 100.0
+		hp_bar.offset_right = 28 + 240.0 * hp; hp_bar.color = Color(0.3, 0.85, 0.35, 0.85) if hp > 0.35 else Color(0.9, 0.2, 0.15, 0.9)
+		(hurt.material as ShaderMaterial).set_shader_parameter("k", clamp((1.0 - hp) * 1.2 - 0.2, 0.0, 0.9) + (0.4 if main.player.hurt_t < 0.25 else 0.0))
 	if msg_t > 0.0:
 		msg_t -= _d; big_msg.modulate.a = clamp(msg_t, 0.0, 1.0); big_msg.visible = msg_t > 0.0
 	stars.text = "★".repeat(main.wanted) + "☆".repeat(5 - main.wanted) if main.wanted > 0 else ""

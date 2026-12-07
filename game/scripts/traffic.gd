@@ -124,9 +124,13 @@ func _physics_process(dt: float) -> void:
 			c.body.queue_free(); cars.remove_at(ci); continue
 		var want = (13.0 if s.w > 14.0 else 9.0) + float(hash(c.body.get_instance_id()) % 5)
 		var main_ = get_parent()
-		var target: Vector3 = (main_.player.in_vehicle.global_position if main_.player.in_vehicle else main_.player.global_position) if main_.player else pos
-		c.pursue = c.has("police") and int(main_.wanted) > 0 and pos.distance_to(target) < 450.0
-		if c.pursue: want = 21.0 if pos.distance_to(target) > 30.0 else max(0.0, (pos.distance_to(target) - 6.0) * 0.8)
+		# police respond to where the law thinks he is: straight at him when seen, the search area when not
+		var target: Vector3 = main_.law.target_for_police() if main_.law else pos
+		c.pursue = c.has("police") and int(main_.wanted) > 0 and pos.distance_to(target) < 500.0
+		if c.pursue:
+			var dd = pos.distance_to(target)
+			want = 21.0 if dd > 30.0 else max(0.0, (dd - 9.0) * 0.8)
+			if dd < 22.0 and main_.law.knows_where() and c.v < 2.0: main_.law.cruiser_arrived(c.body)
 		var remain = s.len - c.dist
 		var end_node = s.b if c.dir == 1 else s.a
 		# red light at the end of this block

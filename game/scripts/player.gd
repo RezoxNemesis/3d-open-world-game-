@@ -77,8 +77,13 @@ func _play(name: String, blend := 0.25) -> void:
 var frozen = true
 var step_d = 0.0
 var idle_t = 0.0
+var health = 100.0
+var hurt_t = 0.0           # seconds since last hit (health comes back after a while)
+var dead = false
 func _physics_process(dt: float) -> void:
-	if frozen: return
+	if frozen or dead: return
+	hurt_t += dt
+	if hurt_t > 6.0 and health < 100.0: health = min(100.0, health + dt * 4.0)
 	if Input.is_action_just_pressed("interact"):
 		var it = get_tree().get_first_node_in_group("interior")
 		if not (it and it.near_any()): _toggle_vehicle()
@@ -215,3 +220,29 @@ func _free_exit_spot(v) -> Variant:
 		sq.transform = Transform3D(Basis(), p + Vector3(0, 0.95, 0)); sq.exclude = [v.get_rid(), get_rid()]
 		if space.intersect_shape(sq, 1).is_empty(): return p
 	return null
+
+# hit by a bullet (or a car): health down, a flinch of the camera, the screen edge goes red (hud.gd); at zero - WASTED
+func damage(n: float, from: Vector3) -> void:
+	if dead: return
+	health -= n; hurt_t = 0.0
+	var rig = get_tree().get_first_node_in_group("cam_rig")
+	if rig: rig.kick(0.02, randf_range(-0.02, 0.02))
+	var au = get_tree().get_first_node_in_group("audio")
+	if au: au.play_at("impact", global_position + Vector3(0, 1.3, 0), -2.0, 0.8)
+	if health <= 0.0: _die(from)
+
+func _die(from: Vector3) -> void:
+	dead = true; health = 0.0
+	if in_vehicle: _toggle_vehicle()
+	if anim and anim.has_animation("fall"): anim.play("fall", 0.1); anim.speed_scale = 1.0
+	var main = get_parent()
+	main.hud.flash_message("WASTED", Color(0.85, 0.12, 0.1))
+	get_tree().create_timer(5.0).timeout.connect(_respawn)
+
+func _respawn() -> void:
+	# out of the hospital on West 59th (Mount Sinai West), patched up; the police forget him
+	var main = get_parent()
+	if main.law: main.law.clear_all()
+	global_position = main._street_point(Vector3(-195.0, 0, -1325.0)) + Vector3(0, 0.1, 0)
+	velocity = Vector3.ZERO; health = 100.0; dead = false; speed = 0.0
+	if weapon: weapon.drawn = false

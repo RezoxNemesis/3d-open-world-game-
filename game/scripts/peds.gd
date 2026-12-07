@@ -160,7 +160,7 @@ func _physics_process(dt):
 			var rel: Vector3 = w.node.global_position - car.global_position
 			if abs(rel.y) < 2.0 and Vector2(rel.x, rel.z).length() < 2.3:
 				kill(w, car.linear_velocity.normalized())
-				if main_.has_method("crime"): main_.crime(1)
+				if main_.has_method("crime"): main_.crime("hit_and_run", w.node.global_position)
 				var au = get_tree().get_first_node_in_group("audio")
 				if au: au.play_at("crash", w.node.global_position, -4.0, 1.3)
 	for wi in range(walkers.size() - 1, -1, -1):
@@ -177,7 +177,9 @@ func _physics_process(dt):
 				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / w.ws
 		if w.pause > 0.0:
 			w.pause -= dt
-			if w.pause <= 0.0:
+			if w.pause <= 0.0 and w.has("after_pause_flee"):
+				_flee(w, w.after_pause_flee); w.erase("after_pause_flee")
+			elif w.pause <= 0.0:
 				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
 			continue
 		var a = P[w.i]; var b = P[w.i + 1]; var L = max(0.01, a.distance_to(b))
@@ -287,3 +289,26 @@ func _remove_dead(w) -> void:
 	for v in [w.hi, w.lo]:
 		if v != null and is_instance_valid(v) and not v.is_inside_tree(): v.queue_free()
 	if is_instance_valid(w.node): w.node.queue_free()
+
+# a witness: most run from it, some freeze and cower first, a few stop to stare (and some of those call 911 - see law.gd)
+func react(w, pos: Vector3, type: String) -> void:
+	if w.get("dead", false): return
+	var r = randf()
+	if r < 0.65:
+		_flee(w, pos)
+	elif r < 0.85:
+		w.pause = randf_range(1.5, 3.5); w.scared = 10.0; w.after_pause_flee = pos
+		for x in w.aps: x.play("idle2" if x.has_animation("idle2") else "idle", 0.15); x.speed_scale = 1.6
+	else:
+		w.pause = randf_range(3.0, 7.0)
+		for x in w.aps: x.play("phone" if x.has_animation("phone") else "look", 0.3); x.speed_scale = 1.0
+
+func _flee(w, from: Vector3) -> void:
+	var p: Vector3 = w.node.global_position
+	var away = (p - from); away.y = 0
+	var t = (w.seg.pts[min(w.i + 1, w.seg.pts.size() - 1)] - w.seg.pts[w.i]).normalized()
+	w.dir = 1 if t.dot(away) >= 0.0 else -1
+	w.speed = randf_range(3.8, 5.4); w.pause = 0.0; w.scared = 12.0
+	for x in w.aps:
+		var c = "dash" if x.has_animation("dash") else "run"
+		x.play(c, 0.2); x.speed_scale = w.speed / 3.3
