@@ -224,11 +224,7 @@ func _exit_tree() -> void:
 func ray_hit(o: Vector3, d: Vector3, max_d: float) -> Dictionary:
 	var best = {}; var bd = max_d
 	for w in walkers:
-		if w.get("dead", false):
-			if w.fall_t < 1.0:
-				w.fall_t = min(1.0, w.fall_t + dt / 0.55); var e = w.fall_t * w.fall_t
-				w.node.global_transform = Transform3D(Basis(w.fall_axis, e * PI * 0.48) * w.fall_start.basis, w.fall_start.origin + Vector3(0, -0.1 * e, 0) + w.fall_dir * 0.35 * e)
-			continue
+		if w.get("dead", false): continue
 		var p: Vector3 = w.node.global_position
 		var to = p - o; var t = to.dot(d)
 		if t < 0.0 or t > bd: continue
