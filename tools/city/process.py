@@ -634,6 +634,10 @@ props['billboard'] = bb
 # ------------------------------------------------------------------ street level: shop awnings on low and mid-rise walls that face
 # a street, litter baskets at corners, benches here and there. awning: [x, y, z, heading, width, variant]
 aw = []; bins = []; benches = []
+# fast point tests: prepared copies of the big unions (the plain ones made this section take many minutes)
+ROADp = shapely.prepared.prep(ROAD); LANDp = shapely.prepared.prep(LAND); BUILT1 = shapely.prepared.prep(BUILT.buffer(1.0, quad_segs=1))
+def faces_street(c, n_):
+    return any(ROADp.contains(Point(*(c + n_ * dd))) for dd in (3.0, 6.0, 9.0))
 for b in blds:
     if b['mh'] > 1.0 or b['mat'] == 'glass' or b['h'] > 90: continue
     p = b['poly']; ring = np.asarray(orient(p, True).exterior.coords)
@@ -646,7 +650,7 @@ for b in blds:
             w = 3.5 + 3.0 * H(b['id'], f'aw{A[0]:.0f}{k:.0f}')
             if k + w > L - 0.5: break
             mid = A + d * (k + w / 2)
-            if H(b['id'], f'ap{A[0]:.0f}{k:.0f}') < 0.42 and ROAD.distance(Point(*(mid + n_ * 6))) < 5:
+            if H(b['id'], f'ap{A[0]:.0f}{k:.0f}') < 0.42 and faces_street(mid, n_):
                 c = mid + n_ * 0.05; z = float(ground(c[0], c[1]))
                 aw.append([round(float(c[0]), 2), round(float(c[1]), 2), round(z + 0.15, 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(w, 2), int(H(b['id'], f'av{k:.0f}') * 3) % 3])
             k += w + 0.6 + 4 * H(b['id'], f'ag{A[0]:.0f}{k:.0f}')
@@ -655,7 +659,7 @@ for k_, (x, y) in manifest['junctions'].items():
     for ang in (45, 135, 225, 315):
         if H(int(k_), f'bin{ang}') > 0.45: continue
         a = math.radians(ang); pt = Point(x + math.cos(a) * 11.0, y + math.sin(a) * 11.0)
-        if LAND.contains(pt) and not ROAD.contains(pt) and not BUILT.contains(pt):
+        if LANDp.contains(pt) and not ROADp.contains(pt) and not BUILT1.contains(pt):
             bins.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(H(int(k_), 'r') * 360, 1)])
 props['litter_bin'] = bins
 for e in net:
@@ -668,7 +672,7 @@ for e in net:
         nx, ny = dy / l, -dx / l
         for side in (1, -1):
             pt = Point(x0 + nx * side * (e['w'] / 2 + 4.2), y0 + ny * side * (e['w'] / 2 + 4.2))
-            if LAND.contains(pt) and not ROAD.contains(pt) and not BUILT.buffer(1.0).contains(pt):
+            if LANDp.contains(pt) and not ROADp.contains(pt) and not BUILT1.contains(pt):
                 benches.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(math.degrees(math.atan2(nx * side, ny * side)), 1)]); break
 props['bench'] = benches
 for k, v in props.items(): log(k, len(v))
