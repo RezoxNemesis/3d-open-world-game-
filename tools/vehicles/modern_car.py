@@ -13,9 +13,12 @@ os.makedirs(OUT, exist_ok=True)
 
 # x along the car from the front bumper (0) to the rear (L); profile points (x, top height); belt = waist height
 PRESETS = {
-    'taxi': dict(L=4.88, W=1.84, R=0.335, wb=2.82, fo=0.98, bot=0.17, belt=0.98, paint=(0.98, 0.72, 0.02), sign=True,
-                 prof=[(0.0, 0.62), (0.06, 0.78), (0.25, 0.86), (1.05, 0.96), (1.55, 1.05), (2.05, 1.43), (2.35, 1.47), (3.25, 1.45), (3.85, 1.12), (4.25, 1.04), (4.82, 0.98), (4.88, 0.72)],
-                 cab=(1.55, 3.85)),
+    # taxi: fitted to a reference side view (ChatGPT sheet, tools/refs/ref_taxi.jpg), heights scaled to a 1.445 m sedan
+    'taxi': dict(L=4.86, W=1.84, R=0.345, wb=2.83, fo=1.02, bot=0.16, belt=0.95, paint=(0.98, 0.72, 0.02), sign=True,
+                 prof=[(0.0, 0.52), (0.19, 0.85), (0.39, 0.93), (0.58, 0.98), (0.97, 1.02), (1.36, 1.05), (1.55, 1.16), (1.75, 1.245), (1.94, 1.33),
+                       (2.14, 1.39), (2.33, 1.42), (2.72, 1.438), (3.11, 1.443), (3.30, 1.427), (3.49, 1.40), (3.69, 1.355), (3.88, 1.29), (4.08, 1.22),
+                       (4.27, 1.14), (4.46, 1.115), (4.66, 1.10), (4.86, 0.93)],
+                 cab=(1.40, 4.25), lamp=(0.5, 0.065), grille=(0.62, 0.26)),
     'suv': dict(L=4.62, W=1.88, R=0.37, wb=2.73, fo=0.93, bot=0.24, belt=1.08, paint=(0.10, 0.11, 0.12), sign=False,
                 prof=[(0.0, 0.72), (0.06, 0.92), (0.3, 1.02), (1.05, 1.12), (1.45, 1.18), (1.95, 1.68), (2.3, 1.72), (4.2, 1.68), (4.5, 1.45), (4.6, 1.2), (4.62, 0.8)],
                 cab=(1.45, 4.48)),
@@ -140,8 +143,9 @@ def build(name, P):
     fy = -(0 - L / 2); ry = -(L - L / 2)
     hz = interp(P['prof'], 0.12)
     for s in (-1, 1):
-        box('HeadL', (0.36, 0.06, 0.11), (s * (hw - 0.26), fy - 0.03, hz - 0.08), head)
-        box('HeadBezel', (0.4, 0.05, 0.15), (s * (hw - 0.26), fy - 0.05, hz - 0.08), black)
+        lw_, lh_ = P.get('lamp', (0.36, 0.11))
+        box('HeadL', (lw_, 0.06, lh_), (s * (hw - 0.1 - lw_ / 2), fy - 0.03, hz - 0.03 - lh_ / 2), head)
+        box('HeadBezel', (lw_ + 0.04, 0.05, lh_ + 0.04), (s * (hw - 0.1 - lw_ / 2), fy - 0.05, hz - 0.03 - lh_ / 2), black)
         box('DRL', (0.3, 0.02, 0.018), (s * (hw - 0.27), fy + 0.004, hz - 0.015), mat('Car_DRL', (0.95, 0.95, 1.0), 0, 0.2, emit=(0.9, 0.95, 1.0)))
         box('Fog', (0.12, 0.04, 0.06), (s * (hw - 0.32), fy - 0.02, bot + 0.27), head)
         box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, min(interp(P['prof'], L - 0.12) - 0.1, belt + 0.05)), tail)
@@ -149,7 +153,11 @@ def build(name, P):
         for dx in (0.35, 1.2):
             if P['cab'][0] + dx < P['cab'][1] - 0.3:
                 box('Handle', (0.02, 0.16, 0.03), (s * (hw + 0.005), -(P['cab'][0] + dx + 0.2 - L / 2), belt - 0.06), chrome)
-    box('Grille', (W * 0.5, 0.05, 0.18), (0, fy - 0.02, hz - 0.2), black)
+    gw_, gh_ = P.get('grille', (0.5, 0.18))
+    if 'grille' in P:
+        box('Grille', (W * gw_, 0.05, gh_), (0, fy - 0.0, bot + 0.2 + gh_ / 2), mat('Car_Mesh', (0.015, 0.015, 0.017), 0.2, 0.7))
+        box('GrilleTop', (W * 0.5, 0.04, 0.03), (0, fy - 0.03, hz - 0.1), black)
+    else: box('Grille', (W * 0.5, 0.05, 0.18), (0, fy - 0.02, hz - 0.2), black)
     box('BumperF', (W * 0.96, 0.12, 0.16), (0, fy + 0.02, bot + 0.18), black)
     box('BumperR', (W * 0.96, 0.12, 0.16), (0, ry - 0.02, bot + 0.18), black)
     box('PlateF', (0.52, 0.02, 0.11), (0, fy - 0.05, bot + 0.3), plate)
