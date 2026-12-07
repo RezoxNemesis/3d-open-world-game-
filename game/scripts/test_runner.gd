@@ -28,6 +28,7 @@ func _ready() -> void:
 		["avenue_dusk", Vector3(-300, 1.8, 250), Vector3(-160, 12, -120), 19.6],
 		["night_skyline", Vector3(-3200, 70, 300), Vector3(0, 90, 0), 22.0],
 		["car_close", null, null, 14.0],
+		["car_rig", null, null, 20.6],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["aim_fire", null, null, 17.5],
@@ -273,6 +274,20 @@ func _frame() -> void:
 			var pl = main.player; pl.global_position = vs2[0].global_position + Vector3(1, 0, 0); pl._toggle_vehicle()
 			main.cam_rig.camera.current = true
 			Input.action_press("move_forward"); await get_tree().create_timer(3.0).timeout; Input.action_release("move_forward")
+			return
+	if s[0] == "car_rig":
+		# Forge Object Mode car: driver in (lights on, night), every door / bonnet / boot open
+		var vs3 = get_tree().get_nodes_in_group("vehicles")
+		if vs3.size():
+			var v3 = vs3[0]; var pl5 = main.player
+			pl5.global_position = v3.global_position + Vector3(1, 0, 0); pl5._toggle_vehicle()
+			await get_tree().create_timer(0.3).timeout
+			if v3.has_method("open_door"):
+				for k in v3.parts: v3.open_door(k, 99.0)
+			await get_tree().create_timer(1.6).timeout
+			p = v3.global_position - v3.global_transform.basis.z * -6.0 + v3.global_transform.basis.x * 4.0 + Vector3(0, 1.8, 0)
+			l = v3.global_position + Vector3(0, 0.7, 0)
+			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			return
 	if s[0] == "car_close":
 		var vs = get_tree().get_nodes_in_group("vehicles")
