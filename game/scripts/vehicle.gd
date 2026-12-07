@@ -19,7 +19,11 @@ var steer_in = 0.0
 var engine_audio: AudioStreamPlayer3D
 var paint_color = Color(0.8, 0.62, 0.05)
 
+var last_v = Vector3.ZERO
+var crash_cool = 0.0
 func build(dir: String, name_: String, color: Color) -> void:
+	contact_monitor = true; max_contacts_reported = 4
+	body_entered.connect(_on_hit)
 	info = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + name_ + ".json"))
 	paint_color = color
 	mass = 1450.0
@@ -84,10 +88,23 @@ func _materials(n: Node) -> void:
 			n.set_surface_override_material(i, mm)
 	for c in n.get_children(): _materials(c)
 
+# crashes: the harder the change of speed, the louder the crunch and the bigger the jolt on the camera
+func _on_hit(_b) -> void:
+	if crash_cool > 0.0: return
+	var dv = (linear_velocity - last_v).length()
+	if dv < 3.0: return
+	crash_cool = 0.4
+	var au = get_tree().get_first_node_in_group("audio")
+	if au: au.play_at("crash", global_position, clamp(-12.0 + dv * 1.5, -12.0, 8.0), 1.0, 0.1)
+	if driver:
+		var rig = get_tree().get_first_node_in_group("cam_rig")
+		if rig: rig.kick(clamp(dv * 0.006, 0.0, 0.08), randf_range(-0.02, 0.02))
+
 func speed_kmh() -> float: return linear_velocity.length() * 3.6
 func forward_speed() -> float: return linear_velocity.dot(global_transform.basis.z)
 
 func _physics_process(dt: float) -> void:
+	crash_cool -= dt
 	var v = forward_speed()
 	if driver:
 		sleeping = false                      # a parked car falls asleep; engine force alone would never wake it
@@ -119,3 +136,4 @@ func _physics_process(dt: float) -> void:
 	apply_central_force(-global_transform.basis.y * linear_velocity.length_squared() * 1.2)
 	apply_central_force(-linear_velocity * linear_velocity.length() * 0.42)
 	if steer_mesh: steer_mesh.rotation.z = -steering * 6.0
+	last_v = linear_velocity

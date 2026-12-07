@@ -13,7 +13,7 @@ var kick_p = 0.0
 func kick(up: float, side: float) -> void:
 	pitch = clamp(pitch + up * 0.6, -1.2, 0.9); kick_p += up * 0.4; yaw += side
 func setup(t: Node3D) -> void:
-	target = t
+	target = t; add_to_group("cam_rig")
 	arm = SpringArm3D.new(); arm.spring_length = dist; arm.margin = 0.25; arm.collision_mask = 1
 	var sh = SphereShape3D.new(); sh.radius = 0.2; arm.shape = sh
 	add_child(arm)
