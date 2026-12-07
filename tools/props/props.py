@@ -198,4 +198,33 @@ for k, (col, H, crown) in enumerate([((0.16, 0.3, 0.06), 11.0, 4.6), ((0.24, 0.3
     lo = obj_from_bm(bm, 'crown', leaves); me = lo.data
     me.normals_split_custom_set_from_vertices([((v.co - c) + Vector((0, 0, 1.5))).normalized() for v in me.vertices]); far.append(lo)
     export(join(far, f'TreeFar{k}'), f'tree_far_{k}.glb')
+# ---------------------------------------------------------------- shop awnings (3 colours), 3 m wide (stretched in the game), out along +Y
+for k, col in enumerate([(0.06, 0.22, 0.12), (0.42, 0.05, 0.06), (0.05, 0.07, 0.16)]):
+    reset(); canvas = mat(f'Awning{k}', col, 0.85, 0.0); frame = dark()
+    bm = bmesh.new()
+    # sloped canvas from the wall (3.4 m up) to 1.3 m out (2.75 m up), plus the hanging valance at the front
+    v = [bm.verts.new(p) for p in [(-1.5, 0.02, 3.4), (1.5, 0.02, 3.4), (1.5, 1.3, 2.75), (-1.5, 1.3, 2.75), (1.5, 1.3, 2.5), (-1.5, 1.3, 2.5)]]
+    bm.faces.new((v[0], v[1], v[2], v[3])); bm.faces.new((v[3], v[2], v[4], v[5]))
+    for sx in (-1.5, 1.5):
+        a = bm.verts.new((sx, 0.02, 3.4)); b = bm.verts.new((sx, 1.3, 2.75)); c = bm.verts.new((sx, 1.3, 2.5)); d = bm.verts.new((sx, 0.02, 2.95))
+        bm.faces.new((a, b, c, d))
+    o = obj_from_bm(bm, 'canvas', canvas)
+    sol = o.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.02
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='s')
+    parts = [o]
+    for sx in (-1.45, 1.45): parts.append(tube_path(f'arm{sx}', frame, [Vector((sx, 0.03, 2.6)), Vector((sx, 1.25, 2.72))], 0.012, 6))
+    export(join(parts, f'Awning{k}'), f'awning_{k}.glb')
+# ---------------------------------------------------------------- NYC litter basket (green wire) and a slatted park bench
+reset(); green = mat('BinGreen', (0.08, 0.2, 0.12), 0.55, 0.5)
+parts = [cyl('bin', green, 0.29, 0.24, 0.9, 16, (0, 0, 0), cap=False), cyl('rim', green, 0.31, 0.31, 0.05, 16, (0, 0, 0.88)), cyl('base', green, 0.25, 0.25, 0.04, 16, (0, 0, 0.0))]
+for i in range(6): parts.append(cyl(f'ring{i}', green, 0.25 + i * 0.008, 0.25 + i * 0.008, 0.02, 16, (0, 0, 0.12 + i * 0.14), cap=False))
+export(join(parts, 'LitterBin'), 'litter_bin.glb')
+reset(); wood = mat('BenchWood', (0.36, 0.24, 0.14), 0.75, 0.0, T('wood_d.jpg')); iron = dark()
+parts = []
+for i in range(4): parts.append(boxo(f'slat{i}', wood, (1.8, 0.09, 0.035), (0, -0.2 + i * 0.12, 0.45), bevel=0.008))
+for i in range(3): parts.append(boxo(f'back{i}', wood, (1.8, 0.035, 0.09), (0, 0.24, 0.62 + i * 0.13), bevel=0.008))
+for sx in (-0.8, 0.8):
+    parts.append(boxo(f'leg{sx}', iron, (0.05, 0.5, 0.06), (sx, 0, 0.42)))
+    parts.append(boxo(f'legf{sx}', iron, (0.05, 0.05, 0.42), (sx, -0.22, 0.21))); parts.append(boxo(f'legb{sx}', iron, (0.05, 0.05, 0.9), (sx, 0.24, 0.45)))
+export(join(parts, 'Bench'), 'bench.glb')
 print('PROPS DONE')

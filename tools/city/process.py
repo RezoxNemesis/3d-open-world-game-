@@ -631,6 +631,46 @@ for b in blds:
         c = mid + n_ * 0.35
         bb.append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(z0), 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(float(w), 1), round(float(h), 1), round(hh, 3)])
 props['billboard'] = bb
+# ------------------------------------------------------------------ street level: shop awnings on low and mid-rise walls that face
+# a street, litter baskets at corners, benches here and there. awning: [x, y, z, heading, width, variant]
+aw = []; bins = []; benches = []
+for b in blds:
+    if b['mh'] > 1.0 or b['mat'] == 'glass' or b['h'] > 90: continue
+    p = b['poly']; ring = np.asarray(orient(p, True).exterior.coords)
+    for A, Bp in zip(ring[:-1], ring[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 5: continue
+        d = (Bp - A) / L; n_ = np.array([d[1], -d[0]])
+        k = 0.0
+        while k + 4.5 < L:
+            w = 3.5 + 3.0 * H(b['id'], f'aw{A[0]:.0f}{k:.0f}')
+            if k + w > L - 0.5: break
+            mid = A + d * (k + w / 2)
+            if H(b['id'], f'ap{A[0]:.0f}{k:.0f}') < 0.42 and ROAD.distance(Point(*(mid + n_ * 6))) < 5:
+                c = mid + n_ * 0.05; z = float(ground(c[0], c[1]))
+                aw.append([round(float(c[0]), 2), round(float(c[1]), 2), round(z + 0.15, 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(w, 2), int(H(b['id'], f'av{k:.0f}') * 3) % 3])
+            k += w + 0.6 + 4 * H(b['id'], f'ag{A[0]:.0f}{k:.0f}')
+props['awning'] = aw
+for k_, (x, y) in manifest['junctions'].items():
+    for ang in (45, 135, 225, 315):
+        if H(int(k_), f'bin{ang}') > 0.45: continue
+        a = math.radians(ang); pt = Point(x + math.cos(a) * 11.0, y + math.sin(a) * 11.0)
+        if LAND.contains(pt) and not ROAD.contains(pt) and not BUILT.contains(pt):
+            bins.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(H(int(k_), 'r') * 360, 1)])
+props['litter_bin'] = bins
+for e in net:
+    if e['k'] in ('service', 'footway'): continue
+    pts = e['pts']
+    for i in range(2, len(pts) - 2, 9):
+        if H(i, e['a'] + 'bench') > 0.25: continue
+        x0, y0, _ = pts[i]; x1, y1, _ = pts[i + 1]
+        dx, dy = x1 - x0, y1 - y0; l = math.hypot(dx, dy) or 1
+        nx, ny = dy / l, -dx / l
+        for side in (1, -1):
+            pt = Point(x0 + nx * side * (e['w'] / 2 + 4.2), y0 + ny * side * (e['w'] / 2 + 4.2))
+            if LAND.contains(pt) and not ROAD.contains(pt) and not BUILT.buffer(1.0).contains(pt):
+                benches.append([round(pt.x, 2), round(pt.y, 2), round(float(ground(pt.x, pt.y)) + 0.15, 2), round(math.degrees(math.atan2(nx * side, ny * side)), 1)]); break
+props['bench'] = benches
 for k, v in props.items(): log(k, len(v))
 manifest['bounds'] = [XA, YA, XB, YB]
 
