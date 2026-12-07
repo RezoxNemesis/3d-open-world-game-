@@ -208,5 +208,6 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 
 func crime(level: int) -> void:
-	wanted = clamp(max(wanted, level), 0, 5) if level > wanted else min(5, wanted + (1 if level >= wanted and randf() < 0.35 else 0))
+	if level > wanted: wanted = level
+	elif randf() < 0.3: wanted = min(5, wanted + 1)
 	wanted_t = 0.0

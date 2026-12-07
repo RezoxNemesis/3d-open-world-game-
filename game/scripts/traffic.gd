@@ -186,6 +186,7 @@ func _process(_dt: float) -> void:
 	var ph = fmod(t * 2.5, 1.0)
 	for c in cars:
 		if c.has("police") and is_instance_valid(c.body):
+			_siren(c)
 			if not c.get("pursue", false) and not c.get("lights_always", false):
 				c.police[0].light_energy = 0.0; c.police[1].light_energy = 0.0; continue
 			c.police[0].light_energy = 4.0 if ph < 0.25 or (ph > 0.5 and ph < 0.62) else 0.0
@@ -205,3 +206,13 @@ func _gather_obstacles() -> void:
 func _honk(p: Vector3) -> void:
 	var au = get_tree().get_first_node_in_group("audio")
 	if au: au.play_at("horn", p, 0.0, 1.0, 0.1)
+
+func _siren(c) -> void:
+	var au = get_tree().get_first_node_in_group("audio")
+	if au == null or not au.has("siren"): return
+	if c.pursue and not c.has("siren_p"):
+		var p = AudioStreamPlayer3D.new(); var st = au.sfx["siren"][0].duplicate()
+		if st is AudioStreamWAV: st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length() * st.mix_rate)
+		p.stream = st; p.unit_size = 25.0; p.max_distance = 500.0; p.volume_db = 2.0; c.body.add_child(p); p.play(); c.siren_p = p
+	elif not c.pursue and c.has("siren_p"):
+		c.siren_p.queue_free(); c.erase("siren_p")
