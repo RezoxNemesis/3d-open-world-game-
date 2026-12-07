@@ -35,7 +35,6 @@ const RELOAD_T = 1.7
 
 func setup(p, rig, m, data_dir: String) -> void:
 	player = p; cam_rig = rig; main = m
-	var gp = data_dir + "/weapons/pistol.glb"
 	for wname in ["pistol", "rifle"]:
 		var node = Node3D.new(); add_child(node); node.visible = false
 		var winfo = {"mag": 17, "rpm": 420, "damage": 34, "auto": false}
