@@ -132,7 +132,8 @@ def classify_car(f, c, cen, n):
         return 'brake' if abs(cen.x) < hw * 0.7 else ('indL' if side < 0 else 'indR')
     if zr > belt and v < 0.42 and s < 0.45 and abs(n.z) < 0.97 and not (zr > 0.93 and n.z > 0.9):
         return 'glass'
-    if v > 0.78 and s < 0.12 and not WHITE:
+    # chrome only where cars have it (grille, bumpers, trims at the ends); bright grey panels elsewhere are white paint
+    if v > 0.82 and s < 0.1 and not WHITE and (yr < 0.1 or yr > 0.92) and zr < 0.55:
         return 'chrome'
     if v < 0.24 and s < 0.4:
         return 'trim'
