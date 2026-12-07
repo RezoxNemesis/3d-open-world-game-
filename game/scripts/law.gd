@@ -218,3 +218,6 @@ func clear_all() -> void:
 	heat = 0.0; main.wanted = 0; seen_t = 999.0; callers.clear()
 	for o in officers: o.node.queue_free()
 	officers.clear()
+
+func _exit_tree() -> void:
+	if officer_tpl and is_instance_valid(officer_tpl) and not officer_tpl.is_inside_tree(): officer_tpl.free()
