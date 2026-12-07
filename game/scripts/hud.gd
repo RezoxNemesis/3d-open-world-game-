@@ -16,7 +16,8 @@ func _process(_d: float) -> void:
 	var c = main.city
 	var s = "LUMEN CITY  ·  New York\n%02d:%02d   %d fps" % [int(main.hour), int(fmod(main.hour, 1.0) * 60), Engine.get_frames_per_second()]
 	if c and not c.ready_all: s += "\nBuilding the city %d / %d" % [c.loaded, c.tiles.size()]
-	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · Right mouse aim · Left mouse fire · R reload · T time · Esc mouse"
+	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · Right mouse aim · Left mouse fire · R reload · K weather · T time · Esc mouse"
+	if main.weather: s = s.replace("New York", "New York  ·  " + main.weather.NAMES[main.weather.state])
 	lab.text = s
 	var w = main.player.weapon if main.player else null
 	ammo.visible = w != null and w.drawn

@@ -14,6 +14,8 @@ var traffic: Node3D
 var peds: Node3D
 var focus_lock = false   # the test camera moves the streaming centre itself
 var night_v = 0.0
+var weather_k = 0.0
+var weather: Node3D
 var audio: Node
 func night_k() -> float: return night_v
 var quality = "ultra"
@@ -56,7 +58,7 @@ func _inputs() -> void:
 	var keys = {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "interact": [KEY_F, KEY_ENTER], "walk": [KEY_CTRL], "handbrake": [KEY_SPACE],
-		"camera": [KEY_V], "reload": [KEY_R], "web": [KEY_E], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
+		"camera": [KEY_V], "reload": [KEY_R], "web": [KEY_E], "weather": [KEY_K], "weapon_toggle": [KEY_1], "pause": [KEY_ESCAPE], "horn": [KEY_H], "time_fwd": [KEY_T], "photo": [KEY_P],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a)
@@ -102,7 +104,7 @@ func set_time(h: float) -> void:
 	var dir = Vector3(sin(az) * cos(elev), sin(elev), -cos(az) * cos(elev))
 	sun.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP if abs(dir.y) < 0.99 else Vector3.FORWARD)
 	var dayk = clamp(sin(day) * 3.0, 0.0, 1.0)
-	sun.light_energy = 2.6 * dayk
+	sun.light_energy = 2.6 * dayk * (1.0 - 0.8 * weather_k)
 	sun.light_color = Color(1.0, 0.72 + 0.24 * clamp(elev * 3.0, 0.0, 1.0), 0.5 + 0.4 * clamp(elev * 3.0, 0.0, 1.0))
 	sun.visible = dayk > 0.01
 	var night = 1.0 - clamp(sin(day) * 4.0 + 0.3, 0.0, 1.0)
@@ -133,6 +135,7 @@ func _place() -> void:
 	peds = preload("res://scripts/peds.gd").new(); add_child(peds)
 	if not "peds" in off: peds.setup(city, data_dir, player.anim)
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
+	weather = preload("res://scripts/weather.gd").new(); add_child(weather); weather.setup(self)
 	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb
 	audio = preload("res://scripts/audio.gd").new(); audio.add_to_group("audio"); add_child(audio); audio.setup(self, data_dir + "/sfx")
 
@@ -181,6 +184,7 @@ func _ground_at(p: Vector3):
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
+	elif weather and abs(weather_k - weather.cloud) > 0.0: weather_k = weather.cloud; set_time(hour)
 	if city and player:
 		city.anchor = player.global_position
 		if not focus_lock: city.focus = player.global_position

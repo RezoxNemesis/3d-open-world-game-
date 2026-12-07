@@ -30,6 +30,8 @@ func _ready() -> void:
 		["drive", null, null, 12.0],
 		["aim_fire", null, null, 17.5],
 		["web_swing", null, null, 16.0],
+		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
+		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
 	]
 var cam: Camera3D
 func _filter():
@@ -83,6 +85,8 @@ func _frame() -> void:
 		pl2.weapon._fire()
 		await get_tree().create_timer(0.02).timeout
 		return
+	if s[0] == "rain_street" and main.weather:
+		main.weather.state = 3; main.weather.rain = 1.0; main.weather.cloud = 1.0
 	if s[0] == "web_swing":
 		var pl3 = main.player
 		Input.action_release("aim"); pl3.weapon.drawn = false
