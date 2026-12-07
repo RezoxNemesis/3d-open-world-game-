@@ -21,6 +21,8 @@ bpy.ops.object.convert(target='MESH')
 meshes = [o for o in col.all_objects if o.type == 'MESH' and not o.hide_render]
 mw = {o.name: o.matrix_world.copy() for o in meshes}
 for o in meshes:
+    if o.data.users > 1: o.data = o.data.copy()
+for o in meshes:
     o.parent = None; o.matrix_world = mw[o.name]
 wheels = sorted([o for o in meshes if o.name.startswith('Wheel_')], key=lambda o: o.name)
 cut = [o for o in meshes if o.name.startswith('ArchCut')]
@@ -55,7 +57,7 @@ for w in wheels:
 w0 = [w for w in wheels if w.name.endswith('FL')][0]
 p0 = (w0.matrix_world @ (sum((Vector(b) for b in w0.bound_box), Vector()) / 8))
 for o in bpy.data.objects: o.select_set(False)
-w0.select_set(True); C.view_layer.objects.active = w0; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+w0.data = w0.data.copy(); w0.select_set(True); C.view_layer.objects.active = w0; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 w0.data.transform(Matrix.Translation(-p0)); w0.name = NAME + '_Wheel'
 info['wheel_side'] = 'left' if p0.x < 0 else 'right'
 for w in wheels:
