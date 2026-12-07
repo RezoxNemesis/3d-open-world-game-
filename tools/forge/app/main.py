@@ -54,7 +54,13 @@ ASSETS_DIR = os.path.join(ROOT, "assets")
 INBOX_DIR = os.path.join(ROOT, "inbox")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-VERSION = "3.0.0"
+VERSION = "3.1.0"
+WHATS_NEW = ("<b>What's new in OREZ Forge 3.1</b><br><br>"
+             "• <b>Fewer redos:</b> in Object Mode, a model that doesn't match its pictures is made again automatically "
+             "with a new seed (up to 3 tries) and the best one is kept.<br>"
+             "• <b>GPU + system RAM:</b> when the graphics card's memory is full, the job keeps its full quality and "
+             "borrows system RAM for the overflow, before it ever drops quality or falls back to the slow CPU.<br>"
+             "• The finish message shows the match score and how many tries it took.")
 MAX_EXTRAS = 5
 
 
@@ -630,6 +636,9 @@ class MainWindow(QMainWindow):
         a = QAction("🧩 Object Mode: make from a reference sheet…", self); a.triggered.connect(self._object_sheet); m.addAction(a)
         a = QAction("🧩 Object Mode: make from a folder of photos…", self); a.triggered.connect(self._object_photos); m.addAction(a)
         m.addSeparator()
+        self.ram_act = QAction("Use system RAM when GPU memory is full (keeps quality)", self, checkable=True)
+        self.ram_act.setChecked(bool(self.settings.get("ram_spill", True)))
+        self.ram_act.toggled.connect(self._toggle_ram); m.addAction(self.ram_act)
         self.cpu_act = QAction("Allow CPU fallback when GPU memory runs out", self, checkable=True)
         self.cpu_act.setChecked(bool(self.settings.get("allow_cpu", True)))
         self.cpu_act.toggled.connect(self._toggle_cpu); m.addAction(self.cpu_act)
@@ -668,6 +677,7 @@ class MainWindow(QMainWindow):
         self.runner.jobDone.connect(self._job_done)
         self.runner.jobFailed.connect(self._job_failed)
         self.runner.notice.connect(lambda t: self._show_notice(t, "notice", 20000))
+        QTimer.singleShot(1500, self._whats_new)
         self.inbox.found.connect(self._inbox_job)
         self.inbox.refine.connect(self._inbox_refine)
         self.runner.log.connect(self.log.appendPlainText)
@@ -710,6 +720,16 @@ class MainWindow(QMainWindow):
             i = combo.findData(last.get(key))
             if i >= 0:
                 combo.setCurrentIndex(i)
+
+    def _toggle_ram(self, c):
+        self.settings["ram_spill"] = bool(c); self.save_settings()
+        self._show_notice("When the GPU is full, jobs now borrow system RAM and keep their quality." if c else
+                          "System RAM borrowing is off: a full GPU lowers the quality instead.", "notice", 6000)
+
+    def _whats_new(self):
+        if self.settings.get("seen_version") != VERSION:
+            self.settings["seen_version"] = VERSION; self.save_settings()
+            self._show_notice(WHATS_NEW, "noticeOk", 30000)
 
     def _toggle_cpu(self, c):
         self.settings["allow_cpu"] = bool(c); self.save_settings()

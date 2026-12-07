@@ -7,7 +7,7 @@ import json
 import os
 import sys
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 RUN = os.path.join(APP_DIR, "objectmode", "run_object.py")
@@ -35,7 +35,7 @@ class ObjectRun(QObject):
         if self.busy():
             self.proc.kill()
 
-    def start(self, job_dir: str, category: str = "auto", length: float = 0.0, height: float = 0.0):
+    def start(self, job_dir: str, category: str = "auto", length: float = 0.0, height: float = 0.0, env: dict | None = None):
         self.job_dir = job_dir
         self.buf = ""
         if not os.path.isfile(os.path.join(job_dir, "views", "boxes.json")):
@@ -48,6 +48,11 @@ class ObjectRun(QObject):
             args += ["--height", str(height)]
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        if env:
+            pe = QProcessEnvironment.systemEnvironment()
+            for k, v in env.items():
+                pe.insert(k, str(v))
+            self.proc.setProcessEnvironment(pe)
         self.proc.readyReadStandardOutput.connect(self._read)
         self.proc.finished.connect(self._finished)
         self.stage.emit(0, len(STEPS), STEPS[0][1])

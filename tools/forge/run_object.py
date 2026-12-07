@@ -212,8 +212,13 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     rep_ = json.load(open(fitted.replace('.glb', '_report.json'))); pv_ = sorted(rep_.get('per_view', {}).values(), reverse=True)
     # one view's outline can fail (a white bus back on a grey sheet): judge by the best three views
     iou_ = float(np.mean(pv_[:3])) if len(pv_) >= 4 else rep_.get('iou', 1.0)
-    if iou_ < (0.75 if cat == 'car' else 0.55):      # good cars score 0.82-0.91 on their best three views
+    thr_ = 0.75 if cat == 'car' else 0.55            # good cars score 0.82-0.91 on their best three views
+    accept_ = os.environ.get('FORGE_ACCEPT') == '1' and iou_ >= thr_ - 0.07   # the app's last try: keep the best of 3 if it is close
+    json.dump({'iou': round(iou_, 3), 'threshold': thr_, 'ok': bool(iou_ >= thr_ or accept_), 'accepted_close': bool(accept_ and iou_ < thr_)},
+              open(os.path.join(job, 'gate.json'), 'w'))
+    if iou_ < thr_ and not accept_:
         raise RuntimeError(f'the 3-D model does not match the views (match {iou_:.2f}); make it again (Try again)')
+    if iou_ < thr_: log(f'gate: kept the best of the automatic tries (match {iou_:.2f}, target {thr_:.2f})')
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
     if cat == 'character':

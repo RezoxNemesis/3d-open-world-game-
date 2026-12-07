@@ -504,11 +504,20 @@ class Runner(QObject):
                 self.notice.emit("High-quality model files are missing, using 512.")
                 res = 512
             steps = []
+            ram = self.settings.get("ram_spill", True) and gpu >= 0
             if res == 1536:
-                steps += [dict(res=1536, gpu=gpu, tok=49152), dict(res=1024, gpu=gpu, tok=32768)]
+                steps += [dict(res=1536, gpu=gpu, tok=49152)]
+                if ram:   # GPU full: keep 1536 and let the overflow live in system RAM (slower, same quality)
+                    steps += [dict(res=1536, gpu=gpu, tok=49152, ram=True)]
+                steps += [dict(res=1024, gpu=gpu, tok=32768)]
             if res >= 1024:
-                steps += [dict(res=1024, gpu=gpu, tok=49152), dict(res=1024, gpu=gpu, tok=24576)]
+                steps += [dict(res=1024, gpu=gpu, tok=49152)]
+                if ram:
+                    steps += [dict(res=1024, gpu=gpu, tok=49152, ram=True)]
+                steps += [dict(res=1024, gpu=gpu, tok=24576)]
             steps += [dict(res=512, gpu=gpu, tok=49152)]
+            if ram:
+                steps += [dict(res=512, gpu=gpu, tok=49152, ram=True)]
             if cpu_ok:
                 steps += [dict(res=512, gpu=-1, tok=49152, cpu=True)]
         if gpu < 0:
@@ -519,7 +528,7 @@ class Runner(QObject):
 
     @staticmethod
     def _lkey(s: dict) -> str:
-        return f"{s.get('model', 'trellis')}|{s['res']}|gpu{s['gpu']}|tok{s['tok']}".replace("trellis|", "")
+        return (f"{s.get('model', 'trellis')}|{s['res']}|gpu{s['gpu']}|tok{s['tok']}" + ("|ram" if s.get("ram") else "")).replace("trellis|", "")
 
     # ------------------------------------------------------------- running
     def _next(self):
@@ -532,6 +541,7 @@ class Runner(QObject):
         if job.data.get("pending") == "object":
             job.data.pop("pending", None)
             job.data["status"] = "refining"; job.save()
+            self.ladder = self._ladder_for(job); self.idx = 0     # so an automatic re-roll has a GPU level to use
             self.jobStarted.emit(job, "Object Mode: size, parts and rig")
             st = job.data["settings"]
             self.objrun.start(job.folder, st.get("category", "auto"), float(st.get("length", 0) or 0), float(st.get("height", 0) or 0))
@@ -560,11 +570,14 @@ class Runner(QObject):
         if job is None:
             return
         step = self.ladder[self.idx]
-        prof = LaunchProfile(gpu=step["gpu"], max_tokens=step["tok"])
-        mode = "CPU (slow, uses system RAM)" if step.get("cpu") else "GPU"
+        prof = LaunchProfile(gpu=step["gpu"], max_tokens=step["tok"], ram=bool(step.get("ram")))
+        mode = "CPU (slow, uses system RAM)" if step.get("cpu") else ("GPU + system RAM" if step.get("ram") else "GPU")
         desc = (f"{ENGINES.get(step.get('model', 'trellis'), 'TRELLIS.2').split(' ·')[0]} · {step['res']} · {mode}"
                 + (" · safer memory" if step["tok"] < 49152 else ""))
         self.jobStarted.emit(job, desc)
+        if step.get("ram") and self.idx > 0 and not self.ladder[self.idx - 1].get("ram"):
+            self.notice.emit("The GPU memory is full, so this job keeps the same quality and borrows system RAM "
+                             "for the overflow. It is slower than GPU-only but much faster than the CPU.")
         if step.get("cpu") and int(self.settings.get("gpu", 0)) >= 0:
             self.notice.emit("Your GPU ran out of memory, so this job is continuing on the CPU. "
                              "It will be slow (often an hour or more) but it will finish. "
@@ -598,7 +611,8 @@ class Runner(QObject):
             self.jobFailed.emit(job, "The picture for this job is missing")
             QTimer.singleShot(200, self._next)
             return
-        seed = s["seed"] if s["seed"] >= 0 else random.randint(0, 2**31 - 1)
+        rerolls = len(job.data.get("om_tries", []))
+        seed = (s["seed"] + 7919 * rerolls) if s["seed"] >= 0 else random.randint(0, 2**31 - 1)
         _, faces, atlas = USE[s["use"]]
         faces = min(faces, 150000) if step["res"] == 512 and s["use"] == "film" else faces
         fields = {
@@ -661,16 +675,59 @@ class Runner(QObject):
         job = self.current
         if job is None:
             return
-        job.data["object"] = {"status": "done", "report": rep, "game": "game/"}
+        job.data["object"] = {"status": "done", "report": rep, "game": "game/", "gate": self._gate(job),
+                              "tries": len(job.data.get("om_tries", [])) + (0 if job.data.get("om_final") else 1)}
         fit = rep.get("fit", {})
-        self.notice.emit(f"Object Mode finished “{job.name}”: match {fit.get('iou', 0):.2f}, "
+        self.notice.emit(f"Object Mode finished “{job.name}”: match {self._gate(job).get('iou', fit.get('iou', 0)):.2f} "
+                         f"after {job.data['object']['tries']} {'try' if job.data['object']['tries'] == 1 else 'tries'}, "
                          f"{len(rep.get('game_files', []))} game files in its game/ folder.")
         self._finish(job)
+
+    OM_TRIES = 3
+
+    def _gate(self, job: Job) -> dict:
+        try:
+            return json.load(open(os.path.join(job.folder, "gate.json")))
+        except Exception:
+            return {}
 
     def _on_obj_failed(self, msg: str):
         job = self.current
         if job is None:
             return
+        if "does not match the views" in msg and os.path.isfile(job.glb) and not job.data.get("om_final"):
+            tries = job.data.setdefault("om_tries", [])
+            g = self._gate(job)
+            keep = os.path.join(job.folder, f"model_try{len(tries) + 1}.glb")
+            try:
+                shutil.copyfile(job.glb, keep)
+            except Exception:
+                keep = ""
+            seed = (job.data.get("result") or {}).get("seed")
+            tries.append({"iou": g.get("iou", 0.0), "threshold": g.get("threshold", 0.0), "glb": os.path.basename(keep), "seed": seed})
+            job.save()
+            if len(tries) < self.OM_TRIES and self.ladder:
+                self.notice.emit(f"“{job.name}”: try {len(tries)} matched its pictures {g.get('iou', 0):.2f} "
+                                 f"(needs {g.get('threshold', 0):.2f}). Making it again automatically with a new seed "
+                                 f"({len(tries) + 1} of {self.OM_TRIES})…")
+                self.log.emit(f"── object: automatic re-roll {len(tries) + 1}/{self.OM_TRIES} (match {g.get('iou', 0):.2f})")
+                job.data["status"] = "running"; job.save()
+                QTimer.singleShot(1500, self._attempt)
+                return
+            best = max((t for t in tries if t.get("glb")), key=lambda t: t.get("iou", 0), default=None)
+            if best and best["iou"] >= best["threshold"] - 0.07:
+                shutil.copyfile(os.path.join(job.folder, best["glb"]), job.glb)
+                job.data["om_final"] = True
+                if (job.data.get("result") or {}).get("seed") is not None:
+                    job.data["result"]["seed"] = best.get("seed")
+                job.save()
+                self.notice.emit(f"“{job.name}”: keeping the best of {len(tries)} tries (match {best['iou']:.2f}) and finishing it.")
+                s = job.data["settings"]
+                self.objrun.start(job.folder, s.get("category", "auto"), float(s.get("length", 0) or 0),
+                                  float(s.get("height", 0) or 0), env={"FORGE_ACCEPT": "1"})
+                return
+            msg = (f"{len(tries)} automatic tries didn't match the pictures (best {best['iou']:.2f} of {best['threshold']:.2f} needed). "
+                   "A cleaner sheet (plain background, whole object in each view) usually fixes this.") if best else msg
         job.data["object"] = {"status": "failed", "error": msg}
         self.notice.emit(f"Object Mode didn't finish for “{job.name}” ({msg}); the AI model is kept.")
         self._finish(job)
@@ -756,6 +813,7 @@ class Runner(QObject):
             self.idx = nxt
             n = self.ladder[nxt]
             how = ("on the CPU" if n.get("cpu") else
+                   f"at {n['res']} using GPU + system RAM" if n.get("ram") else
                    f"at {n['res']}" + (" with safer memory settings" if n["tok"] < 49152 else ""))
             if n.get("model", "trellis") != step.get("model", "trellis"):
                 how = "with TRELLIS.2 instead"
