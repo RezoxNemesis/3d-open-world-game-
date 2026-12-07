@@ -68,6 +68,23 @@ geoms = [g for g in sc.dump() if isinstance(g, trimesh.Trimesh)]
 mesh = trimesh.util.concatenate(geoms) if len(geoms) > 1 else geoms[0]
 V0 = mesh.vertices.copy()                                        # glTF frame: Y up
 print('AI model', len(mesh.vertices), 'verts', len(mesh.faces), 'faces')
+# floaters: little bits of geometry the generator leaves away from the object stretch its bounding box (and then the
+# whole model gets squeezed to the measured size). Keep the main body and whatever touches its box.
+try:
+    cc = trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)), min_len=1)
+    if len(cc) > 1:
+        cc = sorted(cc, key=len, reverse=True); main_ = cc[0]
+        vm = mesh.vertices[np.unique(mesh.faces[main_])]; lo_, hi_ = vm.min(0), vm.max(0); mg = (hi_ - lo_) * 0.12
+        keep_faces = np.zeros(len(mesh.faces), bool); keep_faces[main_] = True
+        for comp in cc[1:]:
+            vc = mesh.vertices[np.unique(mesh.faces[comp])]
+            inside = np.all(vc.min(0) >= lo_ - mg) and np.all(vc.max(0) <= hi_ + mg)
+            if inside or len(comp) > 0.08 * len(main_): keep_faces[comp] = True
+        if (~keep_faces).sum():
+            print('floaters removed: %d faces' % int((~keep_faces).sum()))
+            mesh.update_faces(keep_faces); mesh.remove_unreferenced_vertices(); V0 = mesh.vertices.copy()
+except Exception as e:
+    print('floater check skipped', e)
 if a.person:
     # the 3-D generator sometimes stands a person on a round base. Faces in the lowest few percent that reach far outside
     # the feet are that base: drop them (the feet themselves stay)
