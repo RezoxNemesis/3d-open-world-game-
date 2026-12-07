@@ -29,6 +29,7 @@ func _ready() -> void:
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["aim_fire", null, null, 17.5],
+		["aim_side", null, null, 17.5],
 		["web_swing", null, null, 16.0],
 		["rain_street", Vector3(-6, 1.7, 30), Vector3(20, 10, -80), 18.5],
 		["rain_night", Vector3(-300, 1.8, 250), Vector3(-160, 8, -120), 21.5],
@@ -53,6 +54,8 @@ func _process(dt: float) -> void:
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
 		var line = "SHOT %s proc=%.1fms phys=%.1fms nav=%d fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
+		if main.player and main.player.web: line += " web_active=%s anchor=%s" % [main.player.web.active, main.player.web.anchor]
+		if main.player and main.player.weapon: line += " gun=%s ikw=%.2f" % [main.player.weapon.gun.global_position, main.player.weapon.ik.weight if main.player.weapon.ik else -1.0]
 		if main.peds and main.peds.get("t_us") != null: line += " peds_us=%d spawn_us=%d spawned=%d frame_ms=%.1f" % [main.peds.t_us, main.peds.spawn_us, main.peds.n_spawned, 1000.0 / max(1.0, Engine.get_frames_per_second())]
 		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
@@ -88,6 +91,13 @@ func _frame() -> void:
 		return
 	if s[0] == "rain_street" and main.weather:
 		main.weather.state = 3; main.weather.rain = 1.0; main.weather.cloud = 1.0
+	if s[0] == "aim_side":
+		var pl4 = main.player
+		Input.action_press("aim"); pl4.weapon.drawn = true
+		await get_tree().create_timer(0.8).timeout
+		var fw4 = Vector3(sin(pl4.yaw), 0, cos(pl4.yaw)); var rt4 = Vector3(-fw4.z, 0, fw4.x)
+		p = pl4.global_position + rt4 * -2.2 + fw4 * 1.2 + Vector3(0, 1.5, 0); l = pl4.global_position + fw4 * 0.4 + Vector3(0, 1.35, 0)
+		cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true; return
 	if s[0] == "map":
 		if main.weather: main.weather.state = 0; main.weather.rain = 0.0; main.weather.cloud = 0.0
 		main.cam_rig.camera.current = true

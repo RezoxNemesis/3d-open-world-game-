@@ -12,7 +12,7 @@ void fragment() {
 	float joint = 1.0 - step(0.018, f.x) * step(f.x, 0.982) * step(0.018, f.y) * step(f.y, 0.982);
 	vec3 t = texture(tex, p * 0.31).rgb;
 	float tone = 0.88 + 0.18 * h21(cell);
-	vec3 c = vec3(0.33, 0.325, 0.315) * tone * (0.75 + 0.5 * dot(t, vec3(0.333)));
+	vec3 c = vec3(0.27, 0.265, 0.255) * tone * (0.8 + 0.3 * dot(t, vec3(0.333)));
 	float stain = smoothstep(0.65, 1.0, h21(floor(p * 0.6) + 3.0)) * smoothstep(0.5, 0.0, length(fract(p * 0.6) - 0.5));
 	c *= 1.0 - 0.25 * stain;
 	float gum = step(0.985, h21(floor(p * 6.0))) * step(length(fract(p * 6.0) - 0.5), 0.22);
