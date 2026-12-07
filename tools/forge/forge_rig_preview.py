@@ -8,12 +8,14 @@ info = json.load(open(f'{D}/{N}.json'))
 def imp(p):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p); return [o for o in set(bpy.data.objects) - before if o.parent is None]
 for o in imp(f'{D}/{N}_body.glb'): pass
-for o in imp(f'{D}/{N}_interior.glb'): pass
+import os
+if os.path.exists(f'{D}/{N}_interior.glb'): imp(f'{D}/{N}_interior.glb')
 for k, w in info['wheels'].items():
     for o in imp(f'{D}/{N}_wheel.glb'):
         o.location = w; o.rotation_euler = (0, 0, math.pi if w[0] > 0 else 0)
 for k, p in info.get('parts', {}).items():
-    for o in imp(f"{D}/{p['file']}"):
+    objs = imp(f"{D}/{p['file']}") if 'file' in p else [o for o in bpy.data.objects if o.name.startswith(p.get('node', '#'))]
+    for o in objs:
         o.location = p['hinge']
         ax = p['axis']; ang = math.radians(p['open_deg'] * OPEN)
         o.rotation_mode = 'AXIS_ANGLE'; o.rotation_axis_angle = (ang, *ax)

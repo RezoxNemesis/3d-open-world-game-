@@ -76,6 +76,27 @@ def split_sheet(sheet, out):
     json.dump(names, open(f'{out}/boxes.json', 'w'), indent=1)
     return names
 
+def photos(folder, out):
+    """A folder of separate photos (front/side/back/top/34 in the file names) -> the same views/ layout as a sheet."""
+    keys = {'34': r'34|three|quarter|main|hero', 'front': r'front', 'back': r'back|rear', 'side': r'side|left|right|profile',
+            'top': r'top|above|plan'}
+    files = [f for f in sorted(os.listdir(folder)) if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))]
+    pick = {}
+    for k, pat in keys.items():
+        for f in files:
+            if f not in pick.values() and re.search(pat, os.path.splitext(f)[0], re.I): pick[k] = f; break
+    if '34' not in pick and files: pick['34'] = [f for f in files if f not in pick.values()][0] if len(pick) < len(files) else files[0]
+    ims = {k: Image.open(os.path.join(folder, f)).convert('RGB') for k, f in pick.items()}
+    hgt = 600
+    for k in ims: ims[k] = ims[k].resize((max(1, int(ims[k].width * hgt / ims[k].height)), hgt), Image.LANCZOS)
+    W = sum(im.width for im in ims.values()) + 40 * len(ims)
+    sheet = Image.new('RGB', (W, hgt + 40), (200, 200, 200)); x = 20; boxes = {}
+    os.makedirs(out, exist_ok=True)
+    for k, im in ims.items():
+        sheet.paste(im, (x, 20)); boxes[k] = [x, 20, x + im.width, 20 + hgt]; im.save(f'{out}/{k}.png'); x += im.width + 40
+    sheet.save(f'{out}/sheet.png'); json.dump(boxes, open(f'{out}/boxes.json', 'w'), indent=1)
+    return boxes
+
 def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     views = os.path.join(job, 'views')
     jd = json.load(open(os.path.join(job, 'job.json'))) if os.path.exists(os.path.join(job, 'job.json')) else {}
@@ -132,5 +153,7 @@ if __name__ == '__main__':
     x = ap.parse_args()
     if x.what == 'split':
         print(json.dumps(split_sheet(x.a, x.b)))
+    elif x.what == 'photos':
+        print(json.dumps(photos(x.a, x.b)))
     else:
         finish(x.a, x.category, x.length, x.height)
