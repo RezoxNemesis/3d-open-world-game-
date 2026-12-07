@@ -9,13 +9,14 @@ var body_scene: Node3D
 var wheel_scene: Node3D
 var info = {}
 var models = []
-var obstacles = []          # positions traffic must not drive through, refreshed every frame
+var obstacles = []
+var vdir = ""          # positions traffic must not drive through, refreshed every frame
 var MAX = 46
 const RADIUS = 380.0
 var cols = [Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.85, 0.86, 0.88), Color(0.55, 0.05, 0.05), Color(0.12, 0.2, 0.38), Color(0.3, 0.32, 0.34)]
 
 func setup(c, dir: String) -> void:
-	city = c
+	city = c; vdir = dir
 	# the fleet: yellow cabs most of all (it is Manhattan), SUVs, delivery vans and the odd classic
 	for mk in [["taxi", 0.40], ["suv", 0.20], ["van", 0.13], ["classic", 0.21], ["police", 0.06]]:
 		if not FileAccess.file_exists(dir + "/" + mk[0] + ".json"): continue
@@ -71,13 +72,14 @@ func _spawn() -> void:
 		if dd > RADIUS or dd < 60.0: continue
 		var dir = 1 if s.oneway or randf() < 0.5 else -1
 		var n = max(1, s.lanes if s.oneway else max(1, s.lanes / 2))
-		var car = {"pursue": false, "seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
+		var car = {"model": md.name, "col": col if false else Color(), "pursue": false, "seg": i, "dir": dir, "dist": randf() * s.len, "lane": randi() % n, "v": 8.0, "node": null}
 		var body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 4; body.collision_mask = 0
 		var md = _pick()
 		var m = md.body.duplicate(); body.add_child(m)
 		var col = Color(0.98, 0.72, 0.02) if md.name == "taxi" else (Color(0.95, 0.95, 0.96) if md.name == "police" else cols[randi() % cols.size()])
 		_paint(m, col)
 		var minfo = md.info
+		car.col = col
 		var bs = BoxShape3D.new(); bs.size = Vector3(1.9, 1.3, 4.6); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.75; body.add_child(cs)
 		car.wheels = []
 		for k in minfo.wheels:
@@ -220,3 +222,26 @@ func _siren(c) -> void:
 		p.stream = st; p.unit_size = 25.0; p.max_distance = 500.0; p.volume_db = 2.0; c.body.add_child(p); p.play(); c.siren_p = p
 	elif not c.pursue and c.has("siren_p"):
 		c.siren_p.queue_free(); c.erase("siren_p")
+
+func nearest(p: Vector3, r: float):
+	var best = null; var bd = r
+	for c in cars:
+		if not is_instance_valid(c.body): continue
+		var d = c.body.global_position.distance_to(p)
+		if d < bd: bd = d; best = c
+	return best
+
+# carjacking: the traffic car becomes a real, drivable car exactly where it is; its driver is pulled out and runs
+func hijack(c) -> Node:
+	var main = get_parent()
+	var xf: Transform3D = c.body.global_transform
+	var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); main.add_child(v); v.add_to_group("vehicles")
+	v.build(vdir, c.model, c.col)
+	v.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.15, 0))
+	v.linear_velocity = xf.basis.z * c.v * 0.5
+	var door = xf.origin - xf.basis.x * 1.4
+	if c.has("siren_p") and is_instance_valid(c.siren_p): c.siren_p.queue_free()
+	c.body.queue_free(); cars.erase(c)
+	if main.peds: main.peds.spawn_fleeing(door, xf.origin)
+	if main.law: main.law.crime("carjack" if c.model != "police" else "attack_police", door)
+	return v

@@ -326,3 +326,26 @@ func _get_up(w) -> void:
 	w.node.global_transform = Transform3D(w.fall_start.basis, w.fall_start.origin)
 	for x in w.aps: x.play()
 	_flee(w, w.node.global_position - w.fall_dir * 5.0)
+
+# someone thrown out of their car: a person appears at the door and runs from it
+func spawn_fleeing(at: Vector3, from: Vector3) -> void:
+	if people.is_empty(): return
+	var nb = walkers.size()
+	for t in 20:
+		_spawn()
+		if walkers.size() > nb: break
+	if walkers.size() == nb: return
+	var w = walkers[-1]
+	# put them on the nearest street segment point to the door
+	var best_d = 1e9
+	var ck = Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var key = Vector2i(ck.x + dx, ck.y + dz)
+			if not grid.has(key): continue
+			for e in grid[key]:
+				var d = e[0].pts[e[1]].distance_to(at)
+				if d < best_d: best_d = d; w.seg = e[0]; w.i = e[1]; w.k = 0.0
+	w.off = 1.0; w.y = at.y; w.gy = at.y
+	w.node.global_position = at
+	_flee(w, from)

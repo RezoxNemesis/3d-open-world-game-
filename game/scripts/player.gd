@@ -257,6 +257,11 @@ func _toggle_vehicle() -> void:
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var d: float = v.global_position.distance_to(global_position)
 		if d < bd: bd = d; best = v
+	# no parked car near: a car in traffic within reach gets hijacked
+	var main = get_parent()
+	if best == null and main.traffic and main.traffic.has_method("nearest"):
+		var tc = main.traffic.nearest(global_position, 3.6)
+		if tc and tc.v < 6.0: best = main.traffic.hijack(tc)
 	if best:
 		in_vehicle = best; best.driver = self; visible = false
 		var au1 = get_tree().get_first_node_in_group("audio")
