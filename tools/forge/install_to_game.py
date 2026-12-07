@@ -14,7 +14,7 @@ for f in os.listdir(dst):
         shutil.move(os.path.join(dst, f), os.path.join(bak, f))
 n = 0
 for f in os.listdir(gdir):
-    if f.endswith('.blend'): continue
+    if '.blend' in f: continue
     out = f.replace(name, target, 1) if f.startswith(name) else f
     if out.endswith('.json'):
         info = json.load(open(os.path.join(gdir, f))); info['name'] = target
