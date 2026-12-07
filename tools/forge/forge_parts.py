@@ -103,7 +103,7 @@ if CAT == 'car':
     }
 else:
     MATS = {
-        'paint': mkmat('ForgePaint', rough=0.62),
+        'paint': mkmat('ForgePaint', rough=0.6),
         'metal': mkmat('ForgeMetal', rough=0.45, metal=0.6),
         'glass': mkmat('ForgeGlass', col=(0.05, 0.06, 0.07), rough=0.05, alpha=0.4, use_tex=False),
         'wood': mkmat('ForgeWood', rough=0.75),
@@ -140,6 +140,8 @@ def classify_car(f, c, cen, n):
     return 'paint'
 
 def classify_prop(f, c, cen, n):
+    # props keep ONE material: per-triangle splits on a decimated mesh look like cracked glass (worn paint stays paint)
+    return 'paint'
     h, s, v = hsv(c)
     if v < 0.28 and s < 0.35: return 'metal'
     if 15 < h < 50 and s > 0.35 and v < 0.6: return 'wood'
