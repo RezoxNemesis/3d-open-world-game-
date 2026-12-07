@@ -27,9 +27,7 @@ func _ready() -> void:
 	player.setup(data_dir, cam_rig)
 	cam_rig.setup(player)
 	hud = preload("res://scripts/hud.gd").new(); add_child(hud); hud.setup(self)
-	var spawn := city.spawn_point()
-	player.global_position = spawn
-	city.focus = spawn
+	player.global_position = Vector3(0, 40, 0); city.focus = player.global_position
 	if test_mode: add_child(preload("res://scripts/test_runner.gd").new())
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -101,7 +99,43 @@ func set_time(h: float) -> void:
 	env.background_energy_multiplier = lerp(1.0, 0.05, night)
 	env.ambient_light_energy = lerp(1.0, 0.25, night)
 
+var placed := false
+func _place() -> void:
+	# once the city is in and the ground near Times Square has collision: stand Vikas on it, and park cars on the street
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(0, 300, 0), Vector3(0, -50, 0)); q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if hit.is_empty(): return
+	placed = true
+	var spawn: Vector3 = _street_point(Vector3(0, 0, 0))
+	player.global_position = spawn + Vector3(0, 0.05, 0); player.frozen = false
+	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
+	_spawn_cars(spawn)
+
+func _street_point(around: Vector3) -> Vector3:
+	# nearest open ground (sidewalk or road, not a roof) around a point: rays in a spiral, take the lowest hit
+	var space := get_world_3d().direct_space_state; var best := Vector3.ZERO; var by := 1e9
+	for r in range(0, 60, 4):
+		for k in range(8):
+			var a := k * TAU / 8.0; var p := around + Vector3(cos(a), 0, sin(a)) * r
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 400, 0), p + Vector3(0, -50, 0)); q.collision_mask = 1
+			var h := space.intersect_ray(q)
+			if not h.is_empty() and h.position.y < by and h.normal.y > 0.9: by = h.position.y; best = h.position
+		if by < 20.0: return best
+	return best
+
+func _spawn_cars(at: Vector3) -> void:
+	var vdir := data_dir + "/vehicles"
+	if not FileAccess.file_exists(vdir + "/classic.json"): return
+	var cols := [Color(0.95, 0.72, 0.05), Color(0.05, 0.05, 0.06), Color(0.75, 0.05, 0.05), Color(0.85, 0.86, 0.88), Color(0.08, 0.2, 0.45)]
+	for i in 5:
+		var v := VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
+		v.build(vdir, "classic", cols[i])
+		var p := _street_point(at + Vector3(8.0 + i * 7.0, 0, 4.0 + i * 3.0))
+		v.global_position = p + Vector3(0, 0.6, 0); v.rotation.y = randf() * TAU
+
 func _process(delta: float) -> void:
+	if not placed and city.ready_all: _place()
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
 	if city and player: city.focus = player.global_position
 	if Input.is_action_just_pressed("pause"):

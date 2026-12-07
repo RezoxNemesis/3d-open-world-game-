@@ -74,7 +74,9 @@ func _water() -> void:
 	var b: Array = man.bounds
 	var w := PlaneMesh.new(); w.size = Vector2(float(b[2]) - float(b[0]) + 6000.0, float(b[3]) - float(b[1]) + 6000.0); w.subdivide_width = 120; w.subdivide_depth = 80
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/water.gdshader")
-	m.set_shader_parameter("normal_a", _tex("water_n.jpg", false))
+	var nt := NoiseTexture2D.new(); nt.width = 512; nt.height = 512; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 6.0
+	var fn := FastNoiseLite.new(); fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; fn.frequency = 0.02; fn.fractal_octaves = 4; nt.noise = fn
+	m.set_shader_parameter("normal_a", nt)
 	var mi := MeshInstance3D.new(); mi.mesh = w; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3((float(b[0]) + float(b[2])) * 0.5, 0.0, -(float(b[1]) + float(b[3])) * 0.5); add_child(mi)
 

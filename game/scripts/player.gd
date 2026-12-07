@@ -21,7 +21,7 @@ var cur := ""
 func setup(data_dir: String, cam_rig: Node3D) -> void:
 	cam = cam_rig
 	var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.78
-	var cs := CollisionShape3D.new(); cs.shape = cap; cs.position.y = 0.89; add_child(cs)
+	var cs := CollisionShape3D.new(); cs.name = "CollisionShape3D"; cs.shape = cap; cs.position.y = 0.89; add_child(cs)
 	floor_snap_length = 0.45; floor_max_angle = deg_to_rad(48.0); floor_stop_on_slope = true; safe_margin = 0.02
 	collision_layer = 2; collision_mask = 1 | 4
 	var path := data_dir + "/chars/vikas.glb"
@@ -68,8 +68,13 @@ func _play(name: String, blend := 0.25) -> void:
 	if anim == null or not anim.has_animation(name): return
 	if cur != name: anim.play(name, blend); cur = name
 
+var frozen := true
 func _physics_process(dt: float) -> void:
-	if in_vehicle: return
+	if frozen: return
+	if Input.is_action_just_pressed("interact"): _toggle_vehicle()
+	if in_vehicle:
+		global_position = in_vehicle.global_position
+		return
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw: float = cam.yaw if cam else 0.0
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw)
@@ -115,3 +120,19 @@ func _animate() -> void:
 	var c := "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
 	_play(c, 0.25)
 	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6)     # feet keep pace with the ground
+
+func _toggle_vehicle() -> void:
+	if in_vehicle:
+		var v = in_vehicle
+		var side: Vector3 = v.global_transform.basis.x * (-1.4 if true else 1.4)
+		global_position = v.global_position + side + Vector3(0, 0.6, 0)
+		v.driver = null; in_vehicle = null; visible = true; $CollisionShape3D.disabled = false
+		velocity = Vector3.ZERO; return
+	var best = null; var bd := 4.0
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		var d: float = v.global_position.distance_to(global_position)
+		if d < bd: bd = d; best = v
+	if best:
+		in_vehicle = best; best.driver = self; visible = false
+		for c in get_children():
+			if c is CollisionShape3D: c.disabled = true
