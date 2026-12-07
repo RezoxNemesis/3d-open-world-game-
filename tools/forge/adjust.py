@@ -393,8 +393,9 @@ def edit_materials(g: Glb, recipe: dict):
             m["emissiveFactor"] = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     whole = {k: recipe[k] for k in MAT_KEYS if k in recipe}
     for m in g.js.get("materials", []):
-        if whole:
-            apply(m, whole)
+        nm = (m.get("name") or "").lower()
+        if whole and not any(w in nm for w in ("glass", "light", "lamp", "window", "mirror")):
+            apply(m, whole)       # "matte" for the whole model never frosts the windows or the lamps
         for key, o in (recipe.get("materials") or {}).items():
             if key.lower() in (m.get("name") or "").lower():
                 apply(m, o)
@@ -452,6 +453,11 @@ def adjust_info(info: dict, M: np.ndarray, S: np.ndarray, body_pts: np.ndarray):
     tv = lambda v: [round(float(c), 4) for c in g2j(R @ j2g(v))]
     if "wheels" in info:
         info["wheels"] = {k: tp(v) for k, v in info["wheels"].items()}
+        # turned round: the wheels that are now at the front are the ones that steer
+        fwd = R @ np.array([0.0, 0.0, 1.0])
+        if fwd[2] < -0.5 and set(info["wheels"]) >= {"FL", "FR", "RL", "RR"}:
+            w = info["wheels"]
+            info["wheels"] = {"FL": w["RR"], "FR": w["RL"], "RL": w["FR"], "RR": w["FL"]}
     if "radius" in info:
         info["radius"] = round(float(info["radius"]) * float(S[1]), 4)
     for k in ("steer",):
