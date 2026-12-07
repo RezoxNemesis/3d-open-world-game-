@@ -12,6 +12,7 @@ var hud: CanvasLayer
 var sky_mat: ShaderMaterial
 var traffic: Node3D
 var peds: Node3D
+var focus_lock = false   # the test camera moves the streaming centre itself
 var quality = "ultra"
 var test_mode = false
 
@@ -103,9 +104,9 @@ func set_time(h: float) -> void:
 	if city: city.set_night(night)
 	env.background_energy_multiplier = 1.0
 	if sky_mat: sky_mat.set_shader_parameter("night", night); sky_mat.set_shader_parameter("dusk", clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0))
-	env.ambient_light_energy = lerp(1.0, 0.55, night)
+	env.ambient_light_energy = lerp(1.0, 0.75, night)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if night < 0.5 else Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.26, 0.36)
+	env.ambient_light_color = Color(0.3, 0.32, 0.4)
 	env.tonemap_exposure = lerp(1.0, 1.8, night)
 	if moon: moon.light_energy = 0.22 * night; moon.visible = night > 0.05
 
@@ -169,6 +170,6 @@ func _ground_at(p: Vector3):
 func _process(delta: float) -> void:
 	if not placed and city.ready_all: _place()
 	if Input.is_action_pressed("time_fwd"): set_time(hour + delta * 2.0)
-	if city and player: city.focus = player.global_position
+	if city and player and not focus_lock: city.focus = player.global_position
 	if Input.is_action_just_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED

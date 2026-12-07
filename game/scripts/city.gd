@@ -141,7 +141,7 @@ func _update_pool(dt):
 	pool_t = 0.5
 	if pool.is_empty():
 		for i in 28:
-			var L = OmniLight3D.new(); L.omni_range = 16.0; L.light_color = Color(1.0, 0.78, 0.5); L.shadow_enabled = false; L.light_energy = 0.0; L.omni_attenuation = 1.2; add_child(L); pool.append(L)
+			var L = OmniLight3D.new(); L.omni_range = 24.0; L.light_color = Color(1.0, 0.78, 0.5); L.shadow_enabled = false; L.light_energy = 0.0; L.omni_attenuation = 1.2; add_child(L); pool.append(L)
 	if night_k < 0.05:
 		for L in pool: L.visible = false
 		return
@@ -155,7 +155,7 @@ func _update_pool(dt):
 		var L = pool[i]
 		if i < near.size():
 			var it = near[i][1]; var h = deg_to_rad(float(it[3])); var arm = Vector3(sin(h), 0, -cos(h))
-			L.global_position = Vector3(float(it[0]), float(it[2]) + 9.3, -float(it[1])) + arm * 2.0; L.visible = true; L.light_energy = 3.2 * night_k
+			L.global_position = Vector3(float(it[0]), float(it[2]) + 9.3, -float(it[1])) + arm * 2.0; L.visible = true; L.light_energy = 5.5 * night_k
 		else: L.visible = false
 
 var probe: ReflectionProbe

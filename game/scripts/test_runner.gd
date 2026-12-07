@@ -7,11 +7,12 @@ var t = 0.0
 var i = -1
 var main: Node
 func _ready() -> void:
-	main = get_parent()
+	main = get_parent(); main.focus_lock = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): out = a.substr(8)
 	if out == "": out = OS.get_user_data_dir() + "/shots"
 	DirAccess.make_dir_recursive_absolute(out)
+	if FileAccess.file_exists(out + "/stats.txt"): DirAccess.remove_absolute(out + "/stats.txt")
 	# [name, camera pos, look at, hour]
 	# [name, camera (x, metres above the ground there, z), look at (x, metres above ground, z), hour]
 	shots = [
@@ -37,6 +38,8 @@ func _process(dt: float) -> void:
 	if t > 2.5:
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")
+		var line = "SHOT %s fps=%d draws=%d prims=%d objs=%d peds=%d cars=%d" % [shots[i][0], Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), main.peds.walkers.size() if main.peds else -1, main.traffic.cars.size() if main.traffic and "cars" in main.traffic else -1]
+		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 		i += 1; t = 0.0
 		if i >= shots.size(): print("SHOTS DONE"); get_tree().quit(); return
