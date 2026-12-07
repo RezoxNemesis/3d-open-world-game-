@@ -15,7 +15,7 @@ var officers = []          # {node, ap, state, cover, t, fire_t, car, hp, dead}
 var officer_tpl: Node3D
 var officer_lib: AnimationLibrary
 var callers = []           # {w, t, ev}
-const SEV = {"gunshot": 1.0, "assault": 1.0, "carjack": 1.2, "hit_and_run": 1.5, "murder": 2.2, "attack_police": 3.0, "kill_police": 4.0, "trespass": 0.5, "vandalism": 0.6}
+const SEV = {"gunshot": 1.0, "assault": 1.0, "carjack": 1.2, "hit_and_run": 1.5, "murder": 2.2, "attack_police": 3.0, "kill_police": 4.0, "trespass": 0.5, "vandalism": 0.6, "break_in": 0.9}
 
 func setup(m, data_dir: String) -> void:
 	main = m
@@ -44,7 +44,7 @@ func crime(type: String, pos: Vector3) -> void:
 	var ev = {"type": type, "pos": pos, "t": 0.0, "sev": SEV.get(type, 1.0), "reported": false}
 	events.append(ev)
 	if events.size() > 30: events.pop_front()
-	var loud = type in ["gunshot", "murder", "kill_police", "hit_and_run"]
+	var loud = type in ["gunshot", "murder", "kill_police", "hit_and_run", "break_in"]
 	# witnesses: anyone close enough to see it, or to hear a gunshot
 	if main.peds:
 		for w in main.peds.walkers:

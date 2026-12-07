@@ -337,9 +337,51 @@ def wall_strip(mesh, ring, z0f, z1f, ox, oy, col, outward=True, uv0=0.0, vref=No
     base = np.arange(k) * 4
     I = np.column_stack([base, base + 1, base + 2, base, base + 2, base + 3]).reshape(-1, 3) if outward else np.column_stack([base, base + 2, base + 1, base, base + 3, base + 2]).reshape(-1, 3)
     mesh.add(P, N, UV, C, I)
+def add_box(mesh, O, ex, en, a, b, col, inward=False):
+    # an axis-aligned box in a local frame (origin O, ex along the wall, en into the building, z up); a, b: (x, n, z) corners.
+    # inward=True turns the faces inside (rooms you stand in). UVs in metres.
+    x0, n0, z0 = a; x1, n1, z1 = b
+    def P(x, n, z): q = O + ex * x + en * n; return (q[0], q[1], z)
+    C = [P(x0, n0, z0), P(x1, n0, z0), P(x1, n1, z0), P(x0, n1, z0), P(x0, n0, z1), P(x1, n0, z1), P(x1, n1, z1), P(x0, n1, z1)]
+    ex3 = np.array([ex[0], ex[1], 0.0]); en3 = np.array([en[0], en[1], 0.0])
+    faces = [((0, 1, 5, 4), -en3, (x1 - x0, z1 - z0)), ((2, 3, 7, 6), en3, (x1 - x0, z1 - z0)), ((3, 0, 4, 7), -ex3, (n1 - n0, z1 - z0)),
+             ((1, 2, 6, 5), ex3, (n1 - n0, z1 - z0)), ((4, 5, 6, 7), np.array([0, 0, 1.0]), (x1 - x0, n1 - n0)), ((3, 2, 1, 0), np.array([0, 0, -1.0]), (x1 - x0, n1 - n0))]
+    for idx, nrm, (su, sv) in faces:
+        Pq = np.array([C[i] for i in idx], float)
+        N = np.tile(-nrm if inward else nrm, (4, 1))
+        UV = np.array([[0, 0], [su, 0], [su, sv], [0, sv]], float)
+        I = np.array([[0, 2, 1], [0, 3, 2]]) if inward else np.array([[0, 1, 2], [0, 2, 3]])
+        mesh.add(Pq, N, UV, np.tile(col, (4, 1)), I)
+def add_ramp(mesh, O, ex, en, x0, x1, n0, n1, z0, z1):
+    # a sloped quad (collision only: the stairs' visible steps are too tall a step for a capsule to climb)
+    def P(x, n, z): q = O + ex * x + en * n; return (q[0], q[1], z)
+    Pq = np.array([P(x0, n0, z0), P(x1, n0, z0), P(x1, n1, z1), P(x0, n1, z1)], float)
+    mesh.add(Pq, np.tile([0, 0, 1.0], (4, 1)), np.zeros((4, 2)), np.ones((4, 4)), np.array([[0, 1, 2], [0, 2, 3]]))
 def orient(p, ccw=True):
     return shapely.geometry.polygon.orient(p, 1.0 if ccw else -1.0)
 
+# ------------------------------------------------------------------ walk-in buildings: a street door, a lobby, a stair core to the roof
+OPEN = {}                    # building index -> dict(edge index, door centre, frame, floors...)
+ROADp0 = shapely.prepared.prep(ROAD)
+for bi, b in enumerate(blds):
+    if b['mh'] > 1.0 or b['mat'] == 'glass' or not (9.0 < b['h'] < 60.0): continue
+    if H(b['id'], 'open') > 0.3: continue
+    p = orient(b['poly'], True); ring = np.asarray(p.exterior.coords)
+    for ei, (A, Bp) in enumerate(zip(ring[:-1], ring[1:])):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 7.0: continue
+        d = (Bp - A) / L; n_ = np.array([d[1], -d[0]]); t0 = L * (0.25 + 0.5 * H(b['id'], f'do{ei}'))
+        mid = A + d * t0
+        if not any(ROADp0.contains(Point(*(mid + n_ * dd))) for dd in (3.0, 6.0, 9.0)): continue
+        en = -n_                                         # into the building
+        # lobby 4.4 wide x 6 deep, then the stair core 2.8 x 5.6 behind it
+        corners = [mid + d * x + en * y for x, y in ((-2.4, 0.3), (2.4, 0.3), (2.4, 12.2), (-2.4, 12.2))]
+        if not p.buffer(-0.2).contains(Polygon(corners)): continue
+        floors = max(2, int((b['h'] - b['rh'] - 1.0) / 3.4))
+        OPEN[bi] = dict(edge=ei, t0=t0, O=mid, ex=d, en=en, floors=floors, locked=H(b['id'], 'lock') < 0.35)
+        break
+log('walk-in buildings', len(OPEN))
+props['door'] = []
 # ------------------------------------------------------------------ per-tile build
 props = {'water_tower': [], 'hvac': [], 'tree': [], 'lamp': [], 'traffic_light': [], 'hydrant': []}
 manifest = {'origin': {'lat': LAT0, 'lon': LON0}, 'tile': TILE, 'nx': NX, 'ny': NY, 'xa': XA, 'ya': YA, 'tiles': [], 'props': props,
@@ -354,7 +396,7 @@ done_b = set()
 for ti in range(NX):
     for tj in range(NY):
         x0, y0 = XA + ti * TILE, YA + tj * TILE; TB = box(x0, y0, x0 + TILE, y0 + TILE); ox, oy = x0, y0
-        M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete']}
+        M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete', 'Interior', 'IntFloor', 'Stairs', 'Landing', 'Ramp']}
         land = LAND.intersection(TB)
         if not land.is_empty:
             road = ROAD.intersection(TB); grn = GREEN.intersection(TB); pth = PATHS.intersection(TB)
@@ -406,11 +448,66 @@ for ti in range(NX):
             FM = M[FACADE[b['mat']]]
             flatroof = b['shape'] == 'flat' or b['rh'] < 0.3
             para = 1.0 if flatroof and b['h'] > 6 else 0.0
+            OB = OPEN.get(idx)
             for ring, outw in [(p.exterior, True)] + [(r, False) for r in p.interiors]:
+                if OB is not None and ring is p.exterior:
+                    # the door edge in three pieces: left of the door, right of it, and the wall above it
+                    R = np.asarray(ring.coords); e = OB['edge']; A, Bp = R[e], R[e + 1]; dd = OB['ex']; t0 = OB['t0']
+                    rest = LineString(np.vstack([R[e + 1:], R[1:e + 1]]))
+                    wall_strip(FM, rest, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref)
+                    for seg, zlo in ((LineString([A, A + dd * (t0 - 0.85)]), base), (LineString([A + dd * (t0 + 0.85), Bp]), base), (LineString([A + dd * (t0 - 0.85), A + dd * (t0 + 0.85)]), gref + 2.7)):
+                        wall_strip(FM, seg, lambda x, y, z=zlo: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref,
+                                   uv0=float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))))
+                    continue
                 wall_strip(FM, ring, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=outw, vref=gref)
+            if OB is not None:
+                O = OB['O'] - np.array([ox, oy]); ex2 = OB['ex']; en2 = OB['en']; ic = (0.86, 0.84, 0.78, H(b['id'], 'ic'))
+                g0 = gref; fl = OB['floors']; FH = 3.4; topz = top
+                # door frame (jambs and head) and threshold
+                add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0), (-0.8, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1)); add_box(M['Trim'], O, ex2, en2, (0.8, -0.05, g0), (0.95, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1))
+                add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0 + 2.7), (0.95, 0.35, g0 + 2.85), (0.2, 0.2, 0.2, 1))
+                add_box(M['IntFloor'], O, ex2, en2, (-0.85, -0.1, g0 - 0.3), (0.85, 0.3, g0 + 0.02), ic)
+                # lobby: floor, side walls, back wall with the way into the stair core, ceiling; mailboxes on the left wall
+                IW = M['Interior']
+                add_box(M['IntFloor'], O, ex2, en2, (-2.2, 0.3, g0 - 0.3), (2.2, 6.3, g0 + 0.02), ic)
+                add_box(IW, O, ex2, en2, (-2.35, 0.3, g0), (-2.2, 6.3, g0 + 3.3), ic); add_box(IW, O, ex2, en2, (2.2, 0.3, g0), (2.35, 6.3, g0 + 3.3), ic)
+                add_box(IW, O, ex2, en2, (-2.35, 0.3, g0 + 3.2), (2.35, 6.3, g0 + 3.35), ic)
+                add_box(IW, O, ex2, en2, (-2.2, 6.2, g0), (-1.5, 6.3, g0 + 3.2), ic); add_box(IW, O, ex2, en2, (1.5, 6.2, g0), (2.2, 6.3, g0 + 3.2), ic)
+                add_box(M['Trim'], O, ex2, en2, (-2.2, 2.0, g0 + 0.9), (-2.08, 4.0, g0 + 1.9), (0.45, 0.38, 0.25, 1))
+                # stair core 2.8 x 5.6 behind the lobby, all the way to the roof. Each storey: landing at the front, a flight of 10
+                # steps up the right half to a landing at the back, a flight back down the left half to the next storey's landing.
+                sx0, sx1, sn0, sn1 = -1.4, 1.4, 6.3, 11.9
+                span = topz - g0; fl = max(1, int(round(span / 3.4))); FH = span / fl; rs = FH / 20.0
+                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0, g0), (sx0, sn1, topz + 2.6), ic); add_box(IW, O, ex2, en2, (sx1, sn0, g0), (sx1 + 0.1, sn1, topz + 2.6), ic)
+                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn1, g0), (sx1 + 0.1, sn1 + 0.1, topz + 2.6), ic)
+                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0 - 0.1, g0 + 2.6), (sx1 + 0.1, sn0, topz), ic)
+                for f_ in range(fl):
+                    z = g0 + f_ * FH
+                    add_box(M['Landing'], O, ex2, en2, (sx0, sn0, z - 0.2), (sx1, sn0 + 1.2, z + 0.02), ic)
+                    for k in range(10):
+                        add_box(M['Stairs'], O, ex2, en2, (0.05, sn0 + 1.2 + k * 0.28, z), (sx1, sn0 + 1.2 + (k + 1) * 0.28, z + (k + 1) * rs), ic)
+                    add_box(M['Landing'], O, ex2, en2, (sx0, sn0 + 4.0, z + 10 * rs - 0.2), (sx1, sn1, z + 10 * rs + 0.02), ic)
+                    for k in range(10):
+                        add_box(M['Stairs'], O, ex2, en2, (sx0, sn0 + 4.0 - (k + 1) * 0.28, z + 10 * rs), (-0.05, sn0 + 4.0 - k * 0.28, z + 10 * rs + (k + 1) * rs), ic)
+                    add_ramp(M['Ramp'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, sn0 + 4.0, z, z + 10 * rs)
+                    add_ramp(M['Ramp'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, sn0 + 1.2, z + 10 * rs, z + FH)
+                    add_box(IW, O, ex2, en2, (-0.05, sn0 + 1.2, z + 0.3), (0.05, sn0 + 4.0, z + FH), ic)
+                # at the roof: the landing at the front, a rail over the stairwell, and the bulkhead with its doorway
+                add_box(M['Landing'], O, ex2, en2, (sx0, sn0, topz - 0.2), (sx1, sn0 + 1.2, topz + 0.02), ic)
+                add_box(M['Landing'], O, ex2, en2, (0.05, sn0 + 1.15, topz), (sx1, sn0 + 1.25, topz + 1.0), ic)   # rail over the last flight
+                add_box(M['Roof'], O, ex2, en2, (sx0 - 0.2, sn0 - 0.2, topz + 2.6), (sx1 + 0.2, sn1 + 0.2, topz + 2.8), (0.3, 0.3, 0.3, 0.5))
+                for a2, b2 in (((sx0 - 0.2, sn0 - 0.2), (sx0, sn1 + 0.2)), ((sx1, sn0 - 0.2), (sx1 + 0.2, sn1 + 0.2)), ((sx0, sn1), (sx1, sn1 + 0.2))):
+                    add_box(FM, O, ex2, en2, (a2[0], a2[1], topz), (b2[0], b2[1], topz + 2.6), col)
+                add_box(FM, O, ex2, en2, (sx0, sn0 - 0.2, topz + 2.2), (sx1, sn0, topz + 2.6), col)
+                gp = OB['O']
+                props['door'].append([round(float(gp[0]), 2), round(float(gp[1]), 2), round(float(g0), 2), round(math.degrees(math.atan2(-en2[0], -en2[1])), 1), 1.6, 1 if OB['locked'] else 0])
             rcol = (*(b['rcol'] or (0.28, 0.28, 0.29)), H(b['id'], 'r'))
             if flatroof:
                 inner = p.buffer(-0.35, join_style='mitre')
+                if OB is not None:
+                    hole = Polygon([OB['O'] + OB['ex'] * x + OB['en'] * y for x, y in ((-1.4, 6.3), (1.4, 6.3), (1.4, 11.9), (-1.4, 11.9))])
+                    inner = inner.difference(hole) if not inner.is_empty else inner
+                    p = p.difference(hole) if para == 0 else p
                 flat_layer(M['Roof'], p if (inner.is_empty or para == 0) else inner, 0, ox, oy, rcol, maxe=1e9, uvs=0.5, zfun=lambda x, y, z=top: np.full(len(x), z))
                 if para and not inner.is_empty:
                     for q in polys(inner):

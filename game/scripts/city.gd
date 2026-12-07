@@ -17,7 +17,7 @@ var loading = 0
 var loaded = 0
 var ready_all = false
 const GROUND := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
-const SOLID := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete"]
+const SOLID := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete", "Interior", "IntFloor", "Landing", "Ramp"]
 const COLLIDE_R := 650.0
 
 func setup(dir: String, q: String) -> void:
@@ -34,7 +34,14 @@ func setup(dir: String, q: String) -> void:
 	if not "props" in off: _props()
 	if not "billboards" in off: _billboards()
 
+var _tex_cache := {}
 func _tex(name: String, srgb := true) -> Texture2D:
+	if _tex_cache.has(name): return _tex_cache[name]
+	var t = _tex_load(name)
+	_tex_cache[name] = t
+	return t
+
+func _tex_load(name: String) -> Texture2D:
 	var p = data_dir + "/tex/" + name
 	if not FileAccess.file_exists(p): return null
 	var img = Image.load_from_file(p)
@@ -62,6 +69,10 @@ func _materials() -> void:
 	var paint = StandardMaterial3D.new(); paint.albedo_color = Color(0.86, 0.85, 0.8); paint.roughness = 0.7
 	paint.render_priority = 1; mats["Paint"] = paint
 	var roof = _std("cracked_d.jpg", "cracked_n.jpg", 0.3, Color(0.55, 0.55, 0.56), 0.95); roof.vertex_color_use_as_albedo = true; mats["Roof"] = roof
+	var iw = _std("plaster_d.jpg", "plaster_n.jpg", 0.45, Color(0.93, 0.9, 0.84), 0.9); iw.vertex_color_use_as_albedo = true; mats["Interior"] = iw
+	var ifl = _std("tiles_d.jpg" if FileAccess.file_exists(data_dir + "/tex/tiles_d.jpg") else "plaster_d.jpg", "plaster_n.jpg", 0.7, Color(0.78, 0.74, 0.68), 0.55); mats["IntFloor"] = ifl
+	var stc = _std("stained_d.jpg", "stained_n.jpg", 0.6, Color(0.7, 0.69, 0.66), 0.88); mats["Stairs"] = stc; mats["Landing"] = stc
+	var rmp = StandardMaterial3D.new(); mats["Ramp"] = rmp
 	var trim = _std("plaster_d.jpg", "plaster_n.jpg", 0.5, Color(1, 1, 1), 0.8); trim.vertex_color_use_as_albedo = true; mats["Trim"] = trim
 	var sh = load("res://shaders/facade.gdshader")
 	var defs = {"Facade_Glass": [0, 3.9, 1.5, "plaster_d.jpg", "plaster_n.jpg"], "Facade_Stone": [1, 3.6, 1.9, "plaster_d.jpg", "plaster_n.jpg"],
@@ -116,6 +127,8 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind in GROUND and kind != "Curb": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind == "Paint": mi.visibility_range_end = 900.0; mi.visibility_range_end_margin = 100.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if kind == "Curb": mi.visibility_range_end = 700.0; mi.visibility_range_end_margin = 80.0
+		if kind == "Ramp": mi.visible = false
+		if kind in ["Interior", "IntFloor", "Stairs", "Landing"]: mi.visibility_range_end = 220.0; mi.visibility_range_end_margin = 20.0
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
 	_occluder(scene)
@@ -206,7 +219,7 @@ func _collider(scene: Node3D) -> StaticBody3D:
 		if kind == "Paint" or not (kind in SOLID): continue
 		var shape: ConcavePolygonShape3D = mi.mesh.create_trimesh_shape()
 		if shape == null: continue
-		shape.backface_collision = kind in GROUND
+		shape.backface_collision = kind in GROUND or kind in ["Interior", "IntFloor", "Landing", "Ramp"]
 		var cs = CollisionShape3D.new(); cs.shape = shape; cs.transform = mi.transform; body.add_child(cs)
 		body.set_meta("k_" + kind, true)
 	scene.add_child(body)

@@ -239,6 +239,7 @@ func _melee_hit(clip: String) -> void:
 				main.law.hit_officer(o, 25.0, fwd)
 				if au: au.play_at("impact", o.node.global_position + Vector3(0, 1.4, 0), 2.0, 0.7)
 				return
+	if main.get("doors") and main.doors.melee(global_position, fwd, reach, clip != "punch"): return
 
 func _toggle_vehicle() -> void:
 	if in_vehicle:

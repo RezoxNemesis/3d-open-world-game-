@@ -97,6 +97,7 @@ func _on_hit(_b) -> void:
 	var dv = (linear_velocity - last_v).length()
 	if dv < 3.0: return
 	crash_cool = 0.4
+	if _b and _b.has_method("ram"): _b.ram(dv, linear_velocity)
 	var au = get_tree().get_first_node_in_group("audio")
 	if au: au.play_at("crash", global_position, clamp(-12.0 + dv * 1.5, -12.0, 8.0), 1.0, 0.1)
 	if driver:

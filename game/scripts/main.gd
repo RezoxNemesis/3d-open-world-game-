@@ -22,6 +22,7 @@ var bust_t = 0.0             # how long a cruiser has had him cornered
 var interior: Node3D
 var law: Node
 var fire_escapes: Node3D
+var doors: Node3D
 var weather: Node3D
 var audio: Node
 func night_k() -> float: return night_v
@@ -165,6 +166,7 @@ func _place() -> void:
 	var wpn = preload("res://scripts/weapon.gd").new(); player.add_child(wpn); wpn.setup(player, cam_rig, self, data_dir); player.weapon = wpn
 	weather = preload("res://scripts/weather.gd").new(); add_child(weather); weather.setup(self)
 	fire_escapes = preload("res://scripts/fire_escapes.gd").new(); add_child(fire_escapes); fire_escapes.setup(city)
+	doors = preload("res://scripts/doors.gd").new(); add_child(doors); doors.setup(self, city)
 	law = preload("res://scripts/law.gd").new(); add_child(law); law.setup(self, data_dir)
 	interior = preload("res://scripts/interior.gd").new(); add_child(interior); interior.setup(self, data_dir)
 	var wb = preload("res://scripts/web.gd").new(); player.add_child(wb); wb.setup(player, cam_rig); player.web = wb

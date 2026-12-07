@@ -39,6 +39,9 @@ func _ready() -> void:
 		["map", null, null, 12.0],
 		["police_chase", null, null, 21.0, 10.5],
 		["fire_escape", null, null, 16.5, 7.0],
+		["door_walk", null, null, 16.0, 5.5],
+		["stairs", null, null, 16.0, 8.0],
+		["door_kick", null, null, 16.0, 6.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 	]
@@ -75,6 +78,9 @@ func _process(dt: float) -> void:
 		i += 1; t = 0.0
 		if i >= shots.size(): print("SHOTS DONE"); get_tree().quit(); return
 		_frame()
+func _face(dir: Vector3) -> void:
+	main.player.yaw = atan2(dir.x, dir.z); main.player.velocity = Vector3.ZERO
+
 func _frame() -> void:
 	var s = shots[i]
 	main.set_time(s[3])
@@ -187,6 +193,55 @@ func _frame() -> void:
 				p = pp - L.wall * 6.0 + Vector3(0, 1.5, 0); l = pp + Vector3(0, 1.0, 0)
 				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 				Input.action_release("move_forward")
+		return
+	if s[0] in ["door_walk", "stairs", "door_kick"] and main.doors:
+		Input.action_release("aim"); main.player.weapon.drawn = false
+		var dm = main.doors
+		var want_locked = s[0] == "door_kick"
+		var best = -1; var bd = 1e12
+		for k in dm.items.size():
+			var it = dm.items[k]
+			if (int(it[5]) == 1) != want_locked: continue
+			var d = Vector2(float(it[0]) - main.player.global_position.x, -float(it[1]) - main.player.global_position.z).length()
+			if d < bd: bd = d; best = k
+		if best < 0: dbg = "no door"; return
+		var it2 = dm.items[best]
+		var X = Transform3D(Basis(Vector3.UP, -deg_to_rad(float(it2[3]))), Vector3(float(it2[0]), float(it2[2]), -float(it2[1])))
+		var inz: Vector3 = X.basis.z
+		main.city.focus = X.origin; main.player.global_position = X * Vector3(0, 0.3, -4.0); _face(inz)
+		await get_tree().create_timer(2.0).timeout
+		main.player.global_position = X * Vector3(0, 0.3, -4.0); _face(inz)
+		if s[0] == "door_walk":
+			Input.action_press("move_forward")
+			await get_tree().create_timer(1.6).timeout
+			p = X * Vector3(1.6, 2.0, -6.5); l = X * Vector3(0, 1.2, 1.0)
+			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+			await get_tree().create_timer(1.2).timeout
+			Input.action_release("move_forward")
+			dbg = "door %d open=%.2f lp=%s" % [best, dm.built[best].open if dm.built.has(best) else -1.0, X.affine_inverse() * main.player.global_position]
+		elif s[0] == "stairs":
+			# up the first flight (door-local x < 0 is the right half), then back up the second flight
+			main.player.global_position = X * Vector3(-0.7, 0.3, 6.9); _face(inz)
+			await get_tree().create_timer(0.6).timeout
+			Input.action_press("move_forward")
+			await get_tree().create_timer(2.2).timeout
+			var y1 = (X.affine_inverse() * main.player.global_position)
+			main.player.global_position = X * Vector3(0.7, y1.y + 0.2, 11.0); _face(-inz)
+			await get_tree().create_timer(2.4).timeout
+			Input.action_release("move_forward")
+			var y2 = (X.affine_inverse() * main.player.global_position)
+			var pp = main.player.global_position
+			p = pp + X.basis.x * -1.0 + inz * 2.2 + Vector3(0, 1.6, 0); l = pp + Vector3(0, 0.9, 0)
+			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+			dbg = "stairs flight1=%s flight2=%s" % [y1, y2]
+		else:
+			main.player.global_position = X * Vector3(0, 0.3, -1.0); _face(inz)
+			p = X * Vector3(2.2, 2.2, -4.5); l = X * Vector3(0, 1.3, 0.5)
+			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+			for k in 4:
+				await get_tree().create_timer(0.6).timeout
+				if dm.built.has(best): dm.damage(dm.built[best], 34.0, "kick", inz)
+			dbg = "kick state=%s" % (dm.built[best].state if dm.built.has(best) else "none")
 		return
 	if s[0] == "lab" and main.interior and main.interior.lab:
 		if main.hud.big: main.hud.big.visible = false
