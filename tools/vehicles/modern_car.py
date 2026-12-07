@@ -60,7 +60,7 @@ def build(name, P):
     seatm = mat('Car_Seat', (0.08, 0.075, 0.07), 0.0, 0.8)
     plate = mat('Car_Plate', (0.92, 0.9, 0.82), 0.0, 0.4)
     # ---- loft
-    xs = [0.0, 0.02, 0.06, 0.12, 0.2] + [0.2 + i * (L - 0.4) / 40 for i in range(1, 40)] + [L - 0.2, L - 0.12, L - 0.06, L - 0.02, L]
+    xs = [0.0, 0.015, 0.04, 0.08, 0.13, 0.2] + [0.2 + i * (L - 0.4) / 70 for i in range(1, 70)] + [L - 0.2, L - 0.13, L - 0.08, L - 0.04, L - 0.015, L]
     cab0, cab1 = P['cab']
     bm = bmesh.new()
     rings = []
@@ -68,10 +68,12 @@ def build(name, P):
         top = interp(P['prof'], x)
         endk = min(1.0, min(x, L - x) / 0.35)                 # ends taper in plan (rounded corners)
         w = hw * (0.86 + 0.14 * math.sqrt(endk))
+        # wheel-arch flares: the flank swells a little over each wheel, like pressed steel
+        flare = sum(0.022 * math.exp(-((x - wx_) / 0.42) ** 2) for wx_ in (P['fo'], P['fo'] + P['wb']))
         zb = min(belt, top - 0.02)
         incab = cab0 <= x <= cab1 and top > belt + 0.15
         zt = top
-        sec = [(w * 0.92, bot), (w * 0.985, bot + 0.07), (w, bot + 0.2), (w, (bot + zb) / 2), (w * 0.995, zb - 0.1), (w * 0.975, zb - 0.02), (w * 0.955, zb)]
+        sec = [(w * 0.92, bot), (w * 0.975, bot + 0.04), (w * 0.995 + flare * 0.5, bot + 0.12), (w + flare, bot + 0.26), (w + flare, (bot + zb) / 2), (w + flare * 0.6, zb - 0.16), (w * 1.003 + flare * 0.3, zb - 0.09), (w * 0.985, zb - 0.03), (w * 0.955, zb)]
         if incab: sec += [(w * 0.84, zt - 0.2), (w * 0.76, zt - 0.07), (w * 0.68, zt - 0.025), (w * 0.45, zt - 0.003), (0.0, zt)]
         else:
             hz = max(zt, zb + 0.02)
@@ -90,9 +92,9 @@ def build(name, P):
             k = j if j < n // 2 else n - 2 - j          # distance from the left bottom edge, mirrored
             xm = (xa + xb) / 2
             pillar = abs(xm - (cab0 + (cab1 - cab0) * 0.48)) < 0.07 or xm < cab0 + 0.18 or xm > cab1 - 0.14
-            if cab_a and cab_b and k in (6, 7) and not pillar: faces_glass.append(f)
+            if cab_a and cab_b and k in (8, 9) and not pillar: faces_glass.append(f)
             # windscreen / back light: the sloping centre panels at the cabin ends
-            if cab_a and cab_b and k >= 6 and (xm < cab0 + 0.5 or xm > cab1 - 0.45) and abs(interp(P['prof'], xa) - interp(P['prof'], xb)) > 0.03: faces_glass.append(f)
+            if cab_a and cab_b and k >= 8 and (xm < cab0 + 0.5 or xm > cab1 - 0.45) and abs(interp(P['prof'], xa) - interp(P['prof'], xb)) > 0.03: faces_glass.append(f)
     # end caps (fan)
     for row in (rings[0][0], rings[-1][0]):
         c = bm.verts.new(sum((v.co for v in row), Vector()) / len(row)); c.co.z = bot + 0.25
@@ -105,6 +107,7 @@ def build(name, P):
     body.data.materials.append(paint); body.data.materials.append(glass)
     for p in me.polygons:
         if p.index in gi: p.material_index = 1
+    sub = body.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
     sol = body.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = 0.012; sol.offset = -1
     # wheel arches: cut cylinders a little larger than the tyre
     wf = P['fo']; wr = wf + P['wb']
@@ -127,6 +130,9 @@ def build(name, P):
     hz = interp(P['prof'], 0.12)
     for s in (-1, 1):
         box('HeadL', (0.36, 0.06, 0.11), (s * (hw - 0.26), fy - 0.03, hz - 0.08), head)
+        box('HeadBezel', (0.4, 0.05, 0.15), (s * (hw - 0.26), fy - 0.01, hz - 0.08), black)
+        box('DRL', (0.3, 0.02, 0.018), (s * (hw - 0.27), fy - 0.065, hz - 0.015), mat('Car_DRL', (0.95, 0.95, 1.0), 0, 0.2, emit=(0.9, 0.95, 1.0)))
+        box('Fog', (0.12, 0.04, 0.06), (s * (hw - 0.32), fy - 0.02, bot + 0.27), head)
         box('TailL', (0.34, 0.06, 0.12), (s * (hw - 0.24), ry + 0.03, min(interp(P['prof'], L - 0.12) - 0.1, belt + 0.05)), tail)
         box('Mirror', (0.14, 0.08, 0.1), (s * (hw + 0.05), -(P['cab'][0] + 0.35 - L / 2), belt + 0.08), paint)
         for dx in (0.35, 1.2):
@@ -190,6 +196,14 @@ def build(name, P):
         sp.data.materials.append(rim); spokes.append(sp)
     bpy.ops.mesh.primitive_cylinder_add(radius=0.055, depth=0.09, vertices=20, location=(-0.08, 0, 0), rotation=(0, math.pi / 2, 0))
     hub = bpy.context.object; hub.data.materials.append(chrome); spokes.append(hub)
+    disc_m = mat('Car_Brake', (0.35, 0.35, 0.36), 0.9, 0.4); cal_m = mat('Car_Caliper', (0.55, 0.06, 0.04), 0.2, 0.4)
+    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.55, depth=0.025, vertices=32, location=(0.03, 0, 0), rotation=(0, math.pi / 2, 0))
+    bd = bpy.context.object; bd.data.materials.append(disc_m); spokes.append(bd)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.01, 0, R * 0.42)); cal = bpy.context.object; cal.scale = (0.06, 0.16, 0.07)
+    bpy.ops.object.transform_apply(scale=True); cal.data.materials.append(cal_m); spokes.append(cal)
+    for k in range(3):                 # circumferential tread grooves
+        bpy.ops.mesh.primitive_torus_add(major_radius=R - 0.004, minor_radius=0.006, major_segments=40, minor_segments=4, location=(-0.06 + k * 0.06, 0, 0), rotation=(0, math.pi / 2, 0))
+        g = bpy.context.object; g.data.materials.append(black); spokes.append(g)
     for o in bpy.context.view_layer.objects: o.select_set(False)
     for o in spokes + [ty]: o.select_set(True)
     bpy.context.view_layer.objects.active = ty; bpy.ops.object.join()
