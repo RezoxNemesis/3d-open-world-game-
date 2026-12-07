@@ -6,6 +6,8 @@ var people = []           # Node3D scenes, one per kind (templates)
 var people_lo = []
 var no_lo = false        # the same people at a quarter of the triangles, for beyond 18 m
 var anim_lib: AnimationLibrary
+var libs = {}              # gender -> {lib, walk_speed}: women move with women's motion capture, men with men's
+var genders = []
 var walkers = []
 var MAX = 55
 const RADIUS = 150.0
@@ -20,11 +22,28 @@ func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
 	if "pedlo" in off: no_lo = true
 	var meta_p = data_dir + "/npcs/npcs.json"
 	if not FileAccess.file_exists(meta_p): return
+	for g in ["f", "m"]:
+		var lp = data_dir + "/npcs/anim_" + g + ".glb"
+		if FileAccess.file_exists(lp) and not "pedlib" in off:
+			var dl = GLTFDocument.new(); var sl = GLTFState.new()
+			if dl.append_from_file(lp, sl) == OK:
+				var scn = dl.generate_scene(sl); var apl = _find_anim(scn)
+				if apl:
+					var lib: AnimationLibrary = apl.get_animation_library("")
+					for an in lib.get_animation_list():
+						if an in ["walk", "run", "idle", "idle2", "phone", "look", "wave", "walk_slow"]: lib.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+					var spd = 1.17
+					var cj = lp.replace(".glb", "_clips.json")
+					if FileAccess.file_exists(cj):
+						var cm = JSON.parse_string(FileAccess.get_file_as_string(cj))
+						if cm.has("walk"): spd = max(0.5, float(cm.walk.speed))
+					libs[g] = {"lib": lib.duplicate(true), "walk": spd}
+				scn.free()
 	for m in JSON.parse_string(FileAccess.get_file_as_string(meta_p)):
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(data_dir + "/npcs/" + m.file, st) == OK:
 			var shared = {}
-			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc)
+			var sc = doc.generate_scene(st); _materials(sc, shared); people.append(sc); genders.append(String(m.get("gender", "m")))
 			var lo = null
 			var lf = data_dir + "/npcs/" + String(m.file).replace(".glb", "_lo.glb")
 			if FileAccess.file_exists(lf) and not no_lo:
@@ -111,11 +130,13 @@ func _spawn():
 			if c == null: continue
 			var ap = AnimationPlayer.new(); c.add_child(ap); aps.append(ap)
 			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-			if anim_lib: ap.root_node = NodePath(".."); ap.add_animation_library("", anim_lib); ap.play("walk"); ap.seek(randf() * 1.2, true)
+			var L = libs[genders[k]].lib if libs.has(genders[k]) else anim_lib
+			if L: ap.root_node = NodePath(".."); ap.add_animation_library("", L); ap.play("walk"); ap.seek(randf() * 1.2, true)
 		var ap = aps[0]
 		var spd = randf_range(1.05, 1.55)
-		for x in aps: x.speed_scale = spd / 1.17
-		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
+		var ws = libs[genders[k]].walk if libs.has(genders[k]) else 1.17
+		for x in aps: x.speed_scale = spd / ws
+		walkers.append({"node": p, "anim": ap, "aps": aps, "hi": hi, "lo": lo, "cur": 0, "acc": randf() * 0.1, "gy": a.y, "y": a.y, "gt": randf() * 0.5, "seg": s, "i": i, "k": 0.0, "dir": 1 if randf() < 0.5 else -1, "side": side, "speed": spd, "ws": ws, "off": s.w * 0.5 + randf_range(1.4, 3.2), "pause": 0.0})
 		return
 
 var t_us = 0.0; var spawn_us = 0.0; var n_spawned = 0
@@ -153,11 +174,11 @@ func _physics_process(dt):
 			w.scared -= dt
 			if w.scared <= 0.0:
 				w.speed = randf_range(1.05, 1.55)
-				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / 1.17
+				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / w.ws
 		if w.pause > 0.0:
 			w.pause -= dt
 			if w.pause <= 0.0:
-				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / 1.17
+				for x in w.aps: x.play("walk", 0.4); x.speed_scale = w.speed / w.ws
 			continue
 		var a = P[w.i]; var b = P[w.i + 1]; var L = max(0.01, a.distance_to(b))
 		w.k += w.speed * dt / L * w.dir
