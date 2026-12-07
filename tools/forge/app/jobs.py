@@ -454,7 +454,9 @@ class Runner(QObject):
     def resume_pending(self):
         for j in reversed(self.lib.all()):
             if j.status in ("queued", "running", "refining"):
-                if j.status == "refining" or (j.data.get("pending") == "refine"):
+                if j.status == "refining" and j.data.get("settings", {}).get("mode") == "object" and os.path.isfile(j.glb):
+                    j.data["pending"] = "object"          # the model is made: only Object Mode's finishing was cut short
+                elif j.status == "refining" or (j.data.get("pending") == "refine"):
                     j.data["pending"] = "refine"
                 if self._known(j):
                     continue
@@ -527,6 +529,13 @@ class Runner(QObject):
         self.queueChanged.emit(len(self.queue))
         job = self.current
         job.data["started"] = time.time()
+        if job.data.get("pending") == "object":
+            job.data.pop("pending", None)
+            job.data["status"] = "refining"; job.save()
+            self.jobStarted.emit(job, "Object Mode: size, parts and rig")
+            st = job.data["settings"]
+            self.objrun.start(job.folder, st.get("category", "auto"), float(st.get("length", 0) or 0), float(st.get("height", 0) or 0))
+            return
         if job.data.get("pending") == "refine":
             if not os.path.isfile(job.glb):
                 job.data.pop("pending", None)
