@@ -24,6 +24,7 @@ func setup(dir: String, q: String) -> void:
 	data_dir = dir; quality = q
 	man = JSON.parse_string(FileAccess.get_file_as_string(data_dir + "/city.json"))
 	_materials()
+	_kit_setup()
 	_water()
 	for t in man.tiles:
 		var key = "%d_%d" % [int(t.i), int(t.j)]
@@ -131,6 +132,7 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind in ["Interior", "IntFloor", "Stairs", "Landing"]: mi.visibility_range_end = 220.0; mi.visibility_range_end_margin = 20.0
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
+	_tile_facade(key, scene)
 	_occluder(scene)
 	_check_all()
 
@@ -306,3 +308,108 @@ var bb_lights = []
 func spawn_point() -> Vector3:
 	# Times Square (the map's origin), on the sidewalk / roadway, found by a ray once tiles exist; until then a safe height
 	return Vector3(0, 30, 0)
+
+# ------------------------------------------------------------------ facade kit (tools/city/facade_kit.py)
+# Real sills, lintels, arches, architraves, pediments, cornices, belt courses and window air conditioners near the camera,
+# and windows with a deep reveal, a painted sash, glass, curtains and a room behind (shaders/window.gdshader). Far away the
+# facade shader still paints the windows; the two cross-fade around 260-320 m.
+var kit = {}
+const KIT_NAMES = ["win_brick_0", "win_brick_1", "win_brick_2", "win_stone_0", "win_stone_1", "win_concrete_0", "ac_unit", "cornice_0", "cornice_1", "belt_0", "belt_1"]
+const KIT_CHUNK = 100.0
+
+func _glb_mesh(path: String) -> Mesh:
+	if not FileAccess.file_exists(path): return null
+	var doc = GLTFDocument.new(); var st = GLTFState.new()
+	if doc.append_from_file(path, st) != OK: return null
+	var sc = doc.generate_scene(st)
+	var ms = _meshes(sc)
+	var mesh: Mesh = ms[0].mesh if ms.size() else null
+	sc.free()
+	return mesh
+
+func _kit_tex(base: String, fallback: String, srgb := true) -> Texture2D:
+	var t = _tex(base)
+	return t if t else _tex(fallback, srgb)
+
+func _kit_std(base: String, fb: String, tint: Color, rough: float, metal := 0.0, scale := 1.0) -> StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.albedo_texture = _kit_tex(base + "_d.jpg", fb + "_d.jpg"); m.albedo_color = tint; m.roughness = rough; m.metallic = metal
+	var n = _kit_tex(base + "_n.jpg", fb + "_n.jpg", false)
+	if n: m.normal_enabled = true; m.normal_texture = n
+	m.uv1_scale = Vector3(scale, scale, scale)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+func _kit_setup() -> void:
+	var dir = data_dir + "/facade"
+	if not DirAccess.dir_exists_absolute(dir): return
+	var KM = {
+		"Stone_Lt": _kit_std("k_stone", "plaster", Color(0.95, 0.92, 0.85), 0.82, 0.0, 0.9),
+		"Stone_Brown": _kit_std("k_brown", "plaster", Color(0.62, 0.44, 0.36), 0.85, 0.0, 0.9),
+		"Brick_Arch": _kit_std("k_brick", "brick", Color(0.95, 0.9, 0.88), 0.88, 0.0, 1.0),
+		"Metal_Paint": _kit_std("k_metal", "plaster", Color(0.22, 0.23, 0.23), 0.45, 0.5, 1.0),
+		"Cornice_Metal": _kit_std("k_metal", "plaster", Color(0.78, 0.76, 0.7), 0.55, 0.3, 0.6),
+		"Precast": _kit_std("k_precast", "stained", Color(0.9, 0.89, 0.86), 0.85, 0.0, 0.8),
+		"AC_Body": _kit_std("k_metal", "plaster", Color(0.9, 0.88, 0.82), 0.5, 0.2, 2.0),
+		"AC_Grille": _kit_std("k_metal", "plaster", Color(0.14, 0.14, 0.14), 0.6, 0.4, 4.0)}
+	var sh = load("res://shaders/window.gdshader")
+	var WIN = {}
+	# style: [shader style, opening size, reveal depth, reveal colour, reveal picture, sash colour]
+	var wdef = {"brick": [2, Vector2(0.46 * 2.2, 0.56 * 3.2), 0.14, Color(0.5, 0.3, 0.24), "k_brick", Color(0.9, 0.89, 0.85)],
+		"stone": [1, Vector2(0.52 * 1.9, 0.56 * 3.6), 0.12, Color(0.72, 0.68, 0.6), "k_stone", Color(0.16, 0.18, 0.16)],
+		"concrete": [3, Vector2(0.6 * 2.5, 0.5 * 3.5), 0.08, Color(0.62, 0.61, 0.58), "k_precast", Color(0.55, 0.56, 0.57)]}
+	for st in wdef:
+		var d = wdef[st]; var m = ShaderMaterial.new(); m.shader = sh
+		m.set_shader_parameter("style", d[0]); m.set_shader_parameter("size", d[1]); m.set_shader_parameter("reveal", d[2])
+		m.set_shader_parameter("reveal_col", d[3]); m.set_shader_parameter("reveal_tex", _kit_tex(d[4] + "_d.jpg", "brick_d.jpg")); m.set_shader_parameter("frame_col", d[5])
+		WIN[st] = m; facade_mats.append(m)
+	for nm in KIT_NAMES:
+		var mesh = _glb_mesh(dir + "/" + nm + ".glb")
+		if mesh == null: continue
+		var st = nm.split("_")[1] if nm.begins_with("win_") else ""
+		for si in mesh.get_surface_count():
+			var sm = mesh.surface_get_material(si)
+			var mn = String(sm.resource_name) if sm else ""
+			if mn.begins_with("WinGlass") and WIN.has(st): mesh.surface_set_material(si, WIN[st])
+			else:
+				for k in KM:
+					if mn.begins_with(k): mesh.surface_set_material(si, KM[k])
+		kit[nm] = mesh
+	for m in facade_mats:
+		if m.shader != sh: m.set_shader_parameter("kit_near", 1.0 if not kit.is_empty() else 0.0)
+
+func _tile_facade(key: String, scene: Node3D) -> void:
+	var p = data_dir + "/tiles/tile_%s_fac.bin" % key
+	if kit.is_empty() or not FileAccess.file_exists(p): return
+	var f = FileAccess.open(p, FileAccess.READ)
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "FAC1": return
+	var nk = f.get_32()
+	for _k in nk:
+		var nl = f.get_32(); var nm = f.get_buffer(nl).get_string_from_ascii(); var cnt = f.get_32()
+		var arr: PackedFloat32Array = f.get_buffer(cnt * 24).to_float32_array()
+		if cnt == 0 or not kit.has(nm): continue
+		# chunks of 100 m so visibility ranges and culling work per neighbourhood, not per tile
+		var chunks = {}
+		for i in cnt:
+			var b = i * 6
+			var ck = Vector2i(floori(arr[b] / KIT_CHUNK), floori(arr[b + 2] / KIT_CHUNK))
+			if not chunks.has(ck): chunks[ck] = PackedInt32Array()
+			chunks[ck].append(b)
+		var vr = 290.0; var vm = 30.0; var shadow = false
+		if nm == "ac_unit": vr = 170.0; vm = 20.0; shadow = true
+		elif nm.begins_with("cornice"): vr = 1100.0; vm = 100.0; shadow = true
+		elif nm.begins_with("belt"): vr = 420.0; vm = 40.0
+		for ck in chunks:
+			var idx: PackedInt32Array = chunks[ck]
+			var c = Vector3((ck.x + 0.5) * KIT_CHUNK, 0.0, (ck.y + 0.5) * KIT_CHUNK)
+			var mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kit[nm]
+			mm.instance_count = idx.size()
+			for j in idx.size():
+				var b = idx[j]
+				var basis = Basis(Vector3.UP, arr[b + 3]) * Basis.from_scale(Vector3(arr[b + 4], 1.0, 1.0))
+				mm.set_instance_transform(j, Transform3D(basis, Vector3(arr[b], arr[b + 1], arr[b + 2]) - c))
+				mm.set_instance_custom_data(j, Color(arr[b + 5], 0, 0, 0))
+			var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "kit_%s_%d_%d" % [nm, ck.x, ck.y]
+			mmi.visibility_range_end = vr; mmi.visibility_range_end_margin = vm; mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if not shadow: mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			scene.add_child(mmi); mmi.global_position = c

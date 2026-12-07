@@ -13,6 +13,8 @@ uniform sampler2D wall_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D wall_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wall_tex_scale = 0.5;    // repeats per metre
 uniform vec3 frame_color : source_color = vec3(0.12, 0.13, 0.14);
+uniform float kit_near = 0.0;        // 1: the facade kit puts real windows near the camera, so paint none there
+uniform vec2 kit_fade = vec2(262.0, 318.0);
 
 varying vec3 v_world;
 varying vec3 v_wnorm;
@@ -112,6 +114,10 @@ void fragment() {
 		frame += win * step(abs(f.y - (y0 + wh * 0.55)), 0.012);         // sash
 		sill = step(x0 - 0.04, f.x) * step(f.x, 1.0 - x0 + 0.04) * step(y0 - 0.045, f.y) * step(f.y, y0) ;
 		float lint = (style == 1) ? step(x0 - 0.03, f.x) * step(f.x, 1.0 - x0 + 0.03) * step(y0 + wh, f.y) * step(f.y, y0 + wh + 0.06) : 0.0;
+		// near the camera the kit's modules stand where these windows are: leave the plain wall
+		float rowb = flr * fh + y0 * fh;
+		float kn = kit_near * (1.0 - smoothstep(kit_fade.x, kit_fade.y, length(v_world - CAMERA_POSITION_WORLD))) * step(shopH, rowb);
+		if (kn > 0.0) { float keep = step(kn, h21(SCREEN_UV * 731.0 + seed) * 0.999 + 0.0005); win *= keep; frame *= keep; sill *= keep; lint *= keep; }
 		alb = wall;
 		alb = mix(alb, tint * 1.15 + 0.08, max(sill, lint));
 		// belt course every few floors on stone

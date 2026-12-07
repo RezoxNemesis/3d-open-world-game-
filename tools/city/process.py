@@ -392,10 +392,61 @@ def bed(x, y):     # river bed: shelves down from the shore
     d = shapely.distance(shapely.points(np.column_stack([x, y])), landB)
     return np.maximum(-14.0, -4.5 - d * 0.5)
 FACADE = {'glass': 'Facade_Glass', 'stone': 'Facade_Stone', 'brick': 'Facade_Brick', 'concrete': 'Facade_Concrete'}
+# ------------------------------------------------------------------ facade kit placements (tools/city/facade_kit.py)
+# Same grid as the facade shader: window cell c spans u in [c*bw, (c+1)*bw] along the ring, floor f spans v in [f*fh, (f+1)*fh]
+# above the building's ground reference. A module goes where a whole window fits on one straight wall above the shop floor.
+KSTYLE = {'stone': dict(fh=3.6, bw=1.9, ww=0.52, wh=0.56, y0=0.28, nv=2), 'brick': dict(fh=3.2, bw=2.2, ww=0.46, wh=0.56, y0=0.28, nv=3),
+          'concrete': dict(fh=3.5, bw=2.5, ww=0.6, wh=0.5, y0=0.28, nv=1)}
+FAC_KINDS = ['win_brick_0', 'win_brick_1', 'win_brick_2', 'win_stone_0', 'win_stone_1', 'win_concrete_0', 'ac_unit', 'cornice_0', 'cornice_1', 'belt_0', 'belt_1']
+def place_facade(F, R, uv0, zlo, ztop, gref, st, b, rng):
+    S = KSTYLE[st]; fh, bw = S['fh'], S['bw']; w = S['ww'] * bw; h = S['wh'] * fh; y0 = S['y0'] * fh
+    shopH = 3.8 if st == 'brick' else 4.6
+    kind = f"win_{st}_{int(H(b['id'], 'wv') * S['nv']) % S['nv']}"
+    u = uv0; n = 0
+    R = np.asarray(R)
+    for A, Bp in zip(R[:-1], R[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 0.02: continue
+        d = (Bp - A) / L; out = np.array([d[1], -d[0]]); yaw = -math.atan2(out[0], out[1])
+        for c in range(int(u // bw) - 1, int((u + L) // bw) + 2):
+            xc = (c + 0.5) * bw
+            if xc - w / 2 - 0.25 < u or xc + w / 2 + 0.25 > u + L: continue
+            P = A + d * (xc - u)
+            for fl in range(0, int((ztop - gref) / fh) + 1):
+                vb = fl * fh + y0
+                if vb < shopH or gref + vb + h + 0.35 > ztop or gref + vb < zlo + 0.3: continue
+                z = gref + vb; sd = float(rng.random())
+                F[kind].append((P[0], z, -P[1], yaw, 1.0, sd)); n += 1
+                if st != 'stone' and sd < 0.11:
+                    off = (rng.random() - 0.5) * (w - 0.7); Q = P + d * off
+                    F['ac_unit'].append((Q[0], z + 0.02, -Q[1], yaw, 1.0, sd))
+        u += L
+    return n
+def place_band(F, kind, R, z):
+    # a moulding run along the wall in 1 m pieces (the last piece of each wall stretched to fit)
+    R = np.asarray(R)
+    for A, Bp in zip(R[:-1], R[1:]):
+        L = float(np.hypot(*(Bp - A)))
+        if L < 0.5: continue
+        d = (Bp - A) / L; out = np.array([d[1], -d[0]]); yaw = -math.atan2(out[0], out[1])
+        k = max(1, int(round(L))); sx = L / k
+        for i in range(k):
+            P = A + d * (i * sx)
+            F[kind].append((P[0], z, -P[1], yaw, sx, 0.0))
+def write_fac(path, F):
+    import struct
+    with open(path, 'wb') as f:
+        f.write(b'FAC1'); f.write(struct.pack('<I', len(FAC_KINDS)))
+        for k in FAC_KINDS:
+            a = np.asarray(F[k], np.float32).reshape(-1, 6)
+            nb = k.encode(); f.write(struct.pack('<I', len(nb))); f.write(nb); f.write(struct.pack('<I', len(a))); f.write(a.tobytes())
+FAC_TOTAL = {k: 0 for k in FAC_KINDS}
+
 done_b = set()
 for ti in range(NX):
     for tj in range(NY):
         x0, y0 = XA + ti * TILE, YA + tj * TILE; TB = box(x0, y0, x0 + TILE, y0 + TILE); ox, oy = x0, y0
+        F = {k: [] for k in FAC_KINDS}
         M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete', 'Interior', 'IntFloor', 'Stairs', 'Landing', 'Ramp']}
         land = LAND.intersection(TB)
         if not land.is_empty:
@@ -449,17 +500,26 @@ for ti in range(NX):
             flatroof = b['shape'] == 'flat' or b['rh'] < 0.3
             para = 1.0 if flatroof and b['h'] > 6 else 0.0
             OB = OPEN.get(idx)
+            kst = b['mat'] if b['mat'] in KSTYLE else None
+            krng = np.random.default_rng(int(H(b['id'], 'k') * 1e9))
+            if kst in ('brick', 'stone') and flatroof and b['h'] < 48.0 and top - base > 6.0:
+                ext_r = np.asarray(p.exterior.coords)
+                place_band(F, 'cornice_0' if kst == 'brick' else 'cornice_1', ext_r, top + para - 1.06)
+                if base < gref + 1.0: place_band(F, 'belt_0' if H(b['id'], 'belt') < 0.6 else 'belt_1', ext_r, gref + (3.8 if kst == 'brick' else 4.6) - 0.25)
             for ring, outw in [(p.exterior, True)] + [(r, False) for r in p.interiors]:
                 if OB is not None and ring is p.exterior:
                     # the door edge in three pieces: left of the door, right of it, and the wall above it
                     R = np.asarray(ring.coords); e = OB['edge']; A, Bp = R[e], R[e + 1]; dd = OB['ex']; t0 = OB['t0']
                     rest = LineString(np.vstack([R[e + 1:], R[1:e + 1]]))
                     wall_strip(FM, rest, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref)
+                    if kst is not None: place_facade(F, rest.coords, 0.0, base, top, gref, kst, b, krng)
                     for seg, zlo in ((LineString([A, A + dd * (t0 - 0.85)]), base), (LineString([A + dd * (t0 + 0.85), Bp]), base), (LineString([A + dd * (t0 - 0.85), A + dd * (t0 + 0.85)]), gref + 2.7)):
                         wall_strip(FM, seg, lambda x, y, z=zlo: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref,
                                    uv0=float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))))
+                        if kst is not None: place_facade(F, seg.coords, float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))), zlo, top, gref, kst, b, krng)
                     continue
                 wall_strip(FM, ring, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=outw, vref=gref)
+                if outw and kst is not None: place_facade(F, ring.coords, 0.0, base, top, gref, kst, b, krng)
             if OB is not None:
                 O = OB['O'] - np.array([ox, oy]); ex2 = OB['ex']; en2 = OB['en']; ic = (0.86, 0.84, 0.78, H(b['id'], 'ic'))
                 g0 = gref; fl = OB['floors']; FH = 3.4; topz = top
@@ -564,6 +624,8 @@ for ti in range(NX):
         arrs = {k: v for k, v in arrs.items() if v is not None}
         if not arrs: continue
         np.savez_compressed(f'{OUT}/tile_{ti}_{tj}.npz', **{f'{k}__{n}': a for k, v in arrs.items() for n, a in zip('PNUCI', v)})
+        write_fac(f'{OUT}/tile_{ti}_{tj}_fac.bin', F)
+        for k in FAC_KINDS: FAC_TOTAL[k] += len(F[k])
         manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()))})
         log('tile', ti, tj, 'tris', manifest['tiles'][-1]['tris'])
 
@@ -816,4 +878,5 @@ try:
 except Exception as e:
     log('map failed', e)
 json.dump(manifest, open(f'{OUT}/manifest.json', 'w'))
+log('facade kit', FAC_TOTAL)
 log('DONE tiles', len(manifest['tiles']), 'tris', sum(t['tris'] for t in manifest['tiles']))

@@ -152,7 +152,7 @@ def pediment(b, m, w, z, over=0.2, rise=0.42, depth=0.13):
 # ------------------------------------------------------------------ the modules
 def win_module(style, v):
     w, h = win_size(style); name = f'win_{style}_{v}'; b = B(name)
-    b.quad(M['glass'], -w / 2, w / 2, 0.0, h, 0.004)
+    b.quad(M["glass"], -w / 2, w / 2, 0.0, h, 0.012)
     if style == 'brick':
         if v == 0: sill(b, M['stone'], w); flat_lintel(b, M['stone'], w, h)
         elif v == 1:
