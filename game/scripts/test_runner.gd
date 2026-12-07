@@ -114,6 +114,7 @@ func _frame() -> void:
 	if s[0] == "lab" and main.interior and main.interior.lab:
 		if main.hud.big: main.hud.big.visible = false
 		Input.action_release("aim"); main.player.weapon.drawn = false
+		Input.action_release("web"); Input.action_release("move_forward"); main.player.web.active = false; main.player.web.airborne = false
 		main.interior._enter()
 		await get_tree().create_timer(1.0).timeout
 		var L = main.interior.lab.global_transform

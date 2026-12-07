@@ -88,6 +88,7 @@ func near_any() -> bool:
 	return prompt != null and prompt.visible
 
 func _enter() -> void:
+	if main.player.web: main.player.web.active = false; main.player.web.airborne = false
 	inside = true; lab.visible = true
 	saved = {"amb": main.env.ambient_light_energy, "fog": main.env.fog_enabled, "vfog": main.env.volumetric_fog_enabled, "sun": main.sun.visible, "sky": main.env.background_mode}
 	main.env.fog_enabled = false; main.env.volumetric_fog_enabled = false; main.sun.visible = false
