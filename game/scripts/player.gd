@@ -9,6 +9,8 @@ var speed = 0.0
 var want_yaw = 0.0
 var yaw = 0.0
 var in_vehicle: Node = null
+var weapon: Node3D
+var back_k = 1.0     # walking backwards while aiming plays the clip in reverse
 const WALK := 1.6
 const RUN := 4.2
 const SPRINT := 6.8
@@ -84,10 +86,17 @@ func _physics_process(dt: float) -> void:
 		target = SPRINT if Input.is_action_pressed("sprint") else WALK if Input.is_action_pressed("walk") else RUN
 		target *= min(1.0, dir.length())
 		want_yaw = atan2(dir.x, dir.z)
+	if weapon and (weapon.aiming or weapon.weight > 0.5):
+		# aiming: face where the camera looks, move in any direction (strafe), no sprinting
+		target = min(target, RUN * 0.55)
+		want_yaw = cam_yaw + PI
 	speed = move_toward(speed, target, ACCEL * dt * (1.6 if target < speed else 1.0))
 	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-12.0 * dt))
 	var fwd = Vector3(sin(yaw), 0, cos(yaw))
-	velocity.x = fwd.x * speed; velocity.z = fwd.z * speed
+	var mv = fwd
+	if weapon and weapon.weight > 0.5: mv = dir.normalized() if dir.length() > 0.05 else Vector3.ZERO
+	back_k = -1.0 if mv.dot(fwd) < -0.3 else 1.0
+	velocity.x = mv.x * speed; velocity.z = mv.z * speed
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"): velocity.y = JUMP_V
 		else: velocity.y = -0.5
@@ -128,7 +137,7 @@ func _animate() -> void:
 	if speed < 0.25: _play("idle", 0.3); anim.speed_scale = 1.0; return
 	var c = "walk" if speed < 2.6 else ("run" if speed < 5.4 else "sprint")
 	_play(c, 0.25)
-	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6)     # feet keep pace with the ground
+	anim.speed_scale = clamp(speed / max(0.3, float(clip_speed.get(c, speed))), 0.6, 1.6) * back_k     # feet keep pace with the ground
 
 func _toggle_vehicle() -> void:
 	if in_vehicle:

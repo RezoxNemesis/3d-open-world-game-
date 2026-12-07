@@ -93,6 +93,11 @@ func _physics_process(dt):
 	var f = city.focus
 	for wi in range(walkers.size() - 1, -1, -1):
 		var w = walkers[wi]; var s = w.seg; var P = s.pts
+		if w.get("scared", 0.0) > 0.0:
+			w.scared -= dt
+			if w.scared <= 0.0:
+				w.speed = randf_range(1.05, 1.55)
+				for x in w.aps: x.play("walk", 0.5); x.speed_scale = w.speed / 1.17
 		if w.pause > 0.0:
 			w.pause -= dt
 			if w.pause <= 0.0:
@@ -135,3 +140,15 @@ func _ground(v: Vector3):
 	var q = PhysicsRayQueryParameters3D.create(Vector3(v.x, v.y + 2.5, v.z), Vector3(v.x, v.y - 4.0, v.z)); q.collision_mask = 1
 	var h = space.intersect_ray(q)
 	return null if h.is_empty() else h.position.y
+
+# gunfire: everyone near the shot (or the bullet's path) runs away from the shooter for a while
+func panic(hit: Vector3, from: Vector3) -> void:
+	for w in walkers:
+		var p: Vector3 = w.node.global_position
+		var near = min(p.distance_to(from), p.distance_to(hit))
+		if near > 70.0: continue
+		var away = (p - from); away.y = 0
+		var t = (w.seg.pts[min(w.i + 1, w.seg.pts.size() - 1)] - w.seg.pts[w.i]).normalized()
+		w.dir = 1 if t.dot(away) >= 0.0 else -1
+		w.speed = randf_range(4.2, 5.6); w.pause = 0.0; w.scared = 12.0
+		for x in w.aps: x.play("run", 0.2); x.speed_scale = w.speed / 3.34
