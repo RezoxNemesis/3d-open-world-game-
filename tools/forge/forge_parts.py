@@ -258,7 +258,7 @@ if CAT == 'car':
     for f in bm.faces:
         c = f.calc_center_median()
         for k, yc, sd in (('FL', yf, -1), ('FR', yf, 1), ('RL', yr_, -1), ('RR', yr_, 1)):
-            if outer[k] - tw < c.x * sd < outer[k] + 0.02 and math.hypot(c.y - yc, c.z - R) < R * 0.99:
+            if outer[k] - tw < c.x * sd < outer[k] + 0.08 and math.hypot(c.y - yc, c.z - R) < R * 0.99:
                 wheel_faces[k].append(f); break
     print('wheel outer faces', {k: round(v, 3) for k, v in outer.items()})
     W = split_off(wheel_faces['FL'], NAME + '_wheel')
