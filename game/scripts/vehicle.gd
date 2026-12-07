@@ -89,6 +89,7 @@ func forward_speed() -> float: return linear_velocity.dot(global_transform.basis
 func _physics_process(dt: float) -> void:
 	var v = forward_speed()
 	if driver:
+		sleeping = false                      # a parked car falls asleep; engine force alone would never wake it
 		throttle = Input.get_action_strength("move_forward"); brake_in = Input.get_action_strength("move_back")
 		steer_in = Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 	else:
