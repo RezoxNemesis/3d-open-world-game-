@@ -84,7 +84,12 @@ func _spawn() -> void:
 		_paint(m, col)
 		var minfo = md.info
 		car.col = col
-		var bs = BoxShape3D.new(); bs.size = Vector3(1.9, 1.3, 4.6); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = 0.75; body.add_child(cs)
+		# solid box the size of the model (Forge cars say how big they are; box trucks are long)
+		var bl = float(minfo.get("length", 4.6)); var bw = clamp(float(minfo.get("width", 1.9)), 1.6, 2.5); var bh = clamp(float(minfo.get("height", 1.5)) * 0.8, 1.1, 3.0)
+		var bs = BoxShape3D.new(); bs.size = Vector3(bw, bh, bl); var cs = CollisionShape3D.new(); cs.shape = bs; cs.position.y = bh * 0.5 + 0.15; body.add_child(cs)
+		car.len = bl
+		# lamps (Forge cars): head and tail glow after dark, brake lamps when slowing
+		var lm = {}; CarParts.light_mats(m, lm); car.lm = lm; car.lamp = -1.0
 		car.wheels = []
 		for k in minfo.wheels:
 			var wp = minfo.wheels[k]; var w = md.wheel.duplicate(); body.add_child(w)
@@ -148,7 +153,8 @@ func _physics_process(dt: float) -> void:
 		for o in cars:
 			if o == c or o.seg != c.seg or o.dir != c.dir or o.lane != c.lane: continue
 			var gap = o.dist - c.dist
-			if gap > 0.0 and gap < 14.0: want = min(want, max(0.0, (gap - 6.0) * 1.2))
+			var keep = (o.get("len", 4.6) + c.get("len", 4.6)) * 0.5 + 1.4     # bumper to bumper plus a car-length's grace for trucks
+			if gap > 0.0 and gap < keep + 8.0: want = min(want, max(0.0, (gap - keep) * 1.2))
 		# anything solid ahead that is not traffic: the player, his car, people crossing, a parked car
 		var fwd3: Vector3 = c.body.global_transform.basis.z
 		for ob in obstacles:
