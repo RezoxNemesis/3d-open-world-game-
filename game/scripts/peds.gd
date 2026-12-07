@@ -5,8 +5,8 @@ var city
 var people = []           # Node3D scenes, one per kind (templates)
 var anim_lib: AnimationLibrary
 var walkers = []
-var MAX = 70
-const RADIUS = 220.0
+var MAX = 36
+const RADIUS = 170.0
 var segs = []
 
 func setup(c, data_dir: String, hero_anim: AnimationPlayer) -> void:
