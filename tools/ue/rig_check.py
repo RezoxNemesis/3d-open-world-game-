@@ -13,13 +13,15 @@ for v in mesh.data.vertices:
         cnt[mesh.vertex_groups[g.group].name] += 1
 print("GROUPS", cnt)
 ang = {"door_FL": 62, "door_FR": -62, "door_RL": 62, "door_RR": -62, "bonnet": -55, "boot": 60}
+from mathutils import Matrix
 for pb in arm.pose.bones:
-    pb.rotation_mode = "XYZ"
-    if pb.name in ang:
-        # bone y-axis runs along the hinge axis: rotate about local Y
-        pb.rotation_euler = (0, -math.radians(ang[pb.name]), 0)
-    if pb.name == "steering":
-        pb.rotation_euler = (0, math.radians(90), 0)
+    deg = ang.get(pb.name, 90 if pb.name == "steering" else None)
+    if deg is None:
+        continue
+    h, t = pb.bone.head_local, pb.bone.tail_local
+    R = Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, (t - h).normalized()) @ Matrix.Translation(-h)
+    pb.matrix = R @ pb.bone.matrix_local
+    bpy.context.view_layer.update()
 sc = bpy.context.scene
 sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"
 sc.display.shading.color_type = "TEXTURE"
