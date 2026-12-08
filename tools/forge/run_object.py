@@ -216,7 +216,7 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     side_ = rep_.get('per_view', {}).get('side')
     if cat == 'car' and side_ is not None and side_ < 0.7:
         # the side view shows the whole length: a missing cab or panel shows up there first (food truck 0.64 had no front)
-        iou_ = min(iou_, side_ + 0.05)
+        iou_ = min(iou_, side_)
     accept_ = os.environ.get('FORGE_ACCEPT') == '1' and iou_ >= thr_ - 0.07   # the app's last try: keep the best of 3 if it is close
     json.dump({'iou': round(iou_, 3), 'threshold': thr_, 'ok': bool(iou_ >= thr_ or accept_), 'accepted_close': bool(accept_ and iou_ < thr_)},
               open(os.path.join(job, 'gate.json'), 'w'))
