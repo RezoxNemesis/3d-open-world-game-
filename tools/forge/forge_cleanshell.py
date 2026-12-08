@@ -268,6 +268,19 @@ def door_grid(y0_, y1_, sd):
                     P[i, jt + 1] = hit[0]
     return ys, zs, P, med
 
+def slim(o):
+    """A baked grid panel is mostly flat-ish 1.2 cm squares: merge the squares that lie in one plane (its edges and
+    curves stay, the picture is in its texture), so four doors don't cost more than the whole body."""
+    bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True)
+    n0 = len(o.data.polygons)
+    md = o.modifiers.new('slim', 'DECIMATE'); md.decimate_type = 'DISSOLVE'; md.angle_limit = math.radians(1.2)
+    md.use_dissolve_boundaries = False; md.delimit = {'UV'}
+    bpy.ops.object.modifier_apply(modifier='slim')
+    if len(o.data.polygons) > 3000:          # still dense (a curved panel): collapse to a third, the edges kept
+        md = o.modifiers.new('slim2', 'DECIMATE'); md.ratio = max(0.3, 3000 / len(o.data.polygons))
+        bpy.ops.object.modifier_apply(modifier='slim2')
+    return n0, len(o.data.polygons)
+
 def bake_door(do, key):
     """The door's picture, baked from the body's surface onto the grid's own UVs."""
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
@@ -371,7 +384,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
             wm = bpy.data.meshes.new('win_' + key[5:]); wb_.to_mesh(wm)
             win_obj = bpy.data.objects.new('Part_win_' + key[5:], wm); bpy.context.scene.collection.objects.link(win_obj)
             for poly in wm.polygons: poly.use_smooth = True
-            bake_door(win_obj, 'win_' + key[5:])
+            bake_door(win_obj, 'win_' + key[5:]); slim(win_obj)
             bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = win_obj; win_obj.select_set(True)
             so = win_obj.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.006; so.offset = -1.0
             bpy.ops.object.modifier_apply(modifier='t')
@@ -381,6 +394,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
         do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
         for poly in dm.polygons: poly.use_smooth = True
         mat = bake_door(do, key)
+        slim(do)
         dm.materials.append(trim)
         bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = do; do.select_set(True)
         so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.04; so.offset = -1.0
@@ -522,7 +536,7 @@ def build_lid(key, ys_, xs_, P):
     dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
     do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
     for poly in dm.polygons: poly.use_smooth = True
-    bake_door(do, key)
+    bake_door(do, key); slim(do)
     dm.materials.append(trim)
     bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = do; do.select_set(True)
     so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.03; so.offset = -1.0

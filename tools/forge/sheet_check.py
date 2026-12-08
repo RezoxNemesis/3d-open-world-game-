@@ -19,11 +19,35 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 
+_SHEET = {}
+def _from_sheet(views, k):
+    """A view's outline from the sheet itself (box from boxes.json, background = the sheet's border colour)."""
+    if "img" not in _SHEET:
+        sp, bp = os.path.join(views, "sheet.png"), os.path.join(views, "boxes.json")
+        if not (os.path.isfile(sp) and os.path.isfile(bp)):
+            _SHEET["img"] = None
+        else:
+            img = np.asarray(Image.open(sp).convert("RGB")).astype(np.float32)
+            border = np.concatenate([img[:8].reshape(-1, 3), img[-8:].reshape(-1, 3), img[:, :8].reshape(-1, 3), img[:, -8:].reshape(-1, 3)])
+            _SHEET.update(img=img, bg=np.median(border, 0), boxes=json.load(open(bp)))
+    if _SHEET["img"] is None or k not in _SHEET["boxes"]:
+        return None
+    x0, y0, x1, y1 = [int(v) for v in _SHEET["boxes"][k]]
+    crop = _SHEET["img"][y0:y1, x0:x1]
+    d = np.sqrt(((crop - _SHEET["bg"]) ** 2).sum(2)); sat = crop.max(2) - crop.min(2)
+    m = ndi.binary_opening((d > 30) | (sat > 45), iterations=2)
+    rgba = np.concatenate([crop, (m * 255.0)[..., None]], 2)
+    return rgba
+
+
 def load_cut(views, k):
     p = os.path.join(views, f"{k}_cut.png")
-    if not os.path.isfile(p):
-        return None, None
-    im = np.asarray(Image.open(p).convert("RGBA")).astype(np.float32)
+    if os.path.isfile(p):
+        im = np.asarray(Image.open(p).convert("RGBA")).astype(np.float32)
+    else:
+        im = _from_sheet(views, k)
+        if im is None:
+            return None, None
     m = im[..., 3] > 127
     if m.sum() < 200:
         return None, None
@@ -63,10 +87,11 @@ def check(job, category="auto"):
         hv = np.array(list(hts.values()), float)
         spread = float(hv.max() / hv.min())
         det["height_px"] = hts
-        if spread > 1.15:
-            big = max(hts, key=hts.get); small = min(hts, key=hts.get)
-            warn.append(f"The views are drawn at different sizes: the {big} view is {spread:.2f}× taller than the {small} view. "
-                        "Forge measures from the side view; the other views will be scaled to it.")
+        # each view filling its own cell is normal (Forge reads every view at its own scale); only proportions matter
+        det["height_spread"] = round(spread, 2)
+        if "front" in hts and "back" in hts and max(hts["front"], hts["back"]) / min(hts["front"], hts["back"]) > 1.25 and \
+                "front" in cuts and "back" in cuts and abs(cuts["front"][1].shape[1] / hts["front"] - cuts["back"][1].shape[1] / hts["back"]) > 0.25:
+            warn.append("The front and back views have different proportions (width to height): one of them is stretched.")
     if "side" in cuts and "top" in cuts:
         sl = cuts["side"][1].shape[1]
         tl = max(cuts["top"][1].shape)
@@ -117,6 +142,7 @@ def check(job, category="auto"):
         rgb, m = cuts["side"]
         filled = ndi.binary_fill_holes(m)
         holes = filled & ~m
+        holes[int(m.shape[0] * 0.62):] = False        # gaps in wheels and between them are real, not windows
         frac = float(holes.sum() / max(1, filled.sum()))
         det["side_holes"] = round(frac, 4)
         if frac > 0.01:
