@@ -311,6 +311,9 @@ func _vram_guard(dt: float) -> void:
 	if vram_t < 2.0: return
 	vram_t = 0.0
 	var used = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	# full New York streams: the first step is simply a smaller ring of loaded tiles (the far skyline covers the rest)
+	if used > 3900.0 and city.STREAM_R > 1400.0:
+		city.STREAM_R = 1400.0; city.UNLOAD_R = 1800.0; push_warning("VRAM %d MB: smaller streaming ring" % used)
 	if used > 4300.0 and vram_level == 0:
 		vram_level = 1; env.volumetric_fog_enabled = false; env.sdfgi_enabled = false; env.ssil_enabled = false
 		RenderingServer.directional_shadow_atlas_set_size(2048, true); push_warning("VRAM %d MB: lighter settings" % used)

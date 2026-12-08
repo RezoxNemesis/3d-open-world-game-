@@ -56,6 +56,7 @@ func _ready() -> void:
 		["door_kick", null, null, 16.0, 6.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
+		["stream_drive", Vector3(0, 60, 0), Vector3(0, 40, -200), 13.0, 75.0],
 		# full New York: downtown, the harbour, the bridges, Central Park
 		["wtc_street", Vector3(-2160, 1.8, 4790), Vector3(-2353, 220, 5025), 11.0],
 		["statue_liberty", Vector3(-4650, 25, 7300), Vector3(-4979, 45, 7634), 16.0],
@@ -65,6 +66,7 @@ func _ready() -> void:
 		["uptown_aerial", Vector3(2500, 600, -6000), Vector3(-500, 50, 2000), 17.0, 6.0],
 	]
 var cam: Camera3D
+var sd_n = 0; var sd_max = 0.0; var sd_50 = 0; var sd_100 = 0
 func _filter():
 	if only.is_empty(): return
 	var keep = []
@@ -79,6 +81,25 @@ func _process(dt: float) -> void:
 		_filter()
 		cam = Camera3D.new(); cam.far = 15000.0; cam.near = 0.1; add_child(cam); i = 0; t = 0.0; _frame()
 		return
+	if shots[i][0] == "stream_drive":
+		# a fast run across the city (60 m/s, low over the streets: tiles load ahead and unload behind, the way driving
+		# does) measuring every frame: the worst frame and how many took over 50 / 100 ms
+		var route = [Vector3(0, 0, 0), Vector3(-900, 0, 3800), Vector3(-2000, 0, 5200), Vector3(-1200, 0, 1000), Vector3(1800, 0, -2600)]
+		var dist = t * 60.0; var p = route[0]; var acc = 0.0
+		for k in route.size() - 1:
+			var L = route[k].distance_to(route[k + 1])
+			if dist <= acc + L: p = route[k].lerp(route[k + 1], (dist - acc) / L); break
+			acc += L; p = route[k + 1]
+		main.player.global_position = p + Vector3(0, 60, 0); main.player.velocity = Vector3.ZERO
+		cam.global_position = p + Vector3(0, 60, 0); cam.look_at(p + Vector3(0, 30, -150) + (p - cam.global_position) * 0.0, Vector3.UP); cam.current = true
+		main.city.focus = p
+		if t > 1.0:
+			sd_n += 1; sd_max = max(sd_max, dt)
+			if dt > 0.05: sd_50 += 1
+			if dt > 0.1: sd_100 += 1
+		if t > shots[i][4] - 0.05:
+			dbg = "frames=%d worst=%.0fms over50=%d over100=%d loaded=%d vram=%dMB" % [sd_n, sd_max * 1000.0, sd_50, sd_100, main.city.loaded, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576]
+			print("STREAMTEST ", dbg)
 	if t > (shots[i][4] if shots[i].size() > 4 else 2.5):
 		var img = get_viewport().get_texture().get_image()
 		img.save_png(out + "/" + shots[i][0] + ".png")

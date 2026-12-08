@@ -17,10 +17,11 @@ var loading = 0
 var loaded = 0
 var target = 0               # tiles in the first ring (the city is "ready" when they are in)
 var ready_all = false
-const STREAM_R := 2300.0      # tiles whose centre is nearer than this are loaded
-const UNLOAD_R := 2900.0      # and dropped again past this (the gap stops tiles flickering in and out)
+var STREAM_R := 1900.0        # tiles whose centre is nearer than this are loaded (main.gd's video memory guard lowers it)
+var UNLOAD_R := 2400.0        # and dropped again past this (the gap stops tiles flickering in and out)
 const MAX_PENDING := 3
 var stream_t = 0.0
+var coll_t = 0.0
 const GROUND := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
 const SOLID := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete", "Interior", "IntFloor", "Landing", "Ramp"]
 const COLLIDE_R := 650.0
@@ -176,7 +177,7 @@ func _tile_dist(t: Dictionary) -> float:
 func _queue_tile(key: String) -> void:
 	var t = tiles[key]
 	t.state = "pending"; loading += 1
-	WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
+	WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key, t.pos))
 
 func _load_far(key: String, path: String) -> void:
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
@@ -224,22 +225,23 @@ func _stream() -> void:
 		if pending >= MAX_PENDING: break
 		_queue_tile(w[1]); pending += 1
 
-func _load_tile(key: String, path: String) -> void:
+func _load_tile(key: String, path: String, pos: Vector3) -> void:
+	# everything heavy happens here, on a worker thread, on nodes not yet in the scene: the mesh file, materials,
+	# the facade kit, the street props, the occluder and the collision shapes. The main thread only adds the result
+	# (one tile per frame), so streaming never stalls the game.
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
 	var err = doc.append_from_file(path, st)
 	var scene: Node = null
-	if err == OK: scene = doc.generate_scene(st)
-	call_deferred("_tile_ready", key, scene)
+	if err == OK:
+		scene = doc.generate_scene(st)
+		_prepare_tile(key, scene, pos)
+	_ready_mutex.lock(); _ready_q.append([key, scene]); _ready_mutex.unlock()
 
-func _tile_ready(key: String, scene: Node) -> void:
-	loading -= 1
-	var t = tiles[key]
-	if scene == null: push_warning("tile %s failed" % key); t.state = "failed"; _check_all(); return
-	if _tile_dist(t) > UNLOAD_R:          # the player moved on while it loaded
-		scene.free(); t.state = "idle"; _check_all(); return
-	loaded += 1; t.state = "loaded"
-	if t.far != null: t.far.visible = false
-	scene.position = t.pos
+var _ready_q = []
+var _ready_mutex := Mutex.new()
+func _prepare_tile(key: String, scene: Node3D, pos: Vector3) -> void:
+	scene.position = pos
+	var shapes = []
 	for mi in _meshes(scene):
 		var kind: String = String(mi.name).split("_", true, 2)[-1] if String(mi.name).count("_") >= 2 else String(mi.name)
 		for k in mats:
@@ -251,10 +253,25 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind == "Curb": mi.visibility_range_end = 700.0; mi.visibility_range_end_margin = 80.0
 		if kind == "Ramp": mi.visible = false
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
-	add_child(scene); t.node = scene
-	_tile_facade(key, scene)
-	_tile_props(key, scene)
+		if kind != "Paint" and kind in SOLID:
+			var shape: ConcavePolygonShape3D = mi.mesh.create_trimesh_shape()
+			if shape:
+				shape.backface_collision = kind in GROUND or kind in ["Interior", "IntFloor", "Landing", "Ramp"]
+				shapes.append([shape, mi.transform, kind])
+	scene.set_meta("shapes", shapes)
 	_occluder(scene)
+	_tile_facade(key, scene)
+	_tile_props(key, scene, pos)
+
+func _tile_ready(key: String, scene: Node) -> void:
+	loading -= 1
+	var t = tiles[key]
+	if scene == null: push_warning("tile %s failed" % key); t.state = "failed"; _check_all(); return
+	if _tile_dist(t) > UNLOAD_R:          # the player moved on while it loaded
+		scene.free(); t.state = "idle"; _check_all(); return
+	loaded += 1; t.state = "loaded"
+	if t.far != null: t.far.visible = false
+	add_child(scene); t.node = scene
 	_check_all()
 
 func _occluder(scene: Node3D) -> void:
@@ -317,6 +334,8 @@ func _update_probe():
 		probe.size = probe.size + Vector3(0.001, 0, 0)        # any change makes it render again
 
 func _process(_d: float) -> void:
+	_ready_mutex.lock(); var item = _ready_q.pop_front() if not _ready_q.is_empty() else null; _ready_mutex.unlock()
+	if item != null: _tile_ready(item[0], item[1])
 	var cam = get_viewport().get_camera_3d()
 	if water_near and cam:
 		# snap to a 5 m grid so the waves do not swim with the camera
@@ -329,7 +348,10 @@ func _physics_process(_d: float) -> void:
 	if ready_all: _update_probe()
 	stream_t -= _d
 	if stream_t <= 0.0: stream_t = 0.4; _stream()
-	# collision only near the player: tiles within COLLIDE_R get a static body built from their own meshes
+	# collision only near the player: tiles within COLLIDE_R get a static body (shapes made while loading)
+	coll_t -= _d
+	if coll_t > 0.0: return
+	coll_t = 0.2
 	for key in tiles:
 		var t = tiles[key]
 		if t.node == null: continue
@@ -339,14 +361,9 @@ func _physics_process(_d: float) -> void:
 
 func _collider(scene: Node3D) -> StaticBody3D:
 	var body = StaticBody3D.new(); body.name = "Collision"
-	for mi in _meshes(scene):
-		var kind = mi.get_meta("kind", "")
-		if kind == "Paint" or not (kind in SOLID): continue
-		var shape: ConcavePolygonShape3D = mi.mesh.create_trimesh_shape()
-		if shape == null: continue
-		shape.backface_collision = kind in GROUND or kind in ["Interior", "IntFloor", "Landing", "Ramp"]
-		var cs = CollisionShape3D.new(); cs.shape = shape; cs.transform = mi.transform; body.add_child(cs)
-		body.set_meta("k_" + kind, true)
+	for sh in scene.get_meta("shapes", []):          # built on the loading thread
+		var cs = CollisionShape3D.new(); cs.shape = sh[0]; cs.transform = sh[1]; body.add_child(cs)
+		body.set_meta("k_" + sh[2], true)
 	scene.add_child(body)
 	return body
 
@@ -471,9 +488,9 @@ func _props() -> void:
 var prop_meshes = {}
 var prop_by_tile = {}
 var props_on = false
-func _tile_props(key: String, scene: Node3D) -> void:
+func _tile_props(key: String, scene: Node3D, pos: Vector3) -> void:
 	if not props_on or not prop_by_tile.has(key): return
-	var holder = Node3D.new(); holder.name = "Props"; holder.position = -tiles[key].pos; scene.add_child(holder)
+	var holder = Node3D.new(); holder.name = "Props"; holder.position = -pos; scene.add_child(holder)
 	for mk in prop_by_tile[key]:
 		var kind: String = mk.split("|")[0]; var v = int(mk.split("|")[1]); var mesh = prop_meshes[mk]
 		var src_kind = "tree" if kind == "tree_far" else kind
@@ -639,4 +656,4 @@ func _tile_facade(key: String, scene: Node3D) -> void:
 			var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "kit_%s_%d_%d" % [nm, ck.x, ck.y]
 			mmi.visibility_range_end = vr; mmi.visibility_range_end_margin = vm; mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if not shadow: mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			scene.add_child(mmi); mmi.global_position = c
+			scene.add_child(mmi); mmi.position = c - scene.position
