@@ -89,6 +89,8 @@ func _glb(p: String) -> Node3D:
 	return doc.generate_scene(st)
 
 func _materials(n: Node) -> void:
+	if info.has("forge"):
+		_forge_materials(n); return
 	if n is MeshInstance3D:
 		for i in n.mesh.get_surface_count():
 			var m: Material = n.mesh.surface_get_material(i)
@@ -112,6 +114,18 @@ func _materials(n: Node) -> void:
 			elif "Lens" in nm: mm.roughness = 0.05
 			n.set_surface_override_material(i, mm)
 	for c in n.get_children(): _materials(c)
+
+# OREZ Forge vehicles look exactly as they do in Forge's own viewer: their materials are used as made.
+# Only the windows are let through a little, so the cabin Forge built inside can be seen.
+func _forge_materials(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for i in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(i)
+			if m is StandardMaterial3D and String(m.resource_name).begins_with("ForgeGlass"):
+				var mm: StandardMaterial3D = m.duplicate()
+				mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.albedo_color.a = 0.55
+				n.set_surface_override_material(i, mm)
+	for c in n.get_children(): _forge_materials(c)
 
 # crashes: the harder the change of speed, the louder the crunch and the bigger the jolt on the camera
 func _on_hit(_b) -> void:
