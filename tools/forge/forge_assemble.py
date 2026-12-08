@@ -90,7 +90,7 @@ R = float(info.get('radius', 0.4))
 
 # ---------------------------------------------------------------- wheel template
 if os.path.isfile(f'{PDIR}/wheel.glb'):
-    clean(); W = load(f'{PDIR}/wheel.glb'); decimate(W, 6000)
+    clean(); W = load(f'{PDIR}/wheel.glb'); decimate(W, 20000)
     V = verts(W); c, w, e = pca(V)
     axle = e[:, 0]                                   # least spread = the axle
     xform(W, Matrix.Translation(-Vector(c)))
@@ -113,7 +113,7 @@ if os.path.isfile(f'{PDIR}/wheel.glb'):
 
 # ---------------------------------------------------------------- steering wheel
 if os.path.isfile(f'{PDIR}/steer.glb'):
-    clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 5000)
+    clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 15000)
     V = verts(S)
     # the generator keeps the picture's up (the rim on top, the column hanging below and forward) and the rim's
     # tilt: only turn it about the vertical so the column points to the front (-y), the rim faces the driver
@@ -147,9 +147,9 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         mn, mx = info['min'], info['max']
         x0, x1 = mn[0] * 0.7, mx[0] * 0.7; y0 = mn[1] + 0.4; y1 = y0 + 1.6; z0 = R * 0.95; z1 = z0 + 1.0
     cw = (x1 - x0); cx = (x0 + x1) / 2
-    newp = []
+    newp = []; dash_box = None
     if os.path.isfile(f'{PDIR}/dash.glb'):
-        D = load(f'{PDIR}/dash.glb'); decimate(D, 8000)
+        D = load(f'{PDIR}/dash.glb'); decimate(D, 30000)
         V = verts(D); c = V.mean(0)
         xy = V[:, :2] - c[:2]; w_, e_ = np.linalg.eigh(np.cov(xy.T)); long_ = e_[:, 1]
         ang = math.atan2(long_[1], long_[0])
@@ -160,13 +160,14 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         face_pos = (ar * (nrm[:, 1] > 0.5)).sum(); face_neg = (ar * (nrm[:, 1] < -0.5)).sum()
         if face_neg > face_pos:
             xform(D, Matrix.Rotation(math.pi, 4, 'Z'))
-        V = verts(D); s = (cw * 0.96) / max(np.ptp(V[:, 0]), 1e-3)
+        V = verts(D); s = min((cw * 0.96) / max(np.ptp(V[:, 0]), 1e-3), 0.72 / max(np.ptp(V[:, 2]), 1e-3))   # a dash is never taller than ~0.7 m
         xform(D, Matrix.Scale(s, 4)); V = verts(D)
         hgt = np.ptp(V[:, 2])
         xform(D, Matrix.Translation(Vector((cx - (V[:, 0].min() + V[:, 0].max()) / 2, y0 - V[:, 1].min(), z0 + 0.1 - V[:, 2].min()))))
-        matte(D, 0.7); newp.append(D); log('dashboard %.2f m wide, %.2f m tall' % (cw * 0.96, hgt))
+        matte(D, 0.7); newp.append(D); dV = verts(D); log('dashboard %.2f m wide, %.2f m tall' % (np.ptp(dV[:, 0]), hgt))
+        dash_box = (float(dV[:, 1].max()), float(dV[:, 2].max()))
     if os.path.isfile(f'{PDIR}/seat.glb'):
-        S0 = load(f'{PDIR}/seat.glb'); decimate(S0, 6000)
+        S0 = load(f'{PDIR}/seat.glb'); decimate(S0, 25000)
         V = verts(S0); c = V.mean(0)
         top = V[V[:, 2] > np.percentile(V[:, 2], 85)]
         back = top[:, :2].mean(0) - c[:2]          # the backrest leans to the back of the seat
@@ -183,7 +184,11 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         xform(S0, Matrix.Translation(Vector((cx - off, 0, 0)))); xform(S1, Matrix.Translation(Vector((cx + off, 0, 0))))
         newp += [S0, S1]; V = verts(S0); log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
         # the steering wheel in front of the driver's seat, at a real driving height
-        info['steer'] = [round(float((V[:, 0].min() + V[:, 0].max()) / 2), 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
+        sx_ = float((V[:, 0].min() + V[:, 0].max()) / 2)
+        if dash_box:     # just behind the dashboard, a little below its top
+            info['steer'] = [round(sx_, 3), round(dash_box[0] + 0.14, 3), round(min(dash_box[1] - 0.04, float(z0) + 1.0), 3)]
+        else:
+            info['steer'] = [round(sx_, 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
     bpy.ops.object.select_all(action='DESELECT')
     for o in newp:
         o.select_set(True)
