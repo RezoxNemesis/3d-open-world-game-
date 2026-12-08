@@ -139,7 +139,12 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
     objs = [o for o in bpy.data.objects if o.type == 'MESH']
     old = next((o for o in objs if o.name.startswith(info.get('interior_node', 'Interior'))), None)
     keep = [o for o in objs if o is not old]
-    if old is not None:
+    tub = None
+    if info.get('cabin'):
+        # inside-out build: the cabin box comes from the skeleton and its tub stays; parts go inside it
+        cb = info['cabin']; x0, x1, y0, y1, z0, z1 = cb['x0'], cb['x1'], cb['y0'], cb['y1'], cb['z0'], cb['z1']
+        tub = old
+    elif old is not None:
         bb = np.array([old.matrix_world @ Vector(cn) for cn in old.bound_box])
         x0, y0, z0 = bb.min(0); x1, y1, z1 = bb.max(0)
         bpy.data.objects.remove(old, do_unlink=True)
@@ -174,13 +179,14 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         ang = math.atan2(back[1], back[0])
         xform(S0, Matrix.Translation(-Vector(c)))
         xform(S0, Matrix.Rotation(math.pi / 2 - ang, 4, 'Z'))       # backrest towards +y (rear), seat faces -y (front)
-        V = verts(S0); s = min(1.05, (z1 - z0) + 0.45) / max(np.ptp(V[:, 2]), 1e-3)
+        V = verts(S0); s = min(1.05, 0.88 * (z1 - z0)) / max(np.ptp(V[:, 2]), 1e-3)
         xform(S0, Matrix.Scale(s, 4)); V = verts(S0)
         sy = y0 + (y1 - y0) * 0.55
         xform(S0, Matrix.Translation(Vector((-(V[:, 0].min() + V[:, 0].max()) / 2, sy - (V[:, 1].min() + V[:, 1].max()) / 2, z0 - V[:, 2].min()))))
         matte(S0, 0.6)
         S1 = S0.copy(); S1.data = S0.data.copy(); bpy.context.scene.collection.objects.link(S1)
-        off = cw * 0.25
+        sw_ = float(np.ptp(V[:, 0]))
+        off = max(0.0, min(cw * 0.25, cw / 2 - sw_ / 2 - 0.04))       # never through the side of the cabin
         xform(S0, Matrix.Translation(Vector((cx - off, 0, 0)))); xform(S1, Matrix.Translation(Vector((cx + off, 0, 0))))
         newp += [S0, S1]; V = verts(S0); log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
         # the steering wheel in front of the driver's seat, at a real driving height
@@ -193,6 +199,8 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
     for o in newp:
         o.select_set(True)
     bpy.context.view_layer.objects.active = newp[0]
+    if tub is not None:
+        tub.select_set(True)
     bpy.ops.object.join(); INT = bpy.context.view_layer.objects.active; INT.name = info.get('interior_node', 'Interior')
     INT.data.name = INT.name
     export(keep + [INT], f'{GDIR}/{NAME}_body.glb'); done.append('interior')

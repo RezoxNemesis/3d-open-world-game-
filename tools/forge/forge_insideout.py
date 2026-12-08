@@ -1,0 +1,183 @@
+# OREZ Forge · inside-out vehicle build (Blender, background)
+#   blender -b --factory-startup -P forge_insideout.py -- <game dir> <name>
+# Order: 1 skeleton (layout measured from the model + sheet), 2 cabin tub on the skeleton, 3 the generated shell
+# hollowed out where the cabin is, 4 moving parts cut along the skeleton (doors with thickness and an inner panel).
+# Interior parts (seats, dashboard, steering wheel) are put in afterwards by forge_assemble.py, inside info['cabin'].
+# Frame = the game json frame: x right, -y front, z up.
+import bpy, bmesh, sys, os, json, math
+import numpy as np
+from mathutils import Vector, Matrix
+
+a = sys.argv[sys.argv.index('--') + 1:]
+GDIR, NAME = a[0], a[1]
+PDIR = a[2] if len(a) > 2 else ''
+info = json.load(open(f'{GDIR}/{NAME}.json'))
+log = lambda *x: print('IO', *x, flush=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_body.glb')
+objs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
+body = objs.get('Body') or max(objs.values(), key=lambda o: len(o.data.polygons))
+# ---- 0 the whole shell again: body + the door pieces put back on their hinges, without the old cabin boxes
+old_int = [o for n, o in objs.items() if n.startswith(info.get('interior_node', 'Interior'))]
+for o in old_int:
+    bpy.data.objects.remove(o, do_unlink=True)
+for k, p in (info.get('parts') or {}).items():
+    o = objs.get(p.get('node', ''))
+    if o is None:
+        continue
+    o.data.transform(Matrix.Translation(Vector(p['hinge'])))
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); body.select_set(True)
+    bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
+body.name = 'Body'
+for o in list(bpy.data.objects):
+    if o.type != 'MESH':
+        bpy.data.objects.remove(o, do_unlink=True)
+me = body.data
+bpy.context.view_layer.objects.active = body
+mats = [m.name if m else '' for m in me.materials]
+bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+V = np.array([v.co[:] for v in bm.verts])
+C = np.array([f.calc_center_median()[:] for f in bm.faces])
+N = np.array([f.normal[:] for f in bm.faces])
+M = np.array([f.material_index for f in bm.faces])
+glass = np.isin(M, [i for i, n in enumerate(mats) if 'Glass' in n])
+xmin, ymin, zmin = V.min(0); xmax, ymax, zmax = V.max(0)
+L = ymax - ymin; hw = max(-xmin, xmax); ztop = zmax
+R = float(info['radius']); W = info['wheels']
+yf = (W['FL'][1] + W['FR'][1]) / 2; yr = (W['RL'][1] + W['RR'][1]) / 2
+LONG = L > 5.8
+
+# local half-width of the skin: max |x| in (y, z) bins
+YB = np.arange(ymin, ymax + 0.1, 0.1); ZB = np.arange(0, ztop + 0.1, 0.1)
+hwt = np.zeros((len(YB), len(ZB)))
+iy = np.clip(((V[:, 1] - ymin) / 0.1).astype(int), 0, len(YB) - 1); iz = np.clip((V[:, 2] / 0.1).astype(int), 0, len(ZB) - 1)
+np.maximum.at(hwt, (iy, iz), np.abs(V[:, 0]))
+from scipy.ndimage import maximum_filter
+hwt = maximum_filter(hwt, size=3)
+def hwloc(y, z):
+    return hwt[np.clip(((np.asarray(y) - ymin) / 0.1).astype(int), 0, len(YB) - 1), np.clip((np.asarray(z) / 0.1).astype(int), 0, len(ZB) - 1)]
+
+# ---- 1 skeleton
+side_g = glass & (np.abs(N[:, 0]) > 0.5)
+front_g = glass & (N[:, 1] < -0.35) & (np.abs(N[:, 0]) < 0.6)
+if front_g.sum() > 10:
+    wz = C[front_g, 2]; low = C[front_g][wz < np.percentile(wz, 15)]
+    cab_front = float(low[:, 1].mean())
+    ws_base = float(np.percentile(wz, 5))
+else:
+    cab_front = yf + R * 1.1; ws_base = ztop * 0.55
+sg = C[side_g & (C[:, 2] > R * 1.5)]
+belt = float(np.percentile(sg[:, 2], 4)) if len(sg) > 20 else ztop * 0.55
+gtop = float(np.percentile(sg[:, 2], 97)) if len(sg) > 20 else ztop * 0.85
+roof = min(ztop - 0.06, gtop + 0.06)
+# side windows along the length: front door glass, (rear door glass), and the gap between = the B pillar
+ys = np.sort(sg[:, 1]) if len(sg) else np.array([cab_front + 0.4, cab_front + 1.0])
+if LONG:
+    cabg = ys[ys < ymin + L * 0.45]
+    cab_rear = float((np.percentile(cabg, 97) if len(cabg) > 5 else cab_front + 1.3) + 0.35)
+    doors_y = [(cab_front + 0.05, cab_rear - 0.3)]
+else:
+    gaps = np.diff(ys); gi = int(np.argmax(gaps)) if len(gaps) else 0
+    bpil = float((ys[gi] + ys[gi + 1]) / 2) if len(gaps) and gaps[gi] > 0.06 else (cab_front + ys.max()) / 2
+    last = float(np.percentile(ys, 98))
+    cab_rear = min(last + 0.15, yr - R * 0.2)
+    doors_y = [(cab_front + 0.05, bpil - 0.03), (bpil + 0.03, min(last + 0.02, yr - R * 1.05))]
+# floor: the body's lower edge along the door openings (away from the wheel arches)
+dy0, dy1 = doors_y[0][0], doors_y[-1][1]
+sill_pts = V[(np.abs(V[:, 0]) > hw * 0.8) & (V[:, 1] > dy0) & (V[:, 1] < dy1) & (V[:, 2] > R * 0.5)
+             & (np.abs(V[:, 1] - yf) > R * 1.15) & (np.abs(V[:, 1] - yr) > R * 1.15)]
+sill = float(np.percentile(sill_pts[:, 2], 5)) if len(sill_pts) > 30 else R * 0.9
+floor = max(sill + 0.04, R * 0.85)
+cab_hw = float(np.median(hwloc(np.linspace(cab_front, cab_rear, 12), np.full(12, (floor + belt) / 2)))) - 0.07
+skel = {'front': float(ymin), 'rear': float(ymax), 'axle_front': float(yf), 'axle_rear': float(yr), 'radius': R,
+        'floor': round(floor, 3), 'belt': round(belt, 3), 'roof_inner': round(roof, 3), 'windscreen_base': round(ws_base, 3),
+        'cabin': {'x0': round(-cab_hw, 3), 'x1': round(cab_hw, 3), 'y0': round(cab_front, 3), 'y1': round(cab_rear, 3),
+                  'z0': round(floor, 3), 'z1': round(roof, 3)},
+        'doors': [[round(a_, 3), round(b_, 3)] for a_, b_ in doors_y]}
+log('skeleton', json.dumps(skel))
+
+# ---- 3 hollow the shell where the cabin is (the generator's own inside faces), keep the skin
+inside = (np.abs(C[:, 0]) < hwloc(C[:, 1], C[:, 2]) - 0.09) & (C[:, 1] > cab_front - 0.15) & (C[:, 1] < cab_rear + 0.05) \
+         & (C[:, 2] > floor - 0.1) & (C[:, 2] < roof + 0.04) & ~glass
+bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(inside)[0]], context='FACES')
+bm.faces.ensure_lookup_table()
+log('hollowed', int(inside.sum()), 'inside faces')
+
+# ---- 4 doors: the outer skin inside each door outline, both sides
+C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
+door_top = roof - 0.01; door_bot = max(floor - 0.12, R * 0.7)
+parts = {}; door_objs = []
+names = ['F', 'R'] if len(doors_y) > 1 else ['F']
+for di, (y0_, y1_) in enumerate(doors_y):
+    for sd, side in ((-1, 'L'), (1, 'R')):
+        sel = (C[:, 0] * sd > hwloc(C[:, 1], C[:, 2]) - 0.14) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & \
+              (C[:, 2] > door_bot) & (C[:, 2] < door_top) & (N[:, 0] * sd > 0.25)
+        idx = np.nonzero(sel)[0]
+        if len(idx) < 30:
+            continue
+        faces = [bm.faces[i] for i in idx]
+        nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); uvl = bm.loops.layers.uv.active; vm = {}
+        for f in faces:
+            vs = []
+            for v in f.verts:
+                if v not in vm: vm[v] = nb.verts.new(v.co)
+                vs.append(vm[v])
+            try:
+                nf = nb.faces.new(vs); nf.material_index = f.material_index
+                for ls, ld in zip(f.loops, nf.loops): ld[uvs].uv = ls[uvl].uv
+            except ValueError:
+                pass
+        key = 'door_' + names[di] + side
+        dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
+        for m in me.materials: dm.materials.append(m)
+        do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
+        # thickness inward, so the open door has an edge and an inside
+        bpy.context.view_layer.objects.active = do; do.select_set(True)
+        so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.045; so.offset = -1.0
+        so.material_offset = len(me.materials); so.use_rim = True
+        trim = bpy.data.materials.get('ForgeDoorTrim') or bpy.data.materials.new('ForgeDoorTrim')
+        trim.use_nodes = True; trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
+        trim.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.8
+        dm.materials.append(trim)
+        bpy.ops.object.modifier_apply(modifier='t')
+        hx = float(np.percentile([v.co.x * sd for v in dm.vertices], 95)) * sd
+        hinge = [round(hx, 3), round(y0_, 3), round((door_bot + door_top) / 2, 3)]
+        dm.transform(Matrix.Translation(-Vector(hinge)))
+        parts[key] = {'hinge': hinge, 'axis': [0, 0, 1], 'open_deg': 62 if sd < 0 else -62, 'node': 'Part_' + key}
+        door_objs.append(do)
+        bmesh.ops.delete(bm, geom=faces, context='FACES')
+        bm.faces.ensure_lookup_table()
+        C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
+        log(key, len(idx), 'faces, hinge', hinge)
+bm.to_mesh(me); bm.free(); me.update()
+
+# ---- 2 cabin tub on the skeleton: floor, front wall, back wall, roof lining (doors open onto it)
+cab = bpy.data.materials.new('ForgeCabin'); cab.use_nodes = True
+cab.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.09, 0.09, 0.1, 1)
+cab.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.85
+tub = bmesh.new()
+x0, x1 = -cab_hw, cab_hw
+def quad(p):
+    vs = [tub.verts.new(q) for q in p]; tub.faces.new(vs)
+quad([(x0, cab_front, floor), (x1, cab_front, floor), (x1, cab_rear, floor), (x0, cab_rear, floor)])               # floor
+quad([(x0, cab_front, floor), (x0, cab_front, belt), (x1, cab_front, belt), (x1, cab_front, floor)])               # front wall
+quad([(x0, cab_rear, floor), (x1, cab_rear, floor), (x1, cab_rear, roof), (x0, cab_rear, roof)])                   # back wall
+quad([(x0, cab_front + 0.25, roof), (x0, cab_rear, roof), (x1, cab_rear, roof), (x1, cab_front + 0.25, roof)])     # roof lining
+tm = bpy.data.meshes.new('Interior'); tub.to_mesh(tm); tub.free(); tm.materials.append(cab)
+T = bpy.data.objects.new('Interior', tm); bpy.context.scene.collection.objects.link(T)
+bpy.context.view_layer.objects.active = T; T.select_set(True)
+so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modifier_apply(modifier='t')
+
+# ---- export: body (hollowed, doors out), cabin tub, doors
+bpy.ops.object.select_all(action='DESELECT')
+for o in [body, T] + door_objs:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = body
+bpy.ops.export_scene.gltf(filepath=f'{GDIR}/{NAME}_body.glb', export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+info['parts'] = parts
+info['skeleton'] = skel
+info['cabin'] = skel['cabin']
+info['interior_node'] = 'Interior'
+info['forge'] = 'insideout1'
+json.dump(info, open(f'{GDIR}/{NAME}.json', 'w'), indent=1)
+print('INSIDEOUT OK', json.dumps({'doors': list(parts), 'cabin': skel['cabin']}))
