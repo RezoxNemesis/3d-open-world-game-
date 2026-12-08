@@ -133,7 +133,7 @@ names = ['F', 'R'] if len(doors_y) > 1 else ['F']
 bm.to_mesh(me); me.update()                    # the body as it is now: the surface the doors are taken from
 from mathutils.bvhtree import BVHTree as _B
 bvh2 = _B.FromBMesh(bm)
-STEP = 0.02
+STEP = 0.012                                   # 1.2 cm cells: edges that don't step
 def door_grid(y0_, y1_, sd):
     ys = np.linspace(y0_ + 0.003, y1_ - 0.003, max(8, int((y1_ - y0_) / STEP) + 1))
     zs = np.linspace(door_bot + 0.003, door_top - 0.003, max(8, int((door_top - door_bot) / STEP) + 1))
@@ -290,18 +290,20 @@ for di, (y0_, y1_) in enumerate(doors_y):
         dm.materials.append(trim)
         bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = do; do.select_set(True)
         so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.04; so.offset = -1.0
-        so.material_offset = 1; so.material_offset_rim = 1; so.use_rim = True
+        so.material_offset = 0; so.material_offset_rim = 1; so.use_rim = True     # inside of the window = the glass
         bpy.ops.object.modifier_apply(modifier='t')
         # the door card: a clean inner panel under the window, with an armrest
         xs = np.array([v.co.x * sd for v in dm.vertices if v.co.z < belt])
         xin = (float(np.percentile(xs, 4)) - 0.015) * sd if len(xs) else sd * 0.7
         pb = bmesh.new(); pb.from_mesh(dm)
         ya, yb2, za, zb2 = y0_ + 0.03, y1_ - 0.03, door_bot + 0.04, belt - 0.02
-        vv = [pb.verts.new(q) for q in ((xin, ya, za), (xin, yb2, za), (xin, yb2, zb2), (xin, ya, zb2))]
-        fc = pb.faces.new(vv if sd > 0 else vv[::-1]); fc.material_index = 1
+        ya, yb2, za, zb2 = y0_ + 0.01, y1_ - 0.01, door_bot + 0.01, belt + 0.02
+        def two_sided(pts):                     # seen from the cabin and from outside when open: both windings
+            for order in (pts, pts[::-1]):
+                f2 = pb.faces.new([pb.verts.new(q) for q in order]); f2.material_index = 1
+        two_sided(((xin, ya, za), (xin, yb2, za), (xin, yb2, zb2), (xin, ya, zb2)))
         za2 = za + 0.42 * (zb2 - za); xa = xin - sd * 0.06
-        va = [pb.verts.new(q) for q in ((xin, ya + 0.1, za2), (xin, yb2 - 0.1, za2), (xa, yb2 - 0.1, za2), (xa, ya + 0.1, za2))]
-        fa = pb.faces.new(va if sd < 0 else va[::-1]); fa.material_index = 1
+        two_sided(((xin, ya + 0.1, za2), (xin, yb2 - 0.1, za2), (xa, yb2 - 0.1, za2), (xa, ya + 0.1, za2)))
         pb.to_mesh(dm); pb.free()
         hx = float(np.percentile([v.co.x * sd for v in dm.vertices], 95)) * sd
         hinge = [round(hx, 3), round(float(y0_), 3), round(float((door_bot + door_top) / 2), 3)]
