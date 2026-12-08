@@ -81,8 +81,14 @@ if a.category == 'car':
     # wheels: two circles (Hough) in the lower half of the side view
     import cv2
     g = cv2.medianBlur(cv2.cvtColor(c.astype(np.uint8), cv2.COLOR_RGB2GRAY), 5)
+    # tall vehicles (step vans, trucks, buses) have wheels far smaller than 15 % of their height: size the search
+    # by the length too
     cs = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1.2, minDist=W // 3, param1=120, param2=40,
-                          minRadius=int(H * 0.15), maxRadius=int(H * 0.32))
+                          minRadius=int(min(H * 0.15, W * 0.04)), maxRadius=int(min(H * 0.32, W * 0.13)))
+    if cs is not None:
+        # keep circles that sit on the ground (lower 45 % of the side view)
+        keep = [q for q in cs[0] if q[1] > H * 0.55]
+        cs = np.array([keep]) if len(keep) >= 2 else None
     cs = sorted([tuple(map(float, q)) for q in cs[0][:2]], key=lambda q: q[0]) if cs is not None else []
     if len(cs) == 2:
         (fx, fy, fr), (rx, ry, rr) = cs
@@ -97,7 +103,26 @@ if a.category == 'car':
         r_px = (r1 + r2) / 2; ground = max(fy + r1, ry + r2)
         print('hough r', fr, rr, 'tyre r', r1, r2)
     else:
-        fx, rx, r_px, ground = W * 0.2, W * 0.78, H * 0.22, bot.max()
+        # no clean circles: the tyres are the dark blobs touching the ground line
+        lum_ = c.mean(2); gnd = int(bot.max())
+        band = (lum_[max(0, gnd - int(H * 0.2)):gnd + 1] < 70) & m[max(0, gnd - int(H * 0.2)):gnd + 1]
+        colv = band.sum(0) > max(3, band.shape[0] * 0.35)
+        runs, x = [], 0
+        while x < W:
+            if colv[x]:
+                x0 = x
+                while x < W and colv[x]: x += 1
+                runs.append((x0, x))
+            x += 1
+        runs = [r_ for r_ in runs if (r_[1] - r_[0]) > W * 0.04]
+        if len(runs) >= 2:
+            runs = sorted(sorted(runs, key=lambda r_: r_[1] - r_[0])[-2:])
+            (a0, a1), (b0, b1) = runs
+            fx, rx = (a0 + a1) / 2, (b0 + b1) / 2
+            r_px = ((a1 - a0) + (b1 - b0)) / 4; ground = gnd
+            print('tyres from dark blobs at', fx, rx, 'r', r_px)
+        else:
+            fx, rx, r_px, ground = W * 0.2, W * 0.78, min(H * 0.22, W * 0.075), bot.max()
     fx, rx = int(fx), int(rx)
 
 else:
