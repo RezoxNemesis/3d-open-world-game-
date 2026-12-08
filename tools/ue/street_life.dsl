@@ -11,6 +11,26 @@
     (for p peds
       (if (> (Transformation|GetDistanceTo :self p :OtherActor pl) 7000.0)
         (Actor|DestroyActor :self p)))
+    ; crime: every newly hurt civilian raises the wanted level (max 5); 40 s without crime clears it
+    (Variables|Default|SetHurt 0)
+    (for c peds
+      (if (< (Class|BPCombatEnemy|GetCurrentHP :self c) (Class|BPCombatEnemy|GetMaxHP :self c))
+        (Variables|Default|SetHurt (+ (Variables|Default|GetHurt) 1))))
+    (if (> (Variables|Default|GetHurt) (Variables|Default|GetLastHurt))
+      (Variables|Default|SetWanted (Math|Integer|Min (+ (Variables|Default|GetWanted) 1) 5))
+      (Variables|Default|SetWantedTime now))
+    (Variables|Default|SetLastHurt (Variables|Default|GetHurt))
+    (bind cops (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C"))
+    (if (and (> (Variables|Default|GetWanted) 0) (> (- now (Variables|Default|GetWantedTime)) 40.0))
+      (Variables|Default|SetWanted 0)
+      (for cop cops
+        (Actor|DestroyActor :self cop)))
+    (if (< (Utilities|Array|Length cops) (* (Variables|Default|GetWanted) 2))
+      (bind (cpt cok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ploc :Radius 4500.0))
+      (if (and cok (> (Math|Vector|VectorLength (- cpt ploc)) 2500.0))
+        (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Police.BP_Police_C"
+          :SpawnTransform (Math|Transform|MakeTransform :Location (+ cpt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
+          :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
     (if (< (Utilities|Array|Length peds) (Variables|Default|GetMaxPeds))
       (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ploc :Radius 4500.0))
       (if (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0))
