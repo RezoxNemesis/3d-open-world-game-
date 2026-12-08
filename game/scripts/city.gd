@@ -46,6 +46,12 @@ func setup(dir: String, q: String) -> void:
 	var off = get_parent().get("off") if get_parent() else []
 	if not "props" in off: _props()
 	_landmarks()
+	# beyond the map: the real land around the harbour with low city blocks (tools/city/surroundings.py)
+	if FileAccess.file_exists(data_dir + "/surroundings.glb"):
+		var doc = GLTFDocument.new(); var st = GLTFState.new()
+		if doc.append_from_file(data_dir + "/surroundings.glb", st) == OK:
+			var sur: Node3D = doc.generate_scene(st); add_child(sur)
+			for mi in _meshes(sur): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not "billboards" in off: _billboards()
 
 var _tex_cache := {}
