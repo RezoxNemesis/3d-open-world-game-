@@ -136,3 +136,15 @@ seen from outside inside the cabin (ray test; windscreen and windows stay), cuts
 from the visible side skin, adds the cabin tub, and writes a 20k-face far copy (`<name>_lod.glb`, shown past 30 m).
 `FORGE_SHELL=processed` brings back the old processed skin. The colour check is skipped (the colours are the
 generator's). `install_raw.py <job> <name>` installs the untouched model for side-by-side tests (`--park=a,b`).
+
+## Joints, bonnet and boot (vehicles, by rule)
+Forge adds the opening parts and their hinges itself; no reference sheet has to show them.
+- Doors: a fine grid laid on the car's side inside each door outline, picture baked from the skin (colour,
+  roughness, metallic), 4 cm edge, door card + armrest. Two hinge knuckles on the front edge (fixed half in the
+  `Hinges` object on the body), straps on the door.
+- Bonnet: found along the centre line (steep nose -> level top -> cowl dip / windscreen climb); the body is cut along
+  straight shut lines (two sides fitted to the top's width, front, back); two gooseneck hinges at the windscreen
+  edge; opens upward (axis x, -52°). The engine bay is cleared and fitted (floor, engine, cover, battery, radiator,
+  strut towers) in the `Bay` object.
+- Boot lid: from the tail forward until the climb into the rear window; same cut and goosenecks; opens upward
+  (+62°); carpeted boot floor and front wall. Hatchbacks/vans/trucks without a level tail top get no lid (logged).
