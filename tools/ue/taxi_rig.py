@@ -147,5 +147,10 @@ bpy.ops.export_scene.fbx(filepath=out, use_selection=True, add_leaf_bones=False,
                          bake_anim=False, mesh_smooth_type="FACE", apply_unit_scale=True,
                          object_types={"ARMATURE", "MESH"}, primary_bone_axis="X",
                          secondary_bone_axis="Y", path_mode="COPY", embed_textures=True)
+for gname in ("door_FL", "bonnet", "steering"):
+    gi = car.vertex_groups[bn(gname)].index if bn(gname) in car.vertex_groups else None
+    vs = [v.co for v in car.data.vertices if gi is not None and any(g.group == gi for g in v.groups)]
+    if vs:
+        print("PREEXPORT", gname, [round(min(v[i] for v in vs), 2) for i in range(3)], [round(max(v[i] for v in vs), 2) for i in range(3)])
 bb = [car.matrix_world @ Vector(v) for v in car.bound_box]
 print("RIG_OK", out, "bones", sorted(names), "x", min(v.x for v in bb), max(v.x for v in bb))
