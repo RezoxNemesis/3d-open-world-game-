@@ -50,7 +50,7 @@ def import_tile(i, j):
         task.automated = True; task.save = False; task.replace_existing = True
         at.import_asset_tasks([task])
     meshes = []
-    for p in eal.list_assets(dest, recursive=False):
+    for p in eal.list_assets(dest, recursive=True):
         a = eal.load_asset(p)
         if isinstance(a, unreal.StaticMesh):
             meshes.append(a)
