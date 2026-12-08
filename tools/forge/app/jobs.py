@@ -189,6 +189,36 @@ def set_extras(job: Job, items: list[tuple[str, str]]):
             pass
 
 
+def solid_cutout(views: str) -> str | None:
+    """The 3/4 view cut out with its holes filled: see-through windows in a picture must not reach the generator
+    as holes, or a sedan comes back as a convertible (roof gone, only the pillars left)."""
+    try:
+        import numpy as np
+        from PIL import Image
+        from scipy import ndimage as ndi
+        src = os.path.join(views, "34_cut.png")
+        if not os.path.isfile(src):
+            return None
+        cut = Image.open(src).convert("RGBA")
+        a = np.asarray(cut.getchannel("A")) > 20
+        a = ndi.binary_closing(a, iterations=3)
+        filled = ndi.binary_fill_holes(a)
+        rgb = np.asarray(cut.convert("RGB")).copy()
+        raw_p = os.path.join(views, "34.png")
+        if os.path.isfile(raw_p):
+            raw = Image.open(raw_p).convert("RGB")
+            if raw.size == cut.size:
+                hole = filled & ~(np.asarray(cut.getchannel("A")) > 20)
+                rgb[hole] = np.asarray(raw)[hole]       # the window glass as painted, now solid
+        out = np.dstack([rgb, (filled * 255).astype(np.uint8)])
+        dst = os.path.join(views, "34_solid.png")
+        Image.fromarray(out, "RGBA").save(dst)
+        return dst
+    except Exception as e:
+        print("solid cut-out failed:", e)
+        return None
+
+
 def normalize_settings(s: dict | None) -> dict:
     s = dict(s or {})
     pick = lambda k, d, table: s.get(k, d) if s.get(k, d) in table else d
@@ -465,6 +495,10 @@ class Inbox(QObject):
         main_pic = os.path.join(views, "front.png" if person and os.path.isfile(os.path.join(views, "front.png")) else "34.png")
         if person and os.path.isfile(os.path.join(views, "front_cut.png")):
             main_pic = os.path.join(views, "front_cut.png")      # ready-cut person: no flat-card models
+        if not person:
+            solid = solid_cutout(views)
+            if solid:
+                main_pic = solid
         job = self.lib.create(main_pic, normalize_settings(settings), name=name, source="inbox",
                               move=False, extras=[], prompt="")
         shutil.copytree(views, os.path.join(job.folder, "views"), dirs_exist_ok=True)
@@ -909,20 +943,24 @@ class Runner(QObject):
             tries.append({"iou": g.get("iou", 0.0), "threshold": g.get("threshold", 0.0), "glb": os.path.basename(keep), "seed": seed})
             job.save()
             if len(tries) < self.OM_TRIES and self.ladder:
-                # try 2: the clean cut-out of the 3/4 view; try 3: the same cut-out cropped tight (bigger in frame)
+                # each new try changes what the generator sees: try 2 the solid cut-out cropped tight (bigger in
+                # frame), try 3 the plain picture with the generator's own background removal
                 try:
+                    from PIL import Image
                     vdir = os.path.join(job.folder, "views")
-                    if len(tries) == 1 and os.path.isfile(os.path.join(vdir, "34_cut.png")):
-                        job.data["input"] = "views/34_cut.png"
-                    elif len(tries) == 2 and os.path.isfile(os.path.join(vdir, "34_cut.png")):
-                        from PIL import Image
-                        im = Image.open(os.path.join(vdir, "34_cut.png")).convert("RGBA")
+                    solid = os.path.join(vdir, "34_solid.png")
+                    if not os.path.isfile(solid):
+                        solid = solid_cutout(vdir) or os.path.join(vdir, "34_cut.png")
+                    if len(tries) == 1 and os.path.isfile(solid):
+                        im = Image.open(solid).convert("RGBA")
                         bb = im.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox()
                         if bb:
                             w, h = bb[2] - bb[0], bb[3] - bb[1]; side_ = int(max(w, h) * 1.12)
                             c = Image.new("RGBA", (side_, side_), (0, 0, 0, 0))
                             c.paste(im.crop(bb), ((side_ - w) // 2, (side_ - h) // 2))
                             c.save(os.path.join(vdir, "34_tight.png")); job.data["input"] = "views/34_tight.png"
+                    elif len(tries) == 2 and os.path.isfile(os.path.join(vdir, "34.png")):
+                        job.data["input"] = "views/34.png"
                     job.save()
                 except Exception as e:
                     self.log.emit(f"── object: input change for the next try failed ({e})")

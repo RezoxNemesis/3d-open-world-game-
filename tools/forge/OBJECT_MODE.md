@@ -120,3 +120,10 @@ After stage 4 the build waits: **✓ Approve** carries on (parts, adjustments, i
 **↻ Redo** builds the stages again. Every finished vehicle goes through this automatically; right-click → 🏗 or an
 inbox `name.build.json` (`{"review": false, "install": true}` to skip the wait) rebuilds an older one.
 Files: `stages/NN_name.glb`; the clean shell is kept in `game_before_insideout/`.
+
+## Sheets for vehicles: solid windows
+
+A see-through window in the 3/4 view reaches the generator as a hole and comes back as an open top (a sedan made
+as a convertible). Forge 4.1 fills the holes of the vehicle cut-out before generating (`views/34_solid.png`), and
+reference sheets should ask for **dark tinted, opaque windows**. Re-tries change the input: tight crop of the solid
+cut-out, then the plain picture.
