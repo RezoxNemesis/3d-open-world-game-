@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 D = sys.argv[1]
-LA, OA, LB, OB = (map(float, sys.argv[2:6]) if len(sys.argv) >= 6 else (40.685, -74.060, 40.882, -73.900))
+LA, OA, LB, OB = (map(float, sys.argv[2:6]) if len(sys.argv) >= 6 and not sys.argv[2].startswith("--") else (40.685, -74.060, 40.882, -73.900))
 os.makedirs(os.path.join(D, "chunks"), exist_ok=True)
 UA = "LumenCity-game-builder/1.0 (owner: RezoxNemesis)"
 ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
@@ -45,8 +45,64 @@ def merged(parts):
     return {"version": 0.6, "elements": els}
 
 
+def from_pbf(pbf):
+    """The same two files from a local extract (BBBike / Geofabrik .osm.pbf) when Overpass is overloaded."""
+    import osmium
+    BLD = ("building", "building:part")
+    def street_tags(t):
+        return ("highway" in t or t.get("leisure") == "park" or t.get("natural") in ("water", "wood", "scrub", "grassland", "beach", "coastline", "tree_row")
+                or "landuse" in t or t.get("man_made") in ("pier", "bridge") or "railway" in t or "bridge" in t or "waterway" in t)
+    inbox = lambda la, lo: LA <= la <= LB and OA <= lo <= OB
+    # pass 1: relations we want and their member ways
+    rels_b, rels_s, want_ways = [], [], set()
+    class R(osmium.SimpleHandler):
+        def relation(self, r):
+            t = {k.k: k.v for k in r.tags}
+            isb = "building" in t or "building:part" in t
+            iss = t.get("leisure") == "park" or t.get("natural") == "water"
+            if not (isb or iss): return
+            mem = [{"type": {"n": "node", "w": "way", "r": "relation"}[m.type], "ref": m.ref, "role": m.role} for m in r.members]
+            e = {"type": "relation", "id": r.id, "members": mem, "tags": t}
+            (rels_b if isb else rels_s).append(e)
+            for m in mem:
+                if m["type"] == "way": want_ways.add(m["ref"])
+    R().apply_file(pbf)
+    # pass 2: ways (with node locations) that are tagged for us and touch the box, or are members of those relations
+    ways_b, ways_s, nodes = [], [], {}
+    trees = []
+    class W(osmium.SimpleHandler):
+        def node(self, n):
+            if n.tags.get("natural") == "tree" and n.location.valid() and inbox(n.location.lat, n.location.lon):
+                trees.append({"type": "node", "id": n.id, "lat": n.location.lat, "lon": n.location.lon, "tags": {"natural": "tree"}})
+        def way(self, w):
+            t = {k.k: k.v for k in w.tags}
+            isb = any(k in t for k in BLD); iss = street_tags(t); mem = w.id in want_ways
+            if not (isb or iss or mem): return
+            try:
+                locs = [(nd.ref, nd.location.lat, nd.location.lon) for nd in w.nodes if nd.location.valid()]
+            except Exception:
+                return
+            if not locs: return
+            near = any(inbox(la, lo) for _, la, lo in locs[:: max(1, len(locs) // 8)] + locs[-1:])
+            if not (near or (mem and any(abs(la - (LA + LB) / 2) < 0.3 and abs(lo - (OA + OB) / 2) < 0.3 for _, la, lo in locs[:1]))):
+                return
+            e = {"type": "way", "id": w.id, "nodes": [r for r, _, _ in locs], "tags": t}
+            for r, la, lo in locs: nodes[r] = (la, lo)
+            (ways_b if (isb or (mem and w.id in bmem)) else ways_s).append(e)
+    bmem = {m["ref"] for r in rels_b for m in r["members"] if m["type"] == "way"}
+    W().apply_file(pbf, locations=True, idx="flex_mem")
+    nd = lambda ids: [{"type": "node", "id": i, "lat": nodes[i][0], "lon": nodes[i][1]} for i in ids if i in nodes]
+    bnodes = {i for w in ways_b for i in w["nodes"]}; snodes = {i for w in ways_s for i in w["nodes"]}
+    json.dump({"version": 0.6, "elements": ways_b + rels_b + nd(bnodes)}, open(os.path.join(D, "buildings.json"), "w"))
+    json.dump({"version": 0.6, "elements": ways_s + rels_s + trees + nd(snodes)}, open(os.path.join(D, "streets.json"), "w"))
+    print("osm from pbf:", len(ways_b), "building ways,", len(ways_s), "other ways,", len(trees), "trees", flush=True)
+
+
 # ---- OpenStreetMap in a grid of chunks (each small enough for Overpass)
 NI, NJ = 5, 4
+if "--pbf" in sys.argv:
+    from_pbf(sys.argv[sys.argv.index("--pbf") + 1])
+    NI = NJ = 0
 lat_s = np.linspace(LA, LB, NI + 1); lon_s = np.linspace(OA, OB, NJ + 1)
 bparts, sparts = [], []
 for i in range(NI):
@@ -61,9 +117,10 @@ for i in range(NI):
         print(f"chunk {i},{j} {bb}", flush=True)
         bparts.append(post(qb, os.path.join(D, "chunks", f"b_{i}_{j}.json"))); time.sleep(3)
         sparts.append(post(qs, os.path.join(D, "chunks", f"s_{i}_{j}.json"))); time.sleep(3)
-json.dump(merged(bparts), open(os.path.join(D, "buildings.json"), "w"))
-json.dump(merged(sparts), open(os.path.join(D, "streets.json"), "w"))
-print("osm:", sum(1 for e in merged(bparts)["elements"] if e["type"] == "way"), "building ways", flush=True)
+if NI:
+    json.dump(merged(bparts), open(os.path.join(D, "buildings.json"), "w"))
+    json.dump(merged(sparts), open(os.path.join(D, "streets.json"), "w"))
+    print("osm:", sum(1 for e in merged(bparts)["elements"] if e["type"] == "way"), "building ways", flush=True)
 
 # ---- elevation: Terrarium tiles at zoom 15
 Z = 15; N2 = 2 ** Z
