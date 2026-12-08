@@ -67,6 +67,8 @@ if front_g.sum() > 10:
 else:
     cab_front = yf + R * 1.1; ws_base = ztop * 0.55
 sg = C[side_g & (C[:, 2] > R * 1.5)]
+log('debug front glass', int(front_g.sum()), np.round(np.percentile(C[front_g, 1], [5, 50, 95]), 2).tolist() if front_g.sum() else None,
+    'side glass y', np.round(np.percentile(sg[:, 1], [2, 25, 50, 75, 98]), 2).tolist() if len(sg) else None, 'ymin', round(float(ymin), 2))
 belt = float(np.percentile(sg[:, 2], 4)) if len(sg) > 20 else ztop * 0.55
 gtop = float(np.percentile(sg[:, 2], 97)) if len(sg) > 20 else ztop * 0.85
 roof = min(ztop - 0.06, gtop + 0.06)
