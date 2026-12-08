@@ -15,6 +15,8 @@ eal = unreal.EditorAssetLibrary
 
 def tex(name):
     """the texture asset for game_data/tex/<name>.jpg, imported on first use"""
+    if not os.path.isfile(f'{G}/tex/{name}.jpg'):
+        name = 'plaster_n' if name.endswith('_n') else 'plaster_d'
     p = f'{TEX}/{name}'
     if eal.does_asset_exist(p):
         return unreal.load_asset(p)
