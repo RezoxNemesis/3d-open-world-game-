@@ -76,7 +76,11 @@ try:
     if len(cc) > 1:
         nF = len(mesh.faces); yall = np.ptp(mesh.vertices[:, 1])
         big = [c_ for c_ in cc if len(c_) > 0.02 * nF and np.ptp(mesh.vertices[np.unique(mesh.faces[c_])][:, 1]) > 0.1 * yall] or [max(cc, key=len)]
-        vm = mesh.vertices[np.unique(mesh.faces[np.concatenate(big)])]; lo_, hi_ = vm.min(0), vm.max(0); mg = (hi_ - lo_) * 0.12
+        # the keep-box is where almost all of the model is (robust percentiles), not just the biggest pieces: a
+        # generated car's roof, pillars and glass often come as many small pieces above the body and must stay
+        lo_, hi_ = np.percentile(mesh.vertices, 0.5, axis=0), np.percentile(mesh.vertices, 99.5, axis=0)
+        vm = mesh.vertices[np.unique(mesh.faces[np.concatenate(big)])]
+        lo_, hi_ = np.minimum(lo_, vm.min(0)), np.maximum(hi_, vm.max(0)); mg = (hi_ - lo_) * 0.06
         keep_faces = np.ones(len(mesh.faces), bool)
         for comp in cc:
             if len(comp) > 0.02 * nF: continue
