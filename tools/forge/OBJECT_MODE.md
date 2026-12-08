@@ -84,3 +84,20 @@ Menu ☰ → *Install every finished Object Mode model into Lumen City* does the
 Right-click a finished object → **🎮 Install into Lumen City** (old files are backed up to `work/forge_backup`).
 Cars go to `game_data/vehicles`, props to `game_data/props`, people join the pedestrians (`npcs/npcs.json`).
 `autoinstall.py name …` does the same automatically as jobs finish.
+
+## Parts sheets (3.3)
+
+A second sheet with the vehicle's separate parts lets Forge *make* them instead of guessing them out of the shell.
+Layout: plain light background, 3 columns × 2 rows, one part per cell, no text —
+
+| wheel (3/4) | steering wheel with column (3/4) | driver seat (3/4) |
+|---|---|---|
+| dashboard (3/4 from the driver's side) | inside of the driver door | extra (kitchen unit, toolbox…) |
+
+Drop it into the inbox as `name.parts.png` (it waits until the vehicle `name` is finished) or right-click a
+finished vehicle → **🧩 Add a parts sheet**. Wheel, steering wheel, seat and dashboard are each made as their own
+3-D model (4 jobs, ~10 min each with GPU + RAM), then `assemble_job.py` fits them: the wheel template is turned to
+its axle, sized to the measured radius with the hub outward; the steering wheel faces the driver at 0.42 m; the
+dashboard spans the cabin front and two seats stand behind it on the cabin floor. Any adjustment is re-applied
+afterwards, and a vehicle that is already in Lumen City is reinstalled. The shell-only version is kept in
+`game_before_parts/`.
