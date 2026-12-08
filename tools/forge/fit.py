@@ -173,7 +173,7 @@ if a.yaw is None:
         if not proportion_ok(yv): continue
         sc_, _ = score(normalise(to_obj(V0, yv)), Fs)
         if sq is None or sc_ > sq[0]: sq = (sc_, yv)
-    if sq is not None and not a.person and sq[0] >= best[0] - 0.03:
+    if sq is not None and not a.person and (a.category == 'car' or sq[0] >= best[0] - 0.03):
         print('squared to its footprint: yaw %.0f (free search %.0f, %.3f vs %.3f)' % (sq[1], best[1], sq[0], best[0]))
         best = sq
     yaw = best[1]
