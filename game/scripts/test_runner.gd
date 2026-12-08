@@ -35,6 +35,7 @@ func _ready() -> void:
 		["car_rig", null, null, 20.6],
 		["food_truck", null, null, 14.0],
 		["food_truck_in", null, null, 14.0],
+		["forge_door", null, null, 14.0],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["boat", null, null, 17.5, 9.0],
@@ -344,6 +345,21 @@ func _frame() -> void:
 			l = v3.global_position + Vector3(0, 0.7, 0)
 			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			return
+	if s[0] == "forge_door":
+		# the Forge car's front left door open, seen from beside it at standing height (the door's edge, inside and card)
+		for v7 in get_tree().get_nodes_in_group("vehicles"):
+			if String(v7.get("info").get("name", "")) == forge_car:
+				if v7.has_method("open_door"):
+					for k in v7.parts: v7.open_door(k, 99.0)
+				await get_tree().create_timer(1.8).timeout
+				var b7 = v7.global_transform.basis
+				p = v7.global_position - b7.x * 3.4 + b7.z * 2.2 + Vector3(0, 1.5, 0)
+				l = v7.global_position - b7.x * 0.6 + b7.z * 0.6 + Vector3(0, 0.8, 0)
+				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+				dbg = "forge door " + str(v7.parts.keys())
+				return
+		dbg = "no forge car parked"
+		return
 	if s[0] == "food_truck_in":
 		# the Forge food truck with its door open: the generated dashboard, seats and steering wheel inside
 		for v6 in get_tree().get_nodes_in_group("vehicles"):
