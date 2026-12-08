@@ -22,10 +22,12 @@ if rep['category'] == 'character':
     json.dump(meta, open(meta_p, 'w'), indent=1)
     print('installed', fn, 'as a pedestrian in', nd, '(', len(meta), 'people; backup', bak, ')'); sys.exit(0)
 dst = os.path.join(G, 'game_data', 'vehicles' if rep['category'] == 'car' else 'props')
+if target in ('fire_escape',):          # facade kit pieces live with the facade kit
+    dst = os.path.join(G, 'game_data', 'facade')
 # street furniture is drawn thousands of times: each kind gets a face budget (the far copy of a car does the same job)
 BUDGET = {'lamp': 1800, 'traffic_light': 2200, 'litter_bin': 900, 'news_box': 900, 'hydrant': 1500, 'mailbox': 1200,
           'meter': 800, 'bench': 1500, 'hvac': 900, 'steam_stack': 700, 'bus_shelter': 3000, 'water_tower': 3000,
-          'tree': 4500, 'park_elm': 6000, 'subway_entrance': 3000, 'tugboat': 15000, 'ferry': 30000,
+          'tree': 4500, 'fire_escape': 4000, 'park_elm': 6000, 'subway_entrance': 3000, 'tugboat': 15000, 'ferry': 30000,
           'empire_state': 60000, 'chrysler': 50000, 'one_wtc': 40000, 'statue_of_liberty': 50000, 'flatiron': 30000, 'bridge_tower': 25000}
 if rep['category'] != 'car':
     bud = next((v for k, v in BUDGET.items() if target.startswith(k)), None)
