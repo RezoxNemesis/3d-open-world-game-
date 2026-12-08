@@ -69,3 +69,9 @@ for f in os.listdir(gdir):
         shutil.copy2(os.path.join(gdir, f), os.path.join(dst, out))
     n += 1
 print('installed', n, 'files as', target, 'into', dst, '(backup', bak + ')')
+# textures inside the installed files: at most 1024 px (2048 for the hero), so the 6 GB card keeps its headroom
+try:
+    import subprocess as _sp
+    _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shrink_tex.py')], timeout=600)
+except Exception as e:
+    print('texture shrink skipped', e)
