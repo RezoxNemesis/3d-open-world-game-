@@ -127,3 +127,12 @@ A see-through window in the 3/4 view reaches the generator as a hole and comes b
 as a convertible). Forge 4.1 fills the holes of the vehicle cut-out before generating (`views/34_solid.png`), and
 reference sheets should ask for **dark tinted, opaque windows**. Re-tries change the input: tight crop of the solid
 cut-out, then the plain picture.
+
+## Clean shell (vehicles, default since 8 Dec 2026)
+The outside of a Forge car is the generator's own surface, untouched (no material split, no recolouring, no
+reduction up close). `insideout_job.py` places `model.glb` onto the measured build (`install_raw.place`) and
+`forge_cleanshell.py` only: removes the generated wheels (the game's wheels steer and turn), clears what can't be
+seen from outside inside the cabin (ray test; windscreen and windows stay), cuts the doors along straight panel lines
+from the visible side skin, adds the cabin tub, and writes a 20k-face far copy (`<name>_lod.glb`, shown past 30 m).
+`FORGE_SHELL=processed` brings back the old processed skin. The colour check is skipped (the colours are the
+generator's). `install_raw.py <job> <name>` installs the untouched model for side-by-side tests (`--park=a,b`).
