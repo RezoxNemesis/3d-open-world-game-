@@ -110,9 +110,10 @@ def build_facade():
     mel.connect_material_property(c, 'Emis', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(c, 'Spec', unreal.MaterialProperty.MP_SPECULAR)
     # wall relief: the wall's normal map, flattened a little
-    fl = expr(m, unreal.MaterialExpressionFlattenNormal, -600, 450); mel.connect_material_expressions(wn, 'RGB', fl, 'Normal')
-    fa = expr(m, unreal.MaterialExpressionConstant, -800, 550); fa.set_editor_property('r', 0.4); mel.connect_material_expressions(fa, '', fl, 'Flatness')
-    mel.connect_material_property(fl, '', unreal.MaterialProperty.MP_NORMAL)
+    k = expr(m, unreal.MaterialExpressionMultiply, -700, 450); mel.connect_material_expressions(wn, 'RGB', k, 'A')
+    kc = expr(m, unreal.MaterialExpressionConstant3Vector, -900, 600); kc.set_editor_property('constant', unreal.LinearColor(0.6, 0.6, 1.0, 1.0))
+    mel.connect_material_expressions(kc, '', k, 'B')
+    mel.connect_material_property(k, '', unreal.MaterialProperty.MP_NORMAL)
     mel.recompile_material(m); eal.save_asset(f'{MAT}/M_Facade')
     return m
 
