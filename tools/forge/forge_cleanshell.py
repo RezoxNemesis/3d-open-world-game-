@@ -496,7 +496,8 @@ pf = centre_profile(ymin + 0.02, y0c + 0.6)      # past the cabin box: the cowl 
 bon = None
 if len(pf):
     ok_ = ~np.isnan(pf[:, 1]); sl = slope_along(pf)
-    front_i = next((i for i in range(len(pf)) if ok_[i] and pf[i, 2] > 0.6 and not np.isnan(sl[i]) and sl[i] < 0.6), None)
+    lvl = lambda a, i, lim: ok_[i] and (np.abs(np.nan_to_num(a[i:i + 10], nan=9.0)) < lim).all()   # level for 10 cm
+    front_i = next((i for i in range(len(pf)) if pf[i, 2] > 0.6 and lvl(sl, i, 0.4)), None)
     rear_i = None
     if front_i is not None:
         top_ = pf[front_i, 1]
@@ -556,8 +557,8 @@ pr = centre_profile(ymax - 0.02, y1c - 0.6)
 bt = None
 if len(pr):
     ok_ = ~np.isnan(pr[:, 1]); sl = slope_along(pr)
-    rear_i = next((i for i in range(len(pr)) if ok_[i] and pr[i, 2] > 0.6 and pr[i, 1] > belt - 0.3
-                   and not np.isnan(sl[i]) and abs(sl[i]) < 0.6), None)
+    lvl = lambda a, i, lim: ok_[i] and (np.abs(np.nan_to_num(a[i:i + 8], nan=9.0)) < lim).all()
+    rear_i = next((i for i in range(len(pr)) if pr[i, 2] > 0.6 and pr[i, 1] > belt - 0.3 and lvl(sl, i, 0.4)), None)
     front_i = None
     if rear_i is not None:
         for i in range(rear_i + 12, len(pr)):
