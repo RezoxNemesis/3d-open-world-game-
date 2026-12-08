@@ -756,7 +756,7 @@ class Runner(QObject):
             if part not in info.get("parts", {}):
                 continue
             pic = os.path.join(pdir, part + ".png")
-            j = self.lib.create(pic, normalize_settings({"quality": "high", "use": "mobile", "detail": "standard"}),
+            j = self.lib.create(pic, normalize_settings({"quality": "draft", "use": "mobile", "detail": "standard"}),
                                 name=f"{parent.name} · {part}", source="parts", move=False, extras=[], prompt="")
             j.data["part_of"] = parent.folder; j.data["part"] = part; j.save()
             self.add(j); made.append(part)
