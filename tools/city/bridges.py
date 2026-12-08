@@ -56,7 +56,8 @@ for l in lines:
     groups.setdefault((l['name'], l['k'] in ('footway', 'cycleway', 'path', 'pedestrian')), []).append(l)
 spans = []
 for key, ls in groups.items():
-    m = linemerge(unary_union([l['L'] for l in ls]))
+    u = unary_union([l['L'] for l in ls])
+    m = u if u.geom_type == 'LineString' else linemerge(u)
     for g in (m.geoms if hasattr(m, 'geoms') else [m]):
         if g.length < 30: continue
         s = np.arange(0, g.length, 4.0).tolist() + [g.length]
