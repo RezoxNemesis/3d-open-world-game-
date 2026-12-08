@@ -113,6 +113,11 @@ else:
         bpil = float((ys[gi] + ys[gi + 1]) / 2)
     else:
         bpil = mid
+    # a front door is about 55 % of the side opening; a break far from that is a window seam, not the B pillar
+    d0_, d1_ = cab_front + 0.05, min(last + 0.02, yr - R * 1.05)
+    frac = (bpil - d0_) / max(d1_ - d0_, 1e-3)
+    if not 0.45 <= frac <= 0.63:
+        bpil = d0_ + 0.55 * (d1_ - d0_)
     cab_rear = min(last + 0.15, yr - R * 0.2)
     doors_y = [(cab_front + 0.05, bpil - 0.03), (bpil + 0.03, min(last + 0.02, yr - R * 1.05))]
 # floor: the body's lower edge along the door openings (away from the wheel arches)
