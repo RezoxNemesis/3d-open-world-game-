@@ -487,7 +487,7 @@ func spawn_point() -> Vector3:
 # and windows with a deep reveal, a painted sash, glass, curtains and a room behind (shaders/window.gdshader). Far away the
 # facade shader still paints the windows; the two cross-fade around 260-320 m.
 var kit = {}
-const KIT_NAMES = ["win_brick_0", "win_brick_1", "win_brick_2", "win_stone_0", "win_stone_1", "win_concrete_0", "ac_unit", "cornice_0", "cornice_1", "belt_0", "belt_1", "fire_escape"]
+const KIT_NAMES = ["win_brick_0", "win_brick_1", "win_brick_2", "win_stone_0", "win_stone_1", "win_concrete_0", "ac_unit", "cornice_0", "cornice_1", "belt_0", "belt_1"]
 const KIT_CHUNK = 100.0
 
 func _glb_mesh(path: String) -> Mesh:
@@ -570,7 +570,6 @@ func _tile_facade(key: String, scene: Node3D) -> void:
 			chunks[ck].append(b)
 		var vr = 290.0; var vm = 30.0; var shadow = false
 		if nm == "ac_unit": vr = 170.0; vm = 20.0; shadow = true
-		elif nm == "fire_escape": vr = 380.0; vm = 30.0; shadow = true
 		elif nm.begins_with("cornice"): vr = 1100.0; vm = 100.0; shadow = true
 		elif nm.begins_with("belt"): vr = 420.0; vm = 40.0
 		for ck in chunks:
@@ -585,7 +584,7 @@ func _tile_facade(key: String, scene: Node3D) -> void:
 				var cy = cos(arr[b + 3]); var sy = sin(arr[b + 3]); var sx = arr[b + 4]
 				# Basis(UP, a) * scale(sx,1,1): x column = (cos a, 0, -sin a) * sx, y = (0,1,0), z = (sin a, 0, cos a)
 				buf[o] = cy * sx; buf[o + 1] = 0.0; buf[o + 2] = sy; buf[o + 3] = arr[b] - c.x
-				buf[o + 4] = 0.0; buf[o + 5] = (arr[b + 5] if nm == "fire_escape" else 1.0); buf[o + 6] = 0.0; buf[o + 7] = arr[b + 1]
+				buf[o + 4] = 0.0; buf[o + 5] = 1.0; buf[o + 6] = 0.0; buf[o + 7] = arr[b + 1]
 				buf[o + 8] = -sy * sx; buf[o + 9] = 0.0; buf[o + 10] = cy; buf[o + 11] = arr[b + 2] - c.z
 				buf[o + 12] = arr[b + 5]; buf[o + 13] = 0.0; buf[o + 14] = 0.0; buf[o + 15] = 0.0
 			mm.buffer = buf

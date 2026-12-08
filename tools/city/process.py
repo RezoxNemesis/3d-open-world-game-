@@ -485,7 +485,7 @@ FACADE = {'glass': 'Facade_Glass', 'stone': 'Facade_Stone', 'brick': 'Facade_Bri
 # above the building's ground reference. A module goes where a whole window fits on one straight wall above the shop floor.
 KSTYLE = {'stone': dict(fh=3.6, bw=1.9, ww=0.52, wh=0.56, y0=0.28, nv=2), 'brick': dict(fh=3.2, bw=2.2, ww=0.46, wh=0.56, y0=0.28, nv=3),
           'concrete': dict(fh=3.5, bw=2.5, ww=0.6, wh=0.5, y0=0.28, nv=1)}
-FAC_KINDS = ['win_brick_0', 'win_brick_1', 'win_brick_2', 'win_stone_0', 'win_stone_1', 'win_concrete_0', 'ac_unit', 'cornice_0', 'cornice_1', 'belt_0', 'belt_1', 'fire_escape']
+FAC_KINDS = ['win_brick_0', 'win_brick_1', 'win_brick_2', 'win_stone_0', 'win_stone_1', 'win_concrete_0', 'ac_unit', 'cornice_0', 'cornice_1', 'belt_0', 'belt_1']
 KIT_MAXV = 45.0                  # above this the facade shader's painted windows are enough
 def street_facing(A, Bp, out):
     mid = (A + Bp) / 2
@@ -514,20 +514,6 @@ def place_facade(F, R, uv0, zlo, ztop, gref, st, b, rng):
                     off = (rng.random() - 0.5) * (w - 0.7); Q = P + d * off
                     F['ac_unit'].append((Q[0], z + 0.02, -Q[1], yaw, 1.0, sd))
         u += L
-    # brick walk-ups (4-9 floors): an iron fire escape (OREZ Forge model, 18 m tall, stretched to the building) on the
-    # longest street wall
-    if st == 'brick' and 12.0 < ztop - gref < 34.0 and H(b['id'], 'fe') < 0.65:
-        best = None
-        for A, Bp in zip(R[:-1], R[1:]):
-            L = float(np.hypot(*(Bp - A)))
-            if L < 7.0: continue
-            d = (Bp - A) / L; out = np.array([d[1], -d[0]])
-            if not street_facing(A, Bp, out): continue
-            if best is None or L > best[0]: best = (L, A, d, out)
-        if best:
-            L, A, d, out = best; yaw = -math.atan2(out[0], out[1])
-            P = A + d * (L * (0.3 + 0.4 * H(b['id'], 'fx')))
-            F['fire_escape'].append((P[0], gref + 3.4, -P[1], yaw, 1.0, (ztop - gref - 4.2) / 18.0))
     return n
 def place_band(F, kind, R, z):
     # a moulding run along the wall in 1 m pieces (the last piece of each wall stretched to fit)
