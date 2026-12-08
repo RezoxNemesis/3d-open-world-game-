@@ -217,7 +217,9 @@ def bake_door(do, key):
         bpy.ops.object.bake(**kw)
         im.pack()
     nt.links.new(imgs['DIFFUSE'][1].outputs['Color'], bs.inputs['Base Color'])
-    nt.links.new(imgs['ROUGHNESS'][1].outputs['Color'], bs.inputs['Roughness'])
+    # through Separate Color, so the glTF exporter packs roughness and metallic into one texture as glTF wants
+    sr = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(imgs['ROUGHNESS'][1].outputs['Color'], sr.inputs['Color'])
+    nt.links.new(sr.outputs['Green'], bs.inputs['Roughness'])
     # metallic: Cycles has no metallic pass, so the body's metallic input is shown as light for one bake
     src = [m for m in me.materials if m and m.use_nodes]
     met_val = 0.0; linked = []
@@ -247,7 +249,7 @@ def bake_door(do, key):
             if old_l is not None: ntm.links.new(old_l, out.inputs['Surface'])
             ntm.nodes.remove(em)
         sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(tn.outputs['Color'], sep.inputs['Color'])
-        nt.links.new(sep.outputs['Red'], bs.inputs['Metallic'])
+        nt.links.new(sep.outputs['Blue'], bs.inputs['Metallic'])
     else:
         bs.inputs['Metallic'].default_value = met_val
     return mat
