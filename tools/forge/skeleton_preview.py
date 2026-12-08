@@ -155,8 +155,10 @@ def run(job, category="auto", length=0.0, height=0.0):
         ys = [y0 + p[0] for p in prof if p[1] > 0.78 * max(q[1] for q in prof)] if prof else []
         c0, c1 = (min(ys), max(ys)) if ys else (y0 + L * 0.3, y0 + L * 0.75)
         c0 -= 0.2
-        if L <= 5.8:
-            c1 = min(c1, yr - R * 0.6)
+        if L <= 5.8:                                     # passenger cars: doors sit between the wheel arches
+            c0 = max(c0, yf + R * 1.1); c1 = min(c1, yr - R * 0.6)
+            if c1 - c0 > 0.52 * L:                       # a cabin is about half a car's length at most
+                mid = (c0 + c1) / 2; c0, c1 = mid - 0.26 * L, mid + 0.26 * L
         sc.box((0, (c0 + c1) / 2, floor), (W * 0.86, c1 - c0, 0.02), mf)
         belt = H * 0.58; roof = H - 0.08; cw = W / 2 - 0.12
         for (xa, ya, za), (xb, yb, zb) in [((-cw, c0, floor), (-cw, c0, roof)), ((cw, c0, floor), (cw, c0, roof)),
