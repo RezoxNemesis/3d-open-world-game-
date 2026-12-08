@@ -54,6 +54,46 @@ floor, roof, belt = sk['floor'], sk['roof_inner'], sk['belt']
 doors_y = sk['doors']
 
 bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+
+# ---- symmetry check (and repair): cars are mirror images left to right. Rays from both sides measure the skin; where
+# one side is much deeper than the other the generator left a hole or a dent. A clearly lopsided car is repaired by
+# mirroring its complete half; a little asymmetry (mirrors, a fuel flap, a badge) is left as it is.
+from mathutils.bvhtree import BVHTree as _BS
+_bs = _BS.FromBMesh(bm)
+_V = np.array([v.co[:] for v in bm.verts])
+_ys = np.arange(_V[:, 1].min() + 0.05, _V[:, 1].max() - 0.05, 0.04); _zs = np.arange(0.12, _V[:, 2].max() - 0.03, 0.04)
+xr, xl = [], []
+for y in _ys:
+    for z in _zs:
+        hr = _bs.ray_cast(Vector((3.0, y, z)), Vector((-1, 0, 0)), 6.0)
+        hl = _bs.ray_cast(Vector((-3.0, y, z)), Vector((1, 0, 0)), 6.0)
+        if hr[0] is not None and hl[0] is not None:
+            xr.append(hr[0].x); xl.append(hl[0].x)
+xr = np.array(xr); xl = np.array(xl)
+sym = {'checked': int(len(xr))}
+if len(xr) > 50:
+    cx = float(np.median((xr + xl) / 2))
+    d = (xr - cx) + (xl - cx)                     # 0 when the two sides mirror each other
+    bad = np.abs(d) > 0.08
+    frac = float(bad.mean()); sym['asymmetric'] = round(frac, 4); sym['centre_x'] = round(cx, 4)
+    right_short = ((xr - cx) < -(xl - cx)) & bad          # right side shallower (missing) at the bad cells
+    worse = None
+    if bad.sum():
+        share = right_short.sum() / bad.sum()
+        worse = 'R' if share > 0.75 else ('L' if share < 0.25 else None)
+    log('symmetry: %.1f%% of the side measurements disagree left/right' % (frac * 100), ('; the %s side is the incomplete one' % ('right' if worse == 'R' else 'left')) if worse else '')
+    if frac > 0.05 and worse and os.environ.get('FORGE_SYMMETRY', 'repair') == 'repair':
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=(cx, 0, 0), plane_no=(1, 0, 0),
+                               clear_outer=(worse == 'R'), clear_inner=(worse == 'L'))
+        bmesh.ops.translate(bm, vec=(-cx, 0, 0), verts=list(bm.verts))
+        bmesh.ops.mirror(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), axis='X', merge_dist=0.0008)
+        bmesh.ops.translate(bm, vec=(cx, 0, 0), verts=list(bm.verts))
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.faces.ensure_lookup_table()
+        sym['repaired'] = 'mirrored the %s half onto the %s' % ('left' if worse == 'R' else 'right', 'right' if worse == 'R' else 'left')
+        log('symmetry repaired:', sym['repaired'])
+info['symmetry'] = sym
 def centres():
     return np.array([f.calc_center_median()[:] for f in bm.faces])
 
@@ -707,6 +747,94 @@ if len(pr):
             bt = True
 if not bt:
     log('boot lid: not found on this vehicle (hatchback, van or truck: no near-level tail top)')
+
+# ---- lamps as their own glowing parts: the generator paints headlights and tail lights into the skin; Forge finds them
+# by colour where lamps sit (white/clear at the front corners, red at the rear corners, amber for indicators) and lays
+# a lens over each, named ForgeLight_* so the game switches them on (dipped beam, brake, indicators).
+def body_texture():
+    for m in me.materials:
+        if not (m and m.use_nodes):
+            continue
+        b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if b is None or not b.inputs['Base Color'].is_linked:
+            continue
+        n = b.inputs['Base Color'].links[0].from_node
+        while n is not None and n.type != 'TEX_IMAGE':
+            ins = [i for i in n.inputs if i.is_linked]
+            n = ins[0].links[0].from_node if ins else None
+        if n is not None and n.image is not None:
+            im = n.image; w, h = im.size
+            px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px)
+            return px.reshape(h, w, 4)
+    return None
+
+lights_found = {}
+TX = body_texture()
+uvl_b = bm.loops.layers.uv.active
+if TX is not None and uvl_b is not None:
+    th_, tw_ = TX.shape[:2]
+    C = centres(); N = np.array([f.normal[:] for f in bm.faces])
+    hwmax = float(np.max(hwt))
+    def face_rgb(i):
+        f = bm.faces[i]
+        u = np.mean([l[uvl_b].uv[0] for l in f.loops]); v = np.mean([l[uvl_b].uv[1] for l in f.loops])
+        return TX[int(np.clip(v, 0, 0.9999) * th_), int(np.clip(u, 0, 0.9999) * tw_), :3]
+    groups = {'Head': [], 'Brake': [], 'IndL': [], 'IndR': []}
+    zlo, zhi = R * 1.1, belt + 0.12
+    front = np.nonzero((C[:, 1] < ymin + 0.5) & (N[:, 1] < -0.2) & (C[:, 2] > zlo) & (C[:, 2] < zhi) & (np.abs(C[:, 0]) > 0.3 * hwmax))[0]
+    rear = np.nonzero((C[:, 1] > ymax - 0.5) & (N[:, 1] > 0.2) & (C[:, 2] > zlo) & (C[:, 2] < zhi) & (np.abs(C[:, 0]) > 0.3 * hwmax))[0]
+    cand = {'Head': [], 'Brake': [], 'Amber': []}
+    for i in front:
+        r, g, b = face_rgb(i); lum = (r + g + b) / 3; sat = (max(r, g, b) - min(r, g, b)) / (max(r, g, b) + 1e-4)
+        if lum > 0.5 and sat < 0.25: cand['Head'].append(i)
+        elif r > 0.5 and 0.25 * r < g < 0.75 * r and b < 0.35 * r: cand['Amber'].append(i)
+    for i in rear:
+        r, g, b = face_rgb(i)
+        if r > 0.28 and r > 1.7 * g and r > 1.7 * b: cand['Brake'].append(i)
+        elif r > 0.5 and 0.25 * r < g < 0.75 * r and b < 0.35 * r: cand['Amber'].append(i)
+    def per_side(idx, radius):
+        """One lamp per side: the cluster around the outermost candidate (lamps sit at the corners)."""
+        out = []
+        for sd in (-1, 1):
+            ii = [i for i in idx if C[i, 0] * sd > 0]
+            if len(ii) < 6:
+                continue
+            seed = max(ii, key=lambda i: abs(C[i, 0]) + 0.3 * C[i, 2])
+            out += [i for i in ii if np.linalg.norm(C[i] - C[seed]) < radius]
+        return out
+    groups['Head'] = per_side(cand['Head'], 0.3)
+    groups['Brake'] = per_side(cand['Brake'], 0.35)
+    amb = per_side(cand['Amber'], 0.15)
+    groups['IndL'] = [i for i in amb if C[i, 0] < 0]; groups['IndR'] = [i for i in amb if C[i, 0] > 0]
+    lens = {'Head': ((0.95, 0.95, 0.92, 1), 0.04), 'Brake': ((0.55, 0.02, 0.02, 1), 0.08),
+            'IndL': ((0.95, 0.5, 0.05, 1), 0.08), 'IndR': ((0.95, 0.5, 0.05, 1), 0.08)}
+    LB = bmesh.new(); lmats = []
+    for kind, idx in groups.items():
+        if not idx:
+            continue
+        m = bpy.data.materials.new('ForgeLight_' + kind); m.use_nodes = True
+        bb = m.node_tree.nodes['Principled BSDF']; bb.inputs['Base Color'].default_value = lens[kind][0]
+        bb.inputs['Roughness'].default_value = lens[kind][1]
+        mi = len(lmats); lmats.append(m)
+        for i in idx:
+            f = bm.faces[i]; nrm = f.normal
+            vs = [LB.verts.new(v.co + nrm * 0.0015) for v in f.verts]
+            try:
+                nf = LB.faces.new(vs); nf.material_index = mi
+            except ValueError:
+                pass
+        cs_ = C[idx]
+        lights_found[kind.lower()] = [[round(float(c[0]), 3), round(float(c[1]), 3), round(float(c[2]), 3)]
+                                      for c in (cs_[cs_[:, 0] < 0].mean(0) if (cs_[:, 0] < 0).any() else None,
+                                                cs_[cs_[:, 0] > 0].mean(0) if (cs_[:, 0] > 0).any() else None) if c is not None]
+    if lmats:
+        LM = bpy.data.meshes.new('Lights'); LB.to_mesh(LM)
+        for m in lmats: LM.materials.append(m)
+        LO = bpy.data.objects.new('Lights', LM); bpy.context.scene.collection.objects.link(LO)
+    LB.free()
+    log('lamps:', ', '.join(f'{k} {len(v)} faces' for k, v in groups.items() if v) or 'none found by colour')
+else:
+    log('lamps: no body texture to read')
 bm.to_mesh(me); bm.free(); me.update()
 
 # ---- cabin tub: floor, front wall, back wall (the doors open onto it)
@@ -731,6 +859,10 @@ so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modif
 HM = mesh_from(HB, 'Hinges', [hmat]); HB.free()
 HO = bpy.data.objects.new('Hinges', HM); bpy.context.scene.collection.objects.link(HO)
 extra = [HO]
+if bpy.data.objects.get('Lights'):
+    extra.append(bpy.data.objects['Lights'])
+if lights_found:
+    info['lights'] = {k: v for k, v in lights_found.items()}
 if len(BAY.verts):
     mats_ = [m for _, m in sorted(bay_mats.values(), key=lambda t: t[0])]
     BM_ = mesh_from(BAY, 'Bay', mats_); BO = bpy.data.objects.new('Bay', BM_); bpy.context.scene.collection.objects.link(BO)

@@ -235,8 +235,11 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     blender = shutil.which('blender') or '/usr/bin/blender'
     gdir = os.path.join(job, 'game'); os.makedirs(gdir, exist_ok=True)
     if cat == 'character':
+        env_ = dict(os.environ, FORGE_STAGES=os.path.join(job, 'stages'))
         r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_rig_human.py'), '--', fitted, gdir, name],
-                           capture_output=True, text=True, timeout=3600)
+                           capture_output=True, text=True, timeout=3600, env=env_)
+        for l in r.stdout.splitlines():
+            if l.startswith('STAGE'): print(l, flush=True)       # skeleton, body, weights, test pose: shown live in the app
         log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'height' in l or 'weights' in l)[-1500:] + r.stderr[-600:])
         if 'RIG OK' not in r.stdout: raise RuntimeError('rig failed')
         for tag, f in (('', f'{gdir}/{name}_rigged.glb'), ('posed_', f'{gdir}/{name}_posed_preview.glb')):
@@ -267,6 +270,14 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
                         gdir, name, cat] + faces_, capture_output=True, text=True, timeout=3600)
     log('\n'.join(l for l in r.stdout.splitlines() if 'OK' in l or 'classes' in l or 'wheel outer' in l or 'body colour' in l)[-2000:] + r.stderr[-600:])
     if 'PARTS OK' not in r.stdout: raise RuntimeError('parts failed')
+    if cat != 'car' and re.search(r'tree|palm|bush|shrub|plant|hedge', name, re.I):
+        # trees inside out: trunk and branches, then the leaves as their own part (they sway in the game)
+        env_ = dict(os.environ, FORGE_STAGES=os.path.join(job, 'stages'))
+        r = subprocess.run([blender, '-b', '--factory-startup', '-P', os.path.join(HERE, 'forge_tree.py'), '--',
+                            f'{gdir}/{name}.glb', f'{gdir}/{name}.glb', name], capture_output=True, text=True, timeout=1800, env=env_)
+        for l in r.stdout.splitlines():
+            if l.startswith(('STAGE', 'TREE')): print(l, flush=True)
+        log('\n'.join(l for l in r.stdout.splitlines() if l.startswith('TREE')) + r.stderr[-400:])
     prev = os.path.join(HERE, 'forge_rig_preview.py' if cat == 'car' else 'hull_preview2.py')
     if cat == 'car':
         subprocess.run([blender, '-b', '--factory-startup', '-P', prev, '--', gdir, name, f'{job}/object_preview_open_', '1.0'], capture_output=True, timeout=1800)

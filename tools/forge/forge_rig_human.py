@@ -203,4 +203,65 @@ me2 = bpy.data.meshes.new_from_object(M.evaluated_get(dg)); P2 = bpy.data.object
 bpy.context.scene.collection.objects.link(P2); P2.data.transform(Matrix.Rotation(math.pi, 4, 'Z'))
 bpy.ops.object.select_all(action='DESELECT'); P2.select_set(True); bpy.context.view_layer.objects.active = P2
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}_posed_preview.glb', export_format='GLB', use_selection=True, export_yup=True)
+# ---- build stages (inside out): 1 the skeleton, 2 the body, 3 the weights (each body part in the colour of the bone
+# that moves it), 4 the test pose. Shown live in the app's viewer.
+try:
+    STG = os.environ.get('FORGE_STAGES') or os.path.join(os.path.dirname(os.path.abspath(OUT)), 'stages')
+    os.makedirs(STG, exist_ok=True)
+    def stage(n, label, objs):
+        path = os.path.join(STG, f'{n:02d}_{label.lower().replace(" ", "_")}.glb')
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in objs: o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_skins=False)
+        print('STAGE', n, label, path, flush=True)
+    turn = Matrix.Rotation(math.pi, 4, 'Z')               # back to the forge frame (front +Y), like the previews
+    # 1 skeleton: a stick for every bone, a ball at every joint
+    sb = bmesh.new()
+    for b in R.data.bones:
+        h = R.matrix_world @ b.head_local; t = R.matrix_world @ b.tail_local
+        d = t - h; L_ = d.length
+        if L_ < 1e-4: continue
+        g = bmesh.ops.create_cone(sb, cap_ends=True, segments=8, radius1=0.012, radius2=0.006, depth=L_)
+        q = d.normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        bmesh.ops.transform(sb, matrix=Matrix.Translation((h + t) / 2) @ q, verts=g['verts'])
+        g2 = bmesh.ops.create_uvsphere(sb, u_segments=8, v_segments=6, radius=0.02)
+        bmesh.ops.transform(sb, matrix=Matrix.Translation(h), verts=g2['verts'])
+    skm = bpy.data.meshes.new('Skeleton'); sb.to_mesh(skm); sb.free(); skm.transform(turn)
+    sko = bpy.data.objects.new('Skeleton', skm); bpy.context.scene.collection.objects.link(sko)
+    km = bpy.data.materials.new('Bone'); km.use_nodes = True
+    km.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (1.0, 0.75, 0.1, 1); skm.materials.append(km)
+    stage(1, 'Skeleton', [sko])
+    # 2 body (rest pose)
+    bm2 = bpy.data.meshes.new_from_object(M); bm2.transform(turn)
+    bo = bpy.data.objects.new('Body', bm2); bpy.context.scene.collection.objects.link(bo)
+    stage(2, 'Body', [bo, sko])
+    # 3 weights: each face takes the colour of the region of its strongest bone
+    regions = [('head', (0.95, 0.85, 0.2)), ('neck', (0.95, 0.6, 0.2)), ('spine', (0.9, 0.3, 0.3)), ('pelvis', (0.6, 0.2, 0.6)),
+               ('clavicle', (0.3, 0.6, 0.9)), ('upperarm', (0.2, 0.5, 0.95)), ('lowerarm', (0.2, 0.8, 0.9)), ('wrist', (0.3, 0.9, 0.6)),
+               ('finger', (0.5, 0.95, 0.4)), ('metacarpal', (0.5, 0.95, 0.4)), ('upperleg', (0.95, 0.45, 0.6)), ('lowerleg', (0.85, 0.3, 0.85)),
+               ('foot', (0.6, 0.6, 0.6)), ('toe', (0.6, 0.6, 0.6))]
+    wm = bpy.data.meshes.new_from_object(M); wm.transform(turn)
+    wo = bpy.data.objects.new('Weights', wm); bpy.context.scene.collection.objects.link(wo)
+    gname = {g.index: g.name for g in M.vertex_groups}
+    best = {}
+    for v in M.data.vertices:
+        if v.groups:
+            gmax = max(v.groups, key=lambda g: g.weight); best[v.index] = gname.get(gmax.group, '')
+    mats = {}
+    wm.materials.clear()
+    for key, col in regions + [('other', (0.35, 0.35, 0.35))]:
+        mm = bpy.data.materials.new('W_' + key); mm.use_nodes = True
+        mm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
+        mats[key] = len(wm.materials); wm.materials.append(mm)
+    for p_ in wm.polygons:
+        names_ = [best.get(i, '') for i in p_.vertices]
+        nm = max(set(names_), key=names_.count) if names_ else ''
+        key = next((k for k, _ in regions if k in nm.lower()), 'other')
+        p_.material_index = mats[key]
+    stage(3, 'Weights', [wo])
+    pp = bpy.data.objects.get(NAME + '_posed')
+    if pp: stage(4, 'Test pose', [pp])
+except Exception as e:
+    print('stage previews failed:', e)
 print('RIG OK', json.dumps(info))

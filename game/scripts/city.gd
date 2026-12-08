@@ -251,8 +251,67 @@ func _prop_mesh(file: String) -> Mesh:
 	var sc = doc.generate_scene(st)
 	var ms = _meshes(sc)
 	var mesh: Mesh = ms[0].mesh if ms.size() else null
+	if ms.size() > 1:
+		# a Forge model in parts (a tree's trunk and leaves): one mesh with every part's surfaces, placed as in the file
+		var am = ArrayMesh.new()
+		for mi in ms:
+			var xf: Transform3D = _rel_xf(mi, sc)
+			for si in mi.mesh.get_surface_count():
+				var arr = mi.mesh.surface_get_arrays(si)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for k in vs.size(): vs[k] = xf * vs[k]
+				arr[Mesh.ARRAY_VERTEX] = vs
+				if arr[Mesh.ARRAY_NORMAL] != null:
+					var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+					for k in ns.size(): ns[k] = (xf.basis * ns[k]).normalized()
+					arr[Mesh.ARRAY_NORMAL] = ns
+				arr[Mesh.ARRAY_TANGENT] = null
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				am.surface_set_material(am.get_surface_count() - 1, mi.mesh.surface_get_material(si))
+		mesh = am
+	if mesh: _wind(mesh)
 	sc.free()
 	return mesh
+
+func _rel_xf(n: Node, root: Node) -> Transform3D:
+	var t = Transform3D.IDENTITY
+	var c = n
+	while c != null and c != root:
+		if c is Node3D: t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+# Forge trees: the leaves (material ForgeLeaves_*) sway in the wind, more toward their tips; the trunk stays still
+const FORGE_LEAF_SHADER = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform float sway = 0.06;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float h = clamp(VERTEX.y / 8.0, 0.0, 1.0);
+	float t = TIME * 1.3 + w.x * 0.21 + w.z * 0.17;
+	VERTEX.x += sin(t) * sway * h * h;
+	VERTEX.z += cos(t * 0.83) * sway * h * h * 0.8;
+}
+void fragment() {
+	vec4 c = texture(albedo_tex, UV) * albedo;
+	ALBEDO = c.rgb; ROUGHNESS = 0.8;
+	ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA = c.a;
+}
+"""
+var _forge_leaf_shader: Shader = null
+func _wind(mesh: Mesh) -> void:
+	if not (mesh is ArrayMesh): return
+	for si in mesh.get_surface_count():
+		var m = mesh.surface_get_material(si)
+		if m is StandardMaterial3D and String(m.resource_name).begins_with("ForgeLeaves"):
+			if _forge_leaf_shader == null: _forge_leaf_shader = Shader.new(); _forge_leaf_shader.code = FORGE_LEAF_SHADER
+			var sm = ShaderMaterial.new(); sm.shader = _forge_leaf_shader
+			sm.set_shader_parameter("albedo_tex", (m as StandardMaterial3D).albedo_texture)
+			sm.set_shader_parameter("albedo", (m as StandardMaterial3D).albedo_color)
+			(mesh as ArrayMesh).surface_set_material(si, sm)
 
 func _props() -> void:
 	var P: Dictionary = man.props

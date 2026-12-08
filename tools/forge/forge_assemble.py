@@ -195,6 +195,35 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
             info['steer'] = [round(sx_, 3), round(dash_box[0] + 0.14, 3), round(min(dash_box[1] - 0.04, float(z0) + 1.0), 3)]
         else:
             info['steer'] = [round(sx_, 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
+    # ---- clearance test: seats under the roof and inside the cabin, room between the steering wheel and the seat
+    clr = {}
+    seats = [o for o in newp if dash_box is None or o is not newp[0]]
+    if seats:
+        SV = np.concatenate([verts(o) for o in seats])
+        top_room = float(z1 - 0.06 - SV[:, 2].max())
+        side_room = float(min(SV[:, 0].min() - x0, x1 - SV[:, 0].max()))
+        clr['seat_head_room_m'] = round(top_room, 3); clr['seat_side_room_m'] = round(side_room, 3)
+        if top_room < 0:          # seat through the roof: lower its height to fit
+            k = (SV[:, 2].max() - z0 + top_room) / max(1e-3, SV[:, 2].max() - z0)
+            for o in seats:
+                xform(o, Matrix.Translation(Vector((0, 0, z0))) @ Matrix.Scale(k, 4) @ Matrix.Translation(Vector((0, 0, -z0))))
+            clr['seats_scaled_to_fit_roof'] = round(float(k), 3)
+        if side_room < 0.02:      # seats through the doors: pull them toward the centre line
+            for o in seats:
+                V_ = verts(o); cxo = (V_[:, 0].min() + V_[:, 0].max()) / 2
+                xform(o, Matrix.Translation(Vector((-np.sign(cxo) * (0.02 - side_room), 0, 0))))
+            clr['seats_moved_in_m'] = round(0.02 - side_room, 3)
+        if info.get('steer'):
+            front_y = float(np.concatenate([verts(o) for o in seats])[:, 1].min())
+            gap = front_y - float(info['steer'][1])
+            clr['steering_to_seat_m'] = round(gap, 3)
+            if gap < 0.25:        # no room for the driver's knees: seats back (inside the cabin)
+                mv = min(0.25 - gap, max(0.0, y1 - float(np.concatenate([verts(o) for o in seats])[:, 1].max()) - 0.02))
+                for o in seats:
+                    xform(o, Matrix.Translation(Vector((0, mv, 0))))
+                clr['seats_moved_back_m'] = round(mv, 3)
+    info['clearance'] = clr
+    log('clearance ' + json.dumps(clr))
     bpy.ops.object.select_all(action='DESELECT')
     for o in newp:
         o.select_set(True)

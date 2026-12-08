@@ -40,7 +40,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-COLOUR_KEYS = ("brightness", "contrast", "saturation", "gamma", "hue", "tint", "tint_strength", "select_hue", "shift")
+COLOUR_KEYS = ("brightness", "contrast", "saturation", "gamma", "hue", "tint", "tint_strength", "select_hue", "shift", "even")
 MAT_KEYS = ("roughness", "metallic", "emissive")
 TEMPLATE_SUFFIXES = ("_wheel.glb", "_steer.glb")     # placed by the json, transformed around their own origin
 
@@ -279,6 +279,17 @@ def colour_ops(rgb: np.ndarray, o: dict, mask: np.ndarray | None):
     if "saturation" in o:
         lum = (x @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
         x = lum + (x - lum) * float(o["saturation"])
+    if "even" in o and float(o["even"]) > 0:
+        # de-lighting: the generator paints light and shadow into the texture (a dark side, a bright roof). The broad
+        # brightness changes (larger than ~1/24 of the texture) are evened out; edges, panel lines and detail stay.
+        from scipy import ndimage as _ndi
+        k = float(o["even"]); lum = x @ np.array([0.2126, 0.7152, 0.0722])
+        sig = max(4.0, min(x.shape[:2]) / 24.0)
+        wgt = np.ones_like(lum) if mask is None else mask.astype(np.float32)
+        blur = _ndi.gaussian_filter(lum * wgt, sig) / np.maximum(_ndi.gaussian_filter(wgt, sig), 1e-3)
+        target = float(np.median(lum[wgt > 0.5])) if (wgt > 0.5).any() else float(lum.mean())
+        gain = np.clip(target / np.maximum(blur, 1e-3), 0.5, 2.0) ** k
+        x = x * gain[..., None]
     if "shift" in o:                       # move the colour's average, keeping the texture's own variation
         x = x + np.array(o["shift"], dtype=np.float32)
     if "contrast" in o:
@@ -547,6 +558,7 @@ def parse_text(text: str) -> dict:
         m = re.search(r"(?:make it|colou?r(?:ed)?|recolou?r(?: it)?(?: to)?)\s+(taxi yellow|" + "|".join(NAMED) + r"|#[0-9a-f]{6})\b", t)
         if m:
             r.update(tint=NAMED.get(m.group(1), m.group(1)), tint_strength=0.85)
+    if re.search(r"even (out )?(the )?(light|lighting|shading)|remove (the )?(baked )?(light|shadows?)|de-?light|flat light", t): r["even"] = 0.8
     if re.search(r"\bcent(er|re)\b", t): r["center"] = True
     if re.search(r"on the ground|ground it|stand on the ground", t): r["ground"] = True
     return r
@@ -736,6 +748,16 @@ def _cli():
         except Exception:
             recipe[k] = v
     apply(job, recipe)
+    # a fix you made by hand is remembered (Forge builds it in once you keep making the same fix)
+    try:
+        import learn
+        rec = dict(recipe)
+        if isinstance(rec.get("text"), str):
+            rec.update(parse_text(rec["text"]))
+        cat = json.load(open(os.path.join(job, "object_report.json"))).get("category", "prop")
+        learn.record("adjust", cat, job, rec)
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
