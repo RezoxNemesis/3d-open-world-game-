@@ -492,7 +492,7 @@ def slope_along(pr_, k=4):
     return out
 # -- bonnet: walking back from the nose: the front edge is where the steep nose turns into a near-level top; the
 # rear edge is where the top dips (wiper cowl) or turns steep again (windscreen)
-pf = centre_profile(ymin + 0.02, y0c)
+pf = centre_profile(ymin + 0.02, y0c + 0.6)      # past the cabin box: the cowl can sit inside it
 bon = None
 if len(pf):
     ok_ = ~np.isnan(pf[:, 1]); sl = slope_along(pf)
@@ -552,7 +552,7 @@ if not bon:
 
 # -- boot lid: walking forward from the tail: the rear lip is where the steep tail turns near-level; the front edge
 # is where it starts climbing into the rear window
-pr = centre_profile(ymax - 0.02, y1c)
+pr = centre_profile(ymax - 0.02, y1c - 0.6)
 bt = None
 if len(pr):
     ok_ = ~np.isnan(pr[:, 1]); sl = slope_along(pr)
