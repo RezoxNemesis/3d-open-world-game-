@@ -224,11 +224,12 @@ func _spawn_boats() -> void:
 	var bp = data_dir + "/props/speedboat.glb"
 	if not FileAccess.file_exists(bp): return
 	var pz = player.global_position.z if player else 0.0
+	var px = player.global_position.x if player else 0.0
 	var west = null; var east = null
 	for r in city.man.get("roads", []):
 		for q in r.pts:
 			var p = Vector3(float(q[0]), 0.0, -float(q[1]))
-			if absf(p.z - pz) > 600.0: continue
+			if absf(p.z - pz) > 600.0 or absf(p.x - px) > 2200.0: continue     # this island's shores, not the far side of the river
 			if west == null or p.x < west.x: west = p
 			if east == null or p.x > east.x: east = p
 	for e in [[west, -1.0], [east, 1.0]]:
