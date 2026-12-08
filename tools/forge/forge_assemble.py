@@ -115,21 +115,17 @@ if os.path.isfile(f'{PDIR}/wheel.glb'):
 if os.path.isfile(f'{PDIR}/steer.glb'):
     clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 5000)
     V = verts(S)
-    # the generator keeps the picture's up: the rim is the upper part, the column hangs below it
-    zc = np.percentile(V[:, 2], 45)
-    rim = V[V[:, 2] >= zc]
-    c, w, e = pca(rim)
-    n = e[:, 0]
-    hubc = rim.mean(0)
-    # the column is what sticks out furthest from the rim's plane: it must end up on the -n side
-    d = (V - hubc) @ n
-    far = d[np.abs(d) >= np.percentile(np.abs(d), 92)]
-    if far.mean() > 0:
-        n = -n
-    # facing the driver (+y) and a little up; column goes forward / down
+    # the generator keeps the picture's up (the rim on top, the column hanging below and forward) and the rim's
+    # tilt: only turn it about the vertical so the column points to the front (-y), the rim faces the driver
+    top = V[V[:, 2] >= np.percentile(V[:, 2], 50)]
+    col = V[V[:, 2] <= np.percentile(V[:, 2], 20)]
+    hubc = top.mean(0)
+    h = col[:, :2].mean(0) - hubc[:2]
+    ang = math.atan2(h[1], h[0]) if np.linalg.norm(h) > 1e-4 else -math.pi / 2
     xform(S, Matrix.Translation(-Vector(hubc)))
-    xform(S, rot_to(n, (0, 0.94, 0.34)))
-    V = verts(S); dia = np.percentile(np.linalg.norm(V[:, [0, 2]] - 0, axis=1), 98) * 2
+    xform(S, Matrix.Rotation(-math.pi / 2 - ang, 4, 'Z'))
+    V = verts(S); topv = V[V[:, 2] >= np.percentile(V[:, 2], 50)]
+    dia = np.ptp(topv[:, 0])
     xform(S, Matrix.Scale(0.42 / max(dia, 1e-3), 4))
     matte(S, 0.7)
     S.name = NAME + '_steer'
