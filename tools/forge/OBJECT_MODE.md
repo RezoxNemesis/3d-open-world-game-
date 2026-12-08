@@ -101,3 +101,22 @@ its axle, sized to the measured radius with the hub outward; the steering wheel 
 dashboard spans the cabin front and two seats stand behind it on the cabin floor. Any adjustment is re-applied
 afterwards, and a vehicle that is already in Lumen City is reinstalled. The shell-only version is kept in
 `game_before_parts/`.
+
+## Inside-out builds with stage previews (4.0)
+
+Vehicles are rebuilt in the order a real pipeline uses, and every stage is shown under the 3-D viewer
+(**BUILD STAGES**) to turn and check:
+
+1. **Skeleton** – axles and wheels, floor, the cabin frame (front, back, roof, belt line) and the door outlines,
+   measured from the model and the sheet (blue wheels, yellow cabin, red doors).
+2. **Cabin** – a clean cabin tub on the skeleton: floor, front wall, back wall, roof lining.
+3. **Shell** – the generated body with its own inside clutter removed (a face stays only if it can be seen from
+   outside), so doors open onto the cabin.
+4. **Moving parts** – doors cut along the skeleton's outlines, given thickness and an inner side, shown open.
+5. **Interior + parts** – the parts sheet's dashboard, seats and steering wheel inside the cabin, the generated wheels
+   on the axles.
+
+After stage 4 the build waits: **✓ Approve** carries on (parts, adjustments, install), **🛠 Fix** opens Adjust,
+**↻ Redo** builds the stages again. Every finished vehicle goes through this automatically; right-click → 🏗 or an
+inbox `name.build.json` (`{"review": false, "install": true}` to skip the wait) rebuilds an older one.
+Files: `stages/NN_name.glb`; the clean shell is kept in `game_before_insideout/`.
