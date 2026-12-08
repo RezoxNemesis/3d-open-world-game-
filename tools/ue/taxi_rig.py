@@ -81,8 +81,12 @@ for o, _ in parts:
     o.parent = None
 def pivot(g):
     """Forge stores hinged parts and the steering wheel around their own pivot; the json says where it goes."""
-    if g in J.get("parts", {}):
-        return Matrix.Translation(Vector(J["parts"][g]["hinge"]))
+    P_ = J.get("parts", {})
+    if g in P_:
+        h = Vector(P_[g].get("hinge", (0, 0, 0)))
+        if P_[g].get("parent") in P_:                  # window glass: relative to its door's hinge
+            h = h + Vector(P_[P_[g]["parent"]]["hinge"])
+        return Matrix.Translation(h)
     if g == "steering" and st:
         return Matrix.Translation(Vector(st))
     return Matrix()
@@ -119,6 +123,8 @@ for key, c in J["wheels"].items():
     h = P(c)
     bone("wheel_" + key, h, h + Vector((0, 0.25 if h.y > 0 else -0.25, 0)), "body")
 for k, p in J.get("parts", {}).items():
+    if p.get("parent") or "hinge" not in p:
+        continue                                        # rides on its parent's bone
     h = P(p["hinge"]); ax = ROT.to_3x3() @ Vector(p["axis"])
     bone(k, h, h + ax.normalized() * 0.25 if ax.length else h + Vector((0, 0, 0.25)), "body")
 if st:
@@ -142,8 +148,13 @@ pdir = os.path.splitext(out)[0] + "_parts"
 os.makedirs(pdir, exist_ok=True)
 piv = {}
 groups = {}
+def owner(g):
+    p = J.get("parts", {}).get(g, {})
+    return p["parent"] if p.get("parent") in names else (g if g in names else "body")
+
+
 for o, g in parts:
-    groups.setdefault(g if g in names else "body", []).append(o)
+    groups.setdefault(owner(g), []).append(o)
 for g, objs in groups.items():
     if g.startswith("wheel_") and g not in ("wheel_FL", "wheel_FR"):
         continue                                    # one left and one right wheel are enough
@@ -169,13 +180,13 @@ for g, objs in groups.items():
     bpy.data.objects.remove(j)
 piv["_wheels"] = {k: list(arm_data.bones["wheel_" + k].head_local) for k in J["wheels"]}
 piv["_radius"] = r
-piv["_open_deg"] = {k: -p.get("open_deg", 0) for k, p in J.get("parts", {}).items()}
+piv["_open_deg"] = {k: -p.get("open_deg", 0) for k, p in J.get("parts", {}).items() if "open_deg" in p}
 json.dump(piv, open(os.path.join(pdir, "pivots.json"), "w"), indent=1)
 print("PARTS_OK", pdir, sorted(piv))
 
 # join into one mesh with one vertex group per part
 for o, g in parts:
-    g = bn(g) if bn(g) in names else bn("body")
+    g = bn(owner(g))
     vg = o.vertex_groups.new(name=g)
     vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
 bpy.ops.object.select_all(action="DESELECT")
