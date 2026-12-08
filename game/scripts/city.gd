@@ -400,7 +400,7 @@ func _props() -> void:
 	var P: Dictionary = man.props
 	var defs = {"tree": ["tree_%d.glb", 3], "tree_far": ["tree_far_%d.glb", 3], "lamp": ["lamp.glb", 1], "traffic_light": ["traffic_light.glb", 1], "water_tower": ["water_tower.glb", 1], "hvac": ["hvac_%d.glb", 3], "hydrant": ["hydrant.glb", 1], "awning": ["awning_%d.glb", 3], "litter_bin": ["litter_bin.glb", 1], "bench": ["bench.glb", 1],
 		"meter": ["meter.glb", 1], "trash_bags": ["trash_bags_%d.glb", 3], "news_box": ["news_box_%d.glb", 3], "mailbox": ["mailbox.glb", 1], "bike_rack": ["bike_rack.glb", 1],
-		"steam_stack": ["steam_stack.glb", 1], "bus_shelter": ["bus_shelter.glb", 1], "shed": ["shed.glb", 1], "hotdog_cart": ["hotdog_cart.glb", 1]}
+		"steam_stack": ["steam_stack.glb", 1], "bus_shelter": ["bus_shelter.glb", 1], "shed": ["shed.glb", 1], "hotdog_cart": ["hotdog_cart.glb", 1], "subway_entrance": ["subway_entrance.glb", 1]}
 	# food carts (OREZ Forge) stand on the sidewalk beside every sixth bench, facing the street the way the bench does
 	if P.has("bench") and not P.has("hotdog_cart") and FileAccess.file_exists(data_dir + "/props/hotdog_cart.glb"):
 		var carts = []
@@ -458,7 +458,7 @@ func _props() -> void:
 				if kind == "hvac": mmi.visibility_range_end = 900.0
 				if kind == "awning": mmi.visibility_range_end = 450.0
 				if kind in ["hotdog_cart", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
-				if kind in ["bus_shelter", "shed", "steam_stack"]: mmi.visibility_range_end = 450.0
+				if kind in ["bus_shelter", "shed", "steam_stack", "subway_entrance"]: mmi.visibility_range_end = 450.0
 				if kind == "water_tower": mmi.visibility_range_end = 3000.0
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
 				add_child(mmi)

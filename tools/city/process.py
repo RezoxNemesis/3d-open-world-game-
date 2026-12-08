@@ -975,6 +975,38 @@ for b in blds:
         c = mid + n_ * 0.05
         props['shed'].append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(ground(c[0], c[1])) + 0.15, 2), round(math.degrees(math.atan2(n_[0], n_[1])), 1), round(L - 0.6, 2)])
         break
+# ------------------------------------------------------------------ subway entrances (OSM railway=subway_entrance), facing their street
+props['subway_entrance'] = []
+try:
+    ep = f'{DATA}/entrances.json'
+    if not os.path.isfile(ep):
+        import urllib.request, urllib.parse
+        bb = f'{LATA},{LONA},{LATB},{LONB}'
+        q = f'[out:json][timeout:300];node["railway"="subway_entrance"]({bb});out body;'
+        for ep_url in ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'):
+            try:
+                raw = urllib.request.urlopen(urllib.request.Request(ep_url, data=urllib.parse.urlencode({'data': q}).encode(),
+                                             headers={'User-Agent': 'LumenCity-game-builder/1.0'}), timeout=300).read()
+                json.loads(raw); open(ep, 'wb').write(raw); break
+            except Exception as e:
+                log('entrances fetch', ep_url, e)
+    if os.path.isfile(ep):
+        for e in json.load(open(ep)).get('elements', []):
+            x, y = proj(e['lat'], e['lon']); pt = Point(x, y)
+            if not WORLD.contains(pt) or not LANDp.contains(pt): continue
+            hd = 0.0
+            best = None
+            for r in roads:
+                if r['k'] in ('service', 'footway', 'path'): continue
+                d_ = r['line'].distance(pt)
+                if d_ < 40 and (best is None or d_ < best[0]): best = (d_, r)
+            if best:
+                L_ = best[1]['line']; s_ = L_.project(pt); a = L_.interpolate(max(0, s_ - 1)); b_ = L_.interpolate(min(L_.length, s_ + 1))
+                hd = math.degrees(math.atan2(b_.x - a.x, b_.y - a.y))         # the stairs run along the street
+            props['subway_entrance'].append([round(x, 2), round(y, 2), round(float(ground(x, y)) + 0.1, 2), round(hd, 1)])
+    log('subway entrances', len(props['subway_entrance']))
+except Exception as e:
+    log('subway entrances skipped', e)
 # ------------------------------------------------------------------ fire escapes on brick and stone walk-ups (and a way to the roof):
 # [x, y, ground z, heading (out of the wall), width, floors, floor height, first platform height]
 fe = []
