@@ -103,9 +103,16 @@ if LONG:
     cab_rear = float((np.percentile(cabg, 97) if len(cabg) > 5 else cab_front + 1.3) + 0.35)
     doors_y = [(cab_front + 0.12, min(cab_front + 1.0, cab_rear - 0.25))]
 else:
-    gaps = np.diff(ys); gi = int(np.argmax(gaps)) if len(gaps) else 0
-    bpil = float((ys[gi] + ys[gi + 1]) / 2) if len(gaps) and gaps[gi] > 0.06 else (cab_front + ys.max()) / 2
     last = float(np.percentile(ys, 98))
+    # the B pillar: a break in the side glass near the middle of the cabin (not the small quarter-window break)
+    mid = cab_front + 0.48 * (last - cab_front)
+    gaps = np.diff(ys)
+    cand = [i for i in range(len(gaps)) if gaps[i] > 0.05 and abs((ys[i] + ys[i + 1]) / 2 - mid) < 0.35 * (last - cab_front)]
+    if cand:
+        gi = min(cand, key=lambda i: abs((ys[i] + ys[i + 1]) / 2 - mid) - gaps[i] * 2)
+        bpil = float((ys[gi] + ys[gi + 1]) / 2)
+    else:
+        bpil = mid
     cab_rear = min(last + 0.15, yr - R * 0.2)
     doors_y = [(cab_front + 0.05, bpil - 0.03), (bpil + 0.03, min(last + 0.02, yr - R * 1.05))]
 # floor: the body's lower edge along the door openings (away from the wheel arches)
