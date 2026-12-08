@@ -58,13 +58,23 @@ func build(dir: String, name_: String, color: Color) -> void:
 		var sp = SpotLight3D.new(); sp.position = CarParts.b2g(hp) + Vector3(0, 0, 0.05); sp.rotation.x = deg_to_rad(-6.0)
 		sp.rotate_y(PI); sp.spot_range = 38.0; sp.spot_angle = 32.0; sp.light_energy = 0.0; sp.light_color = Color(1.0, 0.94, 0.82)
 		sp.shadow_enabled = false; add_child(sp); head_spots.append(sp)
-	# collision: a box for the lower body and one for the cabin (the wheels are rays)
+	# collision: Forge cars collide with their own shape (one convex hull of the far copy); others with two boxes
+	# (lower body and cabin). The wheels are rays either way.
 	var mn: Array = info.min; var mx: Array = info.max
 	var L = float(mx[1]) - float(mn[1]); var W = float(mx[0]) - float(mn[0]); var H = float(mx[2])
-	var low = BoxShape3D.new(); low.size = Vector3(W * 0.96, H * 0.42, L * 0.98)
-	var cs = CollisionShape3D.new(); cs.shape = low; cs.position = Vector3(0, H * 0.21 + 0.18, -(float(mn[1]) + float(mx[1])) * 0.5); add_child(cs)
-	var cab = BoxShape3D.new(); cab.size = Vector3(W * 0.86, H * 0.4, L * 0.5)
-	var cs2 = CollisionShape3D.new(); cs2.shape = cab; cs2.position = Vector3(0, H * 0.72, -(float(mn[1]) + float(mx[1])) * 0.5 + L * 0.05); add_child(cs2)
+	var hulls = 0
+	if far:
+		for mi in far.find_children("*", "MeshInstance3D", true, false):
+			var sh = (mi as MeshInstance3D).mesh.create_convex_shape(true, true)
+			if sh == null: continue
+			var csh = CollisionShape3D.new(); csh.shape = sh
+			add_child(csh); csh.global_transform = (mi as Node3D).global_transform
+			hulls += 1
+	if hulls == 0:
+		var low = BoxShape3D.new(); low.size = Vector3(W * 0.96, H * 0.42, L * 0.98)
+		var cs = CollisionShape3D.new(); cs.shape = low; cs.position = Vector3(0, H * 0.21 + 0.18, -(float(mn[1]) + float(mx[1])) * 0.5); add_child(cs)
+		var cab = BoxShape3D.new(); cab.size = Vector3(W * 0.86, H * 0.4, L * 0.5)
+		var cs2 = CollisionShape3D.new(); cs2.shape = cab; cs2.position = Vector3(0, H * 0.72, -(float(mn[1]) + float(mx[1])) * 0.5 + L * 0.05); add_child(cs2)
 	var wmesh = _glb(dir + "/" + name_ + "_wheel.glb")
 	var r = float(info.radius)
 	for k in info.wheels:

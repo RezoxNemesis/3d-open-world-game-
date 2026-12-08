@@ -293,28 +293,50 @@ for di, (y0_, y1_) in enumerate(doors_y):
         ok = ~np.isnan(P[:, :, 0])
         if ok.sum() < 40:
             continue
-        nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); vid = {}
-        for i in range(len(ys)):
-            for j in range(len(zs)):
-                if ok[i, j]: vid[i, j] = nb.verts.new(Vector(P[i, j]))
-        for i in range(len(ys) - 1):
-            for j in range(len(zs) - 1):
-                q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-                if not all(ok[c] for c in q):
-                    continue
-                pts = [P[c] for c in q]
-                if max(np.linalg.norm(pts[k] - pts[(k + 1) % 4]) for k in range(4)) > 0.09:
-                    continue                                   # a jump (edge of a panel): no stretched quad
-                vs = [vid[c] for c in q]
-                if sd > 0: vs = vs[::-1]
-                try:
-                    f = nb.faces.new(vs)
-                except ValueError:
-                    continue
-                for lp, c in zip(f.loops, (q if sd <= 0 else q[::-1])):
-                    lp[uvs].uv = ((P[c][1] - ys[0]) / (ys[-1] - ys[0]), (P[c][2] - zs[0]) / (zs[-1] - zs[0] + STEP))
-        loose = [v for v in nb.verts if not v.link_faces]
-        bmesh.ops.delete(nb, geom=loose, context='VERTS')
+        # the side window: the glass inside the door's upper frame (the frame itself stays on the door).
+        # It becomes its own part that slides down into the door.
+        coltop = np.array([np.nanmax(P[i, :, 2]) if ok[i].any() else -9 for i in range(len(ys))])
+        def in_window(c):
+            i, j = c
+            return (P[i, j, 2] > belt + 0.03 and P[i, j, 2] < coltop[i] - 0.045 and ys[i] > y0_ + 0.05 and ys[i] < y1_ - 0.05)
+        def grid_mesh(want_window):
+            nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); vid = {}
+            for i in range(len(ys)):
+                for j in range(len(zs)):
+                    if ok[i, j]: vid[i, j] = nb.verts.new(Vector(P[i, j]))
+            for i in range(len(ys) - 1):
+                for j in range(len(zs) - 1):
+                    q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                    if not all(ok[c] for c in q):
+                        continue
+                    if want_window is not None and all(in_window(c) for c in q) != want_window:
+                        continue
+                    pts = [P[c] for c in q]
+                    if max(np.linalg.norm(pts[k] - pts[(k + 1) % 4]) for k in range(4)) > 0.09:
+                        continue                                   # a jump (edge of a panel): no stretched quad
+                    vs = [vid[c] for c in q]
+                    if sd > 0: vs = vs[::-1]
+                    try:
+                        f = nb.faces.new(vs)
+                    except ValueError:
+                        continue
+                    for lp, c in zip(f.loops, (q if sd <= 0 else q[::-1])):
+                        lp[uvs].uv = ((P[c][1] - ys[0]) / (ys[-1] - ys[0]), (P[c][2] - zs[0]) / (zs[-1] - zs[0] + STEP))
+            loose = [v for v in nb.verts if not v.link_faces]
+            bmesh.ops.delete(nb, geom=loose, context='VERTS')
+            return nb
+        wb_ = grid_mesh(True)
+        win_obj = None
+        if len(wb_.faces) > 60:
+            wm = bpy.data.meshes.new('win_' + key[5:]); wb_.to_mesh(wm)
+            win_obj = bpy.data.objects.new('Part_win_' + key[5:], wm); bpy.context.scene.collection.objects.link(win_obj)
+            for poly in wm.polygons: poly.use_smooth = True
+            bake_door(win_obj, 'win_' + key[5:])
+            bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = win_obj; win_obj.select_set(True)
+            so = win_obj.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.006; so.offset = -1.0
+            bpy.ops.object.modifier_apply(modifier='t')
+        wb_.free()
+        nb = grid_mesh(False if win_obj is not None else None)     # no window found: the door keeps its glass
         dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
         do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
         for poly in dm.polygons: poly.use_smooth = True
@@ -354,6 +376,14 @@ for di, (y0_, y1_) in enumerate(doors_y):
         dm.transform(Matrix.Translation(-Vector(hinge)))
         parts[key] = {'hinge': hinge, 'axis': [0, 0, 1], 'open_deg': 62 if sd < 0 else -62, 'node': 'Part_' + key}
         door_objs.append(do)
+        if win_obj is not None:
+            wz = [v.co.z for v in win_obj.data.vertices]
+            drop = round(float(max(wz) - min(wz)) * 0.92, 3)
+            win_obj.data.transform(Matrix.Translation(-Vector(hinge)))      # in the door's own frame: it moves with the door
+            wk = 'win_' + key[5:]
+            parts[wk] = {'hinge': [0.0, 0.0, 0.0], 'parent': key, 'slide': [0.0, 0.0, -drop], 'node': 'Part_' + wk}
+            door_objs.append(win_obj)
+            log(wk, len(win_obj.data.polygons), 'faces, slides down', drop, 'm into the door')
         # the body loses what the door now is (the mirror, sticking out past the panel, stays on the body)
         zr = np.clip(np.searchsorted(zs, C[:, 2]), 0, len(zs) - 1)
         facing = (C[:, 2] < belt) | (np.abs(N[:, 0]) > 0.45)
@@ -717,7 +747,8 @@ dup = list(bpy.context.selected_objects)
 for o in dup:
     nm = o.name.split('.')[0][5:] if o.name.startswith('Part_') else None
     if nm and nm in parts:
-        o.data.transform(Matrix.Translation(Vector(parts[nm]['hinge'])))
+        hp = parts[parts[nm]['parent']]['hinge'] if parts[nm].get('parent') else parts[nm]['hinge']
+        o.data.transform(Matrix.Translation(Vector(hp)))
 bpy.context.view_layer.objects.active = dup[0]; bpy.ops.object.join(); far = bpy.context.view_layer.objects.active
 far.name = 'BodyFar'
 n_ = len(far.data.polygons)
@@ -730,11 +761,19 @@ log('body', len(me.polygons), 'faces up close; far copy', min(n_, 20000))
 
 stage(3, 'Shell', [body, T] + extra)
 for o in door_objs:
-    k = o.name[5:]; o.location = parts[k]['hinge']; a_ = math.radians(parts[k]['open_deg'])
-    o.rotation_euler = (a_, 0, 0) if parts[k]['axis'][0] else (0, 0, a_)
+    k = o.name[5:]; pk = parts[k]
+    if pk.get('parent'):           # a window: with its door (shown closed on the door, lowered)
+        par = parts[pk['parent']]; a_ = math.radians(par['open_deg'])
+        o.location = Vector(par['hinge']); o.rotation_euler = (0, 0, a_)
+        o.data.transform(Matrix.Translation(Vector(pk['slide']))); o['_slid'] = True
+        continue
+    o.location = pk['hinge']; a_ = math.radians(pk['open_deg'])
+    o.rotation_euler = (a_, 0, 0) if pk['axis'][0] else (0, 0, a_)
 stage(4, 'Moving parts', [body, T] + extra + door_objs)
 for o in door_objs:
     o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
+    if o.get('_slid'):
+        o.data.transform(Matrix.Translation(-Vector(parts[o.name[5:]]['slide']))); del o['_slid']
 
 bpy.ops.object.select_all(action='DESELECT')
 for o in [body, T] + extra + door_objs:

@@ -19,7 +19,11 @@ static func attach(root: Node3D, dir: String, info: Dictionary) -> Dictionary:
 	if info.has("interior"):
 		var inn = glb(dir + "/" + String(info.interior))
 		if inn: inn.name = "Interior"; root.add_child(inn)
-	for k in info.get("parts", {}):
+	# parts on parts (a window inside its door) come after the part they ride on
+	var order = []
+	for k in info.get("parts", {}): if not info.parts[k].has("parent"): order.append(k)
+	for k in info.get("parts", {}): if info.parts[k].has("parent"): order.append(k)
+	for k in order:
 		var p: Dictionary = info.parts[k]
 		var mesh: Node3D = null
 		if p.has("node"):
@@ -30,8 +34,14 @@ static func attach(root: Node3D, dir: String, info: Dictionary) -> Dictionary:
 			mesh = glb(dir + "/" + String(p.file))
 		if mesh == null: continue
 		var piv = Node3D.new(); piv.name = "Hinge_" + k; piv.position = b2g(p.hinge)
-		root.add_child(piv); piv.add_child(mesh)
-		out[k] = {"pivot": piv, "axis": b2g(p.axis).normalized(), "open": deg_to_rad(float(p.open_deg)), "t": 0.0, "want": 0.0}
+		var host: Node3D = root
+		if p.has("parent") and out.has(String(p.parent)): host = out[String(p.parent)].pivot
+		host.add_child(piv); piv.add_child(mesh)
+		if p.has("slide"):
+			# a sliding part (a door window going down): moves along its slide instead of turning
+			out[k] = {"pivot": piv, "base": piv.position, "slide": b2g(p.slide), "t": 0.0, "want": 0.0}
+		else:
+			out[k] = {"pivot": piv, "axis": b2g(p.axis).normalized(), "open": deg_to_rad(float(p.open_deg)), "t": 0.0, "want": 0.0}
 	return out
 
 # eases every part toward its wanted opening (0 closed .. 1 open)
@@ -41,7 +51,8 @@ static func animate(parts: Dictionary, dt: float) -> void:
 		if absf(p.t - p.want) < 0.001: continue
 		p.t = move_toward(p.t, p.want, dt * 1.6)
 		var e = p.t * p.t * (3.0 - 2.0 * p.t)
-		p.pivot.transform.basis = Basis(p.axis, p.open * e)
+		if p.has("slide"): p.pivot.position = p.base + p.slide * e
+		else: p.pivot.transform.basis = Basis(p.axis, p.open * e)
 
 # light materials on a car (duplicated per car so each car switches its own)
 static func light_mats(n: Node, out: Dictionary) -> void:

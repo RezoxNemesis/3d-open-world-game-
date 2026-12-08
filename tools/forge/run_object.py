@@ -217,8 +217,17 @@ def finish(job, cat='auto', length=0.0, height=0.0, log=print):
     if cat == 'car' and side_ is not None and side_ < 0.7:
         # the side view shows the whole length: a missing cab or panel shows up there first (food truck 0.64 had no front)
         iou_ = min(iou_, side_)
+    # completeness: a large piece missing from a view (a roof, a side panel, an end) fails the gate even when the
+    # overall match looks fine; the app then makes it again with a different input
+    miss_ = rep_.get('missing', {})
+    gaps_ = {v: m_ for v, m_ in miss_.items() if m_.get('frac', 0) > (0.06 if cat == 'car' else 0.1)}
+    if gaps_:
+        log('completeness: missing ' + ', '.join(f"{m_['where']} of the {v} view ({m_['frac'] * 100:.0f}%)" for v, m_ in gaps_.items()))
+        if cat == 'car' and any(m_.get('where') == 'top' for m_ in gaps_.values()):
+            iou_ = min(iou_, thr_ - 0.01)          # a car without its roof is not a car
     accept_ = os.environ.get('FORGE_ACCEPT') == '1' and iou_ >= thr_ - 0.07   # the app's last try: keep the best of 3 if it is close
-    json.dump({'iou': round(iou_, 3), 'threshold': thr_, 'ok': bool(iou_ >= thr_ or accept_), 'accepted_close': bool(accept_ and iou_ < thr_)},
+    json.dump({'iou': round(iou_, 3), 'threshold': thr_, 'ok': bool(iou_ >= thr_ or accept_), 'accepted_close': bool(accept_ and iou_ < thr_),
+               'missing': miss_},
               open(os.path.join(job, 'gate.json'), 'w'))
     if iou_ < thr_ and not accept_:
         raise RuntimeError(f'the 3-D model does not match the views (match {iou_:.2f}); make it again (Try again)')

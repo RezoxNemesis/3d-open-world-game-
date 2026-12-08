@@ -145,6 +145,24 @@ def score(Vo, F):
         ious[v] = (s & mr_).sum() / max(1, (s | mr_).sum())
     return float(np.mean(list(ious.values()))), ious
 
+def missing(Vo, F):
+    """Completeness: where a view's picture has the object but the model doesn't (a missing roof, panel or end).
+    The largest missing patch per view: its share of the picture's outline and where it sits (top/middle/bottom)."""
+    out = {}
+    for v, (img, m) in views.items():
+        mr_ = RAWM.get(v, m)
+        s = raster_sil(Vo, F, v, mr_.shape)
+        miss = ndi.binary_opening(mr_ & ~s, iterations=2)
+        lab, n = ndi.label(miss)
+        if not n:
+            out[v] = {'frac': 0.0}; continue
+        sizes = ndi.sum(miss, lab, range(1, n + 1)); k = int(np.argmax(sizes)) + 1
+        ys_ = np.nonzero(lab == k)[0]; rows = np.nonzero(mr_.any(1))[0]
+        rel = (ys_.mean() - rows.min()) / max(1, rows.max() - rows.min())
+        out[v] = {'frac': round(float(sizes[k - 1] / max(1, mr_.sum())), 4),
+                  'where': 'top' if rel < 0.33 else ('bottom' if rel > 0.67 else 'middle')}
+    return out
+
 F = mesh.faces
 Fs = F[np.random.default_rng(0).choice(len(F), min(len(F), 40000), replace=False)]
 if a.yaw is None:
@@ -337,7 +355,8 @@ if a.paint <= 0:
     keep.apply_transform(Tm)
     if np.linalg.det(Tm[:3, :3]) < 0: pass
     keep.export(a.out, include_normals=True)
-    json.dump({'yaw': float(yaw), 'iou': s0, 'per_view': {k: float(x) for k, x in i0.items()}, 'size': [L, W, H]}, open(a.out.replace('.glb', '_report.json'), 'w'), indent=1)
+    json.dump({'yaw': float(yaw), 'iou': s0, 'per_view': {k: float(x) for k, x in i0.items()}, 'size': [L, W, H],
+               'missing': missing(Vo, F)}, open(a.out.replace('.glb', '_report.json'), 'w'), indent=1)
     print('wrote', a.out, '(AI shape + texture kept) IoU %.3f' % s0); sys.exit(0)
 # ---- paint: bake the views into the AI model's own UV atlas with an orthographic depth test
 mat = mesh.visual.material
@@ -441,6 +460,6 @@ out.apply_transform(Tm)
 out.export(a.out, include_normals=True)
 atlas.save(a.out.replace('.glb', '_atlas.png'))
 rep = {'yaw': float(yaw), 'iou_registered': s0, 'iou_fitted': s1, 'per_view': {k: float(x) for k, x in i1.items()}, 'size': [L, W, H],
-       'glass_texels': int(glass.sum())}
+       'glass_texels': int(glass.sum()), 'missing': missing(Vo, F)}
 json.dump(rep, open(a.report or a.out.replace('.glb', '_report.json'), 'w'), indent=1)
 print('wrote', a.out, 'IoU %.3f -> %.3f' % (s0, s1))
