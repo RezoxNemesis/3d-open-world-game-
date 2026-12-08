@@ -207,6 +207,11 @@ func _spawn_cars(at: Vector3) -> void:
 		var v = VehicleBody3D.new(); v.set_script(preload("res://scripts/vehicle.gd")); add_child(v); v.add_to_group("vehicles")
 		var kinds = ["taxi", "sedan", "suv", "classic", "taxi", "food_truck", "van", "sedan"]
 		var kind = kinds[n % kinds.size()]
+		# --park=a,b: these vehicles take the first parking spots (Forge tests: a new build next to its raw output)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--park="):
+				var extra = a.substr(7).split(",")
+				if n < extra.size(): kind = extra[n]
 		if not FileAccess.file_exists(vdir + "/" + kind + ".json"): kind = "classic"
 		v.build(vdir, kind, Color(0.98, 0.72, 0.02) if kind == "taxi" else cols[n % cols.size()])
 		v.global_position = g + Vector3(0, 0.25, 0); v.look_at(v.global_position - along, Vector3.UP); v.rotate_object_local(Vector3.UP, PI)
