@@ -31,7 +31,8 @@ func _ready() -> void:
 		["night_skyline", Vector3(-3200, 70, 300), Vector3(0, 90, 0), 22.0],
 		["car_close", null, null, 14.0],
 		["car_rig", null, null, 20.6],
-		["food_truck", null, null, 20.6],
+		["food_truck", null, null, 14.0],
+		["food_truck_in", null, null, 14.0],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["boat", null, null, 17.5, 9.0],
@@ -341,6 +342,21 @@ func _frame() -> void:
 			l = v3.global_position + Vector3(0, 0.7, 0)
 			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			return
+	if s[0] == "food_truck_in":
+		# the Forge food truck with its door open: the generated dashboard, seats and steering wheel inside
+		for v6 in get_tree().get_nodes_in_group("vehicles"):
+			if String(v6.get("info").get("name", "")) == "food_truck":
+				if v6.has_method("open_door"):
+					for k in v6.parts: v6.open_door(k, 99.0)
+				await get_tree().create_timer(1.8).timeout
+				var bx = v6.global_transform.basis
+				p = v6.global_position + bx.x * 2.6 + bx.z * 1.6 + Vector3(0, 2.1, 0)
+				l = v6.global_position + bx.z * 1.4 + Vector3(0, 1.2, 0)
+				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+				dbg = "food truck doors " + str(v6.parts.keys())
+				return
+		dbg = "no food truck parked"
+		return
 	if s[0] == "food_truck":
 		# the OREZ Forge food truck parked in the street (info.name == food_truck), seen from the front corner
 		for v5 in get_tree().get_nodes_in_group("vehicles"):
