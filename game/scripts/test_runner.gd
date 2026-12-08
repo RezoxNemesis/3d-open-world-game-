@@ -8,11 +8,13 @@ var i = -1
 var main: Node
 var only = []
 var dbg = ""
+var forge_car = "food_truck"     # --forgecar=<name>: which Forge vehicle the food_truck / food_truck_in shots look at
 func _ready() -> void:
 	main = get_parent(); main.focus_lock = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): out = a.substr(8)
 		if a.begins_with("--only="): only = a.substr(7).split(",")
+		if a.begins_with("--forgecar="): forge_car = a.substr(11)
 	if out == "": out = OS.get_user_data_dir() + "/shots"
 	DirAccess.make_dir_recursive_absolute(out)
 	if FileAccess.file_exists(out + "/stats.txt"): DirAccess.remove_absolute(out + "/stats.txt")
@@ -345,7 +347,7 @@ func _frame() -> void:
 	if s[0] == "food_truck_in":
 		# the Forge food truck with its door open: the generated dashboard, seats and steering wheel inside
 		for v6 in get_tree().get_nodes_in_group("vehicles"):
-			if String(v6.get("info").get("name", "")) == "food_truck":
+			if String(v6.get("info").get("name", "")) == forge_car:
 				if v6.has_method("open_door"):
 					for k in v6.parts: v6.open_door(k, 99.0)
 				await get_tree().create_timer(1.8).timeout
@@ -360,7 +362,7 @@ func _frame() -> void:
 	if s[0] == "food_truck":
 		# the OREZ Forge food truck parked in the street (info.name == food_truck), seen from the front corner
 		for v5 in get_tree().get_nodes_in_group("vehicles"):
-			if String(v5.get("info").get("name", "")) == "food_truck":
+			if String(v5.get("info").get("name", "")) == forge_car:
 				p = v5.global_position + v5.global_transform.basis.z * 7.5 + v5.global_transform.basis.x * 4.5 + Vector3(0, 2.2, 0)
 				l = v5.global_position + Vector3(0, 1.2, 0)
 				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
