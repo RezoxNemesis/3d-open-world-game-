@@ -31,6 +31,7 @@ func _ready() -> void:
 		["night_skyline", Vector3(-3200, 70, 300), Vector3(0, 90, 0), 22.0],
 		["car_close", null, null, 14.0],
 		["car_rig", null, null, 20.6],
+		["food_truck", null, null, 20.6],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["boat", null, null, 17.5, 9.0],
@@ -340,6 +341,17 @@ func _frame() -> void:
 			l = v3.global_position + Vector3(0, 0.7, 0)
 			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			return
+	if s[0] == "food_truck":
+		# the OREZ Forge food truck parked in the street (info.name == food_truck), seen from the front corner
+		for v5 in get_tree().get_nodes_in_group("vehicles"):
+			if String(v5.get("info").get("name", "")) == "food_truck":
+				p = v5.global_position + v5.global_transform.basis.z * 7.5 + v5.global_transform.basis.x * 4.5 + Vector3(0, 2.2, 0)
+				l = v5.global_position + Vector3(0, 1.2, 0)
+				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+				dbg = "food truck at " + str(v5.global_position)
+				return
+		dbg = "no food truck parked"
+		return
 	if s[0] == "car_close":
 		var vs = get_tree().get_nodes_in_group("vehicles")
 		if vs.size():
