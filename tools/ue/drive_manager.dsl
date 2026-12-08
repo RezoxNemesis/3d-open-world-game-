@@ -25,18 +25,24 @@
       (Pawn|Possess :self pc :InPawn drv)
       (Variables|Default|SetDriver))
     (:"Is Not Valid"
+      (Variables|Default|SetTarget)
+      (Variables|Default|SetBest 600.0)
       (bind cars (Actor|GetAllActorsOfClass :ActorClass "/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPawnBase.BP_VehicleAdvPawnBase_C"))
       (for car cars
-        (if (< (Transformation|GetDistanceTo :self pawn :OtherActor car) 600.0)
+        (if (< (Transformation|GetDistanceTo :self pawn :OtherActor car) (Variables|Default|GetBest))
+          (Variables|Default|SetBest (Transformation|GetDistanceTo :self pawn :OtherActor car))
           (bind vp (Utilities|Casting|CastToPawn :Object car)
-            (:then
-              (Variables|Default|SetDriver pawn)
-              (Rendering|SetActorHiddenInGame :self pawn :bNewHidden true)
-              (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
-              (Pawn|Possess :self pc :InPawn vp)
-              (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
-              (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1))
-            (:CastFailed)))))))
+            (:then (Variables|Default|SetTarget vp))
+            (:CastFailed))))
+      (Utilities|IsValid (Variables|Default|GetTarget)
+        (:"Is Valid"
+          (Variables|Default|SetDriver pawn)
+          (Rendering|SetActorHiddenInGame :self (Variables|Default|GetDriver) :bNewHidden true)
+          (Collision|SetActorEnableCollision :self (Variables|Default|GetDriver) :bNewActorEnableCollision false)
+          (Pawn|Possess :self pc :InPawn (Variables|Default|GetTarget))
+          (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
+          (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1))
+        (:"Is Not Valid")))))
 
 (event EventTick (DeltaSeconds)
   (bind pc (Game|GetPlayerController 0))
