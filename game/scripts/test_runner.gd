@@ -56,6 +56,13 @@ func _ready() -> void:
 		["door_kick", null, null, 16.0, 6.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
+		# full New York: downtown, the harbour, the bridges, Central Park
+		["wtc_street", Vector3(-2160, 1.8, 4790), Vector3(-2353, 220, 5025), 11.0],
+		["statue_liberty", Vector3(-4650, 25, 7300), Vector3(-4979, 45, 7634), 16.0],
+		["brooklyn_bridge", Vector3(-560, 22, 5350), Vector3(-1173, 50, 5618), 17.0],
+		["lower_aerial", Vector3(-1500, 420, 8600), Vector3(-2000, 60, 4600), 16.5, 6.0],
+		["central_park", Vector3(900, 320, -1100), Vector3(2300, 0, -3700), 14.0],
+		["uptown_aerial", Vector3(2500, 600, -6000), Vector3(-500, 50, 2000), 17.0, 6.0],
 	]
 var cam: Camera3D
 func _filter():
