@@ -46,6 +46,13 @@ func build(dir: String, name_: String, color: Color) -> void:
 	# the cabin and the steering wheel are only drawn up close (they can't be seen from further away anyway)
 	var inner = find_child("Interior", true, false)
 	if inner: _range(inner, 35.0)
+	# Forge far copy: the full car up close, a light closed copy past 30 m (a street holds dozens of cars)
+	var far = _glb(dir + "/" + name_ + "_lod.glb")
+	if far:
+		add_child(far); _materials(far); _range_from(far, 30.0)
+		if body: _range(body, 30.0)
+		for c in get_children():
+			if String(c.name).begins_with("Hinge_"): _range(c, 30.0)
 	CarParts.light_mats(self, lmats)
 	for hp in info.get("lights", {}).get("head", []):
 		var sp = SpotLight3D.new(); sp.position = CarParts.b2g(hp) + Vector3(0, 0, 0.05); sp.rotation.x = deg_to_rad(-6.0)
@@ -89,6 +96,10 @@ func _range(n: Node, far: float) -> void:
 	if n is GeometryInstance3D: n.visibility_range_end = far; n.visibility_range_end_margin = 4.0
 	for c in n.get_children(): _range(c, far)
 
+func _range_from(n: Node, near: float) -> void:
+	if n is GeometryInstance3D: n.visibility_range_begin = near; n.visibility_range_begin_margin = 4.0
+	for c in n.get_children(): _range_from(c, near)
+
 func _glb(p: String) -> Node3D:
 	if not FileAccess.file_exists(p): return null
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
@@ -123,14 +134,15 @@ func _materials(n: Node) -> void:
 	for c in n.get_children(): _materials(c)
 
 # OREZ Forge vehicles look exactly as they do in Forge's own viewer: their materials are used as made.
-# Only the windows are let through a little, so the cabin Forge built inside can be seen.
+# The windows are dark tinted glass, as the reference sheets ask for: the cabin shows as a shape, not as the
+# generator's leftovers behind the glass (open a door to see inside).
 func _forge_materials(n: Node) -> void:
 	if n is MeshInstance3D and n.mesh:
 		for i in n.mesh.get_surface_count():
 			var m: Material = n.mesh.surface_get_material(i)
 			if m is StandardMaterial3D and String(m.resource_name).begins_with("ForgeGlass"):
 				var mm: StandardMaterial3D = m.duplicate()
-				mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.albedo_color.a = 0.55
+				mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.albedo_color = Color(0.04, 0.05, 0.06, 0.86); mm.roughness = 0.04; mm.metallic = 0.3
 				n.set_surface_override_material(i, mm)
 	for c in n.get_children(): _forge_materials(c)
 

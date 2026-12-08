@@ -11,7 +11,7 @@ import numpy as np
 
 a = sys.argv[sys.argv.index('--') + 1:]
 SRC, BPF, OUT, NAME, CAT = a[0], a[1], a[2], a[3], a[4]
-FACES = int(a[5]) if len(a) > 5 else (90000 if CAT == 'car' else 8000)
+FACES = int(a[5]) if len(a) > 5 else (160000 if CAT == 'car' else 8000)   # cars keep the generator's surface; the game uses a light copy far away
 bp = json.load(open(BPF))
 L = bp['L']; H = bp['H']
 os.makedirs(OUT, exist_ok=True)

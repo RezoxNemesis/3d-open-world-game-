@@ -54,6 +54,15 @@ body.name = 'Body'
 for o in list(bpy.data.objects):
     if o.type != 'MESH':
         bpy.data.objects.remove(o, do_unlink=True)
+# ---- far copy (LOD): the closed car, light enough for dozens in a street; the game swaps to it past ~30 m
+bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.duplicate(); far = bpy.context.active_object; far.name = 'BodyFar'
+if len(far.data.polygons) > 20000:
+    md = far.modifiers.new('far', 'DECIMATE'); md.ratio = 20000 / len(far.data.polygons); bpy.ops.object.modifier_apply(modifier='far')
+bpy.ops.export_scene.gltf(filepath=f'{GDIR}/{NAME}_lod.glb', export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+log('far copy', len(far.data.polygons), 'faces')
+bpy.data.objects.remove(far, do_unlink=True)
+bpy.ops.object.select_all(action='DESELECT')
 me = body.data
 bpy.context.view_layer.objects.active = body
 mats = [m.name if m else '' for m in me.materials]
@@ -273,7 +282,7 @@ bpy.context.view_layer.objects.active = T; T.select_set(True)
 so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modifier_apply(modifier='t')
 
 # ---- game budget: a city has dozens of cars; the body never needs more than this many triangles
-BUDGET = 90000 if LONG else 60000
+BUDGET = 180000 if LONG else 150000      # up close: the generator's surface, barely reduced (far copy above)
 n_ = len(body.data.polygons)
 if n_ > BUDGET:
     bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
