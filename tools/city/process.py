@@ -22,6 +22,8 @@ KY = 111132.92 - 559.82 * math.cos(2 * phi) + 1.175 * math.cos(4 * phi)
 KX = 111412.84 * math.cos(phi) - 93.5 * math.cos(3 * phi)
 def proj(lat, lon): return ((lon - LON0) * KX, (lat - LAT0) * KY)
 LATA, LATB, LONA, LONB = 40.742, 40.775, -74.030, -73.955
+if os.path.isfile(f'{DATA}/bbox.json'):          # full New York (fetch_nyc.py): the box the data was fetched for
+    _bb = json.load(open(f'{DATA}/bbox.json')); LATA, LATB, LONA, LONB = _bb['lat_a'], _bb['lat_b'], _bb['lon_a'], _bb['lon_b']
 XA, YA = proj(LATA, LONA); XB, YB = proj(LATB, LONB)
 TILE = 500.0
 NX, NY = int(math.ceil((XB - XA) / TILE)), int(math.ceil((YB - YA) / TILE))
