@@ -1,0 +1,30 @@
+(event EventTick (DeltaSeconds)
+  (bind pc (Game|GetPlayerController 0))
+  (if (Game|Player|WasInputKeyJustPressed :self pc :Key "F")
+    (bind pawn (Pawn|GetControlledPawn :self pc))
+    (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
+    (bind drv (Variables|Default|GetDriver))
+    (Utilities|IsValid drv
+      (:"Is Valid"
+        (bind carloc (Transformation|GetActorLocation :self pawn))
+        (bind right (Transformation|GetActorRightVector :self pawn))
+        (Transformation|SetActorLocation :self drv :NewLocation (+ carloc (+ (* right -260.0) (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 120.0))))
+        (Rendering|SetActorHiddenInGame :self drv :bNewHidden false)
+        (Collision|SetActorEnableCollision :self drv :bNewActorEnableCollision true)
+        (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default")
+        (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook")
+        (Pawn|Possess :self pc :InPawn drv)
+        (Variables|Default|SetDriver))
+      (:"Is Not Valid"
+        (bind cars (Actor|GetAllActorsOfClass :ActorClass "/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPawnBase.BP_VehicleAdvPawnBase_C"))
+        (for car cars
+          (if (< (Transformation|GetDistanceTo :self pawn :OtherActor car) 600.0)
+            (bind vp (Utilities|Casting|CastToPawn :Object car)
+              (:then
+                (Variables|Default|SetDriver pawn)
+                (Rendering|SetActorHiddenInGame :self pawn :bNewHidden true)
+                (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
+                (Pawn|Possess :self pc :InPawn vp)
+                (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
+                (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1))
+              (:CastFailed))))))))
