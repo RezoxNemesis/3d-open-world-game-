@@ -126,62 +126,144 @@ trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.
 trim.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.8
 parts = {}; door_objs = []
 names = ['F', 'R'] if len(doors_y) > 1 else ['F']
-uvl = bm.loops.layers.uv.active
+
+# ---- doors, made new: a fine grid laid onto the car's own surface inside each door outline, its picture baked from
+# the generator's skin. Cutting faces out of the generated surface left ragged triangles at every edge; a grid has
+# straight, clean edges, a proper rim and an inside, and still looks exactly like the car (the colours are baked).
+bm.to_mesh(me); me.update()                    # the body as it is now: the surface the doors are taken from
+from mathutils.bvhtree import BVHTree as _B
+bvh2 = _B.FromBMesh(bm)
+STEP = 0.02
+def door_grid(y0_, y1_, sd):
+    ys = np.linspace(y0_ + 0.003, y1_ - 0.003, max(8, int((y1_ - y0_) / STEP) + 1))
+    zs = np.linspace(door_bot + 0.003, door_top - 0.003, max(8, int((door_top - door_bot) / STEP) + 1))
+    P = np.full((len(ys), len(zs), 3), np.nan)
+    def cast(y, z, x0):
+        o = Vector((x0, y, z)); d = Vector((-sd, 0, 0))
+        for _ in range(4):                     # step past anything sticking out (a mirror) to the panel behind it
+            hit = bvh2.ray_cast(o, d, 4.0)
+            if hit[0] is None:
+                return None, None
+            yield_p, n = hit[0], hit[1]
+            return yield_p, n
+        return None, None
+    first = np.full((len(ys), len(zs)), np.nan)
+    for i, y in enumerate(ys):
+        for j, z in enumerate(zs):
+            p, n = cast(y, z, sd * 3.0)
+            if p is None:
+                continue
+            if z > belt - 0.05 and abs(n.x) < 0.45:      # windscreen / roof edge leaning over the outline
+                continue
+            P[i, j] = p
+    # a mirror (or anything else sticking out) is not the door panel: take the panel behind it
+    ax = np.abs(P[:, :, 0])
+    med = np.nanmedian(ax, axis=0)
+    for i in range(len(ys)):
+        for j in range(len(zs)):
+            if not np.isnan(ax[i, j]) and ax[i, j] > med[j] + 0.06:
+                o = Vector(P[i, j]) - Vector((sd * 0.004, 0, 0)); hit = None
+                for _ in range(6):
+                    hit = bvh2.ray_cast(o, Vector((-sd, 0, 0)), 1.0)
+                    if hit[0] is None or abs(hit[0].x) <= med[j] + 0.06:
+                        break
+                    o = hit[0] - Vector((sd * 0.004, 0, 0))
+                P[i, j] = hit[0] if hit and hit[0] is not None and abs(hit[0].x) > med[j] - 0.12 else np.nan
+    band = np.where(zs > belt - 0.05, 0.32, 0.15)
+    hwg = hw(np.repeat(ys[:, None], len(zs), 1), np.repeat(zs[None, :], len(ys), 0))
+    P[np.abs(P[:, :, 0]) < hwg - band[None, :]] = np.nan
+    return ys, zs, P, med
+
+def bake_door(do, key):
+    """The door's picture, baked from the body's surface onto the grid's own UVs."""
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
+    mat = bpy.data.materials.new('ForgeDoor_' + key); mat.use_nodes = True; nt = mat.node_tree
+    bs = nt.nodes['Principled BSDF']
+    imgs = {}
+    for kind, res in (('DIFFUSE', 1024), ('ROUGHNESS', 256)):
+        im = bpy.data.images.new(f'{NAME}_{key}_{kind.lower()}', res, res, alpha=False)
+        if kind == 'ROUGHNESS': im.colorspace_settings.name = 'Non-Color'
+        tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = im; imgs[kind] = (im, tn)
+    do.data.materials.clear(); do.data.materials.append(mat)
+    for kind, (im, tn) in imgs.items():
+        nt.nodes.active = tn
+        bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); do.select_set(True)
+        bpy.context.view_layer.objects.active = do
+        kw = dict(type=kind, use_selected_to_active=True, cage_extrusion=0.03, max_ray_distance=0.12, margin=6)
+        if kind == 'DIFFUSE':
+            kw['pass_filter'] = {'COLOR'}
+        bpy.ops.object.bake(**kw)
+        im.pack()
+    nt.links.new(imgs['DIFFUSE'][1].outputs['Color'], bs.inputs['Base Color'])
+    nt.links.new(imgs['ROUGHNESS'][1].outputs['Color'], bs.inputs['Roughness'])
+    bs.inputs['Metallic'].default_value = 0.0
+    return mat
+
 for di, (y0_, y1_) in enumerate(doors_y):
     for sd, side in ((-1, 'L'), (1, 'R')):
-        # above the belt a door is only its side window and frame: faces looking sideways. The windscreen and the
-        # roof edge lean in over the door box and look forward/up, so they stay on the body.
-        facing = (C[:, 2] < belt) | (np.abs(N[:, 0]) > 0.45)      # abs: generated faces are sometimes flipped
-        sel = skin & facing & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & (C[:, 2] > door_bot) & (C[:, 2] < door_top)
-        idx = np.nonzero(sel)[0]
-        if len(idx) < 30:
-            continue
-        faces = [bm.faces[i] for i in idx]
-        nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); vm = {}
-        for f in faces:
-            vs = []
-            for v in f.verts:
-                if v not in vm: vm[v] = nb.verts.new(v.co)
-                vs.append(vm[v])
-            try:
-                nf = nb.faces.new(vs); nf.material_index = f.material_index
-                if uvl is not None:
-                    for ls, ld in zip(f.loops, nf.loops): ld[uvs].uv = ls[uvl].uv
-            except ValueError:
-                pass
         key = 'door_' + names[di] + side
+        ys, zs, P, med = door_grid(y0_, y1_, sd)
+        ok = ~np.isnan(P[:, :, 0])
+        if ok.sum() < 40:
+            continue
+        nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); vid = {}
+        for i in range(len(ys)):
+            for j in range(len(zs)):
+                if ok[i, j]: vid[i, j] = nb.verts.new(Vector(P[i, j]))
+        for i in range(len(ys) - 1):
+            for j in range(len(zs) - 1):
+                q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                if not all(ok[c] for c in q):
+                    continue
+                pts = [P[c] for c in q]
+                if max(np.linalg.norm(pts[k] - pts[(k + 1) % 4]) for k in range(4)) > 0.09:
+                    continue                                   # a jump (edge of a panel): no stretched quad
+                vs = [vid[c] for c in q]
+                if sd > 0: vs = vs[::-1]
+                try:
+                    f = nb.faces.new(vs)
+                except ValueError:
+                    continue
+                for lp, c in zip(f.loops, (q if sd <= 0 else q[::-1])):
+                    lp[uvs].uv = ((ys[c[0]] - ys[0]) / (ys[-1] - ys[0]), (zs[c[1]] - zs[0]) / (zs[-1] - zs[0]))
+        loose = [v for v in nb.verts if not v.link_faces]
+        bmesh.ops.delete(nb, geom=loose, context='VERTS')
         dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
-        for m in me.materials: dm.materials.append(m)
-        dm.materials.append(trim)
         do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
+        for poly in dm.polygons: poly.use_smooth = True
+        mat = bake_door(do, key)
+        dm.materials.append(trim)
         bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = do; do.select_set(True)
         so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.04; so.offset = -1.0
-        so.material_offset = len(me.materials); so.material_offset_rim = len(me.materials); so.use_rim = True
+        so.material_offset = 1; so.material_offset_rim = 1; so.use_rim = True
         bpy.ops.object.modifier_apply(modifier='t')
-        # the door card: a clean inner panel under the window, so an open door shows a finished inside
-        xs = np.array([v.co.x * sd for v in dm.vertices if v.co.z < belt]) if len(dm.vertices) else np.zeros(1)
+        # the door card: a clean inner panel under the window, with an armrest
+        xs = np.array([v.co.x * sd for v in dm.vertices if v.co.z < belt])
         xin = (float(np.percentile(xs, 4)) - 0.015) * sd if len(xs) else sd * 0.7
         pb = bmesh.new(); pb.from_mesh(dm)
         ya, yb2, za, zb2 = y0_ + 0.03, y1_ - 0.03, door_bot + 0.04, belt - 0.02
         vv = [pb.verts.new(q) for q in ((xin, ya, za), (xin, yb2, za), (xin, yb2, zb2), (xin, ya, zb2))]
-        fc = pb.faces.new(vv if sd > 0 else vv[::-1]); fc.material_index = len(me.materials)
-        # armrest: a small ledge along the card
+        fc = pb.faces.new(vv if sd > 0 else vv[::-1]); fc.material_index = 1
         za2 = za + 0.42 * (zb2 - za); xa = xin - sd * 0.06
         va = [pb.verts.new(q) for q in ((xin, ya + 0.1, za2), (xin, yb2 - 0.1, za2), (xa, yb2 - 0.1, za2), (xa, ya + 0.1, za2))]
-        fa = pb.faces.new(va if sd < 0 else va[::-1]); fa.material_index = len(me.materials)
+        fa = pb.faces.new(va if sd < 0 else va[::-1]); fa.material_index = 1
         pb.to_mesh(dm); pb.free()
         hx = float(np.percentile([v.co.x * sd for v in dm.vertices], 95)) * sd
         hinge = [round(hx, 3), round(float(y0_), 3), round(float((door_bot + door_top) / 2), 3)]
         dm.transform(Matrix.Translation(-Vector(hinge)))
         parts[key] = {'hinge': hinge, 'axis': [0, 0, 1], 'open_deg': 62 if sd < 0 else -62, 'node': 'Part_' + key}
         door_objs.append(do)
-        bmesh.ops.delete(bm, geom=faces, context='FACES'); bm.faces.ensure_lookup_table()
+        # the body loses what the door now is (the mirror, sticking out past the panel, stays on the body)
+        zr = np.clip(np.searchsorted(zs, C[:, 2]), 0, len(zs) - 1)
+        facing = (C[:, 2] < belt) | (np.abs(N[:, 0]) > 0.45)
+        sel = skin & facing & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & (C[:, 2] > door_bot) & \
+              (C[:, 2] < door_top) & (np.abs(C[:, 0]) <= np.nan_to_num(med[zr], nan=9.0) + 0.06)
+        idx = np.nonzero(sel)[0]
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in idx], context='FACES'); bm.faces.ensure_lookup_table()
         visible = np.delete(visible, idx)
         C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
-        log(key, len(idx), 'faces, hinge', hinge)
+        log(key, len(dm.polygons), 'faces (grid), body lost', len(idx), 'faces, hinge', hinge)
 bm.to_mesh(me); bm.free(); me.update()
-for o in door_objs:
-    o.data.materials[0] = me.materials[0] if me.materials else None
 
 # ---- cabin tub: floor, front wall, back wall (the doors open onto it)
 cm = bpy.data.materials.new('ForgeCabin'); cm.use_nodes = True
