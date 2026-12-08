@@ -17,7 +17,7 @@ for pb in arm.pose.bones:
     pb.rotation_mode = "XYZ"
     if pb.name in ang:
         # bone y-axis runs along the hinge axis: rotate about local Y
-        pb.rotation_euler = (0, math.radians(ang[pb.name]), 0)
+        pb.rotation_euler = (0, -math.radians(ang[pb.name]), 0)
     if pb.name == "steering":
         pb.rotation_euler = (0, math.radians(90), 0)
 sc = bpy.context.scene

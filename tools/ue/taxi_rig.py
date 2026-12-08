@@ -106,8 +106,17 @@ for k, p in J.get("parts", {}).items():
     h = P(p["hinge"]); ax = ROT.to_3x3() @ Vector(p["axis"])
     bone(k, h, h + ax.normalized() * 0.25 if ax.length else h + Vector((0, 0, 0.25)), "body")
 if st:
-    h = P(st)
-    bone("steering", h, h + Vector((-0.2, 0, 0)), "body")   # points back at the driver
+    # the steering bone sits on the wheel rim's centre and points along its axle (smallest spread)
+    import numpy as np
+    sv = np.array([list(v.co) for o, g in parts if g == "steering" for v in o.data.vertices])
+    if len(sv):
+        c = sv.mean(0); w, V = np.linalg.eigh(np.cov((sv - c).T)); ax = Vector(V[:, 0])
+        if ax.x > 0:
+            ax = -ax                                     # towards the driver (car faces +X)
+        h = Vector(c)
+    else:
+        h, ax = P(st), Vector((-1, 0, 0))
+    bone("steering", h, h + ax * 0.2, "body")
 bpy.ops.object.mode_set(mode="OBJECT")
 names = {b.name for b in arm_data.bones}
 
