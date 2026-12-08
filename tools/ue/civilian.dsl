@@ -14,6 +14,7 @@
     (Components|Tick|SetComponentTickEnabled :self (Variables|Default|GetLifeBar) :bEnabled false)
     ; look: half are Quinn, every outfit gets its own colour
     (bind body (Variables|Character|GetMesh))
+    (Components|SkeletalMesh|SetAnimInstanceClass :self body :NewClass "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")
     (if (Math|Random|RandomBoolwithWeight 0.5)
       (Components|SkeletalMesh|SetSkeletalMeshAsset :self body :NewMesh "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"))
     (Rendering|Material|SetVectorParameterValueonMaterials :self body :ParameterName "Paint Tint"
@@ -37,6 +38,7 @@
             (Variables|Default|SetFighting true)
             (Rendering|SetVisibility :self (Variables|Default|GetLifeBar) :bNewVisibility true)
             (Components|Tick|SetComponentTickEnabled :self (Variables|Default|GetLifeBar) :bEnabled true)
+            (Components|SkeletalMesh|SetAnimInstanceClass :self (Variables|Character|GetMesh) :NewClass "/Game/Variant_Combat/Anims/ABP_Manny_Combat.ABP_Manny_Combat_C")
             (Class|CharacterMovementComponent|SetMaxWalkSpeed :self cm :MaxWalkSpeed 500.0)
             (bind ai (Game|SpawnActorfromClass :Class "/Game/Variant_Combat/Blueprints/AI/BP_CombatAIController.BP_CombatAIController_C" :SpawnTransform (Transformation|GetActorTransform) :CollisionHandlingOverride "AlwaysSpawn"))
             (Pawn|DetachfromControllerPendingDestroy)
