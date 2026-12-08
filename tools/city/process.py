@@ -266,6 +266,61 @@ for b in blds:
     rc = colour(t.get('roof:colour'))
     b.update(h=h, mh=mh, rh=rh, shape=shape, mat=mat, col=col, rcol=rc, seed=H(b['id'], 'w'))
 BTREE = shapely.STRtree([b['poly'] for b in blds])
+
+def write_far(path, TB, ox, oy):
+    """The tile's skyline for distance: its taller buildings as plain coloured blocks (outline simplified, flat roof),
+    written straight as a small glb. The game shows it while the tile itself is not loaded."""
+    import struct
+    P, N, Cc, I = [], [], [], []
+    for k in BTREE.query(TB):
+        b = blds[k]
+        if not TB.contains(b['poly'].representative_point()): continue
+        if b['h'] < 22 and b['poly'].area < 900: continue
+        g = b['poly'].simplify(3.0, preserve_topology=True)
+        if g.is_empty or g.geom_type != 'Polygon': continue
+        ring = list(g.exterior.coords)[:-1]
+        if len(ring) < 3: continue
+        if not g.exterior.is_ccw: ring = ring[::-1]
+        c = g.representative_point(); zg = float(ground(c.x, c.y)); z0 = zg + b['mh']; z1 = zg + b['h']
+        col = list(b['col'])
+        for a_, b_ in zip(ring, ring[1:] + ring[:1]):
+            ex, ey = b_[0] - a_[0], b_[1] - a_[1]; L = math.hypot(ex, ey)
+            if L < 0.5: continue
+            nx, ny = ey / L, -ex / L
+            base = len(P)
+            for (x, y, z) in ((a_[0], a_[1], z0), (b_[0], b_[1], z0), (b_[0], b_[1], z1), (a_[0], a_[1], z1)):
+                P.append((x - ox, z, -(y - oy))); N.append((nx, 0.0, -ny)); Cc.append(col)
+            I += [base, base + 1, base + 2, base, base + 2, base + 3]
+        flat = np.array(ring, np.float64)
+        tri = earcut.triangulate_float64(flat, np.array([len(ring)], np.uint32))
+        base = len(P)
+        for (x, y) in ring:
+            P.append((x - ox, z1, -(y - oy))); N.append((0.0, 1.0, 0.0)); Cc.append([v * 0.8 for v in col])
+        I += [base + int(i) for i in tri]
+    if not I:
+        return
+    Pa = np.array(P, np.float32); Na = np.array(N, np.float32); Ca = np.array(Cc, np.float32); Ia = np.array(I, np.uint32)
+    # every roof triangle faces up and every wall out: make the winding agree with the normals
+    tri = Ia.reshape(-1, 3); v0, v1, v2 = Pa[tri[:, 0]], Pa[tri[:, 1]], Pa[tri[:, 2]]
+    fn = np.cross(v1 - v0, v2 - v0); flip = (fn * Na[tri[:, 0]]).sum(1) < 0
+    tri[flip] = tri[flip][:, ::-1]; Ia = tri.ravel().astype(np.uint32)
+    blobs = [Pa.tobytes(), Na.tobytes(), Ca.tobytes(), Ia.tobytes()]
+    offs, buf = [], b''
+    for bl in blobs:
+        offs.append(len(buf)); buf += bl + b'\0' * ((4 - len(bl) % 4) % 4)
+    js = {'asset': {'version': '2.0', 'generator': 'Lumen City far skyline'}, 'scene': 0, 'scenes': [{'nodes': [0]}],
+          'nodes': [{'mesh': 0, 'name': 'Far'}],
+          'materials': [{'name': 'Far', 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': 0.9}}],
+          'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1, 'COLOR_0': 2}, 'indices': 3, 'material': 0}]}],
+          'buffers': [{'byteLength': len(buf)}],
+          'bufferViews': [{'buffer': 0, 'byteOffset': offs[i], 'byteLength': len(blobs[i]), **({'target': 34963} if i == 3 else {'target': 34962})} for i in range(4)],
+          'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': len(Pa), 'type': 'VEC3', 'min': Pa.min(0).tolist(), 'max': Pa.max(0).tolist()},
+                        {'bufferView': 1, 'componentType': 5126, 'count': len(Na), 'type': 'VEC3'},
+                        {'bufferView': 2, 'componentType': 5126, 'count': len(Ca), 'type': 'VEC3'},
+                        {'bufferView': 3, 'componentType': 5125, 'count': len(Ia), 'type': 'SCALAR'}]}
+    jb = json.dumps(js).encode(); jb += b' ' * ((4 - len(jb) % 4) % 4)
+    out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(jb) + 8 + len(buf)) + struct.pack('<II', len(jb), 0x4E4F534A) + jb + struct.pack('<II', len(buf), 0x004E4942) + buf
+    open(path, 'wb').write(out)
 BUILT = unary_union([b['poly'] for b in blds if b['mh'] < 1.0])
 
 # ------------------------------------------------------------------ mesh helpers
@@ -644,6 +699,7 @@ for ti in range(NX):
         arrs = {k: v for k, v in arrs.items() if v is not None}
         if not arrs: continue
         np.savez_compressed(f'{OUT}/tile_{ti}_{tj}.npz', **{f'{k}__{n}': a for k, v in arrs.items() for n, a in zip('PNUCI', v)})
+        write_far(f'{OUT}/far_{ti}_{tj}.glb', TB, x0, y0)
         write_fac(f'{OUT}/tile_{ti}_{tj}_fac.bin', F)
         for k in FAC_KINDS: FAC_TOTAL[k] += len(F[k])
         manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()))})

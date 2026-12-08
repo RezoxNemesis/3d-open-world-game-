@@ -54,6 +54,9 @@ for t in man['tiles']:
     bpy.ops.export_scene.gltf(filepath=f"{DST}/tiles/tile_{key}.glb", export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_materials='EXPORT',
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_normals=True, export_texcoords=True, export_attributes=False, export_animations=False, export_skins=False)
     for o in objs: o.location = (t['x'], t['y'], 0)
+    ff = f"{SRC}/far_{key}.glb"
+    if os.path.exists(ff):
+        import shutil; shutil.copy(ff, f"{DST}/tiles/far_{key}.glb")
     fb = f"{SRC}/tile_{key}_fac.bin"
     if os.path.exists(fb):
         import shutil; shutil.copy(fb, f"{DST}/tiles/tile_{key}_fac.bin")
