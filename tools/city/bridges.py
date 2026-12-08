@@ -54,17 +54,24 @@ print('bridge ways', len(lines))
 groups = {}
 for l in lines:
     groups.setdefault((l['name'], l['k'] in ('footway', 'cycleway', 'path', 'pedestrian')), []).append(l)
+STEP = 6.0
 spans = []
 for key, ls in groups.items():
     u = unary_union([l['L'] for l in ls])
     m = u if u.geom_type == 'LineString' else linemerge(u)
     for g in (m.geoms if hasattr(m, 'geoms') else [m]):
         if g.length < 30: continue
-        s = np.arange(0, g.length, 4.0).tolist() + [g.length]
+        s = np.arange(0, g.length, STEP).tolist() + [g.length]
         P = np.array([[g.interpolate(x).x, g.interpolate(x).y] for x in s])
         wet = ground(P[:, 0], P[:, 1]) < 0.35
-        wl = wet.sum() * 4.0
-        if wl < 40: continue
+        # the longest unbroken run over water: a real crossing has one; a riverside walk or highway only dips at the shore
+        run = best = 0
+        for wv in wet:
+            run = run + 1 if wv else 0; best = max(best, run)
+        wl = best * STEP
+        nm = key[0].lower()
+        if 'bridge' not in nm and any(k in nm for k in ('walk', 'esplanade', 'pier', 'greenway', 'drive', 'highway', 'park', 'deck', 'sidewalk')): continue
+        if wl < (40 if 'bridge' in nm else 120): continue
         mine = [l for l in ls if l['L'].distance(g) < 1.0 and l['L'].intersection(g.buffer(1.0)).length > 5]
         spans.append({'P': P, 's': np.array(s), 'wet': wet, 'wl': wl, 'w': max([l['w'] for l in mine] or [ls[0]['w']]), 'name': key[0], 'foot': key[1],
                       'layer': max([l['layer'] for l in mine] or [1])})
