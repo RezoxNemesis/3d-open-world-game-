@@ -307,6 +307,9 @@ class Inbox(QObject):
             if job is None:
                 continue
             dst = os.path.join(job.folder, "parts_sheet" + os.path.splitext(n)[1].lower())
+            side = os.path.join(self.dir, stem + ".json")      # e.g. {"extra": "rear_seat"}
+            if os.path.isfile(side):
+                shutil.move(side, os.path.join(job.folder, "parts_request.json"))
             shutil.move(p, dst)
             self.parts.emit(job, dst)
         names = sorted(os.listdir(self.dir))
@@ -717,8 +720,22 @@ class Runner(QObject):
             self.notice.emit(f"Couldn't read the parts sheet for “{parent.name}”: {(r.stderr or r.stdout)[-200:]}")
             return
         info = json.load(open(os.path.join(pdir, "parts.json")))
+        # the free cells can be named by a request next to the sheet: {"extra": "rear_seat"}
+        try:
+            rq = json.load(open(os.path.join(parent.folder, "parts_request.json")))
+        except Exception:
+            rq = {}
+        make = list(self.PART_MAKE)
+        for cell, what in rq.items():
+            if cell in info.get("parts", {}) and what in ("rear_seat",):
+                for ext in (".png", "_cut.png"):
+                    src = os.path.join(pdir, cell + ext)
+                    if os.path.isfile(src):
+                        shutil.copyfile(src, os.path.join(pdir, what + ext))
+                info["parts"][what] = info["parts"][cell]
+                make.append(what)
         made = []
-        for part in self.PART_MAKE:
+        for part in make:
             if part not in info.get("parts", {}):
                 continue
             pic = os.path.join(pdir, part + ".png")
