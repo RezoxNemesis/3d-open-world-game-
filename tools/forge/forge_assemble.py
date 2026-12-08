@@ -114,16 +114,15 @@ if os.path.isfile(f'{PDIR}/wheel.glb'):
 # ---------------------------------------------------------------- steering wheel
 if os.path.isfile(f'{PDIR}/steer.glb'):
     clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 5000)
-    V = verts(S); c, w, e = pca(V)
+    V = verts(S)
+    # the generator keeps the picture's up: the rim is the upper part, the column hangs below it
+    zc = np.percentile(V[:, 2], 45)
+    rim = V[V[:, 2] >= zc]
+    c, w, e = pca(rim)
     n = e[:, 0]
-    # the rim is the ring of points far from the centre in its own plane; its centre is the hub
-    d = (V - c) @ n
-    inplane = V - np.outer(d, n)
-    rad = np.linalg.norm(inplane - c, axis=1)
-    ring = V[rad > np.percentile(rad, 70)]
-    hubc = ring.mean(0)
-    d2 = (V - hubc) @ n
-    if np.mean(d2 ** 3) > 0:          # the column hangs off the -n side
+    hubc = rim.mean(0)
+    low = V[V[:, 2] < zc]
+    if len(low) and ((low - hubc) @ n).mean() > 0:     # the column must be on the -n side
         n = -n
     # facing the driver (+y) and a little up; column goes forward / down
     xform(S, Matrix.Translation(-Vector(hubc)))
@@ -185,6 +184,8 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         off = cw * 0.25
         xform(S0, Matrix.Translation(Vector((cx - off, 0, 0)))); xform(S1, Matrix.Translation(Vector((cx + off, 0, 0))))
         newp += [S0, S1]; log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
+        # the steering wheel in front of the driver's seat, at a real driving height
+        info['steer'] = [round(cx - off, 3), round(float(V[:, 1].min()) - 0.28, 3), round(z0 + 0.82, 3)]
     bpy.ops.object.select_all(action='DESELECT')
     for o in newp:
         o.select_set(True)
