@@ -435,7 +435,7 @@ func _props() -> void:
 			# one multimesh per 500 m cell so far cells are culled
 			var cells = {}
 			# small street props (dense Forge meshes) in small cells so the distance cut-off works per block, not per 500 m
-			var cs_ = 120.0 if kind in ["hotdog_cart", "hydrant", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"] else 500.0
+			var cs_ = 120.0 if kind in ["hotdog_cart", "hydrant", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack", "tree"] else 500.0
 			for it in items:
 				var ck = "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / cs_)), int(floor((float(it[1]) - float(man.ya)) / cs_))]
 				if not cells.has(ck): cells[ck] = []

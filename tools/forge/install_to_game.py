@@ -22,6 +22,31 @@ if rep['category'] == 'character':
     json.dump(meta, open(meta_p, 'w'), indent=1)
     print('installed', fn, 'as a pedestrian in', nd, '(', len(meta), 'people; backup', bak, ')'); sys.exit(0)
 dst = os.path.join(G, 'game_data', 'vehicles' if rep['category'] == 'car' else 'props')
+# street furniture is drawn thousands of times: each kind gets a face budget (the far copy of a car does the same job)
+BUDGET = {'lamp': 1800, 'traffic_light': 2200, 'litter_bin': 900, 'news_box': 900, 'hydrant': 1500, 'mailbox': 1200,
+          'meter': 800, 'bench': 1500, 'hvac': 900, 'steam_stack': 700, 'bus_shelter': 3000, 'water_tower': 3000,
+          'tree': 4500, 'park_elm': 6000, 'subway_entrance': 3000, 'tugboat': 15000, 'ferry': 30000,
+          'empire_state': 60000, 'chrysler': 50000, 'one_wtc': 40000, 'statue_of_liberty': 50000, 'flatiron': 30000, 'bridge_tower': 25000}
+if rep['category'] != 'car':
+    bud = next((v for k, v in BUDGET.items() if target.startswith(k)), None)
+    src_glb = os.path.join(gdir, name + '.glb')
+    if bud and os.path.isfile(src_glb):
+        import subprocess, shutil as _sh
+        code = ("import bpy,sys;a=sys.argv[sys.argv.index('--')+1:];bpy.ops.wm.read_factory_settings(use_empty=True);"
+                "bpy.ops.import_scene.gltf(filepath=a[0]);ms=[o for o in bpy.data.objects if o.type=='MESH'];"
+                "tot=sum(len(o.data.polygons) for o in ms);r=min(1.0,float(a[2])/max(1,tot))\n"
+                "for o in ms:\n"
+                "  bpy.context.view_layer.objects.active=o\n"
+                "  if r<1.0:\n"
+                "    m=o.modifiers.new('d','DECIMATE');m.ratio=r;bpy.ops.object.modifier_apply(modifier='d')\n"
+                "bpy.ops.export_scene.gltf(filepath=a[1],export_format='GLB',export_yup=True)\n"
+                "print('BUDGET',tot,'->',sum(len(o.data.polygons) for o in ms))")
+        out_glb = src_glb.replace('.glb', '_game.glb')
+        r_ = subprocess.run([_sh.which('blender') or '/usr/bin/blender', '-b', '--factory-startup', '--python-expr', code, '--', src_glb, out_glb, str(bud)],
+                            capture_output=True, text=True, timeout=900)
+        line = [l for l in r_.stdout.splitlines() if l.startswith('BUDGET')]
+        if os.path.isfile(out_glb):
+            os.replace(out_glb, src_glb); print('game budget', target, line[0] if line else '')
 bak = os.path.join(G, 'work', 'forge_backup', time.strftime('%Y%m%d-%H%M%S') + '_' + target)
 os.makedirs(bak, exist_ok=True)
 for f in os.listdir(dst):
