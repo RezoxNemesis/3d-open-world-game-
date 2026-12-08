@@ -13,6 +13,28 @@ GDIR, NAME = a[0], a[1]
 PDIR = a[2] if len(a) > 2 else ''
 info = json.load(open(f'{GDIR}/{NAME}.json'))
 log = lambda *x: print('IO', *x, flush=True)
+STAGES = os.environ.get('FORGE_STAGES') or os.path.join(os.path.dirname(os.path.abspath(GDIR)), 'stages')
+os.makedirs(STAGES, exist_ok=True)
+
+
+def stage(n, label, objs):
+    """Export what is built so far as a preview the app shows (rotate it in the viewer)."""
+    path = os.path.join(STAGES, f'{n:02d}_{label.lower().replace(" ", "_")}.glb')
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.hide_set(False); o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+    print('STAGE', n, label, path, flush=True)
+
+
+def colour_mat(name, rgba, emit=0.0):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = rgba
+    if emit:
+        b.inputs['Emission Color'].default_value = rgba; b.inputs['Emission Strength'].default_value = emit
+    return m
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_body.glb')
 objs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
@@ -99,6 +121,37 @@ skel = {'front': float(ymin), 'rear': float(ymax), 'axle_front': float(yf), 'axl
                   'z0': round(floor, 3), 'z1': round(roof, 3)},
         'doors': [[round(a_, 3), round(b_, 3)] for a_, b_ in doors_y]}
 log('skeleton', json.dumps(skel))
+# ---- stage 1 preview: the skeleton (wheels, floor, cabin frame, door outlines)
+sk = []
+def bar(p0, p1, r, mat):
+    p0, p1 = Vector(p0), Vector(p1); d = p1 - p0
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=d.length, location=(p0 + p1) / 2, vertices=8)
+    o = bpy.context.object; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); o.data.materials.append(mat); sk.append(o)
+mw = colour_mat('SkWheel', (0.15, 0.6, 1.0, 1), 1.0); mc = colour_mat('SkCabin', (1.0, 0.75, 0.1, 1), 1.0)
+md = colour_mat('SkDoor', (1.0, 0.2, 0.2, 1), 1.0); mf = colour_mat('SkFloor', (0.3, 0.3, 0.32, 1))
+for k, p in W.items():
+    bpy.ops.mesh.primitive_cylinder_add(radius=R, depth=0.25, location=p, rotation=(0, math.pi / 2, 0), vertices=24)
+    o = bpy.context.object; o.data.materials.append(mw); sk.append(o)
+bar((W['FL'][0], yf, R), (W['FR'][0], yf, R), 0.04, mw); bar((W['RL'][0], yr, R), (W['RR'][0], yr, R), 0.04, mw)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, (ymin + ymax) / 2, floor)); o = bpy.context.object
+o.scale = (hw * 2, L, 1); o.data.materials.append(mf); sk.append(o)
+cx_, cy0, cy1 = cab_hw, cab_front, cab_rear
+for (x_a, y_a, z_a), (x_b, y_b, z_b) in [((-cx_, cy0, floor), (-cx_, cy0, roof)), ((cx_, cy0, floor), (cx_, cy0, roof)),
+                                         ((-cx_, cy1, floor), (-cx_, cy1, roof)), ((cx_, cy1, floor), (cx_, cy1, roof)),
+                                         ((-cx_, cy0, roof), (cx_, cy0, roof)), ((-cx_, cy1, roof), (cx_, cy1, roof)),
+                                         ((-cx_, cy0, roof), (-cx_, cy1, roof)), ((cx_, cy0, roof), (cx_, cy1, roof)),
+                                         ((-cx_, cy0, belt), (-cx_, cy1, belt)), ((cx_, cy0, belt), (cx_, cy1, belt))]:
+    bar((x_a, y_a, z_a), (x_b, y_b, z_b), 0.025, mc)
+for y0_, y1_ in doors_y:
+    for sd in (-1, 1):
+        x_ = sd * (cab_hw + 0.08); zb, zt = max(floor - 0.12, R * 0.7), roof - 0.01
+        for pa, pb in [((x_, y0_, zb), (x_, y1_, zb)), ((x_, y0_, zt), (x_, y1_, zt)), ((x_, y0_, zb), (x_, y0_, zt)), ((x_, y1_, zb), (x_, y1_, zt))]:
+            bar(pa, pb, 0.02, md)
+body.hide_set(True)
+stage(1, 'Skeleton', sk)
+body.hide_set(False)
+for o in sk:
+    bpy.data.objects.remove(o, do_unlink=True)
 
 # ---- 3 the skin = faces that can be seen from outside. Rays leave each face over its outer hemisphere; a face
 # whose rays all hit the model again is the generator's inside clutter.
@@ -192,6 +245,15 @@ T = bpy.data.objects.new('Interior', tm); bpy.context.scene.collection.objects.l
 bpy.context.view_layer.objects.active = T; T.select_set(True)
 so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modifier_apply(modifier='t')
 
+# ---- stage previews 2-4
+stage(2, 'Cabin', [T])
+stage(3, 'Shell', [body, T])
+for o in door_objs:      # doors shown open on their hinges
+    k = o.name[5:]; hg = parts[k]['hinge']
+    o.location = hg; o.rotation_euler = (0, 0, math.radians(parts[k]['open_deg']))
+stage(4, 'Moving parts', [body, T] + door_objs)
+for o in door_objs:
+    o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
 # ---- export: body (hollowed, doors out), cabin tub, doors
 bpy.ops.object.select_all(action='DESELECT')
 for o in [body, T] + door_objs:

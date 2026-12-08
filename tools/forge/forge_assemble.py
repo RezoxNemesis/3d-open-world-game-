@@ -205,6 +205,33 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
     INT.data.name = INT.name
     export(keep + [INT], f'{GDIR}/{NAME}_body.glb'); done.append('interior')
 
+# ---- stage preview: the vehicle with its parts in (doors open, wheels and steering wheel placed)
+try:
+    STG = os.environ.get('FORGE_STAGES') or os.path.join(os.path.dirname(os.path.abspath(GDIR)), 'stages')
+    os.makedirs(STG, exist_ok=True)
+    clean(); bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_body.glb')
+    for k, p in (info.get('parts') or {}).items():
+        o = bpy.data.objects.get(p.get('node', ''))
+        if o:
+            o.location = p['hinge']; o.rotation_euler = (0, 0, math.radians(p['open_deg']))
+    for k, p in info.get('wheels', {}).items():
+        b4 = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_wheel.glb')
+        for o in set(bpy.data.objects) - b4:
+            if o.parent is None:
+                o.location = p
+                if (info.get('wheel_side', 'left') == 'left') != (p[0] < 0):
+                    o.rotation_euler = (0, 0, math.pi)
+    if info.get('steer') and os.path.isfile(f'{GDIR}/{NAME}_steer.glb'):
+        b4 = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_steer.glb')
+        for o in set(bpy.data.objects) - b4:
+            if o.parent is None:
+                o.location = info['steer']
+    path = os.path.join(STG, '05_interior_parts.glb')
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True)
+    print('STAGE', 5, 'Interior + parts', path, flush=True)
+except Exception as e:
+    print('stage preview failed', e)
+
 info.setdefault('forge_parts', {})
 for k in done:
     info['forge_parts'][k] = 'generated'
