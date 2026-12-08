@@ -172,6 +172,28 @@ def door_grid(y0_, y1_, sd):
     band = np.where(zs > belt - 0.05, 0.32, 0.15)
     hwg = hw(np.repeat(ys[:, None], len(zs), 1), np.repeat(zs[None, :], len(ys), 0))
     P[np.abs(P[:, :, 0]) < hwg - band[None, :]] = np.nan
+    # a smooth top edge (the window frame line), not a staircase of grid cells: each column's top follows a
+    # smoothed line and its last point is laid exactly on it
+    ok = ~np.isnan(P[:, :, 0])
+    top = np.array([zs[np.nonzero(ok[i])[0].max()] if ok[i].any() else np.nan for i in range(len(ys))])
+    good = ~np.isnan(top)
+    if good.sum() > 5:
+        t = np.interp(np.arange(len(ys)), np.nonzero(good)[0], top[good])
+        k = 7; tp = np.pad(t, k // 2, mode='edge')
+        t = np.array([np.median(tp[i:i + k]) for i in range(len(t))])
+        t = np.convolve(np.pad(t, 3, mode='edge'), np.ones(7) / 7, mode='valid')
+        for i in range(len(ys)):
+            if not good[i]:
+                continue
+            js = np.nonzero(zs <= t[i])[0]
+            if not len(js):
+                P[i] = np.nan; continue
+            jt = js.max()
+            P[i, jt + 1:] = np.nan
+            if jt + 1 < len(zs) and t[i] - zs[jt] > 0.003:      # one more point, exactly on the line
+                hit = bvh2.ray_cast(Vector((sd * 3.0, ys[i], t[i])), Vector((-sd, 0, 0)), 4.0)
+                if hit[0] is not None and abs(abs(hit[0].x) - abs(P[i, jt, 0] if not np.isnan(P[i, jt, 0]) else hit[0].x)) < 0.06:
+                    P[i, jt + 1] = hit[0]
     return ys, zs, P, med
 
 def bake_door(do, key):
@@ -196,7 +218,38 @@ def bake_door(do, key):
         im.pack()
     nt.links.new(imgs['DIFFUSE'][1].outputs['Color'], bs.inputs['Base Color'])
     nt.links.new(imgs['ROUGHNESS'][1].outputs['Color'], bs.inputs['Roughness'])
-    bs.inputs['Metallic'].default_value = 0.0
+    # metallic: Cycles has no metallic pass, so the body's metallic input is shown as light for one bake
+    src = [m for m in me.materials if m and m.use_nodes]
+    met_val = 0.0; linked = []
+    for m in src:
+        b2 = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if b2 is None:
+            continue
+        mi = b2.inputs['Metallic']
+        if mi.is_linked:
+            linked.append((m, b2, mi.links[0].from_socket))
+        else:
+            met_val = max(met_val, float(mi.default_value))
+    if linked:
+        im = bpy.data.images.new(f'{NAME}_{key}_metallic', 256, 256, alpha=False); im.colorspace_settings.name = 'Non-Color'
+        tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = im; nt.nodes.active = tn
+        saved = []
+        for m, b2, sock in linked:
+            ntm = m.node_tree; out = next(n for n in ntm.nodes if n.type == 'OUTPUT_MATERIAL')
+            em = ntm.nodes.new('ShaderNodeEmission'); ntm.links.new(sock, em.inputs['Color'])
+            old_l = out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].is_linked else None
+            ntm.links.new(em.outputs['Emission'], out.inputs['Surface']); saved.append((ntm, out, em, old_l))
+        bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); do.select_set(True)
+        bpy.context.view_layer.objects.active = do
+        bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=0.03, max_ray_distance=0.12, margin=6)
+        im.pack()
+        for ntm, out, em, old_l in saved:
+            if old_l is not None: ntm.links.new(old_l, out.inputs['Surface'])
+            ntm.nodes.remove(em)
+        sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(tn.outputs['Color'], sep.inputs['Color'])
+        nt.links.new(sep.outputs['Red'], bs.inputs['Metallic'])
+    else:
+        bs.inputs['Metallic'].default_value = met_val
     return mat
 
 for di, (y0_, y1_) in enumerate(doors_y):
@@ -225,7 +278,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
                 except ValueError:
                     continue
                 for lp, c in zip(f.loops, (q if sd <= 0 else q[::-1])):
-                    lp[uvs].uv = ((ys[c[0]] - ys[0]) / (ys[-1] - ys[0]), (zs[c[1]] - zs[0]) / (zs[-1] - zs[0]))
+                    lp[uvs].uv = ((P[c][1] - ys[0]) / (ys[-1] - ys[0]), (P[c][2] - zs[0]) / (zs[-1] - zs[0] + STEP))
         loose = [v for v in nb.verts if not v.link_faces]
         bmesh.ops.delete(nb, geom=loose, context='VERTS')
         dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
