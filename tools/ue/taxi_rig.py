@@ -90,7 +90,12 @@ def pivot(g):
 
 for (o, g), mw in zip(parts, mws):
     o.data = o.data.copy()
-    o.data.transform(ROT @ pivot(g) @ mw); o.matrix_world = Matrix()
+    M = ROT @ pivot(g) @ mw
+    o.data.transform(M); o.matrix_world = Matrix()
+    if M.determinant() < 0:                         # mirrored wheel: turn its faces back out
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        bm.to_mesh(o.data); bm.free()
 
 # armature
 arm_data = bpy.data.armatures.new("taxi_rig")
@@ -130,6 +135,43 @@ if st:
     bone("steering", h, h + ax * 0.2, "body")
 bpy.ops.object.mode_set(mode="OBJECT")
 names = {b.name for b in arm_data.bones}
+
+# --- separate parts for Unreal: one glb per moving part, vertices relative to its pivot -------------
+# pivots.json gives each pivot (Blender metres, car facing +X, +Y = left) and hinge axis.
+pdir = os.path.splitext(out)[0] + "_parts"
+os.makedirs(pdir, exist_ok=True)
+piv = {}
+groups = {}
+for o, g in parts:
+    groups.setdefault(g if g in names else "body", []).append(o)
+for g, objs in groups.items():
+    if g.startswith("wheel_") and g not in ("wheel_FL", "wheel_FR"):
+        continue                                    # one left and one right wheel are enough
+    b = arm_data.bones.get(g)
+    h = b.head_local.copy() if (b and g != "body") else Vector((0, 0, 0))
+    ax = (b.tail_local - b.head_local).normalized() if (b and g != "body") else Vector((0, 0, 1))
+    copies = []
+    for o in objs:
+        c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); copies.append(c)
+    bpy.ops.object.select_all(action="DESELECT")
+    for c in copies:
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = copies[0]
+    if len(copies) > 1:
+        bpy.ops.object.join()
+    j = bpy.context.view_layer.objects.active
+    j.name = g
+    j.data.transform(Matrix.Translation(-h))
+    bpy.ops.object.select_all(action="DESELECT"); j.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(pdir, g + ".glb"), use_selection=True,
+                              export_format="GLB", export_apply=True)
+    piv[g] = {"pivot": list(h), "axis": list(ax)}
+    bpy.data.objects.remove(j)
+piv["_wheels"] = {k: list(arm_data.bones["wheel_" + k].head_local) for k in J["wheels"]}
+piv["_radius"] = r
+piv["_open_deg"] = {k: -p.get("open_deg", 0) for k, p in J.get("parts", {}).items()}
+json.dump(piv, open(os.path.join(pdir, "pivots.json"), "w"), indent=1)
+print("PARTS_OK", pdir, sorted(piv))
 
 # join into one mesh with one vertex group per part
 for o, g in parts:
