@@ -100,12 +100,31 @@ skel = {'front': float(ymin), 'rear': float(ymax), 'axle_front': float(yf), 'axl
         'doors': [[round(a_, 3), round(b_, 3)] for a_, b_ in doors_y]}
 log('skeleton', json.dumps(skel))
 
-# ---- 3 hollow the shell where the cabin is (the generator's own inside faces), keep the skin
-inside = (np.abs(C[:, 0]) < hwloc(C[:, 1], C[:, 2]) - 0.09) & (C[:, 1] > cab_front - 0.15) & (C[:, 1] < cab_rear + 0.05) \
-         & (C[:, 2] > floor - 0.1) & (C[:, 2] < roof + 0.04) & ~glass
+# ---- 3 the skin = faces that can be seen from outside. Rays leave each face over its outer hemisphere; a face
+# whose rays all hit the model again is the generator's inside clutter.
+from mathutils.bvhtree import BVHTree
+bvh = BVHTree.FromBMesh(bm)
+rng = np.random.default_rng(3)
+dirs = rng.normal(size=(24, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+visible = np.zeros(len(C), bool)
+for i in range(len(C)):
+    n = Vector(N[i]); o = Vector(C[i])
+    for d in dirs:
+        dv = Vector(d)
+        if dv.dot(n) < 0.05:
+            dv = -dv
+            if dv.dot(n) < 0.05:
+                continue
+        hit = bvh.ray_cast(o + dv * 0.004, dv, 30.0)
+        if hit[0] is None:
+            visible[i] = True; break
+log('visible from outside', int(visible.sum()), 'of', len(C))
+# hollow the cabin: every hidden face inside the cabin box goes; glass stays (it is seen from inside)
+inside = ~visible & (C[:, 1] > cab_front - 0.25) & (C[:, 1] < cab_rear + 0.1) & (C[:, 2] > floor - 0.15) & (C[:, 2] < roof + 0.1) & ~glass
 bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(inside)[0]], context='FACES')
 bm.faces.ensure_lookup_table()
 log('hollowed', int(inside.sum()), 'inside faces')
+visible = visible[~inside]
 
 # ---- 4 doors: the outer skin inside each door outline, both sides
 C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
@@ -114,8 +133,8 @@ parts = {}; door_objs = []
 names = ['F', 'R'] if len(doors_y) > 1 else ['F']
 for di, (y0_, y1_) in enumerate(doors_y):
     for sd, side in ((-1, 'L'), (1, 'R')):
-        sel = (C[:, 0] * sd > hwloc(C[:, 1], C[:, 2]) - 0.14) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & \
-              (C[:, 2] > door_bot) & (C[:, 2] < door_top) & (N[:, 0] * sd > 0.25)
+        sel = visible & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & \
+              (C[:, 2] > door_bot) & (C[:, 2] < door_top) & (N[:, 0] * sd > 0.2)
         idx = np.nonzero(sel)[0]
         if len(idx) < 30:
             continue
@@ -151,6 +170,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
         door_objs.append(do)
         bmesh.ops.delete(bm, geom=faces, context='FACES')
         bm.faces.ensure_lookup_table()
+        visible = np.delete(visible, idx)
         C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
         log(key, len(idx), 'faces, hinge', hinge)
 bm.to_mesh(me); bm.free(); me.update()
