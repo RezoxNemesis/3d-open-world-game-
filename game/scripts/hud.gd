@@ -44,7 +44,7 @@ func setup(m: Node) -> void:
 func _process(_d: float) -> void:
 	var c = main.city
 	var s = "LUMEN CITY  ·  New York\n%02d:%02d   %d fps" % [int(main.hour), int(fmod(main.hour, 1.0) * 60), Engine.get_frames_per_second()]
-	if c and not c.ready_all: s += "\nBuilding the city %d / %d" % [c.loaded, c.tiles.size()]
+	if c and not c.ready_all: s += "\nBuilding the city %d / %d" % [c.loaded, max(1, c.target)]
 	s += "\nWASD move · Shift sprint · Ctrl walk · Space jump · F enter car · E web swing · 1 pistol · 2 rifle · Right mouse aim · Left mouse fire · R reload · M map · K weather · T time · Esc mouse"
 	if main.weather: s = s.replace("New York", "New York  ·  " + main.weather.NAMES[main.weather.state])
 	lab.text = s

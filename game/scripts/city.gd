@@ -15,7 +15,12 @@ var mats = {}
 var facade_mats = []
 var loading = 0
 var loaded = 0
+var target = 0               # tiles in the first ring (the city is "ready" when they are in)
 var ready_all = false
+const STREAM_R := 2300.0      # tiles whose centre is nearer than this are loaded
+const UNLOAD_R := 2900.0      # and dropped again past this (the gap stops tiles flickering in and out)
+const MAX_PENDING := 3
+var stream_t = 0.0
 const GROUND := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Paint"]
 const SOLID := ["Lot", "Asphalt", "Sidewalk", "Grass", "Path", "Curb", "Riverbed", "Roof", "Trim", "Facade_Glass", "Facade_Stone", "Facade_Brick", "Facade_Concrete", "Interior", "IntFloor", "Landing", "Ramp"]
 const COLLIDE_R := 650.0
@@ -26,11 +31,18 @@ func setup(dir: String, q: String) -> void:
 	_materials()
 	_kit_setup()
 	_water()
+	# full New York is ten times Midtown: tiles stream in around the player (STREAM_R) and out again (UNLOAD_R);
+	# beyond that every tile shows its far skyline (one light mesh per tile, all loaded at start)
 	for t in man.tiles:
 		var key = "%d_%d" % [int(t.i), int(t.j)]
-		tiles[key] = {"node": null, "body": null, "pos": Vector3(t.x, 0, -t.y), "center": Vector3(t.x + 250.0, 0, -t.y - 250.0)}
-		loading += 1
-		WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
+		tiles[key] = {"node": null, "body": null, "far": null, "state": "idle", "pos": Vector3(t.x, 0, -t.y), "center": Vector3(t.x + 250.0, 0, -t.y - 250.0)}
+	var start = get_parent().get("spawn_at") if get_parent() and get_parent().get("spawn_at") != null else Vector3.ZERO
+	focus = start; anchor = start
+	for key in tiles:
+		if _tile_dist(tiles[key]) < STREAM_R:
+			_queue_tile(key); target += 1
+		var fp = data_dir + "/tiles/far_%s.glb" % key
+		if FileAccess.file_exists(fp): WorkerThreadPool.add_task(_load_far.bind(key, fp))
 	var off = get_parent().get("off") if get_parent() else []
 	if not "props" in off: _props()
 	if not "billboards" in off: _billboards()
@@ -123,6 +135,52 @@ func _water() -> void:
 	water_near = MeshInstance3D.new(); water_near.mesh = near; water_near.material_override = m; water_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water_near.position.y = 0.02; add_child(water_near)
 
+func _tile_dist(t: Dictionary) -> float:
+	return min(Vector2(t.center.x - focus.x, t.center.z - focus.z).length(), Vector2(t.center.x - anchor.x, t.center.z - anchor.z).length())
+
+func _queue_tile(key: String) -> void:
+	var t = tiles[key]
+	t.state = "pending"; loading += 1
+	WorkerThreadPool.add_task(_load_tile.bind(key, data_dir + "/tiles/tile_%s.glb" % key))
+
+func _load_far(key: String, path: String) -> void:
+	var doc = GLTFDocument.new(); var st = GLTFState.new()
+	var scene: Node = null
+	if doc.append_from_file(path, st) == OK: scene = doc.generate_scene(st)
+	call_deferred("_far_ready", key, scene)
+
+var far_mat: StandardMaterial3D
+func _far_ready(key: String, scene: Node) -> void:
+	if scene == null: return
+	var t = tiles[key]
+	if far_mat == null:
+		far_mat = StandardMaterial3D.new(); far_mat.albedo_color = Color(0.62, 0.62, 0.64); far_mat.roughness = 0.9
+	scene.position = t.pos
+	for mi in _meshes(scene):
+		if mi.mesh.get_surface_count() and mi.mesh.surface_get_material(0) == null: mi.material_override = far_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(scene); t.far = scene
+	scene.visible = t.node == null
+
+# streaming: called a few times a second
+func _stream() -> void:
+	var pending = 0
+	for key in tiles: if tiles[key].state == "pending": pending += 1
+	var want = []
+	for key in tiles:
+		var t = tiles[key]
+		var d = _tile_dist(t)
+		if t.state == "idle" and d < STREAM_R: want.append([d, key])
+		elif t.state == "loaded" and d > UNLOAD_R:
+			if t.body != null: t.body.queue_free(); t.body = null
+			if t.node != null: t.node.queue_free(); t.node = null
+			t.state = "idle"; loaded -= 1
+			if t.far != null: t.far.visible = true
+	want.sort_custom(func(a, b): return a[0] < b[0])
+	for w in want:
+		if pending >= MAX_PENDING: break
+		_queue_tile(w[1]); pending += 1
+
 func _load_tile(key: String, path: String) -> void:
 	var doc = GLTFDocument.new(); var st = GLTFState.new()
 	var err = doc.append_from_file(path, st)
@@ -131,9 +189,13 @@ func _load_tile(key: String, path: String) -> void:
 	call_deferred("_tile_ready", key, scene)
 
 func _tile_ready(key: String, scene: Node) -> void:
-	loading -= 1; loaded += 1
-	if scene == null: push_warning("tile %s failed" % key); _check_all(); return
+	loading -= 1
 	var t = tiles[key]
+	if scene == null: push_warning("tile %s failed" % key); t.state = "failed"; _check_all(); return
+	if _tile_dist(t) > UNLOAD_R:          # the player moved on while it loaded
+		scene.free(); t.state = "idle"; _check_all(); return
+	loaded += 1; t.state = "loaded"
+	if t.far != null: t.far.visible = false
 	scene.position = t.pos
 	for mi in _meshes(scene):
 		var kind: String = String(mi.name).split("_", true, 2)[-1] if String(mi.name).count("_") >= 2 else String(mi.name)
@@ -165,7 +227,7 @@ func _occluder(scene: Node3D) -> void:
 	var oi = OccluderInstance3D.new(); oi.occluder = occ; scene.add_child(oi)
 
 func _check_all() -> void:
-	if loading == 0 and not ready_all: ready_all = true; print("CITY READY %d tiles" % loaded)
+	if not ready_all and loaded >= target: ready_all = true; print("CITY READY %d tiles (of %d)" % [loaded, tiles.size()])
 
 func _meshes(n: Node) -> Array:
 	var out = []
@@ -221,6 +283,8 @@ func _process(_d: float) -> void:
 func _physics_process(_d: float) -> void:
 	_update_pool(_d)
 	if ready_all: _update_probe()
+	stream_t -= _d
+	if stream_t <= 0.0: stream_t = 0.4; _stream()
 	# collision only near the player: tiles within COLLIDE_R get a static body built from their own meshes
 	for key in tiles:
 		var t = tiles[key]
