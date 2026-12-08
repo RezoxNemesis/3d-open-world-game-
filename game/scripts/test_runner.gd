@@ -355,8 +355,8 @@ func _frame() -> void:
 					for k in v8.parts: v8.open_door(k, 99.0)
 				await get_tree().create_timer(1.8).timeout
 				var b8 = v8.global_transform.basis; var sgn = 1.0 if s[0] == "forge_front" else -1.0
-				p = v8.global_position + b8.z * (4.2 * sgn) - b8.x * 1.6 + Vector3(0, 2.6, 0)
-				l = v8.global_position + b8.z * (1.3 * sgn) + Vector3(0, 0.7, 0)
+				p = v8.global_position + b8.z * (2.6 * sgn) - b8.x * 2.9 + Vector3(0, 3.0, 0)
+				l = v8.global_position + b8.z * (1.6 * sgn) + Vector3(0, 0.8, 0)
 				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 				dbg = s[0] + " " + str(v8.parts.keys())
 				return

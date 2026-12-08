@@ -409,10 +409,23 @@ def lid_grid(ya, yb, inset):
         v = np.array([np.median(vp[i:i + k]) for i in range(len(v))])
         return np.convolve(np.pad(v, 4, mode='edge'), np.ones(9) / 9, mode='valid')
     hi_s = np.minimum(smooth(hi), -smooth(lo)) ; hi_s = np.maximum(hi_s, 0)     # symmetric about the centre line
+    # a panel's sides are straight shut lines: fit one line x = a + b*y to the half-width (both sides mirror it)
+    b_, a_ = np.polyfit(ys_[g], hi_s[g], 1)
+    line = a_ + b_ * ys_ - 0.004
     for i in range(len(ys_)):
         if not g[i]:
             P[i] = np.nan; continue
-        P[i, np.abs(xs_) > hi_s[i]] = np.nan
+        P[i, np.abs(xs_) > line[i]] = np.nan
+        # the side edges exactly on the shut line (not a 1.2 cm staircase): one more point per side, on the line
+        okr = np.nonzero(~np.isnan(P[i, :, 0]))[0]
+        if not len(okr):
+            continue
+        for jj, xe in ((okr.max() + 1, line[i]), (okr.min() - 1, -line[i])):
+            if 0 <= jj < len(xs_) and abs(xe - xs_[okr.max() if xe > 0 else okr.min()]) > 0.002:
+                hit = bvh2.ray_cast(Vector((xe, ys_[i], 3.0)), Vector((0, 0, -1)), 4.0)
+                if hit[0] is not None:
+                    P[i, jj] = hit[0]
+    lid_grid.line = (float(a_), float(b_))
     return ys_, xs_, P
 
 def build_lid(key, ys_, xs_, P):
@@ -447,13 +460,28 @@ def build_lid(key, ys_, xs_, P):
     bpy.ops.object.modifier_apply(modifier='t')
     return do, dm
 
-def lid_cut(P):
-    """The body loses its own surface where the lid now is (faces lying on the lid's grid)."""
+def lid_cut(P, ya, yb):
+    """The body is cut along the lid's straight shut lines (two sides, front, back), then loses its own surface
+    inside them: the opening has clean edges, like a real panel gap."""
     global C, N, visible, skin
     from mathutils.kdtree import KDTree
+    a_, b_ = lid_grid.line
+    oldC = C.copy()
+    planes = [((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))]
+    for sx in (-1, 1):
+        planes.append(((sx * a_, 0, 0), (1, -sx * b_, 0)))
+    for co, no in planes:
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=1e-5, plane_co=co, plane_no=no)
+    bm.faces.ensure_lookup_table()
+    # the cuts split faces: each new piece keeps its parent's visibility (by position)
+    kd0 = KDTree(len(oldC)); [kd0.insert(Vector(c), i) for i, c in enumerate(oldC)]; kd0.balance()
+    C = centres(); N = np.array([f.normal[:] for f in bm.faces])
+    visible = np.array([visible[kd0.find(Vector(c))[1]] for c in C])
     pts = P[~np.isnan(P[:, :, 0])]
     kd = KDTree(len(pts)); [kd.insert(Vector(p), i) for i, p in enumerate(pts)]; kd.balance()
-    idx = [i for i in range(len(C)) if abs(N[i, 2]) > 0.3 and kd.find(Vector(C[i]))[2] < STEP * 0.9]
+    lo_, hi_ = min(ya, yb), max(ya, yb)
+    idx = [i for i in range(len(C)) if lo_ < C[i, 1] < hi_ and abs(C[i, 0]) < a_ + b_ * C[i, 1] and abs(N[i, 2]) > 0.25
+           and kd.find(Vector(C[i]))[2] < 0.035]
     bmesh.ops.delete(bm, geom=[bm.faces[i] for i in idx], context='FACES'); bm.faces.ensure_lookup_table()
     visible = np.delete(visible, idx)
     C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
@@ -534,7 +562,7 @@ if len(pf):
             # the bonnet's front lifts: about +x, a negative angle raises -y (json frame)
             parts['bonnet'] = {'hinge': hinge, 'axis': [1, 0, 0], 'open_deg': -52, 'node': 'Part_bonnet'}
             door_objs.append(do)
-            lost = lid_cut(P)
+            lost = lid_cut(P, y_bf, y_br)
             gone_ = clear_under(y_bf, y_br, halfw, R * 0.6, zr_ - 0.03)
             # the engine bay: floor, engine, cam cover, battery, radiator, strut towers
             zb = R * 1.05; L_ = y_br - y_bf; yc = (y_bf + y_br) / 2
@@ -590,7 +618,7 @@ if len(pr):
             # the lid's tail lifts: about +x, a positive angle raises +y (json frame)
             parts['boot'] = {'hinge': hinge, 'axis': [1, 0, 0], 'open_deg': 62, 'node': 'Part_boot'}
             door_objs.append(do)
-            lost = lid_cut(P)
+            lost = lid_cut(P, y_tf, y_tr)
             zfl = max(floor, R * 1.2)
             gone_ = clear_under(y_tf, y_tr, halfw, zfl - 0.05, zf_ - 0.03)
             L_ = y_tr - y_tf; yc = (y_tf + y_tr) / 2
