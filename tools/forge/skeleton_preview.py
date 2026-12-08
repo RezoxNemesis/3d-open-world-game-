@@ -150,12 +150,14 @@ def run(job, category="auto", length=0.0, height=0.0):
                 sc.disc((sd * tx, y, R), (1, 0, 0), R, 0.22, mw)
             sc.bar((-tx, y, R), (tx, y, R), 0.035, mw)
         floor = R * 0.9
-        sc.box((0, 0, floor), (W * 0.92, L * 0.96, 0.02), mf)
-        # cabin: where the side profile's roof is high
+        # cabin: where the side profile's roof is high (a car's cabin ends before the rear wheels' arch)
         prof = bp.get("profile_top") or []
         ys = [y0 + p[0] for p in prof if p[1] > 0.78 * max(q[1] for q in prof)] if prof else []
         c0, c1 = (min(ys), max(ys)) if ys else (y0 + L * 0.3, y0 + L * 0.75)
         c0 -= 0.2
+        if L <= 5.8:
+            c1 = min(c1, yr - R * 0.6)
+        sc.box((0, (c0 + c1) / 2, floor), (W * 0.86, c1 - c0, 0.02), mf)
         belt = H * 0.58; roof = H - 0.08; cw = W / 2 - 0.12
         for (xa, ya, za), (xb, yb, zb) in [((-cw, c0, floor), (-cw, c0, roof)), ((cw, c0, floor), (cw, c0, roof)),
                                            ((-cw, c1, floor), (-cw, c1, roof)), ((cw, c1, floor), (cw, c1, roof)),
