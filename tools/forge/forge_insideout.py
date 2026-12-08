@@ -174,12 +174,11 @@ dirs = rng.normal(size=(24, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=T
 visible = np.zeros(len(C), bool)
 for i in range(len(C)):
     n = Vector(N[i]); o = Vector(C[i])
+    # both sides are tried: generated skins sometimes have faces turned inside out
     for d in dirs:
         dv = Vector(d)
-        if dv.dot(n) < 0.05:
-            dv = -dv
-            if dv.dot(n) < 0.05:
-                continue
+        if abs(dv.dot(n)) < 0.05:
+            continue
         hit = bvh.ray_cast(o + dv * 0.004, dv, 30.0)
         if hit[0] is None:
             visible[i] = True; break
