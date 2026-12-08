@@ -452,8 +452,9 @@ func _props() -> void:
 					mm.set_instance_transform(i, Transform3D(basis, Vector3(float(it[0]), float(it[2]), -float(it[1]))))
 				var mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "%s_%d_%s" % [kind, v, ck]
 				if kind == "hydrant": mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
-				if kind == "tree": mmi.visibility_range_end = 260.0; mmi.visibility_range_end_margin = 20.0
-				if kind == "tree_far": mmi.visibility_range_begin = 260.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# the full tree (OREZ Forge: trunk + swaying leaves) up close, the light tree further out
+				if kind == "tree": mmi.visibility_range_end = 140.0; mmi.visibility_range_end_margin = 20.0
+				if kind == "tree_far": mmi.visibility_range_begin = 140.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind == "hvac": mmi.visibility_range_end = 900.0
 				if kind == "awning": mmi.visibility_range_end = 450.0
 				if kind in ["hotdog_cart", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
