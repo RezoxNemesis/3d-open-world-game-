@@ -61,6 +61,11 @@ axles, info = {}, {}
 for k, e in (("F", 1), ("R", -1)):
     ctr, r = axles[k] = axle(e)
     info[k] = {"axle": ctr.tolist(), "radius": float(r)}
+# both wheels of a street bike are the same size: use the larger measured radius, centre height = radius
+rr = max(axles["F"][1], axles["R"][1])
+for k in axles:
+    ctr = axles[k][0].copy(); ctr[2] = rr
+    axles[k] = (ctr, rr); info[k] = {"axle": ctr.tolist(), "radius": float(rr)}
 # the front of the bike: the end with the headlight is higher; the rear has the seat tail. Compare max z near ends.
 fz = V[V[:, 0] > xmax - 0.3][:, 2].max(); rz = V[V[:, 0] < xmin + 0.3][:, 2].max()
 print("ENDS front z", fz, "rear z", rz)
