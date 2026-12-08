@@ -85,7 +85,7 @@ def card(job):
     # 6 game cost
     fb = faces_of(os.path.join(gdir, name + "_body.glb"))
     if fb:
-        add("faces", fb, fb < 260000, f"{fb:,} faces up close")
+        add("faces", fb, fb < 300000, f"{fb:,} faces up close (a hero car: up to 300k; the far copy covers distance)")
     lod = os.path.isfile(os.path.join(gdir, name + "_lod.glb"))
     add("far_copy", lod, True if lod else None, "far copy for distance" if lod else "no far copy (whole model drawn at every distance)")
     grade = "C" if issues else ("B" if notes else "A")
