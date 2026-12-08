@@ -486,7 +486,7 @@ func spawn_point() -> Vector3:
 # and windows with a deep reveal, a painted sash, glass, curtains and a room behind (shaders/window.gdshader). Far away the
 # facade shader still paints the windows; the two cross-fade around 260-320 m.
 var kit = {}
-const KIT_NAMES = ["win_brick_0", "win_brick_1", "win_brick_2", "win_stone_0", "win_stone_1", "win_concrete_0", "ac_unit", "cornice_0", "cornice_1", "belt_0", "belt_1"]
+const KIT_NAMES = ["win_brick_0", "win_brick_1", "win_brick_2", "win_stone_0", "win_stone_1", "win_concrete_0", "ac_unit", "cornice_0", "cornice_1", "belt_0", "belt_1", "fire_escape"]
 const KIT_CHUNK = 100.0
 
 func _glb_mesh(path: String) -> Mesh:
