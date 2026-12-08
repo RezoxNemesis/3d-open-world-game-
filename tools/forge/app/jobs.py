@@ -237,6 +237,7 @@ class Inbox(QObject):
     found = Signal(object)          # new Job
     refine = Signal(object)         # existing Job to make Ultra
     adjust = Signal(object, dict, object)   # existing Object Mode job, recipe, install target (None = don't install)
+    parts = Signal(object, str)             # finished Object Mode job, parts sheet path (moved into the job)
 
     def __init__(self, inbox_dir: str, library: Library, parent=None):
         super().__init__(parent)
@@ -292,6 +293,22 @@ class Inbox(QObject):
             except Exception as e:
                 print("adjust request failed:", e)
                 shutil.move(p, os.path.join(done_dir, n))
+        # 1a2) name.parts.png: a sheet of separate parts (wheel, steering wheel, seat, dashboard...) for a vehicle.
+        # It waits in the inbox until the vehicle's Object Mode job has finished.
+        for n in sorted(os.listdir(self.dir)):
+            p = os.path.join(self.dir, n)
+            stem = os.path.splitext(n)[0]
+            if not (os.path.isfile(p) and n.lower().endswith(IMAGE_EXTS) and stem.lower().endswith((".parts", "_parts"))):
+                continue
+            if not self._settled(p):
+                continue
+            key = stem[:-6]
+            job = next((j for j in self.lib.all() if j.name == key and (j.data.get("object") or {}).get("status") == "done"), None)
+            if job is None:
+                continue
+            dst = os.path.join(job.folder, "parts_sheet" + os.path.splitext(n)[1].lower())
+            shutil.move(p, dst)
+            self.parts.emit(job, dst)
         names = sorted(os.listdir(self.dir))
         # 1b) Object Mode: a reference sheet (name.sheet.png) or a folder of photos (name/ with front/side/back/top/34)
         for n in names:
@@ -299,6 +316,8 @@ class Inbox(QObject):
             if n in ("faces", "processed") or n.startswith("."):
                 continue                      # hidden = still being copied in
             is_sheet = os.path.isfile(p) and n.lower().endswith(IMAGE_EXTS) and os.path.splitext(n)[0].lower().endswith((".sheet", "_sheet"))
+            if os.path.splitext(n)[0].lower().endswith((".parts", "_parts")):
+                continue
             is_dir = os.path.isdir(p) and any(f.lower().endswith(IMAGE_EXTS) for f in os.listdir(p))
             if not (is_sheet or is_dir) or not self._settled(p):
                 continue
@@ -316,7 +335,7 @@ class Inbox(QObject):
                 continue
             if not n.lower().endswith(IMAGE_EXTS) or _is_face_name(n):
                 continue
-            if os.path.splitext(n)[0].lower().endswith((".sheet", "_sheet")):
+            if os.path.splitext(n)[0].lower().endswith((".sheet", "_sheet", ".parts", "_parts")):
                 continue
             stem = os.path.splitext(n)[0]
             side = os.path.join(self.dir, stem + ".json")
@@ -685,6 +704,55 @@ class Runner(QObject):
             return
         self._finish(job)
 
+    # ------------------------------------------------------------- parts sheets
+    PART_MAKE = ("wheel", "steer", "seat", "dash")      # parts that are made in 3-D and assembled (vehicles)
+
+    def add_parts(self, parent: Job, sheet: str):
+        import subprocess, sys
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+        pdir = os.path.join(parent.folder, "parts")
+        r = subprocess.run([sys.executable, os.path.join(app_dir, "objectmode", "parts_sheet.py"), "split", sheet, pdir,
+                            "--layout", "car"], capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            self.notice.emit(f"Couldn't read the parts sheet for “{parent.name}”: {(r.stderr or r.stdout)[-200:]}")
+            return
+        info = json.load(open(os.path.join(pdir, "parts.json")))
+        made = []
+        for part in self.PART_MAKE:
+            if part not in info.get("parts", {}):
+                continue
+            pic = os.path.join(pdir, part + ".png")
+            j = self.lib.create(pic, normalize_settings({"quality": "high", "use": "game", "detail": "standard"}),
+                                name=f"{parent.name} · {part}", source="parts", move=False, extras=[], prompt="")
+            j.data["part_of"] = parent.folder; j.data["part"] = part; j.save()
+            self.add(j); made.append(part)
+        parent.data["parts"] = {"status": "making", "parts": made}; parent.save()
+        self.notice.emit(f"Parts sheet for “{parent.name}”: making {', '.join(made)} as separate 3-D parts "
+                         f"({len(made)} jobs), then fitting them into the vehicle.")
+
+    def _part_done(self, job: Job):
+        parent_dir = job.data.get("part_of")
+        if not parent_dir or not os.path.isdir(parent_dir):
+            return
+        part = job.data.get("part")
+        if job.status == "done" and os.path.isfile(job.glb):
+            shutil.copyfile(job.glb, os.path.join(parent_dir, "parts", part + ".glb"))
+        parent = Job(parent_dir, json.load(open(os.path.join(parent_dir, "job.json"))))
+        want = (parent.data.get("parts") or {}).get("parts", [])
+        siblings = [j for j in self.lib.all() if j.data.get("part_of") == parent_dir]
+        if any(j.status in ("queued", "running", "refining") for j in siblings):
+            return
+        have = [p for p in want if os.path.isfile(os.path.join(parent_dir, "parts", p + ".glb"))]
+        parent.data["parts"] = {"status": "assembling" if have else "failed", "parts": want, "made": have}; parent.save()
+        if not have:
+            self.notice.emit(f"None of the parts for “{parent.name}” could be made.")
+            return
+        _, target = spec_from_request(parent_dir)
+        if target is None and (self.settings.get("auto_install") or os.path.isfile(os.path.join(
+                os.path.expanduser("~/Games/LumenNYC/game_data/vehicles"), parent.name + ".json"))):
+            target = ""          # already in the game (or auto install): put the improved one in
+        self.tools.post(parent_dir, None, target, assemble=True)
+
     # ------------------------------------------------------------- object mode
     def _on_obj_stage(self, i, n, label):
         if self.current is not None:
@@ -802,6 +870,8 @@ class Runner(QObject):
         job.save()
         self.current = None
         self.jobDone.emit(job)
+        if job.data.get("part_of"):
+            self._part_done(job)
         QTimer.singleShot(200, self._next)
 
     # ------------------------------------------------------------- failures
@@ -851,4 +921,6 @@ class Runner(QObject):
         job.save()
         self.current = None
         self.jobFailed.emit(job, msg)
+        if job.data.get("part_of"):
+            self._part_done(job)
         QTimer.singleShot(500, self._next)

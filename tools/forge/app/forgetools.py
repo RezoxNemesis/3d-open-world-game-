@@ -61,8 +61,10 @@ class ToolRun(QObject):
     def busy(self) -> bool:
         return self.proc is not None and self.proc.state() != QProcess.NotRunning
 
-    def post(self, job_folder: str, recipe: dict | None, install: str | None):
+    def post(self, job_folder: str, recipe: dict | None, install: str | None, assemble: bool = False):
         steps = []
+        if assemble:
+            steps.append(("Assembling parts", [os.path.join(OM, "assemble_job.py"), job_folder]))
         if recipe:
             rf = os.path.join(job_folder, f"adjust_request_{int(time.time())}.json")
             json.dump(recipe, open(rf, "w"), indent=1)
@@ -107,6 +109,8 @@ class ToolRun(QObject):
     def _done(self, label, code):
         lines = [l for l in self.out.strip().splitlines() if l.strip()]
         text = (lines[-1] if lines else "") if code == 0 else ((lines[-1] if lines else "failed")[:200])
+        if code == 0 and label == "Assembling parts":
+            text = " · ".join(l[4:] for l in lines if l.startswith("ASM ")) or text
         if code == 0 and label == "Adjusting":
             pick = [l for l in lines if l.startswith(("adjusted", "no material"))]
             text = " · ".join(pick) or text

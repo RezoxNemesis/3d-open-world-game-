@@ -54,8 +54,12 @@ ASSETS_DIR = os.path.join(ROOT, "assets")
 INBOX_DIR = os.path.join(ROOT, "inbox")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-VERSION = "3.2.0"
-WHATS_NEW = ("<b>What's new in OREZ Forge 3.2</b><br><br>"
+VERSION = "3.3.0"
+WHATS_NEW = ("<b>What's new in OREZ Forge 3.3</b><br><br>"
+             "• <b>Parts sheets:</b> give a vehicle a second sheet of its separate parts (wheel, steering wheel, seat, "
+             "dashboard). Each part is made as its own 3-D model and fitted in: real wheels on the axles, a real "
+             "dashboard and seats in the cabin, a real steering wheel. Right-click a finished vehicle → 🧩, or drop "
+             "name.parts.png into the inbox.<br>"
              "• <b>Adjust without Blender:</b> right-click a finished Object Mode model → 🛠 Adjust: exact length, width, "
              "height, turn, tilt, colour of one part or one colour range, and shine. The shape is never re-meshed and "
              "every adjustment starts from the untouched original, so nothing gets dull or bent out of shape. "
@@ -829,6 +833,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(1500, self._whats_new)
         self.inbox.found.connect(self._inbox_job)
         self.inbox.adjust.connect(lambda job, rec, target: self.runner.tools.post(job.folder, rec, target))
+        self.inbox.parts.connect(lambda job, sheet: self.runner.add_parts(job, sheet))
         self.runner.tools.message.connect(lambda t, ok: self._show_notice(t, "noticeOk" if ok else "noticeErr", 12000))
         self.runner.tools.finished.connect(self._tools_done)
         self.inbox.refine.connect(self._inbox_refine)
@@ -1134,6 +1139,7 @@ class MainWindow(QMainWindow):
                 m.addAction("Open match report", lambda: self._open_path(os.path.join(job.folder, "score_sheet.jpg")))
             if os.path.isfile(os.path.join(job.folder, "object_report.json")):
                 m.addAction("🛠 Adjust size, direction and colour…", lambda: self._adjust(job))
+                m.addAction("🧩 Add a parts sheet (wheel, steering wheel, seat, dashboard)…", lambda: self._parts_sheet(job))
                 m.addAction("🎮 Install into Lumen City", lambda: self._install_game(job))
                 if os.path.isdir(os.path.join(job.folder, "game")):
                     m.addAction("👁 Show the game model", lambda: self._show_game_model(job))
@@ -1191,6 +1197,15 @@ class MainWindow(QMainWindow):
         self._adjust_show = job
         self.runner.tools.post(job.folder, rec, "" if d.install.isChecked() else None)
         self._show_notice(f"Adjusting “{job.name}”…", "notice", 6000)
+
+    def _parts_sheet(self, job: Job):
+        p, _ = QFileDialog.getOpenFileName(self, "Parts sheet: 3 x 2 grid — wheel, steering wheel, seat / dashboard, door, extra",
+                                           os.path.expanduser("~/Pictures"), "Images (*.png *.jpg *.jpeg *.webp)")
+        if not p:
+            return
+        dst = os.path.join(job.folder, "parts_sheet" + os.path.splitext(p)[1].lower())
+        shutil.copy2(p, dst)
+        self.runner.add_parts(job, dst)
 
     def _game_main_glb(self, job: Job):
         try:
