@@ -550,6 +550,59 @@ def parse_text(text: str) -> dict:
     return r
 
 
+# ---------------------------------------------------------------- colour check against the sheet
+def paint_match(job: str, log=print) -> dict:
+    """Compare the model's paint with the body colour in the sheet's side view and return a recipe that brings
+    the paint back to it (brightness + a light tint, paint only). Empty when they already agree."""
+    from PIL import Image as _I
+    views = os.path.join(job, "views"); bpd = os.path.join(job, "object", "bp")
+    side = os.path.join(views, "side.png"); mk = os.path.join(bpd, "side_mask.png")
+    if not (os.path.isfile(side) and os.path.isfile(mk)):
+        return {}
+    img = np.asarray(_I.open(side).convert("RGB")).astype(np.float32)
+    m = np.asarray(_I.open(mk).convert("L").resize((img.shape[1], img.shape[0]))) > 127
+    H = img.shape[0]
+    rows = np.zeros_like(m); ys = np.nonzero(m.any(1))[0]
+    if not len(ys):
+        return {}
+    top, bot = ys.min(), ys.max()
+    rows[int(top + 0.45 * (bot - top)):int(top + 0.72 * (bot - top))] = True      # the door panels, under the windows
+    px = img[m & rows]
+    lum = px @ np.array([0.2126, 0.7152, 0.0722])
+    px = px[(lum > np.percentile(lum, 20)) & (lum < np.percentile(lum, 85))]
+    if len(px) < 200:
+        return {}
+    want = np.median(px, 0) / 255.0
+    rep = json.load(open(os.path.join(job, "object_report.json")))
+    gdir = os.path.join(job, "game"); body = main_glb(gdir, rep["name"], rep.get("category", "prop"))
+    g = Glb(os.path.join(gdir, body))
+    mats = g.js.get("materials", [])
+    pm = [i for i, mm in enumerate(mats) if "paint" in (mm.get("name") or "").lower()]
+    if not pm or not g.js.get("images"):
+        return {}
+    prims = [p for me in g.js["meshes"] for p in me["primitives"] if p.get("material") in pm]
+    bct = (mats[pm[0]].get("pbrMetallicRoughness") or {}).get("baseColorTexture")
+    if bct is None:
+        return {}
+    im = g.js["images"][g.js["textures"][bct["index"]]["source"]]
+    tex = _I.open(io.BytesIO(g.view(im["bufferView"]))).convert("RGB")
+    mask = uv_mask(g, prims, tex.size)
+    tp = np.asarray(tex).astype(np.float32)[mask] / 255.0
+    if len(tp) < 200:
+        return {}
+    tl = tp @ np.array([0.2126, 0.7152, 0.0722])
+    tp = tp[(tl > np.percentile(tl, 20)) & (tl < np.percentile(tl, 85))]
+    have = np.median(tp, 0)
+    lw, lh = float(want @ np.array([0.2126, 0.7152, 0.0722])), float(have @ np.array([0.2126, 0.7152, 0.0722]))
+    diff = float(np.abs(want - have).max())
+    log(f"paint: sheet {np.round(want * 255).astype(int).tolist()} model {np.round(have * 255).astype(int).tolist()} (difference {diff:.2f})")
+    if diff < 0.06:
+        return {}
+    hexc = "#%02x%02x%02x" % tuple(int(round(c * 255)) for c in want)
+    return {"materials": {"Paint": {"brightness": round(float(np.clip(lw / max(lh, 1e-3), 0.6, 1.8)), 3),
+                                    "tint": hexc, "tint_strength": 0.45}}}
+
+
 # ---------------------------------------------------------------- main entry
 def originals(job):
     gdir, odir = os.path.join(job, "game"), os.path.join(job, "game_original")

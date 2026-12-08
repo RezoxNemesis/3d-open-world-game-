@@ -21,6 +21,10 @@ if not os.path.isdir(src):
     shutil.copytree(base if os.path.isdir(base) else gdir, src)
 for f in os.listdir(src):            # always rebuild from the clean shell
     shutil.copy2(os.path.join(src, f), os.path.join(gdir, f))
+for old in ("game_original", "adjust.json"):     # earlier adjustments were made on the old build
+    pth = os.path.join(job, old)
+    if os.path.isdir(pth): shutil.rmtree(pth)
+    elif os.path.isfile(pth): os.remove(pth)
 stages = os.path.join(job, "stages"); os.makedirs(stages, exist_ok=True)
 env = dict(os.environ, FORGE_STAGES=stages)
 blender = shutil.which("blender") or "/usr/bin/blender"
@@ -42,4 +46,16 @@ if os.path.isdir(os.path.join(job, "parts")) and any(f.endswith(".glb") for f in
         if line.startswith(("STAGE", "ASM", "ASSEMBLE")):
             print(line.rstrip(), flush=True)
     p.wait()
+# ---- colour check: the paint against the sheet's body colour, corrected on the paint only
+sys.path.insert(0, HERE)
+try:
+    import adjust
+    rec = adjust.paint_match(job)
+    if rec:
+        adjust.apply(job, rec)
+        print("colour corrected to the sheet:", json.dumps(rec), flush=True)
+    else:
+        print("colour matches the sheet", flush=True)
+except Exception as e:
+    print("colour check skipped:", e, flush=True)
 print("inside-out build done for", name)
