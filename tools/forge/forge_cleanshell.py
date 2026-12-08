@@ -131,7 +131,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
     for sd, side in ((-1, 'L'), (1, 'R')):
         # above the belt a door is only its side window and frame: faces looking sideways. The windscreen and the
         # roof edge lean in over the door box and look forward/up, so they stay on the body.
-        facing = (C[:, 2] < belt) | (N[:, 0] * sd > 0.45)
+        facing = (C[:, 2] < belt) | (np.abs(N[:, 0]) > 0.45)      # abs: generated faces are sometimes flipped
         sel = skin & facing & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & (C[:, 2] > door_bot) & (C[:, 2] < door_top)
         idx = np.nonzero(sel)[0]
         if len(idx) < 30:
