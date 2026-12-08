@@ -536,191 +536,202 @@ def write_fac(path, F):
             nb = k.encode(); f.write(struct.pack('<I', len(nb))); f.write(nb); f.write(struct.pack('<I', len(a))); f.write(a.tobytes())
 FAC_TOTAL = {k: 0 for k in FAC_KINDS}
 
-done_b = set()
-for ti in range(NX):
-    for tj in range(NY):
-        x0, y0 = XA + ti * TILE, YA + tj * TILE; TB = box(x0, y0, x0 + TILE, y0 + TILE); ox, oy = x0, y0
-        F = {k: [] for k in FAC_KINDS}
-        M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete', 'Interior', 'IntFloor', 'Stairs', 'Landing', 'Ramp']}
-        land = LAND.intersection(TB)
-        if not land.is_empty:
-            road = ROAD.intersection(TB); grn = GREEN.intersection(TB); pth = PATHS.intersection(TB)
-            rest = land.difference(road).difference(grn).difference(pth).buffer(0)
-            near = road.buffer(9.0, quad_segs=2)
-            walk = rest.intersection(near).buffer(0)                 # sidewalks: the paved strip along every street
-            lot = rest.difference(near).buffer(0)                    # away from streets: yards, lots, waterfront ground
-            flat_layer(M['Lot'], lot, 0.15, ox, oy, uvs=0.25, maxe=30.0)
-            flat_layer(M['Asphalt'], road, 0.0, ox, oy, uvs=0.25, maxe=28.0)
-            flat_layer(M['Sidewalk'], walk, 0.15, ox, oy, uvs=0.5, maxe=30.0)
-            flat_layer(M['Grass'], grn, 0.15, ox, oy, uvs=0.25, maxe=24.0)
-            flat_layer(M['Path'], pth, 0.17, ox, oy, uvs=0.5, maxe=30.0)
-            # curbs: every edge between the roadway and the raised ground
-            for p in polys(land.difference(road).buffer(0)):
-                for ring in [p.exterior] + list(p.interiors):
-                    seg = ring.intersection(road.buffer(0.05))
-                    for ls in ([seg] if isinstance(seg, LineString) else list(getattr(seg, 'geoms', []))):
-                        if isinstance(ls, LineString) and ls.length > 0.1:
-                            # walls face the road: orient so the raised side is on the left
-                            q = orient(p, True); outward = True
-                            wall_strip(M['Curb'], ls if ring is p.exterior else ls, lambda x, y: ground(x, y) - 0.02, lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior) == q.exterior.is_ccw)
-        # bulkhead along the shore: a concrete wall from the ground down into the river
-        if not land.is_empty:
-            for p in polys(land):
-                p = orient(p, True)
-                for ring in [p.exterior] + list(p.interiors):
-                    seg = ring.difference(TB.exterior.buffer(0.01)) if False else ring
-                    if not seg.intersects(WATER.buffer(1.0)): continue
-                    part = seg.intersection(WATER.buffer(1.0))
-                    for ls in ([part] if isinstance(part, LineString) else list(getattr(part, 'geoms', []))):
-                        if isinstance(ls, LineString) and ls.length > 0.5:
-                            wall_strip(M['Curb'], ls, lambda x, y: np.full(len(x), -6.0), lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior))
-        wat = WATER.intersection(TB)
-        if not wat.is_empty: flat_layer(M['Riverbed'], wat, 0.0, ox, oy, maxe=60.0, uvs=0.1, zfun=bed)
-        # buildings whose footprint centre is in this tile
-        for idx in BTREE.query(TB):
-            b = blds[idx]
-            if idx in done_b: continue
-            c = b['poly'].representative_point()
-            if not TB.contains(c) and not (TB.boundary.contains(c)): continue
-            done_b.add(idx)
-            p = orient(b['poly'], True)
-            ext = np.asarray(p.exterior.coords)
-            gref = float(np.min(ground(ext[:, 0], ext[:, 1])))
-            base = gref - 0.6 if b['mh'] < 0.5 else gref + b['mh']
-            top = gref + b['h'] - b['rh']
-            if top - base < 0.5: continue
-            col = (*b['col'], b['seed'])
-            FM = M[FACADE[b['mat']]]
-            flatroof = b['shape'] == 'flat' or b['rh'] < 0.3
-            para = 1.0 if flatroof and b['h'] > 6 else 0.0
-            OB = OPEN.get(idx)
-            kst = b['mat'] if b['mat'] in KSTYLE else None
-            krng = np.random.default_rng(int(H(b['id'], 'k') * 1e9))
-            if kst in ('brick', 'stone') and flatroof and b['h'] < 40.0 and top - base > 6.0:
-                ext_r = np.asarray(p.exterior.coords)
-                place_band(F, 'cornice_0' if kst == 'brick' else 'cornice_1', ext_r, top + para - 1.06)
-                if base < gref + 1.0: place_band(F, 'belt_0' if H(b['id'], 'belt') < 0.6 else 'belt_1', ext_r, gref + (3.8 if kst == 'brick' else 4.6) - 0.25)
-            for ring, outw in [(p.exterior, True)] + [(r, False) for r in p.interiors]:
-                if OB is not None and outw:          # (a fresh p.exterior is a new object: "is" never matched)
-                    # the door edge in three pieces: left of the door, right of it, and the wall above it
-                    R = np.asarray(ring.coords); e = OB['edge']; A, Bp = R[e], R[e + 1]; dd = OB['ex']; t0 = OB['t0']
-                    rest = LineString(np.vstack([R[e + 1:], R[1:e + 1]]))
-                    wall_strip(FM, rest, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref)
-                    if kst is not None: place_facade(F, rest.coords, 0.0, base, top, gref, kst, b, krng)
-                    for seg, zlo in ((LineString([A, A + dd * (t0 - 0.85)]), base), (LineString([A + dd * (t0 + 0.85), Bp]), base), (LineString([A + dd * (t0 - 0.85), A + dd * (t0 + 0.85)]), gref + 2.7)):
-                        wall_strip(FM, seg, lambda x, y, z=zlo: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref,
-                                   uv0=float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))))
-                        if kst is not None: place_facade(F, seg.coords, float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))), zlo, top, gref, kst, b, krng)
-                    continue
-                wall_strip(FM, ring, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=outw, vref=gref)
-                if outw and kst is not None: place_facade(F, ring.coords, 0.0, base, top, gref, kst, b, krng)
-            if OB is not None:
-                O = OB['O'] - np.array([ox, oy]); ex2 = OB['ex']; en2 = OB['en']; ic = (0.86, 0.84, 0.78, H(b['id'], 'ic'))
-                g0 = gref; fl = OB['floors']; FH = 3.4; topz = top
-                # door frame (jambs and head) and threshold
-                add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0), (-0.8, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1)); add_box(M['Trim'], O, ex2, en2, (0.8, -0.05, g0), (0.95, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1))
-                add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0 + 2.7), (0.95, 0.35, g0 + 2.85), (0.2, 0.2, 0.2, 1))
-                add_box(M['IntFloor'], O, ex2, en2, (-0.85, -0.1, g0 - 0.3), (0.85, 0.3, g0 + 0.02), ic)
-                # lobby: floor, side walls, back wall with the way into the stair core, ceiling; mailboxes on the left wall
-                IW = M['Interior']
-                add_box(M['IntFloor'], O, ex2, en2, (-2.2, 0.3, g0 - 0.3), (2.2, 6.3, g0 + 0.02), ic)
-                add_box(IW, O, ex2, en2, (-2.35, 0.3, g0), (-2.2, 6.3, g0 + 3.3), ic); add_box(IW, O, ex2, en2, (2.2, 0.3, g0), (2.35, 6.3, g0 + 3.3), ic)
-                add_box(IW, O, ex2, en2, (-2.35, 0.3, g0 + 3.2), (2.35, 6.3, g0 + 3.35), ic)
-                add_box(IW, O, ex2, en2, (-2.2, 6.2, g0), (-1.5, 6.3, g0 + 3.2), ic); add_box(IW, O, ex2, en2, (1.5, 6.2, g0), (2.2, 6.3, g0 + 3.2), ic)
-                add_box(M['Trim'], O, ex2, en2, (-2.2, 2.0, g0 + 0.9), (-2.08, 4.0, g0 + 1.9), (0.45, 0.38, 0.25, 1))
-                # stair core 2.8 x 5.6 behind the lobby, all the way to the roof. Each storey: landing at the front, a flight of 10
-                # steps up the right half to a landing at the back, a flight back down the left half to the next storey's landing.
-                sx0, sx1, sn0, sn1 = -1.4, 1.4, 6.3, 11.9
-                span = topz - g0; fl = max(1, int(round(span / 3.4))); FH = span / fl; rs = FH / 20.0
-                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0, g0), (sx0, sn1, topz + 2.6), ic); add_box(IW, O, ex2, en2, (sx1, sn0, g0), (sx1 + 0.1, sn1, topz + 2.6), ic)
-                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn1, g0), (sx1 + 0.1, sn1 + 0.1, topz + 2.6), ic)
-                add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0 - 0.1, g0 + 2.6), (sx1 + 0.1, sn0, topz), ic)
-                for f_ in range(fl):
-                    z = g0 + f_ * FH
-                    add_box(M['Landing'], O, ex2, en2, (sx0, sn0, z - 0.2), (sx1, sn0 + 1.2, z + 0.02), ic)
-                    add_flight(M['Stairs'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, 0.28, z, rs, 10)
-                    add_box(M['Landing'], O, ex2, en2, (sx0, sn0 + 4.0, z + 10 * rs - 0.2), (sx1, sn1, z + 10 * rs + 0.02), ic)
-                    add_flight(M['Stairs'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, -0.28, z + 10 * rs, rs, 10)
-                    add_ramp(M['Ramp'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, sn0 + 4.0, z, z + 10 * rs)
-                    add_ramp(M['Ramp'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, sn0 + 1.2, z + 10 * rs, z + FH)
-                    add_box(IW, O, ex2, en2, (-0.05, sn0 + 1.2, z + 0.3), (0.05, sn0 + 4.0, z + FH), ic)
-                # at the roof: the landing at the front, a rail over the stairwell, and the bulkhead with its doorway
-                add_box(M['Landing'], O, ex2, en2, (sx0, sn0, topz - 0.2), (sx1, sn0 + 1.2, topz + 0.02), ic)
-                add_box(M['Landing'], O, ex2, en2, (0.05, sn0 + 1.15, topz), (sx1, sn0 + 1.25, topz + 1.0), ic)   # rail over the last flight
-                add_box(M['Roof'], O, ex2, en2, (sx0 - 0.2, sn0 - 0.2, topz + 2.6), (sx1 + 0.2, sn1 + 0.2, topz + 2.8), (0.3, 0.3, 0.3, 0.5))
-                for a2, b2 in (((sx0 - 0.2, sn0 - 0.2), (sx0, sn1 + 0.2)), ((sx1, sn0 - 0.2), (sx1 + 0.2, sn1 + 0.2)), ((sx0, sn1), (sx1, sn1 + 0.2))):
-                    add_box(FM, O, ex2, en2, (a2[0], a2[1], topz), (b2[0], b2[1], topz + 2.6), col)
-                add_box(FM, O, ex2, en2, (sx0, sn0 - 0.2, topz + 2.2), (sx1, sn0, topz + 2.6), col)
-                gp = OB['O']
-                props['door'].append([round(float(gp[0]), 2), round(float(gp[1]), 2), round(float(g0), 2), round(math.degrees(math.atan2(-en2[0], -en2[1])), 1), 1.6, 1 if OB['locked'] else 0])
-            rcol = (*(b['rcol'] or (0.28, 0.28, 0.29)), H(b['id'], 'r'))
-            if flatroof:
-                inner = p.buffer(-0.35, join_style='mitre')
+import pickle
+CKPT = f'{OUT}/stage1.pkl'
+RESUMED = os.environ.get('RESUME') == '1' and os.path.isfile(CKPT)
+if RESUMED:
+    _c = pickle.load(open(CKPT, 'rb')); props.update(_c['props']); manifest['tiles'] = _c['tiles']; FAC_TOTAL = _c['fac']
+    log('resumed after the tile pass', len(manifest['tiles']), 'tiles')
+else:
+    done_b = set()
+    for ti in range(NX):
+        for tj in range(NY):
+            x0, y0 = XA + ti * TILE, YA + tj * TILE; TB = box(x0, y0, x0 + TILE, y0 + TILE); ox, oy = x0, y0
+            F = {k: [] for k in FAC_KINDS}
+            M = {k: Mesh() for k in ['Asphalt', 'Sidewalk', 'Lot', 'Grass', 'Path', 'Curb', 'Paint', 'Riverbed', 'Roof', 'Trim', 'Facade_Glass', 'Facade_Stone', 'Facade_Brick', 'Facade_Concrete', 'Interior', 'IntFloor', 'Stairs', 'Landing', 'Ramp']}
+            land = LAND.intersection(TB)
+            if not land.is_empty:
+                road = ROAD.intersection(TB); grn = GREEN.intersection(TB); pth = PATHS.intersection(TB)
+                rest = land.difference(road).difference(grn).difference(pth).buffer(0)
+                near = road.buffer(9.0, quad_segs=2)
+                walk = rest.intersection(near).buffer(0)                 # sidewalks: the paved strip along every street
+                lot = rest.difference(near).buffer(0)                    # away from streets: yards, lots, waterfront ground
+                flat_layer(M['Lot'], lot, 0.15, ox, oy, uvs=0.25, maxe=30.0)
+                flat_layer(M['Asphalt'], road, 0.0, ox, oy, uvs=0.25, maxe=28.0)
+                flat_layer(M['Sidewalk'], walk, 0.15, ox, oy, uvs=0.5, maxe=30.0)
+                flat_layer(M['Grass'], grn, 0.15, ox, oy, uvs=0.25, maxe=24.0)
+                flat_layer(M['Path'], pth, 0.17, ox, oy, uvs=0.5, maxe=30.0)
+                # curbs: every edge between the roadway and the raised ground
+                for p in polys(land.difference(road).buffer(0)):
+                    for ring in [p.exterior] + list(p.interiors):
+                        seg = ring.intersection(road.buffer(0.05))
+                        for ls in ([seg] if isinstance(seg, LineString) else list(getattr(seg, 'geoms', []))):
+                            if isinstance(ls, LineString) and ls.length > 0.1:
+                                # walls face the road: orient so the raised side is on the left
+                                q = orient(p, True); outward = True
+                                wall_strip(M['Curb'], ls if ring is p.exterior else ls, lambda x, y: ground(x, y) - 0.02, lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior) == q.exterior.is_ccw)
+            # bulkhead along the shore: a concrete wall from the ground down into the river
+            if not land.is_empty:
+                for p in polys(land):
+                    p = orient(p, True)
+                    for ring in [p.exterior] + list(p.interiors):
+                        seg = ring.difference(TB.exterior.buffer(0.01)) if False else ring
+                        if not seg.intersects(WATER.buffer(1.0)): continue
+                        part = seg.intersection(WATER.buffer(1.0))
+                        for ls in ([part] if isinstance(part, LineString) else list(getattr(part, 'geoms', []))):
+                            if isinstance(ls, LineString) and ls.length > 0.5:
+                                wall_strip(M['Curb'], ls, lambda x, y: np.full(len(x), -6.0), lambda x, y: ground(x, y) + 0.15, ox, oy, (1, 1, 1, 1), outward=(ring is p.exterior))
+            wat = WATER.intersection(TB)
+            if not wat.is_empty: flat_layer(M['Riverbed'], wat, 0.0, ox, oy, maxe=60.0, uvs=0.1, zfun=bed)
+            # buildings whose footprint centre is in this tile
+            for idx in BTREE.query(TB):
+                b = blds[idx]
+                if idx in done_b: continue
+                c = b['poly'].representative_point()
+                if not TB.contains(c) and not (TB.boundary.contains(c)): continue
+                done_b.add(idx)
+                p = orient(b['poly'], True)
+                ext = np.asarray(p.exterior.coords)
+                gref = float(np.min(ground(ext[:, 0], ext[:, 1])))
+                base = gref - 0.6 if b['mh'] < 0.5 else gref + b['mh']
+                top = gref + b['h'] - b['rh']
+                if top - base < 0.5: continue
+                col = (*b['col'], b['seed'])
+                FM = M[FACADE[b['mat']]]
+                flatroof = b['shape'] == 'flat' or b['rh'] < 0.3
+                para = 1.0 if flatroof and b['h'] > 6 else 0.0
+                OB = OPEN.get(idx)
+                kst = b['mat'] if b['mat'] in KSTYLE else None
+                krng = np.random.default_rng(int(H(b['id'], 'k') * 1e9))
+                if kst in ('brick', 'stone') and flatroof and b['h'] < 40.0 and top - base > 6.0:
+                    ext_r = np.asarray(p.exterior.coords)
+                    place_band(F, 'cornice_0' if kst == 'brick' else 'cornice_1', ext_r, top + para - 1.06)
+                    if base < gref + 1.0: place_band(F, 'belt_0' if H(b['id'], 'belt') < 0.6 else 'belt_1', ext_r, gref + (3.8 if kst == 'brick' else 4.6) - 0.25)
+                for ring, outw in [(p.exterior, True)] + [(r, False) for r in p.interiors]:
+                    if OB is not None and outw:          # (a fresh p.exterior is a new object: "is" never matched)
+                        # the door edge in three pieces: left of the door, right of it, and the wall above it
+                        R = np.asarray(ring.coords); e = OB['edge']; A, Bp = R[e], R[e + 1]; dd = OB['ex']; t0 = OB['t0']
+                        rest = LineString(np.vstack([R[e + 1:], R[1:e + 1]]))
+                        wall_strip(FM, rest, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref)
+                        if kst is not None: place_facade(F, rest.coords, 0.0, base, top, gref, kst, b, krng)
+                        for seg, zlo in ((LineString([A, A + dd * (t0 - 0.85)]), base), (LineString([A + dd * (t0 + 0.85), Bp]), base), (LineString([A + dd * (t0 - 0.85), A + dd * (t0 + 0.85)]), gref + 2.7)):
+                            wall_strip(FM, seg, lambda x, y, z=zlo: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=True, vref=gref,
+                                       uv0=float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))))
+                            if kst is not None: place_facade(F, seg.coords, float(np.linalg.norm(np.asarray(seg.coords)[0] - A)) + float(np.sum(np.hypot(np.diff(R[:e + 1, 0]), np.diff(R[:e + 1, 1])))), zlo, top, gref, kst, b, krng)
+                        continue
+                    wall_strip(FM, ring, lambda x, y, z=base: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, col, outward=outw, vref=gref)
+                    if outw and kst is not None: place_facade(F, ring.coords, 0.0, base, top, gref, kst, b, krng)
                 if OB is not None:
-                    hole = Polygon([OB['O'] + OB['ex'] * x + OB['en'] * y for x, y in ((-1.4, 6.3), (1.4, 6.3), (1.4, 11.9), (-1.4, 11.9))])
-                    inner = inner.difference(hole) if not inner.is_empty else inner
-                    p = p.difference(hole) if para == 0 else p
-                flat_layer(M['Roof'], p if (inner.is_empty or para == 0) else inner, 0, ox, oy, rcol, maxe=1e9, uvs=0.5, zfun=lambda x, y, z=top: np.full(len(x), z))
-                if para and not inner.is_empty:
-                    for q in polys(inner):
-                        q = orient(q, True)
-                        for ring in [q.exterior] + list(q.interiors):
-                            wall_strip(M['Trim'], ring, lambda x, y, z=top: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, (*b['col'], 1), outward=False)
-                    cap = p.difference(inner).buffer(0)
-                    flat_layer(M['Trim'], cap, 0, ox, oy, (*b['col'], 1), maxe=1e9, zfun=lambda x, y, z=top + para: np.full(len(x), z))
-                # cornice on masonry buildings
-                if b['mat'] in ('stone', 'brick') and 8 < b['h'] < 90 and p.area > 150:
-                    out_ = p.buffer(0.45, join_style='mitre', mitre_limit=2.0)
-                    for q in polys(out_):
-                        q = orient(q, True); zc0, zc1 = top - 0.9, top - 0.15
-                        wall_strip(M['Trim'], q.exterior, lambda x, y, z=zc0: np.full(len(x), z), lambda x, y, z=zc1: np.full(len(x), z), ox, oy, (*b['col'], 1))
-                        ring_ = q.difference(p).buffer(0)
-                        flat_layer(M['Trim'], ring_, 0, ox, oy, (*b['col'], 1), maxe=1e9, zfun=lambda x, y, z=zc1: np.full(len(x), z))
-                # roof props
-                hh = H(b['id'], 'wt')
-                if b['mat'] in ('brick', 'stone', 'concrete') and 14 < b['h'] < 75 and p.area > 250 and hh < 0.42 and not b['part']:
-                    q = p.buffer(-4)
-                    if not q.is_empty:
-                        pt = q.representative_point(); props['water_tower'].append([round(pt.x, 2), round(pt.y, 2), round(top, 2), round(H(b['id'], 'a') * 360, 1)])
-                if p.area > 400:
-                    q = p.buffer(-3)
-                    for k in range(int(min(6, p.area / 500))):
-                        if q.is_empty: break
-                        bx0, by0, bx1, by1 = q.bounds
-                        for _ in range(8):
-                            x, y = bx0 + (bx1 - bx0) * H(b['id'], f'x{k}{_}'), by0 + (by1 - by0) * H(b['id'], f'y{k}{_}')
-                            if q.contains(Point(x, y)): props['hvac'].append([round(x, 2), round(y, 2), round(top, 2), round(H(b['id'], f'r{k}') * 90, 1), int(H(b['id'], f'k{k}') * 3)]); break
-            else:
-                # pitched, domed and pointed roofs: rings shrinking to the top
-                cen = p.centroid; ext2 = np.asarray(p.exterior.coords)[:-1]
-                steps = 6 if b['shape'] in ('dome', 'onion') else 1
-                prev = ext2; pz = top
-                for s in range(1, steps + 1):
-                    f = s / steps
-                    if b['shape'] in ('dome', 'onion'): k = math.cos(f * math.pi / 2); z = top + b['rh'] * math.sin(f * math.pi / 2)
-                    else: k = 1 - f; z = top + b['rh'] * f
-                    cur = np.column_stack([cen.x + (ext2[:, 0] - cen.x) * k, cen.y + (ext2[:, 1] - cen.y) * k])
-                    n = len(ext2); Pp = []; I = []; UV = []
-                    for i in range(n):
-                        j = (i + 1) % n
-                        q0 = [prev[i][0] - ox, prev[i][1] - oy, pz]; q1 = [prev[j][0] - ox, prev[j][1] - oy, pz]; q2 = [cur[j][0] - ox, cur[j][1] - oy, z]; q3 = [cur[i][0] - ox, cur[i][1] - oy, z]
-                        bi = len(Pp); Pp += [q0, q1, q2, q3]; I += [[bi, bi + 1, bi + 2], [bi, bi + 2, bi + 3]]; UV += [[0, 0], [1, 0], [1, 1], [0, 1]]
-                    Pp = np.asarray(Pp); I = np.asarray(I)
-                    a, b_, c = Pp[I[:, 0]], Pp[I[:, 1]], Pp[I[:, 2]]; nrm = np.cross(b_ - a, c - a); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
-                    N = np.repeat(nrm, 2, axis=0).reshape(-1, 3) if False else np.zeros_like(Pp)
-                    for t_, tri in enumerate(I): N[tri] = nrm[t_]
-                    M['Roof'].add(Pp, N, np.asarray(UV), np.tile(rcol, (len(Pp), 1)), I)
-                    prev = cur; pz = z
-        # streets: lane paint, crosswalks, lamps (props are collected once, by the tile that holds them)
-        arrs = {k: v.arrays() for k, v in M.items()}
-        arrs = {k: v for k, v in arrs.items() if v is not None}
-        if not arrs: continue
-        np.savez_compressed(f'{OUT}/tile_{ti}_{tj}.npz', **{f'{k}__{n}': a for k, v in arrs.items() for n, a in zip('PNUCI', v)})
-        write_far(f'{OUT}/far_{ti}_{tj}.glb', TB, x0, y0)
-        write_fac(f'{OUT}/tile_{ti}_{tj}_fac.bin', F)
-        for k in FAC_KINDS: FAC_TOTAL[k] += len(F[k])
-        manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()))})
-        log('tile', ti, tj, 'tris', manifest['tiles'][-1]['tris'])
+                    O = OB['O'] - np.array([ox, oy]); ex2 = OB['ex']; en2 = OB['en']; ic = (0.86, 0.84, 0.78, H(b['id'], 'ic'))
+                    g0 = gref; fl = OB['floors']; FH = 3.4; topz = top
+                    # door frame (jambs and head) and threshold
+                    add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0), (-0.8, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1)); add_box(M['Trim'], O, ex2, en2, (0.8, -0.05, g0), (0.95, 0.35, g0 + 2.8), (0.2, 0.2, 0.2, 1))
+                    add_box(M['Trim'], O, ex2, en2, (-0.95, -0.05, g0 + 2.7), (0.95, 0.35, g0 + 2.85), (0.2, 0.2, 0.2, 1))
+                    add_box(M['IntFloor'], O, ex2, en2, (-0.85, -0.1, g0 - 0.3), (0.85, 0.3, g0 + 0.02), ic)
+                    # lobby: floor, side walls, back wall with the way into the stair core, ceiling; mailboxes on the left wall
+                    IW = M['Interior']
+                    add_box(M['IntFloor'], O, ex2, en2, (-2.2, 0.3, g0 - 0.3), (2.2, 6.3, g0 + 0.02), ic)
+                    add_box(IW, O, ex2, en2, (-2.35, 0.3, g0), (-2.2, 6.3, g0 + 3.3), ic); add_box(IW, O, ex2, en2, (2.2, 0.3, g0), (2.35, 6.3, g0 + 3.3), ic)
+                    add_box(IW, O, ex2, en2, (-2.35, 0.3, g0 + 3.2), (2.35, 6.3, g0 + 3.35), ic)
+                    add_box(IW, O, ex2, en2, (-2.2, 6.2, g0), (-1.5, 6.3, g0 + 3.2), ic); add_box(IW, O, ex2, en2, (1.5, 6.2, g0), (2.2, 6.3, g0 + 3.2), ic)
+                    add_box(M['Trim'], O, ex2, en2, (-2.2, 2.0, g0 + 0.9), (-2.08, 4.0, g0 + 1.9), (0.45, 0.38, 0.25, 1))
+                    # stair core 2.8 x 5.6 behind the lobby, all the way to the roof. Each storey: landing at the front, a flight of 10
+                    # steps up the right half to a landing at the back, a flight back down the left half to the next storey's landing.
+                    sx0, sx1, sn0, sn1 = -1.4, 1.4, 6.3, 11.9
+                    span = topz - g0; fl = max(1, int(round(span / 3.4))); FH = span / fl; rs = FH / 20.0
+                    add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0, g0), (sx0, sn1, topz + 2.6), ic); add_box(IW, O, ex2, en2, (sx1, sn0, g0), (sx1 + 0.1, sn1, topz + 2.6), ic)
+                    add_box(IW, O, ex2, en2, (sx0 - 0.1, sn1, g0), (sx1 + 0.1, sn1 + 0.1, topz + 2.6), ic)
+                    add_box(IW, O, ex2, en2, (sx0 - 0.1, sn0 - 0.1, g0 + 2.6), (sx1 + 0.1, sn0, topz), ic)
+                    for f_ in range(fl):
+                        z = g0 + f_ * FH
+                        add_box(M['Landing'], O, ex2, en2, (sx0, sn0, z - 0.2), (sx1, sn0 + 1.2, z + 0.02), ic)
+                        add_flight(M['Stairs'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, 0.28, z, rs, 10)
+                        add_box(M['Landing'], O, ex2, en2, (sx0, sn0 + 4.0, z + 10 * rs - 0.2), (sx1, sn1, z + 10 * rs + 0.02), ic)
+                        add_flight(M['Stairs'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, -0.28, z + 10 * rs, rs, 10)
+                        add_ramp(M['Ramp'], O, ex2, en2, 0.05, sx1, sn0 + 1.2, sn0 + 4.0, z, z + 10 * rs)
+                        add_ramp(M['Ramp'], O, ex2, en2, sx0, -0.05, sn0 + 4.0, sn0 + 1.2, z + 10 * rs, z + FH)
+                        add_box(IW, O, ex2, en2, (-0.05, sn0 + 1.2, z + 0.3), (0.05, sn0 + 4.0, z + FH), ic)
+                    # at the roof: the landing at the front, a rail over the stairwell, and the bulkhead with its doorway
+                    add_box(M['Landing'], O, ex2, en2, (sx0, sn0, topz - 0.2), (sx1, sn0 + 1.2, topz + 0.02), ic)
+                    add_box(M['Landing'], O, ex2, en2, (0.05, sn0 + 1.15, topz), (sx1, sn0 + 1.25, topz + 1.0), ic)   # rail over the last flight
+                    add_box(M['Roof'], O, ex2, en2, (sx0 - 0.2, sn0 - 0.2, topz + 2.6), (sx1 + 0.2, sn1 + 0.2, topz + 2.8), (0.3, 0.3, 0.3, 0.5))
+                    for a2, b2 in (((sx0 - 0.2, sn0 - 0.2), (sx0, sn1 + 0.2)), ((sx1, sn0 - 0.2), (sx1 + 0.2, sn1 + 0.2)), ((sx0, sn1), (sx1, sn1 + 0.2))):
+                        add_box(FM, O, ex2, en2, (a2[0], a2[1], topz), (b2[0], b2[1], topz + 2.6), col)
+                    add_box(FM, O, ex2, en2, (sx0, sn0 - 0.2, topz + 2.2), (sx1, sn0, topz + 2.6), col)
+                    gp = OB['O']
+                    props['door'].append([round(float(gp[0]), 2), round(float(gp[1]), 2), round(float(g0), 2), round(math.degrees(math.atan2(-en2[0], -en2[1])), 1), 1.6, 1 if OB['locked'] else 0])
+                rcol = (*(b['rcol'] or (0.28, 0.28, 0.29)), H(b['id'], 'r'))
+                if flatroof:
+                    inner = p.buffer(-0.35, join_style='mitre')
+                    if OB is not None:
+                        hole = Polygon([OB['O'] + OB['ex'] * x + OB['en'] * y for x, y in ((-1.4, 6.3), (1.4, 6.3), (1.4, 11.9), (-1.4, 11.9))])
+                        inner = inner.difference(hole) if not inner.is_empty else inner
+                        p = p.difference(hole) if para == 0 else p
+                    flat_layer(M['Roof'], p if (inner.is_empty or para == 0) else inner, 0, ox, oy, rcol, maxe=1e9, uvs=0.5, zfun=lambda x, y, z=top: np.full(len(x), z))
+                    if para and not inner.is_empty:
+                        for q in polys(inner):
+                            q = orient(q, True)
+                            for ring in [q.exterior] + list(q.interiors):
+                                wall_strip(M['Trim'], ring, lambda x, y, z=top: np.full(len(x), z), lambda x, y, z=top + para: np.full(len(x), z), ox, oy, (*b['col'], 1), outward=False)
+                        cap = p.difference(inner).buffer(0)
+                        flat_layer(M['Trim'], cap, 0, ox, oy, (*b['col'], 1), maxe=1e9, zfun=lambda x, y, z=top + para: np.full(len(x), z))
+                    # cornice on masonry buildings
+                    if b['mat'] in ('stone', 'brick') and 8 < b['h'] < 90 and p.area > 150:
+                        out_ = p.buffer(0.45, join_style='mitre', mitre_limit=2.0)
+                        for q in polys(out_):
+                            q = orient(q, True); zc0, zc1 = top - 0.9, top - 0.15
+                            wall_strip(M['Trim'], q.exterior, lambda x, y, z=zc0: np.full(len(x), z), lambda x, y, z=zc1: np.full(len(x), z), ox, oy, (*b['col'], 1))
+                            ring_ = q.difference(p).buffer(0)
+                            flat_layer(M['Trim'], ring_, 0, ox, oy, (*b['col'], 1), maxe=1e9, zfun=lambda x, y, z=zc1: np.full(len(x), z))
+                    # roof props
+                    hh = H(b['id'], 'wt')
+                    if b['mat'] in ('brick', 'stone', 'concrete') and 14 < b['h'] < 75 and p.area > 250 and hh < 0.42 and not b['part']:
+                        q = p.buffer(-4)
+                        if not q.is_empty:
+                            pt = q.representative_point(); props['water_tower'].append([round(pt.x, 2), round(pt.y, 2), round(top, 2), round(H(b['id'], 'a') * 360, 1)])
+                    if p.area > 400:
+                        q = p.buffer(-3)
+                        for k in range(int(min(6, p.area / 500))):
+                            if q.is_empty: break
+                            bx0, by0, bx1, by1 = q.bounds
+                            for _ in range(8):
+                                x, y = bx0 + (bx1 - bx0) * H(b['id'], f'x{k}{_}'), by0 + (by1 - by0) * H(b['id'], f'y{k}{_}')
+                                if q.contains(Point(x, y)): props['hvac'].append([round(x, 2), round(y, 2), round(top, 2), round(H(b['id'], f'r{k}') * 90, 1), int(H(b['id'], f'k{k}') * 3)]); break
+                else:
+                    # pitched, domed and pointed roofs: rings shrinking to the top
+                    cen = p.centroid; ext2 = np.asarray(p.exterior.coords)[:-1]
+                    steps = 6 if b['shape'] in ('dome', 'onion') else 1
+                    prev = ext2; pz = top
+                    for s in range(1, steps + 1):
+                        f = s / steps
+                        if b['shape'] in ('dome', 'onion'): k = math.cos(f * math.pi / 2); z = top + b['rh'] * math.sin(f * math.pi / 2)
+                        else: k = 1 - f; z = top + b['rh'] * f
+                        cur = np.column_stack([cen.x + (ext2[:, 0] - cen.x) * k, cen.y + (ext2[:, 1] - cen.y) * k])
+                        n = len(ext2); Pp = []; I = []; UV = []
+                        for i in range(n):
+                            j = (i + 1) % n
+                            q0 = [prev[i][0] - ox, prev[i][1] - oy, pz]; q1 = [prev[j][0] - ox, prev[j][1] - oy, pz]; q2 = [cur[j][0] - ox, cur[j][1] - oy, z]; q3 = [cur[i][0] - ox, cur[i][1] - oy, z]
+                            bi = len(Pp); Pp += [q0, q1, q2, q3]; I += [[bi, bi + 1, bi + 2], [bi, bi + 2, bi + 3]]; UV += [[0, 0], [1, 0], [1, 1], [0, 1]]
+                        Pp = np.asarray(Pp); I = np.asarray(I)
+                        a, b_, c = Pp[I[:, 0]], Pp[I[:, 1]], Pp[I[:, 2]]; nrm = np.cross(b_ - a, c - a); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
+                        N = np.repeat(nrm, 2, axis=0).reshape(-1, 3) if False else np.zeros_like(Pp)
+                        for t_, tri in enumerate(I): N[tri] = nrm[t_]
+                        M['Roof'].add(Pp, N, np.asarray(UV), np.tile(rcol, (len(Pp), 1)), I)
+                        prev = cur; pz = z
+            # streets: lane paint, crosswalks, lamps (props are collected once, by the tile that holds them)
+            arrs = {k: v.arrays() for k, v in M.items()}
+            arrs = {k: v for k, v in arrs.items() if v is not None}
+            if not arrs: continue
+            np.savez_compressed(f'{OUT}/tile_{ti}_{tj}.npz', **{f'{k}__{n}': a for k, v in arrs.items() for n, a in zip('PNUCI', v)})
+            write_far(f'{OUT}/far_{ti}_{tj}.glb', TB, x0, y0)
+            write_fac(f'{OUT}/tile_{ti}_{tj}_fac.bin', F)
+            for k in FAC_KINDS: FAC_TOTAL[k] += len(F[k])
+            manifest['tiles'].append({'i': ti, 'j': tj, 'x': x0, 'y': y0, 'tris': int(sum(len(v[4]) for v in arrs.values()))})
+            log('tile', ti, tj, 'tris', manifest['tiles'][-1]['tris'])
+if not RESUMED:
+    pickle.dump({'props': props, 'tiles': manifest['tiles'], 'fac': FAC_TOTAL}, open(CKPT, 'wb'))
+# the big unions are tested for millions of points from here on: prepare them (shapely 2 keeps an index on the geometry)
+for _g in (LAND, ROAD, BUILT): shapely.prepare(_g)
 
 # ------------------------------------------------------------------ street paint, crosswalks, lamps, signals (one pass, then cut into tiles)
 log('street furniture and paint')
@@ -728,6 +739,7 @@ JR = {}
 for nid, p, lst in junc:
     if len(lst) >= 3 or len({id(rr) for rr, i in lst}) >= 2: JR[nid] = (p, max(rr['w'] for rr, i in lst) / 2 + 2.0)
 JZONE = unary_union([Point(p).buffer(r) for p, r in JR.values()]) if JR else Polygon()
+shapely.prepare(JZONE)
 paint = []   # list of shapely polygons (lines, dashes, zebra)
 for r in roads:
     if r['k'] in ('service', 'living_street'): continue
@@ -762,7 +774,7 @@ for r in roads:
             o = offset(side * usable / 2)
             if o is not None: paint.append(o.buffer(0.06, cap_style='flat'))
 YELLOW = []
-PAINT = unary_union(paint).difference(JZONE).intersection(ROAD) if paint else Polygon()
+log('paint pieces', len(paint))
 # zebra crossings on every arm of a junction
 zebra = []
 for nid, (p, rad) in JR.items():
@@ -784,8 +796,20 @@ for nid, (p, rad) in JR.items():
                 corner = cpos + d * 1.0 + nrm * (-rr['w'] / 2 - 1.2)
                 if LAND.contains(Point(*corner)) and not ROAD.contains(Point(*corner)) and not BUILT.contains(Point(*corner)):
                     props['traffic_light'].append([round(corner[0], 2), round(corner[1], 2), round(float(ground(corner[0], corner[1])) + 0.15, 2), round(math.degrees(math.atan2(-d[0], -d[1])), 1), round(rr['w'], 1)])
-ZEBRA = unary_union(zebra).intersection(ROAD) if zebra else Polygon()
-ALLPAINT = unary_union([PAINT, ZEBRA]).buffer(0)
+# paint is joined tile by tile (one union over the whole city takes hours at New York size)
+PAINT_PIECES = paint; ZEBRA_PIECES = zebra
+PTREE = shapely.STRtree(paint) if paint else None; ZTREE = shapely.STRtree(zebra) if zebra else None
+def tile_paint(TB):
+    road = ROAD.intersection(TB)
+    if road.is_empty: return Polygon()
+    out = []
+    if PTREE is not None:
+        idx = PTREE.query(TB)
+        if len(idx): out.append(unary_union([paint[k] for k in idx]).difference(JZONE.intersection(TB.buffer(30))).intersection(road))
+    if ZTREE is not None:
+        idx = ZTREE.query(TB)
+        if len(idx): out.append(unary_union([zebra[k] for k in idx]).intersection(road))
+    return unary_union(out).buffer(0) if out else Polygon()
 # street lamps both sides every 32 m, hydrants every ~90 m
 for r in roads:
     if r['k'] in ('service', 'motorway', 'motorway_link'): continue
@@ -834,7 +858,9 @@ if len(T):
 # paint into tiles
 for t in manifest['tiles']:
     TB = box(t['x'], t['y'], t['x'] + TILE, t['y'] + TILE); pm = Mesh()
-    flat_layer(pm, ALLPAINT.intersection(TB).simplify(0.02), 0.025, t['x'], t['y'], maxe=1e9, uvs=1.0)
+    tp = tile_paint(TB)
+    if tp.is_empty: continue
+    flat_layer(pm, tp.intersection(TB).simplify(0.02), 0.025, t['x'], t['y'], maxe=1e9, uvs=1.0)
     a = pm.arrays()
     if a is None: continue
     f = f'{OUT}/tile_{t["i"]}_{t["j"]}.npz'; d = dict(np.load(f)); d.update({f'Paint__{n}': x for n, x in zip('PNUCI', a)}); np.savez_compressed(f, **d)
@@ -990,15 +1016,15 @@ try:
                 json.loads(raw); open(ep, 'wb').write(raw); break
             except Exception as e:
                 log('entrances fetch', ep_url, e)
+    ENT_ROADS = [r for r in roads if r['k'] not in ('service', 'footway', 'path')]; ENT_TREE = shapely.STRtree([r['line'] for r in ENT_ROADS])
     if os.path.isfile(ep):
         for e in json.load(open(ep)).get('elements', []):
             x, y = proj(e['lat'], e['lon']); pt = Point(x, y)
             if not WORLD.contains(pt) or not LANDp.contains(pt): continue
             hd = 0.0
             best = None
-            for r in roads:
-                if r['k'] in ('service', 'footway', 'path'): continue
-                d_ = r['line'].distance(pt)
+            for k_ in ENT_TREE.query(pt.buffer(40)):
+                r = ENT_ROADS[k_]; d_ = r['line'].distance(pt)
                 if d_ < 40 and (best is None or d_ < best[0]): best = (d_, r)
             if best:
                 L_ = best[1]['line']; s_ = L_.project(pt); a = L_.interpolate(max(0, s_ - 1)); b_ = L_.interpolate(min(L_.length, s_ + 1))
