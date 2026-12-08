@@ -60,10 +60,12 @@ def hwloc(y, z):
 # ---- 1 skeleton
 side_g = glass & (np.abs(N[:, 0]) > 0.5)
 front_g = glass & (N[:, 1] < -0.35) & (np.abs(N[:, 0]) < 0.6)
+front_g &= C[:, 1] < ymin + L * 0.45
 if front_g.sum() > 10:
-    wz = C[front_g, 2]; low = C[front_g][wz < np.percentile(wz, 15)]
-    cab_front = float(low[:, 1].mean())
-    ws_base = float(np.percentile(wz, 5))
+    # the windscreen's base is its most forward part (it leans back); inner glass faces further back don't count
+    cab_front = float(np.percentile(C[front_g, 1], 8)) + 0.05
+    near = front_g & (C[:, 1] < cab_front + 0.25)
+    ws_base = float(np.percentile(C[near, 2], 5)) if near.sum() > 5 else float(np.percentile(C[front_g, 2], 5))
 else:
     cab_front = yf + R * 1.1; ws_base = ztop * 0.55
 sg = C[side_g & (C[:, 2] > R * 1.5)]
@@ -77,7 +79,7 @@ ys = np.sort(sg[:, 1]) if len(sg) else np.array([cab_front + 0.4, cab_front + 1.
 if LONG:
     cabg = ys[ys < ymin + L * 0.45]
     cab_rear = float((np.percentile(cabg, 97) if len(cabg) > 5 else cab_front + 1.3) + 0.35)
-    doors_y = [(cab_front + 0.05, cab_rear - 0.3)]
+    doors_y = [(cab_front + 0.12, min(cab_front + 1.0, cab_rear - 0.25))]
 else:
     gaps = np.diff(ys); gi = int(np.argmax(gaps)) if len(gaps) else 0
     bpil = float((ys[gi] + ys[gi + 1]) / 2) if len(gaps) and gaps[gi] > 0.06 else (cab_front + ys.max()) / 2
