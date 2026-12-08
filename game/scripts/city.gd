@@ -253,6 +253,7 @@ func _tile_ready(key: String, scene: Node) -> void:
 		if kind == "Trim": mi.visibility_range_end = 2500.0; mi.visibility_range_end_margin = 200.0
 	add_child(scene); t.node = scene
 	_tile_facade(key, scene)
+	_tile_props(key, scene)
 	_occluder(scene)
 	_check_all()
 
@@ -452,15 +453,32 @@ func _props() -> void:
 					if "Lamp" in String(sm.resource_name): mats["Lamp"] = sm
 				elif sm is StandardMaterial3D and "ALPHA" in String(sm.resource_name):
 					sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; sm.alpha_scissor_threshold = 0.4; sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			var items = []
+			# street props stream with their tile: bucket every item by the 500 m tile it stands in (built in _tile_props)
+			var mk = "%s|%d" % [kind, v]; prop_meshes[mk] = mesh
 			for it in P[src_kind]:
 				var var_i = 0
 				if src_kind == "tree": var_i = int(it[5])
 				elif kind == "hvac": var_i = int(it[4])
 				elif kind == "awning": var_i = int(it[5])
 				elif kind in ["trash_bags", "news_box"]: var_i = int(it[4])
-				if var_i == v: items.append(it)
-			if items.is_empty(): continue
+				if var_i != v: continue
+				var tk = "%d_%d" % [int(floor((float(it[0]) - float(man.xa)) / float(man.tile))), int(floor((float(it[1]) - float(man.ya)) / float(man.tile)))]
+				if not prop_by_tile.has(tk): prop_by_tile[tk] = {}
+				if not prop_by_tile[tk].has(mk): prop_by_tile[tk][mk] = []
+				prop_by_tile[tk][mk].append(it)
+	props_on = true
+
+var prop_meshes = {}
+var prop_by_tile = {}
+var props_on = false
+func _tile_props(key: String, scene: Node3D) -> void:
+	if not props_on or not prop_by_tile.has(key): return
+	var holder = Node3D.new(); holder.name = "Props"; holder.position = -tiles[key].pos; scene.add_child(holder)
+	for mk in prop_by_tile[key]:
+		var kind: String = mk.split("|")[0]; var v = int(mk.split("|")[1]); var mesh = prop_meshes[mk]
+		var src_kind = "tree" if kind == "tree_far" else kind
+		var items: Array = prop_by_tile[key][mk]
+		if true:
 			# one multimesh per 500 m cell so far cells are culled
 			var cells = {}
 			# small street props (dense Forge meshes) in small cells so the distance cut-off works per block, not per 500 m
@@ -483,14 +501,15 @@ func _props() -> void:
 				if kind == "hydrant": mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
 				# the full tree (OREZ Forge: trunk + swaying leaves) up close, the light tree further out
 				if kind == "tree": mmi.visibility_range_end = 140.0; mmi.visibility_range_end_margin = 20.0
-				if kind == "tree_far": mmi.visibility_range_begin = 140.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 3500.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if kind == "tree_far": mmi.visibility_range_begin = 140.0; mmi.visibility_range_begin_margin = 20.0; mmi.visibility_range_end = 2400.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind == "hvac": mmi.visibility_range_end = 900.0
 				if kind == "awning": mmi.visibility_range_end = 450.0
 				if kind in ["hotdog_cart", "litter_bin", "bench", "meter", "trash_bags", "news_box", "mailbox", "bike_rack"]: mmi.visibility_range_end = 160.0; mmi.visibility_range_end_margin = 15.0
 				if kind in ["bus_shelter", "shed", "steam_stack", "subway_entrance"]: mmi.visibility_range_end = 450.0
 				if kind == "water_tower": mmi.visibility_range_end = 3000.0
 				if kind == "lamp" or kind == "traffic_light": mmi.visibility_range_end = 1200.0
-				add_child(mmi)
+				holder.add_child(mmi)
+
 
 func _billboards() -> void:
 	var sh = load("res://shaders/billboard.gdshader")
