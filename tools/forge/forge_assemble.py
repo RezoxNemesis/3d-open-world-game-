@@ -121,8 +121,10 @@ if os.path.isfile(f'{PDIR}/steer.glb'):
     c, w, e = pca(rim)
     n = e[:, 0]
     hubc = rim.mean(0)
-    low = V[V[:, 2] < zc]
-    if len(low) and ((low - hubc) @ n).mean() > 0:     # the column must be on the -n side
+    # the column is what sticks out furthest from the rim's plane: it must end up on the -n side
+    d = (V - hubc) @ n
+    far = d[np.abs(d) >= np.percentile(np.abs(d), 92)]
+    if far.mean() > 0:
         n = -n
     # facing the driver (+y) and a little up; column goes forward / down
     xform(S, Matrix.Translation(-Vector(hubc)))
@@ -183,9 +185,9 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         S1 = S0.copy(); S1.data = S0.data.copy(); bpy.context.scene.collection.objects.link(S1)
         off = cw * 0.25
         xform(S0, Matrix.Translation(Vector((cx - off, 0, 0)))); xform(S1, Matrix.Translation(Vector((cx + off, 0, 0))))
-        newp += [S0, S1]; log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
+        newp += [S0, S1]; V = verts(S0); log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
         # the steering wheel in front of the driver's seat, at a real driving height
-        info['steer'] = [round(float(cx - off), 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
+        info['steer'] = [round(float((V[:, 0].min() + V[:, 0].max()) / 2), 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
     bpy.ops.object.select_all(action='DESELECT')
     for o in newp:
         o.select_set(True)
