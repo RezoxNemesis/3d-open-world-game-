@@ -91,10 +91,10 @@ func _std(alb: String, nrm: String, scale: float, tint := Color.WHITE, rough := 
 func _materials() -> void:
 	mats["Asphalt"] = _std("asphalt_d.jpg", "asphalt_n.jpg", 0.22, Color(0.82, 0.82, 0.84), 0.92)
 	var sw = ShaderMaterial.new(); sw.shader = load("res://shaders/sidewalk.gdshader"); sw.set_shader_parameter("tex", _tex("plaster_d.jpg")); sw.set_shader_parameter("ntex", _tex("plaster_n.jpg", false)); mats["Sidewalk"] = sw
-	mats["Grass"] = _std("grass_d.jpg", "grass_n.jpg", 0.35, Color(0.85, 0.95, 0.8), 0.95)
-	mats["Path"] = _std("ground_d.jpg", "ground_n.jpg", 0.4, Color(0.9, 0.85, 0.78), 0.95)
+	mats["Grass"] = _std("grass_d.jpg", "grass_n.jpg", 0.35, Color(0.6, 0.82, 0.5), 0.95)      # greener: from the air the far mips read as straw
+	mats["Path"] = _std("ground_d.jpg", "ground_n.jpg", 0.4, Color(0.74, 0.72, 0.68), 0.95)
 	mats["Curb"] = _std("plaster_d.jpg", "plaster_n.jpg", 1.0, Color(0.52, 0.51, 0.5), 0.85)
-	mats["Lot"] = _std("ground_d.jpg", "ground_n.jpg", 0.2, Color(0.62, 0.6, 0.55), 0.95)
+	mats["Lot"] = _std("cracked_d.jpg", "cracked_n.jpg", 0.15, Color(0.6, 0.6, 0.6), 0.95)      # New York's open ground is paved: lots, piers, yards
 	mats["Riverbed"] = _std("soil_d.jpg", "soil_n.jpg", 0.1, Color(0.4, 0.36, 0.3), 1.0)
 	var paint = StandardMaterial3D.new(); paint.albedo_color = Color(0.86, 0.85, 0.8); paint.roughness = 0.7
 	paint.render_priority = 1; mats["Paint"] = paint
