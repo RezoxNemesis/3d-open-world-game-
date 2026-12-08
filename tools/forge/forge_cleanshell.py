@@ -129,7 +129,10 @@ names = ['F', 'R'] if len(doors_y) > 1 else ['F']
 uvl = bm.loops.layers.uv.active
 for di, (y0_, y1_) in enumerate(doors_y):
     for sd, side in ((-1, 'L'), (1, 'R')):
-        sel = skin & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & (C[:, 2] > door_bot) & (C[:, 2] < door_top)
+        # above the belt a door is only its side window and frame: faces looking sideways. The windscreen and the
+        # roof edge lean in over the door box and look forward/up, so they stay on the body.
+        facing = (C[:, 2] < belt) | (N[:, 0] * sd > 0.45)
+        sel = skin & facing & (C[:, 0] * sd > 0) & (C[:, 1] > y0_) & (C[:, 1] < y1_) & (C[:, 2] > door_bot) & (C[:, 2] < door_top)
         idx = np.nonzero(sel)[0]
         if len(idx) < 30:
             continue
@@ -174,7 +177,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
         door_objs.append(do)
         bmesh.ops.delete(bm, geom=faces, context='FACES'); bm.faces.ensure_lookup_table()
         visible = np.delete(visible, idx)
-        C = centres(); skin = side_skin()
+        C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
         log(key, len(idx), 'faces, hinge', hinge)
 bm.to_mesh(me); bm.free(); me.update()
 for o in door_objs:
