@@ -51,7 +51,8 @@ func setup(dir: String, q: String) -> void:
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		if doc.append_from_file(data_dir + "/surroundings.glb", st) == OK:
 			var sur: Node3D = doc.generate_scene(st); add_child(sur)
-			for mi in _meshes(sur): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for mi in _meshes(sur):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.material_override = _vcol_mat()
 	if not "billboards" in off: _billboards()
 
 var _tex_cache := {}
@@ -175,14 +176,22 @@ func _load_far(key: String, path: String) -> void:
 	call_deferred("_far_ready", key, scene)
 
 var far_mat: StandardMaterial3D
+# plain blocks coloured per vertex (far skyline, the land around): the glb's own material leaves them white
+var _vcm: StandardMaterial3D = null
+func _vcol_mat() -> StandardMaterial3D:
+	if _vcm == null:
+		_vcm = StandardMaterial3D.new(); _vcm.vertex_color_use_as_albedo = true; _vcm.vertex_color_is_srgb = false
+		_vcm.albedo_color = Color(0.92, 0.92, 0.94); _vcm.roughness = 0.92
+	return _vcm
+
 func _far_ready(key: String, scene: Node) -> void:
 	if scene == null: return
 	var t = tiles[key]
 	if far_mat == null:
-		far_mat = StandardMaterial3D.new(); far_mat.albedo_color = Color(0.62, 0.62, 0.64); far_mat.roughness = 0.9
+		far_mat = _vcol_mat()
 	scene.position = t.pos
 	for mi in _meshes(scene):
-		if mi.mesh.get_surface_count() and mi.mesh.surface_get_material(0) == null: mi.material_override = far_mat
+		mi.material_override = far_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(scene); t.far = scene
 	scene.visible = t.node == null
@@ -386,8 +395,13 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(albedo_tex, UV) * albedo;
-	ALBEDO = c.rgb; ROUGHNESS = 0.8;
-	ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA = c.a;
+	// the leaf cards' dark cut edges: a firmer cut, smoothed by alpha-to-coverage, a little light through the leaves,
+	// and normals bent toward the sky so a crown shades as one soft mass instead of facets
+	ALBEDO = c.rgb * 1.08; ROUGHNESS = 0.85; SPECULAR = 0.2;
+	BACKLIGHT = c.rgb * 0.45;
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));
+	ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.55;
+	ALPHA_ANTIALIASING_EDGE = 0.25; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
 }
 """
 var _forge_leaf_shader: Shader = null
