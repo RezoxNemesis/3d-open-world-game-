@@ -1058,7 +1058,7 @@ manifest['bounds'] = [XA, YA, XB, YB]
 # ---------------------------------------------------------------- the map (minimap and full map in the game): 2 m per pixel
 try:
     from PIL import Image, ImageDraw, ImageFilter
-    MPP = max(2.0, math.ceil(max(XB - XA, YB - YA) / 8192.0 * 2) / 2)     # the map texture stays within 8192 px
+    MPP = max(2.0, math.ceil(max(XB - XA, YB - YA) / 4096.0 * 2) / 2)     # the map texture stays within 4096 px (video memory)
     MW, MH = int((XB - XA) / MPP), int((YB - YA) / MPP)
     im = Image.new('RGB', (MW, MH), (18, 40, 58)); dr = ImageDraw.Draw(im)
     def px(c): return [((x - XA) / MPP, (YB - y) / MPP) for x, y in c]
