@@ -56,6 +56,8 @@ func _ready() -> void:
 		["door_kick", null, null, 16.0, 6.0],
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
+		["tree_near", null, null, 15.5, 12.0],
+		["tree_inside", null, null, 15.5, 20.0],
 		["stream_drive", Vector3(0, 60, 0), Vector3(0, 40, -200), 13.0, 75.0],
 		["soak", Vector3(0, 60, 0), Vector3(0, 40, -200), 13.0, 300.0],
 		# full New York: downtown, the harbour, the bridges, Central Park
@@ -67,6 +69,7 @@ func _ready() -> void:
 		["uptown_aerial", Vector3(2500, 600, -6000), Vector3(-500, 50, 2000), 17.0, 6.0],
 	]
 var cam: Camera3D
+var fd0 = 0
 var sd_n = 0; var sd_max = 0.0; var sd_50 = 0; var sd_100 = 0
 func _filter():
 	if only.is_empty(): return
@@ -117,6 +120,7 @@ func _process(dt: float) -> void:
 		if main.player and main.player.web: line += " web_active=%s anchor=%s" % [main.player.web.active, main.player.web.anchor]
 		if main.player and main.player.weapon: line += " gun=%s ikw=%.2f" % [main.player.weapon.gun.global_position, main.player.weapon.ik.weight if main.player.weapon.ik else -1.0]
 		if main.peds and main.peds.get("t_us") != null: line += " peds_us=%d spawn_us=%d spawned=%d frame_ms=%.1f" % [main.peds.t_us, main.peds.spawn_us, main.peds.n_spawned, 1000.0 / max(1.0, Engine.get_frames_per_second())]
+		if shots[i][0].begins_with("tree_"): dbg += " frames_during=%d" % (Engine.get_frames_drawn() - fd0); print("TREETEST ", shots[i][0], " ", dbg)
 		if dbg != "": line += " DBG " + dbg; dbg = ""
 		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
@@ -139,6 +143,21 @@ func _frame() -> void:
 	main.city.focus = Vector3(s[1].x, 0, s[1].z) if s[1] != null else main.player.global_position
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var p = s[1]; var l = s[2]
+	if s[0] == "tree_near" or s[0] == "tree_inside":
+		# the street tree nearest the player: from 3 m, and with the camera inside its crown (where the game froze)
+		var bt = null; var bdt = 1e9
+		for it in main.city.man.props.get("tree", []):
+			var q = Vector3(float(it[0]), float(it[2]), -float(it[1]))
+			var dd = q.distance_to(main.player.global_position)
+			if dd < bdt: bdt = dd; bt = q
+		if bt:
+			main.city.focus = bt
+			if s[0] == "tree_near": cam.global_position = bt + Vector3(3.0, 2.0, 1.5); cam.look_at(bt + Vector3(0, 3.5, 0), Vector3.UP)
+			else: cam.global_position = bt + Vector3(0.6, 5.0, 0.3); cam.look_at(bt + Vector3(4.0, 5.5, 2.0), Vector3.UP)
+			cam.current = true
+			fd0 = Engine.get_frames_drawn()
+			dbg = "tree at %s dist=%.0f" % [bt, bdt]
+		return
 	if s[0] == "forge_ped":
 		# the nearest pedestrian made by OREZ Forge, seen from the front-side
 		var best = null; var bd = 1e9
