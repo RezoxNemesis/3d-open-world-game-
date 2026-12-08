@@ -122,7 +122,7 @@ def side_skin():
 skin = side_skin()
 
 trim = bpy.data.materials.new('ForgeDoorTrim'); trim.use_nodes = True
-trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
+trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.13, 0.13, 0.14, 1)   # door card: dark grey, readable in shade
 trim.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.8
 parts = {}; door_objs = []
 names = ['F', 'R'] if len(doors_y) > 1 else ['F']
