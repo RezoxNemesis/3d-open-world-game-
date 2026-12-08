@@ -3,12 +3,13 @@ python3 csv_summary.py <project Saved/Profiling/CSV dir>"""
 import csv, glob, os, sys
 f = max(glob.glob(os.path.join(sys.argv[1], "*.csv")), key=os.path.getmtime)
 rows = list(csv.reader(open(f, errors="ignore")))
-head = rows[0]; data = [r for r in rows[1:] if len(r) == len(head) and r[0].replace(".", "").isdigit()]
+head = rows[0]; data = [r for r in rows[1:] if len(r) == len(head) and r[1].replace(".", "").isdigit()]
 means = {}
 for i, h in enumerate(head):
     try:
-        v = [float(r[i]) for r in data]
-        means[h] = sum(v) / len(v)
+        v = [float(r[i]) for r in data if r[i] != ""]
+        if v:
+            means[h] = sum(v) / len(v)
     except ValueError:
         pass
 print(os.path.basename(f), len(data), "frames")
