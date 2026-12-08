@@ -45,14 +45,14 @@ for up in (1,):
             lo, hi = X.min(0), X.max(0)
             s = qsize[2] / max(hi[2] - lo[2], 1e-6)                # same length as the processed build
             X = (X - (lo + hi) / 2) * s
-            X[:, 1] += -X[:, 1].min() + qlo[1]                      # standing on the same ground
+            X[:, 1] += -X[:, 1].min()                               # tyres on the ground (y = 0)
             X[:, [0, 2]] += qc[[0, 2]]
             Xo = occ(X, qlo, qhi)
             iou = np.mean([(a & b).sum() / max((a | b).sum(), 1) for a, b in zip(Xo, Qo)])
             if best is None or iou > best[0]:
                 M = np.eye(4); M[:3, :3] = R * s
                 lo2 = (P @ M[:3, :3].T).min(0); hi2 = (P @ M[:3, :3].T).max(0)
-                M[:3, 3] = [qc[0] - (lo2[0] + hi2[0]) / 2, qlo[1] - lo2[1], qc[2] - (lo2[2] + hi2[2]) / 2]
+                M[:3, 3] = [qc[0] - (lo2[0] + hi2[0]) / 2, -lo2[1], qc[2] - (lo2[2] + hi2[2]) / 2]
                 best = (iou, M)
 print("raw model placed: silhouette match with the processed build %.3f" % best[0])
 A.wrap(raw, best[1], "ForgeRawPlace")
