@@ -11,6 +11,7 @@
     (Variables|Default|SetBrave (Math|Random|RandomBoolwithWeight 0.35))
     (Variables|Default|SetLastHP hp)
     (Rendering|SetVisibility :self (Variables|Default|GetLifeBar) :bNewVisibility false)
+    (Components|Tick|SetComponentTickEnabled :self (Variables|Default|GetLifeBar) :bEnabled false)
     ; look: half are Quinn, every outfit gets its own colour
     (bind body (Variables|Character|GetMesh))
     (if (Math|Random|RandomBoolwithWeight 0.5)
@@ -35,6 +36,7 @@
           (if (Variables|Default|GetBrave)
             (Variables|Default|SetFighting true)
             (Rendering|SetVisibility :self (Variables|Default|GetLifeBar) :bNewVisibility true)
+            (Components|Tick|SetComponentTickEnabled :self (Variables|Default|GetLifeBar) :bEnabled true)
             (Class|CharacterMovementComponent|SetMaxWalkSpeed :self cm :MaxWalkSpeed 500.0)
             (bind ai (Game|SpawnActorfromClass :Class "/Game/Variant_Combat/Blueprints/AI/BP_CombatAIController.BP_CombatAIController_C" :SpawnTransform (Transformation|GetActorTransform) :CollisionHandlingOverride "AlwaysSpawn"))
             (Pawn|DetachfromControllerPendingDestroy)
