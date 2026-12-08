@@ -213,7 +213,8 @@ try:
     for k, p in (info.get('parts') or {}).items():
         o = bpy.data.objects.get(p.get('node', ''))
         if o:
-            o.location = p['hinge']; o.rotation_euler = (0, 0, math.radians(p['open_deg']))
+            a_ = math.radians(p['open_deg']); o.location = p['hinge']
+            o.rotation_euler = (a_, 0, 0) if p.get('axis', [0, 0, 1])[0] else (0, 0, a_)      # bonnet/boot turn about x
     for k, p in info.get('wheels', {}).items():
         b4 = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{GDIR}/{NAME}_wheel.glb')
         for o in set(bpy.data.objects) - b4:

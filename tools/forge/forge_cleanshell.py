@@ -124,6 +124,38 @@ skin = side_skin()
 trim = bpy.data.materials.new('ForgeDoorTrim'); trim.use_nodes = True
 trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.13, 0.13, 0.14, 1)   # door card: dark grey, readable in shade
 trim.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.8
+
+# ---- joints: real hinge hardware at every opening part, put in by Forge itself (no reference needs to show them).
+# The fixed half (knuckle + mounting plate) stays on the body; the moving half (strap / gooseneck arm) is part of
+# the panel, so the panel visibly turns on its hinge.
+hmat = bpy.data.materials.new('ForgeHinge'); hmat.use_nodes = True
+_hb = hmat.node_tree.nodes['Principled BSDF']
+_hb.inputs['Base Color'].default_value = (0.16, 0.16, 0.17, 1); _hb.inputs['Metallic'].default_value = 0.85
+_hb.inputs['Roughness'].default_value = 0.38
+HB = bmesh.new()                                   # the fixed halves, one object on the body
+
+def h_cyl(bmx, centre, axis, r, length, segs=12):
+    """A knuckle: closed cylinder along axis 'x'|'y'|'z'."""
+    g = bmesh.ops.create_cone(bmx, cap_ends=True, cap_tris=False, segments=segs, radius1=r, radius2=r, depth=length)
+    rot = {'x': Matrix.Rotation(math.pi / 2, 4, 'Y'), 'y': Matrix.Rotation(math.pi / 2, 4, 'X'), 'z': Matrix.Identity(4)}[axis]
+    bmesh.ops.transform(bmx, matrix=Matrix.Translation(Vector(centre)) @ rot, verts=g['verts'])
+    return g
+
+def h_bar(bmx, a, b, w, t):
+    """A flat strap from point a to point b, w wide, t thick."""
+    a = Vector(a); b = Vector(b); d = b - a; L = d.length
+    if L < 1e-4:
+        return
+    g = bmesh.ops.create_cube(bmx, size=1.0)
+    up = Vector((0, 0, 1)) if abs(d.normalized().z) < 0.9 else Vector((1, 0, 0))
+    xa = d.normalized(); ya = up.cross(xa).normalized(); za = xa.cross(ya)
+    M = Matrix(((xa.x * L, ya.x * w, za.x * t, 0), (xa.y * L, ya.y * w, za.y * t, 0), (xa.z * L, ya.z * w, za.z * t, 0), (0, 0, 0, 1)))
+    bmesh.ops.transform(bmx, matrix=Matrix.Translation((a + b) / 2) @ M, verts=g['verts'])
+
+def mesh_from(bmx, name, mats):
+    m = bpy.data.meshes.new(name); bmx.to_mesh(m)
+    for mt in mats: m.materials.append(mt)
+    return m
 parts = {}; door_objs = []
 names = ['F', 'R'] if len(doors_y) > 1 else ['F']
 
@@ -307,6 +339,18 @@ for di, (y0_, y1_) in enumerate(doors_y):
         pb.to_mesh(dm); pb.free()
         hx = float(np.percentile([v.co.x * sd for v in dm.vertices], 95)) * sd
         hinge = [round(hx, 3), round(float(y0_), 3), round(float((door_bot + door_top) / 2), 3)]
+        # door hinges: two knuckles on the front edge (the pivot line), straps reaching back into the door
+        hxp = hinge[0]
+        door_bm = bmesh.new(); door_bm.from_mesh(dm)
+        for zh in (door_bot + 0.2, belt - 0.1):
+            h_cyl(HB, (hxp, y0_, zh), 'z', 0.013, 0.075)                                   # knuckle (body)
+            h_bar(HB, (hxp - sd * 0.004, y0_ - 0.005, zh), (hxp - sd * 0.06, y0_ - 0.03, zh), 0.06, 0.008)   # plate into the pillar
+            g0 = len(door_bm.faces)
+            h_bar(door_bm, (hxp, y0_ + 0.005, zh), (hxp - sd * 0.05, y0_ + 0.07, zh), 0.05, 0.008)          # strap (door)
+            door_bm.faces.ensure_lookup_table()
+            for f in door_bm.faces[g0:]: f.material_index = 2
+        dm.materials.append(hmat)
+        door_bm.to_mesh(dm); door_bm.free()
         dm.transform(Matrix.Translation(-Vector(hinge)))
         parts[key] = {'hinge': hinge, 'axis': [0, 0, 1], 'open_deg': 62 if sd < 0 else -62, 'node': 'Part_' + key}
         door_objs.append(do)
@@ -320,6 +364,224 @@ for di, (y0_, y1_) in enumerate(doors_y):
         visible = np.delete(visible, idx)
         C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
         log(key, len(dm.polygons), 'faces (grid), body lost', len(idx), 'faces, hinge', hinge)
+
+# ---- bonnet and boot lid: found on the car by Forge's own rules (no reference has to show them):
+# along the centre line the bonnet is the near-level top from the nose back to the windscreen's base; the boot lid
+# is the near-level top from the tail forward to the rear window. Each is made like the doors (a clean grid on the
+# car's surface, its picture baked), gets two gooseneck hinges at its windscreen-side edge, and opens upward.
+def centre_profile(y_from, y_to):
+    ys_ = np.arange(y_from, y_to, 0.01 if y_to > y_from else -0.01)
+    out = []
+    for y in ys_:
+        hit = bvh2.ray_cast(Vector((0, y, 3.0)), Vector((0, 0, -1)), 4.0)
+        out.append((y, hit[0].z, abs(hit[1].z)) if hit[0] is not None else (y, np.nan, 0.0))
+    return np.array(out)
+
+def lid_grid(ya, yb, inset):
+    ys_ = np.arange(min(ya, yb) + 0.004, max(ya, yb) - 0.004, STEP)
+    xmax = float(np.max(hwt)) + 0.05
+    xs_ = np.arange(-xmax, xmax + 1e-6, STEP)
+    P = np.full((len(ys_), len(xs_), 3), np.nan)
+    for i, y in enumerate(ys_):
+        for j, x in enumerate(xs_):
+            hit = bvh2.ray_cast(Vector((x, y, 3.0)), Vector((0, 0, -1)), 4.0)
+            if hit[0] is None or abs(hit[1].z) < 0.45:
+                continue
+            if abs(x) > float(hw(y, hit[0].z)) - inset:
+                continue
+            P[i, j] = hit[0]
+    # one clean panel: per row keep the run through the centre line, then smooth its two side edges
+    ok = ~np.isnan(P[:, :, 0]); c0 = len(xs_) // 2
+    lo = np.full(len(ys_), np.nan); hi = np.full(len(ys_), np.nan)
+    for i in range(len(ys_)):
+        if not ok[i, c0]:
+            continue
+        a = c0
+        while a > 0 and ok[i, a - 1]: a -= 1
+        b = c0
+        while b < len(xs_) - 1 and ok[i, b + 1]: b += 1
+        lo[i], hi[i] = xs_[a], xs_[b]
+    g = ~np.isnan(lo)
+    if g.sum() < 6:
+        return ys_, xs_, None
+    def smooth(v):
+        v = np.interp(np.arange(len(v)), np.nonzero(g)[0], v[g]); k = 9; vp = np.pad(v, k // 2, mode='edge')
+        v = np.array([np.median(vp[i:i + k]) for i in range(len(v))])
+        return np.convolve(np.pad(v, 4, mode='edge'), np.ones(9) / 9, mode='valid')
+    hi_s = np.minimum(smooth(hi), -smooth(lo)) ; hi_s = np.maximum(hi_s, 0)     # symmetric about the centre line
+    for i in range(len(ys_)):
+        if not g[i]:
+            P[i] = np.nan; continue
+        P[i, np.abs(xs_) > hi_s[i]] = np.nan
+    return ys_, xs_, P
+
+def build_lid(key, ys_, xs_, P):
+    ok = ~np.isnan(P[:, :, 0])
+    nb = bmesh.new(); uvs = nb.loops.layers.uv.new('UVMap'); vid = {}
+    for i in range(len(ys_)):
+        for j in range(len(xs_)):
+            if ok[i, j]: vid[i, j] = nb.verts.new(Vector(P[i, j]))
+    for i in range(len(ys_) - 1):
+        for j in range(len(xs_) - 1):
+            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            if not all(ok[c] for c in q):
+                continue
+            if max(np.linalg.norm(P[q[k]] - P[q[(k + 1) % 4]]) for k in range(4)) > 0.06:
+                continue
+            q = q[::-1]                                   # face up
+            try:
+                f = nb.faces.new([vid[c] for c in q])
+            except ValueError:
+                continue
+            for lp, c in zip(f.loops, q):
+                lp[uvs].uv = ((P[c][0] - xs_[0]) / (xs_[-1] - xs_[0]), (P[c][1] - ys_[0]) / (ys_[-1] - ys_[0]))
+    bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context='VERTS')
+    dm = bpy.data.meshes.new(key); nb.to_mesh(dm); nb.free()
+    do = bpy.data.objects.new('Part_' + key, dm); bpy.context.scene.collection.objects.link(do)
+    for poly in dm.polygons: poly.use_smooth = True
+    bake_door(do, key)
+    dm.materials.append(trim)
+    bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = do; do.select_set(True)
+    so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.03; so.offset = -1.0
+    so.material_offset = 0; so.material_offset_rim = 1; so.use_rim = True
+    bpy.ops.object.modifier_apply(modifier='t')
+    return do, dm
+
+def lid_cut(P):
+    """The body loses its own surface where the lid now is (faces lying on the lid's grid)."""
+    global C, N, visible, skin
+    from mathutils.kdtree import KDTree
+    pts = P[~np.isnan(P[:, :, 0])]
+    kd = KDTree(len(pts)); [kd.insert(Vector(p), i) for i, p in enumerate(pts)]; kd.balance()
+    idx = [i for i in range(len(C)) if abs(N[i, 2]) > 0.3 and kd.find(Vector(C[i]))[2] < STEP * 0.9]
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in idx], context='FACES'); bm.faces.ensure_lookup_table()
+    visible = np.delete(visible, idx)
+    C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
+    return len(idx)
+
+def clear_under(ya, yb, xw, z0, z1):
+    """What the generator left under a lid (hidden) goes, so the bay can be fitted."""
+    global C, N, visible, skin
+    lo_, hi_ = min(ya, yb), max(ya, yb)
+    idx = np.nonzero(~visible & (C[:, 1] > lo_) & (C[:, 1] < hi_) & (np.abs(C[:, 0]) < xw) & (C[:, 2] > z0) & (C[:, 2] < z1))[0]
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in idx], context='FACES'); bm.faces.ensure_lookup_table()
+    visible = np.delete(visible, idx)
+    C = centres(); N = np.array([f.normal[:] for f in bm.faces]); skin = side_skin()
+    return len(idx)
+
+BAY = bmesh.new()                       # engine bay and boot tub fittings (fixed, on the body)
+bay_mats = {}
+def bmat(name, rgba, metal=0.0, rough=0.6):
+    if name not in bay_mats:
+        m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+        b.inputs['Base Color'].default_value = rgba; b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
+        bay_mats[name] = (len(bay_mats), m)
+    return bay_mats[name][0]
+def box(c, s, mi):
+    g = bmesh.ops.create_cube(BAY, size=1.0)
+    bmesh.ops.transform(BAY, matrix=Matrix.Translation(Vector(c)) @ Matrix.Diagonal((s[0], s[1], s[2], 1)), verts=g['verts'])
+    for f in {f for v in g['verts'] for f in v.link_faces}: f.material_index = mi
+
+wb = float(sk.get('windscreen_base', belt))
+# -- bonnet
+pf = centre_profile(ymin + 0.02, y0c)
+bon = None
+if len(pf):
+    ok_ = ~np.isnan(pf[:, 1])
+    front_i = next((i for i in range(len(pf)) if ok_[i] and pf[i, 2] > 0.55 and pf[i, 1] > wb - 0.35), None)
+    rear_i = next((i for i in range(front_i or 0, len(pf)) if ok_[i] and pf[i, 1] > wb + 0.015), None) if front_i is not None else None
+    if front_i is not None and rear_i is not None and pf[rear_i, 0] - pf[front_i, 0] > 0.4:
+        y_bf, y_br = float(pf[front_i, 0]) + 0.01, float(pf[rear_i, 0]) - 0.03
+        ys_, xs_, P = lid_grid(y_bf, y_br, 0.12)
+        if P is not None and (~np.isnan(P[:, :, 0])).sum() > 200:
+            do, dm = build_lid('bonnet', ys_, xs_, P)
+            # pivot: the rear (windscreen) edge, on the panel's top surface
+            rear_pts = P[-3:][~np.isnan(P[-3:, :, 0])]
+            zr_ = float(np.nanmax(rear_pts[:, 2])) if len(rear_pts) else wb
+            halfw = float(np.nanmax(np.abs(P[:, :, 0])))
+            hinge = [0.0, round(y_br, 3), round(zr_, 3)]
+            lb = bmesh.new(); lb.from_mesh(dm)
+            for sx in (-1, 1):
+                xh = sx * halfw * 0.78
+                h_cyl(HB, (xh, y_br + 0.01, zr_ - 0.025), 'x', 0.012, 0.05)                        # knuckle (body)
+                h_bar(HB, (xh, y_br + 0.01, zr_ - 0.025), (xh, y_br + 0.03, zr_ - 0.09), 0.04, 0.008)  # bracket down the cowl
+                g0 = len(lb.faces)
+                # gooseneck arm: down from the knuckle, then forward under the bonnet skin
+                h_bar(lb, (xh, y_br + 0.01, zr_ - 0.025), (xh, y_br - 0.03, zr_ - 0.085), 0.03, 0.01)
+                h_bar(lb, (xh, y_br - 0.03, zr_ - 0.085), (xh, y_br - 0.17, zr_ - 0.045), 0.03, 0.01)
+                lb.faces.ensure_lookup_table()
+                for f in lb.faces[g0:]: f.material_index = 2
+            dm.materials.append(hmat); lb.to_mesh(dm); lb.free()
+            dm.transform(Matrix.Translation(-Vector(hinge)))
+            # the bonnet's front lifts: about +x, a negative angle raises -y (json frame)
+            parts['bonnet'] = {'hinge': hinge, 'axis': [1, 0, 0], 'open_deg': -52, 'node': 'Part_bonnet'}
+            door_objs.append(do)
+            lost = lid_cut(P)
+            gone_ = clear_under(y_bf, y_br, halfw, R * 0.6, zr_ - 0.03)
+            # the engine bay: floor, engine, cam cover, battery, radiator, strut towers
+            zb = R * 1.05; L_ = y_br - y_bf; yc = (y_bf + y_br) / 2
+            box((0, yc, zb), (halfw * 1.9, L_, 0.02), bmat('ForgeBay', (0.05, 0.05, 0.055, 1), 0.2, 0.7))
+            box((0, yc + 0.02, zb + 0.2), (halfw * 1.05, L_ * 0.45, 0.36), bmat('ForgeEngine', (0.32, 0.32, 0.34, 1), 0.7, 0.45))
+            box((0, yc + 0.02, zb + 0.4), (halfw * 0.8, L_ * 0.36, 0.06), bmat('ForgeEngineCover', (0.05, 0.05, 0.06, 1), 0.1, 0.5))
+            box((-halfw * 0.62, yc + L_ * 0.18, zb + 0.13), (0.22, 0.16, 0.2), bmat('ForgeBattery', (0.03, 0.03, 0.03, 1), 0.0, 0.8))
+            box((0, y_bf + 0.08, zb + 0.22), (halfw * 1.6, 0.04, 0.4), bmat('ForgeRadiator', (0.08, 0.08, 0.09, 1), 0.5, 0.6))
+            for sx in (-1, 1):
+                box((sx * halfw * 0.8, y_br - 0.14, zr_ - 0.16), (0.16, 0.16, 0.22), bmat('ForgeBay', (0, 0, 0, 1)))
+            log('bonnet', len(dm.polygons), 'faces, y', round(y_bf, 2), '..', round(y_br, 2), 'hinge', hinge,
+                '; body lost', lost, '; under-bonnet clutter', gone_)
+            bon = True
+if not bon:
+    log('bonnet: not found on this vehicle (no near-level top in front of the windscreen)')
+
+# -- boot lid
+pr = centre_profile(ymax - 0.02, y1c)
+bt = None
+if len(pr):
+    ok_ = ~np.isnan(pr[:, 1])
+    rear_i = next((i for i in range(len(pr)) if ok_[i] and pr[i, 2] > 0.55 and pr[i, 1] > belt - 0.3), None)
+    front_i = None
+    if rear_i is not None:
+        zmin_ = pr[rear_i, 1]
+        for i in range(rear_i, len(pr)):
+            if not ok_[i]: continue
+            zmin_ = min(zmin_, pr[i, 1])
+            if pr[i, 1] > zmin_ + 0.07 or pr[i, 2] < 0.5:
+                front_i = i; break
+    if rear_i is not None and front_i is not None and pr[rear_i, 0] - pr[front_i, 0] > 0.25:
+        y_tr, y_tf = float(pr[rear_i, 0]) - 0.01, float(pr[front_i, 0]) + 0.02
+        ys_, xs_, P = lid_grid(y_tf, y_tr, 0.1)
+        if P is not None and (~np.isnan(P[:, :, 0])).sum() > 150:
+            do, dm = build_lid('boot', ys_, xs_, P)
+            fr_pts = P[:3][~np.isnan(P[:3, :, 0])]
+            zf_ = float(np.nanmax(fr_pts[:, 2])) if len(fr_pts) else belt
+            halfw = float(np.nanmax(np.abs(P[:, :, 0])))
+            hinge = [0.0, round(y_tf, 3), round(zf_, 3)]
+            lb = bmesh.new(); lb.from_mesh(dm)
+            for sx in (-1, 1):
+                xh = sx * halfw * 0.72
+                h_cyl(HB, (xh, y_tf - 0.01, zf_ - 0.03), 'x', 0.012, 0.05)
+                h_bar(HB, (xh, y_tf - 0.01, zf_ - 0.03), (xh, y_tf - 0.03, zf_ - 0.1), 0.04, 0.008)
+                g0 = len(lb.faces)
+                h_bar(lb, (xh, y_tf - 0.01, zf_ - 0.03), (xh, y_tf + 0.05, zf_ - 0.12), 0.03, 0.01)       # gooseneck
+                h_bar(lb, (xh, y_tf + 0.05, zf_ - 0.12), (xh, y_tf + 0.2, zf_ - 0.04), 0.03, 0.01)
+                lb.faces.ensure_lookup_table()
+                for f in lb.faces[g0:]: f.material_index = 2
+            dm.materials.append(hmat); lb.to_mesh(dm); lb.free()
+            dm.transform(Matrix.Translation(-Vector(hinge)))
+            # the lid's tail lifts: about +x, a positive angle raises +y (json frame)
+            parts['boot'] = {'hinge': hinge, 'axis': [1, 0, 0], 'open_deg': 62, 'node': 'Part_boot'}
+            door_objs.append(do)
+            lost = lid_cut(P)
+            zfl = max(floor, R * 1.2)
+            gone_ = clear_under(y_tf, y_tr, halfw, zfl - 0.05, zf_ - 0.03)
+            L_ = y_tr - y_tf; yc = (y_tf + y_tr) / 2
+            box((0, yc, zfl), (halfw * 1.9, L_, 0.02), bmat('ForgeBootCarpet', (0.07, 0.07, 0.075, 1), 0.0, 0.95))
+            box((0, y_tf + 0.01, (zfl + zf_) / 2 - 0.03), (halfw * 1.9, 0.02, zf_ - zfl - 0.06), bmat('ForgeBootCarpet', (0, 0, 0, 1)))
+            log('boot', len(dm.polygons), 'faces, y', round(y_tf, 2), '..', round(y_tr, 2), 'hinge', hinge,
+                '; body lost', lost, '; under-lid clutter', gone_)
+            bt = True
+if not bt:
+    log('boot lid: not found on this vehicle (hatchback, van or truck: no near-level tail top)')
 bm.to_mesh(me); bm.free(); me.update()
 
 # ---- cabin tub: floor, front wall, back wall (the doors open onto it)
@@ -339,6 +601,16 @@ tm = bpy.data.meshes.new('Interior'); tub.to_mesh(tm); tub.free(); tm.materials.
 T = bpy.data.objects.new('Interior', tm); bpy.context.scene.collection.objects.link(T)
 bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = T; T.select_set(True)
 so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modifier_apply(modifier='t')
+
+# ---- the fixed halves of the hinges, and the bay fittings, as objects on the body
+HM = mesh_from(HB, 'Hinges', [hmat]); HB.free()
+HO = bpy.data.objects.new('Hinges', HM); bpy.context.scene.collection.objects.link(HO)
+extra = [HO]
+if len(BAY.verts):
+    mats_ = [m for _, m in sorted(bay_mats.values(), key=lambda t: t[0])]
+    BM_ = mesh_from(BAY, 'Bay', mats_); BO = bpy.data.objects.new('Bay', BM_); bpy.context.scene.collection.objects.link(BO)
+    extra.append(BO)
+BAY.free()
 
 # ---- 4 the far copy: the closed car (body + doors), light
 bpy.ops.object.select_all(action='DESELECT')
@@ -361,15 +633,16 @@ bpy.ops.export_scene.gltf(filepath=f'{GDIR}/{NAME}_lod.glb', export_format='GLB'
 bpy.data.objects.remove(far, do_unlink=True)
 log('body', len(me.polygons), 'faces up close; far copy', min(n_, 20000))
 
-stage(3, 'Shell', [body, T])
+stage(3, 'Shell', [body, T] + extra)
 for o in door_objs:
-    k = o.name[5:]; o.location = parts[k]['hinge']; o.rotation_euler = (0, 0, math.radians(parts[k]['open_deg']))
-stage(4, 'Moving parts', [body, T] + door_objs)
+    k = o.name[5:]; o.location = parts[k]['hinge']; a_ = math.radians(parts[k]['open_deg'])
+    o.rotation_euler = (a_, 0, 0) if parts[k]['axis'][0] else (0, 0, a_)
+stage(4, 'Moving parts', [body, T] + extra + door_objs)
 for o in door_objs:
     o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
 
 bpy.ops.object.select_all(action='DESELECT')
-for o in [body, T] + door_objs:
+for o in [body, T] + extra + door_objs:
     o.select_set(True)
 bpy.context.view_layer.objects.active = body
 bpy.ops.export_scene.gltf(filepath=f'{GDIR}/{NAME}_body.glb', export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
