@@ -80,7 +80,7 @@ def build_facade():
     c.set_editor_property('code', code)
     c.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     c.set_editor_property('description', 'LumenFacade')
-    names = ['UV', 'VC', 'WP', 'N', 'Cam', 'WallT', 'Style', 'FloorH', 'BayW', 'Night']
+    names = ['UV', 'VC', 'Seed', 'WP', 'N', 'Cam', 'WallT', 'Style', 'FloorH', 'BayW', 'Night']
     ins = []
     for n_ in names:
         ci = unreal.CustomInput(); ci.set_editor_property('input_name', n_); ins.append(ci)
@@ -103,8 +103,8 @@ def build_facade():
     wn.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     mel.connect_material_expressions(wuv, '', wn, 'UVs')
     st = scalar(m, 'Style', 2.0, -1400, 300); fh = scalar(m, 'FloorH', 3.2, -1400, 400); bw = scalar(m, 'BayW', 2.2, -1400, 500); ni = scalar(m, 'Night', 0.0, -1400, 600)
-    for src, pin in ((tc, 'UV'), (vc, 'VC'), (wp, 'WP'), (nn, 'N'), (cam, 'Cam'), (wt, 'WallT'), (st, 'Style'), (fh, 'FloorH'), (bw, 'BayW'), (ni, 'Night')):
-        ok = mel.connect_material_expressions(src, 'RGB' if src is wt else '', c, pin)
+    for src, pin in ((tc, 'UV'), (vc, 'VC'), (vc, 'Seed'), (wp, 'WP'), (nn, 'N'), (cam, 'Cam'), (wt, 'WallT'), (st, 'Style'), (fh, 'FloorH'), (bw, 'BayW'), (ni, 'Night')):
+        ok = mel.connect_material_expressions(src, 'RGB' if src is wt else ('A' if pin == 'Seed' else ''), c, pin)
         if not ok: raise RuntimeError('could not connect ' + pin)
     mel.connect_material_property(c, '', unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(c, 'Rough', unreal.MaterialProperty.MP_ROUGHNESS)
@@ -133,7 +133,9 @@ def instance(name, parent, scalars=None, vectors=None, textures=None):
     return mi
 
 
-def build_all():
+def build_all(only_facade=False):
+    if only_facade:
+        build_facade(); return 'facade ok'
     surf = build_surface()
     fac = build_facade()
     S = lambda name, b, n, sc, tint, rough, vc=0.0: instance('MI_' + name, surf, {'Scale': sc, 'Roughness': rough, 'UseVertexColor': vc}, {'Tint': tint}, {'Base': b, 'Normal': n})

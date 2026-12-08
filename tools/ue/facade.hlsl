@@ -30,8 +30,8 @@ struct LCF {
 LCF L;
 int style = (int)round(Style);
 float2 uv = UV;
-float seed = VC.a;
-float3 tint = VC.rgb;
+float seed = Seed;
+float3 tint = VC;
 float3 n = normalize(N);
 // Unreal is Z-up: the wall runs along (n.y, -n.x, 0)
 float3 along = normalize(float3(n.y, -n.x, 0.0) + float3(1e-5, 0, 0));
