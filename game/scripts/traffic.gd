@@ -4,6 +4,7 @@ const CarParts = preload("res://scripts/car_parts.gd")
 # for red lights at signal junctions, and are solid (the player's car can hit them). Only cars near the player exist.
 var city
 var segs = []            # [{a, b, pts:PackedVector3Array, len, cum:[], w, lanes, oneway, axis}]
+var seg_grid = {}
 var out_of = {}          # node -> [seg index, dir] that leave it
 var cars = []
 var body_scene: Node3D
@@ -36,6 +37,10 @@ func setup(c, dir: String) -> void:
 		for i in range(1, P.size()): cum.append(cum[-1] + P[i].distance_to(P[i - 1]))
 		var d = P[-1] - P[0]
 		segs.append({"a": r.a, "b": r.b, "pts": P, "len": cum[-1], "cum": cum, "w": float(r.w), "lanes": int(r.lanes), "oneway": bool(r.oneway), "axis": int(round(fposmod(atan2(d.x, d.z), PI) / (PI / 2.0))) % 2})
+	# segments by 200 m cell (by their middle), so spawning near the player stays quick on a city ten times Midtown
+	for i in segs.size():
+		var m_ = segs[i].pts[segs[i].pts.size() / 2]
+		seg_grid.get_or_add(Vector2i(floori(m_.x / 200.0), floori(m_.z / 200.0)), []).append(i)
 	for i in segs.size():
 		var s = segs[i]
 		out_of.get_or_add(s.a, []).append([i, 1])
@@ -70,7 +75,10 @@ func _spawn() -> void:
 	if segs.is_empty() or body_scene == null: return
 	var f = city.focus
 	for tries in 12:
-		var i = randi() % segs.size(); var s = segs[i]
+		var cx = floori((f.x + randf_range(-RADIUS, RADIUS)) / 200.0); var cz = floori((f.z + randf_range(-RADIUS, RADIUS)) / 200.0)
+		var cell = seg_grid.get(Vector2i(cx, cz), [])
+		if cell.is_empty(): continue
+		var i = cell[randi() % cell.size()]; var s = segs[i]
 		var mid = s.pts[s.pts.size() / 2]
 		var dd = Vector2(mid.x - f.x, mid.z - f.z).length()
 		if dd > RADIUS or dd < 60.0: continue
