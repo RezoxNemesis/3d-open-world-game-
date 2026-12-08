@@ -510,6 +510,62 @@ def box(c, s, mi):
     bmesh.ops.transform(BAY, matrix=Matrix.Translation(Vector(c)) @ Matrix.Diagonal((s[0], s[1], s[2], 1)), verts=g['verts'])
     for f in {f for v in g['verts'] for f in v.link_faces}: f.material_index = mi
 
+def cyl(c, axis, r, L, mi, segs=14):
+    g = h_cyl(BAY, c, axis, r, L, segs)
+    for f in {f for v in g['verts'] for f in v.link_faces}: f.material_index = mi
+
+def engine_bay(y_bf, y_br, halfw, ztop):
+    """A front-engined car's bay, laid out by rule to the bay's measured size: firewall, radiator and fan, engine
+    block with head and cam cover, coil packs, oil cap, intake plenum and runners, air box and intake pipe,
+    battery with terminals, coolant and washer tanks, strut towers."""
+    L_ = y_br - y_bf; W_ = halfw * 2; yc = (y_bf + y_br) / 2
+    zb = R * 1.05; hmax = max(0.25, ztop - zb - 0.07)               # everything stays under the closed bonnet
+    m_bay = bmat('ForgeBay', (0.045, 0.045, 0.05, 1), 0.2, 0.7)
+    m_alu = bmat('ForgeEngine', (0.42, 0.42, 0.44, 1), 0.85, 0.35)
+    m_blk = bmat('ForgePlasticBlack', (0.025, 0.025, 0.028, 1), 0.0, 0.55)
+    m_gry = bmat('ForgePlasticGrey', (0.12, 0.12, 0.13, 1), 0.0, 0.6)
+    m_yel = bmat('ForgeCapYellow', (0.85, 0.62, 0.05, 1), 0.0, 0.4)
+    m_red = bmat('ForgeTermRed', (0.6, 0.03, 0.03, 1), 0.0, 0.4)
+    m_wht = bmat('ForgeTank', (0.75, 0.74, 0.68, 1), 0.0, 0.35)
+    m_blu = bmat('ForgeCapBlue', (0.05, 0.2, 0.6, 1), 0.0, 0.4)
+    m_rad = bmat('ForgeRadiator', (0.07, 0.07, 0.08, 1), 0.6, 0.55)
+    box((0, yc, zb), (W_ * 0.95, L_, 0.02), m_bay)                                         # bay floor
+    box((0, y_br - 0.02, zb + hmax * 0.5), (W_ * 0.95, 0.03, hmax), m_bay)                  # firewall
+    box((0, y_bf + 0.07, zb + hmax * 0.45), (W_ * 0.8, 0.04, hmax * 0.85), m_rad)            # radiator
+    cyl((0, y_bf + 0.12, zb + hmax * 0.45), 'y', hmax * 0.36, 0.05, m_blk, 24)               # fan shroud
+    # engine (transverse): block, head, cam cover, coil packs, oil cap
+    ex = W_ * 0.5; ey = L_ * 0.38; ey0 = yc + L_ * 0.04
+    box((0, ey0, zb + hmax * 0.32), (ex, ey, hmax * 0.6), m_alu)
+    box((0, ey0, zb + hmax * 0.68), (ex * 0.92, ey * 0.7, hmax * 0.14), m_alu)
+    box((0, ey0, zb + hmax * 0.81), (ex * 0.86, ey * 0.55, hmax * 0.1), m_blk)
+    for k in range(4):
+        cx = -ex * 0.33 + k * ex * 0.22
+        box((cx, ey0, zb + hmax * 0.89), (0.045, 0.06, 0.05), m_gry)
+    cyl((ex * 0.36, ey0 - ey * 0.18, zb + hmax * 0.88), 'z', 0.022, 0.03, m_yel)
+    # intake plenum along the front of the engine, runners into the head
+    cyl((0, ey0 - ey * 0.62, zb + hmax * 0.62), 'x', 0.045, ex * 0.8, m_gry)
+    for k in range(4):
+        cx = -ex * 0.33 + k * ex * 0.22
+        h_bar(BAY, (cx, ey0 - ey * 0.6, zb + hmax * 0.62), (cx, ey0 - ey * 0.38, zb + hmax * 0.7), 0.035, 0.03)
+    # air box (front left), pipe to the plenum
+    ab = (-W_ * 0.3, y_bf + L_ * 0.25, zb + hmax * 0.6)
+    box(ab, (0.26, 0.2, 0.14), m_blk)
+    h_bar(BAY, (ab[0] + 0.1, ab[1] + 0.06, ab[2]), (-ex * 0.42, ey0 - ey * 0.62, zb + hmax * 0.62), 0.07, 0.06)
+    # battery (front right) with terminals
+    bp = (W_ * 0.3, y_bf + L_ * 0.3, zb + 0.11)
+    box(bp, (0.24, 0.17, 0.19), m_blk)
+    cyl((bp[0] - 0.07, bp[1], bp[2] + 0.105), 'z', 0.012, 0.02, m_red)
+    cyl((bp[0] + 0.07, bp[1], bp[2] + 0.105), 'z', 0.012, 0.02, m_blk)
+    # coolant (left rear) and washer (right rear) tanks with caps
+    box((-W_ * 0.34, y_br - 0.2, zb + hmax * 0.55), (0.13, 0.12, 0.14), m_wht)
+    cyl((-W_ * 0.34, y_br - 0.2, zb + hmax * 0.55 + 0.08), 'z', 0.025, 0.02, m_blk)
+    box((W_ * 0.36, y_br - 0.24, zb + hmax * 0.45), (0.11, 0.1, 0.14), m_wht)
+    cyl((W_ * 0.36, y_br - 0.24, zb + hmax * 0.45 + 0.08), 'z', 0.02, 0.02, m_blu)
+    # strut towers and caps
+    for sx in (-1, 1):
+        cyl((sx * W_ * 0.42, y_br - 0.12, zb + hmax * 0.5), 'z', 0.07, hmax, m_bay, 18)
+        cyl((sx * W_ * 0.42, y_br - 0.12, zb + hmax + 0.005), 'z', 0.035, 0.015, m_alu)
+
 wb = float(sk.get('windscreen_base', belt))
 def slope_along(pr_, k=4):
     """Rise per metre along the walk (sample i to i+k), the walk being 1 cm steps."""
@@ -564,15 +620,7 @@ if len(pf):
             door_objs.append(do)
             lost = lid_cut(P, y_bf, y_br)
             gone_ = clear_under(y_bf, y_br, halfw, R * 0.6, zr_ - 0.03)
-            # the engine bay: floor, engine, cam cover, battery, radiator, strut towers
-            zb = R * 1.05; L_ = y_br - y_bf; yc = (y_bf + y_br) / 2
-            box((0, yc, zb), (halfw * 1.9, L_, 0.02), bmat('ForgeBay', (0.05, 0.05, 0.055, 1), 0.2, 0.7))
-            box((0, yc + 0.02, zb + 0.2), (halfw * 1.05, L_ * 0.45, 0.36), bmat('ForgeEngine', (0.32, 0.32, 0.34, 1), 0.7, 0.45))
-            box((0, yc + 0.02, zb + 0.4), (halfw * 0.8, L_ * 0.36, 0.06), bmat('ForgeEngineCover', (0.05, 0.05, 0.06, 1), 0.1, 0.5))
-            box((-halfw * 0.62, yc + L_ * 0.18, zb + 0.13), (0.22, 0.16, 0.2), bmat('ForgeBattery', (0.03, 0.03, 0.03, 1), 0.0, 0.8))
-            box((0, y_bf + 0.08, zb + 0.22), (halfw * 1.6, 0.04, 0.4), bmat('ForgeRadiator', (0.08, 0.08, 0.09, 1), 0.5, 0.6))
-            for sx in (-1, 1):
-                box((sx * halfw * 0.8, y_br - 0.14, zr_ - 0.16), (0.16, 0.16, 0.22), bmat('ForgeBay', (0, 0, 0, 1)))
+            engine_bay(y_bf, y_br, halfw, zr_)
             log('bonnet', len(dm.polygons), 'faces, y', round(y_bf, 2), '..', round(y_br, 2), 'hinge', hinge,
                 '; body lost', lost, '; under-bonnet clutter', gone_)
             bon = True
