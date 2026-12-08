@@ -88,16 +88,33 @@ for zv in (door_bot, door_top):
     bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=1e-5, plane_co=(0, 0, zv), plane_no=(0, 0, 1))
 bm.faces.ensure_lookup_table()
 C = centres(); N = np.array([f.normal[:] for f in bm.faces])
-skin = np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.11          # the outer skin band (a door is ~10 cm thick)
+# what can be seen from outside: rays leave each face; one that reaches open sky makes it part of the outside
+# (windscreen and windows included). Everything else in the cabin is the generator's inside clutter.
+from mathutils.bvhtree import BVHTree
+bvh = BVHTree.FromBMesh(bm)
+dirs = np.random.default_rng(3).normal(size=(20, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+dirs[:, 2] = np.abs(dirs[:, 2]) * 0.6 + dirs[:, 2] * 0.4          # mostly sideways and upward: the road hides nothing
+dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+visible = np.zeros(len(C), bool)
+for i in range(len(C)):
+    o = Vector(C[i]); n = Vector(N[i])
+    for d in dirs:
+        dv = Vector(d)
+        if abs(dv.dot(n)) < 0.05:
+            continue
+        if bvh.ray_cast(o + dv * 0.004, dv, 30.0)[0] is None:
+            visible[i] = True; break
+log('seen from outside:', int(visible.sum()), 'of', len(C), 'faces')
 
-# ---- 3 the cabin: whatever the generator left inside it goes (the skin band, roof and floor pan stay)
+# ---- 3 the cabin: whatever can't be seen from outside goes (skin, glass, roof and floor pan stay)
 y0c, y1c = cab['y0'], cab['y1']
-inside = ~skin & (C[:, 1] > y0c - 0.15) & (C[:, 1] < y1c + 0.05) & (C[:, 2] > floor + 0.02) & (C[:, 2] < roof - 0.06)
+inside = ~visible & (C[:, 1] > y0c - 0.25) & (C[:, 1] < y1c + 0.1) & (C[:, 2] > floor + 0.02) & (C[:, 2] < roof + 0.05)
 bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(inside)[0]], context='FACES')
 bm.faces.ensure_lookup_table()
 log('cabin cleared:', int(inside.sum()), 'faces')
+visible = visible[~inside]
 C = centres(); N = np.array([f.normal[:] for f in bm.faces])
-skin = np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.11
+skin = visible & (np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.14)     # the outside of the sides (doors are cut from it)
 
 trim = bpy.data.materials.new('ForgeDoorTrim'); trim.use_nodes = True
 trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
@@ -139,7 +156,8 @@ for di, (y0_, y1_) in enumerate(doors_y):
         parts[key] = {'hinge': hinge, 'axis': [0, 0, 1], 'open_deg': 62 if sd < 0 else -62, 'node': 'Part_' + key}
         door_objs.append(do)
         bmesh.ops.delete(bm, geom=faces, context='FACES'); bm.faces.ensure_lookup_table()
-        C = centres(); skin = np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.11
+        visible = np.delete(visible, idx)
+        C = centres(); skin = visible & (np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.14)
         log(key, len(idx), 'faces, hinge', hinge)
 bm.to_mesh(me); bm.free(); me.update()
 for o in door_objs:
