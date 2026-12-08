@@ -5,6 +5,7 @@ extends Node3D
 var city
 var items = []          # from city.json props.fire_escape
 var built = {}          # index -> Node3D
+var grid = {}           # Vector2i(200 m cell) -> item indices
 var ladders = []        # {a: bottom, b: top, out: Vector3 (away from wall), top_off: Vector3 (where to step off), idx}
 var mat: StandardMaterial3D
 const NEAR = 200.0
@@ -12,6 +13,10 @@ const NEAR = 200.0
 func setup(c) -> void:
 	city = c
 	items = city.man.props.get("fire_escape", [])
+	for i in items.size():                    # a grid so the scan near the player stays small in full New York
+		var ck = Vector2i(int(floor(float(items[i][0]) / 200.0)), int(floor(-float(items[i][1]) / 200.0)))
+		if not grid.has(ck): grid[ck] = []
+		grid[ck].append(i)
 	mat = StandardMaterial3D.new(); mat.albedo_color = Color(0.09, 0.1, 0.1); mat.metallic = 0.6; mat.roughness = 0.55
 
 var t = 0.0
@@ -20,7 +25,12 @@ func _process(dt: float) -> void:
 	if t > 0.0 or city == null: return
 	t = 0.5
 	var f: Vector3 = city.anchor
-	for i in items.size():
+	var near = built.keys()
+	var cx = int(floor(f.x / 200.0)); var cz = int(floor(f.z / 200.0))
+	for gx in range(cx - 2, cx + 3):
+		for gz in range(cz - 2, cz + 3):
+			near.append_array(grid.get(Vector2i(gx, gz), []))
+	for i in near:
 		var it = items[i]
 		var p = Vector3(float(it[0]), float(it[2]), -float(it[1]))
 		var d = Vector2(p.x - f.x, p.z - f.z).length()

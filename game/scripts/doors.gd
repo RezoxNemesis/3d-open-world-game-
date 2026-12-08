@@ -22,9 +22,14 @@ class Leaf extends AnimatableBody3D:
 	func ram(dv: float, vel: Vector3) -> void:
 		if door and door.owner_node: door.owner_node.damage(door, dv * 14.0, "car", vel)
 
+var grid = {}
 func setup(m, c) -> void:
 	main = m; city = c
 	items = city.man.props.get("door", [])
+	for i in items.size():
+		var ck = Vector2i(int(floor(float(items[i][0]) / 200.0)), int(floor(-float(items[i][1]) / 200.0)))
+		if not grid.has(ck): grid[ck] = []
+		grid[ck].append(i)
 	wood = StandardMaterial3D.new(); wood.albedo_color = Color(0.13, 0.07, 0.04); wood.roughness = 0.45
 	glass = StandardMaterial3D.new(); glass.albedo_color = Color(0.25, 0.32, 0.33, 0.35); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.05; glass.metallic = 0.2
@@ -38,7 +43,12 @@ func _process(dt: float) -> void:
 	if scan_t <= 0.0:
 		scan_t = 0.5
 		var f: Vector3 = city.anchor
-		for i in items.size():
+		var near = built.keys()
+		var cx = int(floor(f.x / 200.0)); var cz = int(floor(f.z / 200.0))
+		for gx in range(cx - 2, cx + 3):
+			for gz in range(cz - 2, cz + 3):
+				near.append_array(grid.get(Vector2i(gx, gz), []))
+		for i in near:
 			var it = items[i]
 			var d = Vector2(float(it[0]) - f.x, -float(it[1]) - f.z).length()
 			if d < NEAR and not built.has(i): built[i] = _build(i, it)
