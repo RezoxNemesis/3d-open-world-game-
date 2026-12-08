@@ -190,6 +190,7 @@ bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(inside)[0]], context=
 bm.faces.ensure_lookup_table()
 log('hollowed', int(inside.sum()), 'inside faces')
 visible = visible[~inside]
+C = C[~inside]
 
 # ---- 4 doors: first cut the skin along every door outline (straight panel gaps), then take the outer skin inside it
 door_top = roof - 0.01; door_bot = max(floor - 0.12, R * 0.7)
