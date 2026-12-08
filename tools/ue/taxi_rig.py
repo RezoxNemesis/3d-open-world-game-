@@ -79,9 +79,18 @@ bpy.context.view_layer.update()
 mws = [o.matrix_world.copy() for o, _ in parts]          # record all first: parts parent each other
 for o, _ in parts:
     o.parent = None
-for (o, _), mw in zip(parts, mws):
+def pivot(g):
+    """Forge stores hinged parts and the steering wheel around their own pivot; the json says where it goes."""
+    if g in J.get("parts", {}):
+        return Matrix.Translation(Vector(J["parts"][g]["hinge"]))
+    if g == "steering" and st:
+        return Matrix.Translation(Vector(st))
+    return Matrix()
+
+
+for (o, g), mw in zip(parts, mws):
     o.data = o.data.copy()
-    o.data.transform(ROT @ mw); o.matrix_world = Matrix()
+    o.data.transform(ROT @ pivot(g) @ mw); o.matrix_world = Matrix()
 
 # armature
 arm_data = bpy.data.armatures.new("taxi_rig")
