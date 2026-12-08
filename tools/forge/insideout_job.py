@@ -39,6 +39,26 @@ for line in p.stdout:
 p.wait()
 if not ok:
     sys.exit("inside-out build failed")
+# ---- clean shell (default): the outside becomes the generator's own surface, untouched; Forge only cuts the
+# doors, clears the cabin and takes out the generated wheels. FORGE_SHELL=processed keeps the old processed skin.
+clean = os.environ.get("FORGE_SHELL", "clean") == "clean" and os.path.isfile(os.path.join(job, "model.glb"))
+if clean:
+    sys.path.insert(0, HERE)
+    import install_raw
+    raw, iou = install_raw.place(job, os.path.join(src, name + "_body.glb"))
+    rp = os.path.join(job, "object", "raw_placed.glb"); raw.save(rp)
+    print("clean shell: generator surface placed (silhouette match %.3f)" % iou, flush=True)
+    p = subprocess.Popen([blender, "-b", "--factory-startup", "-P", os.path.join(HERE, "forge_cleanshell.py"), "--", gdir, name, rp],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    ok = False
+    for line in p.stdout:
+        if line.startswith(("STAGE", "CS", "Traceback", "  File", "Error")) or "Error" in line:
+            print(line.rstrip(), flush=True)
+        if line.startswith("CLEANSHELL OK"):
+            ok = True
+    p.wait()
+    if not ok:
+        sys.exit("clean-shell build failed")
 if os.path.isdir(os.path.join(job, "parts")) and any(f.endswith(".glb") for f in os.listdir(os.path.join(job, "parts"))):
     p = subprocess.Popen([blender, "-b", "--factory-startup", "-P", os.path.join(HERE, "forge_assemble.py"), "--", gdir, name,
                           os.path.join(job, "parts")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -50,7 +70,7 @@ if os.path.isdir(os.path.join(job, "parts")) and any(f.endswith(".glb") for f in
 sys.path.insert(0, HERE)
 try:
     import adjust
-    rec = adjust.paint_match(job)
+    rec = {} if clean else adjust.paint_match(job)        # the clean shell keeps the generator's own colours
     if rec:
         adjust.apply(job, rec)
         print("colour corrected to the sheet:", json.dumps(rec), flush=True)
