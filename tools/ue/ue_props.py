@@ -97,7 +97,7 @@ def place_props(box, kinds=None):
                 sc = unreal.Vector(s, s, s)
                 if kind == 'awning': sc = unreal.Vector(float(it[4]) / 3.0, 1, 1)
                 xs.append(unreal.Transform(unreal.Vector(float(it[0]) * 100, -float(it[1]) * 100, float(it[2]) * 100),
-                                           unreal.Rotator(0, 0, float(it[3])), sc))
+                                           unreal.Rotator(0, 0, float(it[3]) if len(it) > 3 else 0.0), sc))
             hism_actor(f'P_{name}', 'City/Props', sm, xs, cull=30000 if kind not in ('tree', 'water_tower') else 60000,
                        shadow=kind in ('tree', 'lamp', 'traffic_light', 'bus_shelter', 'water_tower', 'subway_entrance', 'awning'))
             done[name] = len(xs)
