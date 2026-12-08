@@ -53,6 +53,15 @@ func setup(dir: String, q: String) -> void:
 			var sur: Node3D = doc.generate_scene(st); add_child(sur)
 			for mi in _meshes(sur):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.material_override = _vcol_mat()
+	# the bridges over the rivers (tools/city/bridges.py): raised decks that can be driven and walked
+	if FileAccess.file_exists(data_dir + "/bridges.glb"):
+		var bdoc = GLTFDocument.new(); var bst = GLTFState.new()
+		if bdoc.append_from_file(data_dir + "/bridges.glb", bst) == OK:
+			var br: Node3D = bdoc.generate_scene(bst); add_child(br)
+			for mi in _meshes(br):
+				mi.material_override = _vcol_mat()
+				var body = StaticBody3D.new(); var cs = CollisionShape3D.new(); cs.shape = mi.mesh.create_trimesh_shape()
+				body.add_child(cs); mi.add_child(body)
 	if not "billboards" in off: _billboards()
 
 var _tex_cache := {}
