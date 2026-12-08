@@ -42,10 +42,10 @@
   (bind pc (Game|GetPlayerController 0))
   (if (Variables|Default|GetPerf)
     (Pawn|Input|AddControllerYawInput :self (Pawn|GetControlledPawn :self pc) :Val 0.35))
+  (if (Game|Player|WasInputKeyJustPressed :self pc :Key "F")
+    (CallFunction|ToggleDrive))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Pawn|GetControlledPawn :self pc))
     (:then
       (Class|CharacterMovementComponent|SetMaxWalkSpeed :self (Class|Character|GetCharacterMovement :self ch)
         :MaxWalkSpeed (Math|Float|SelectFloat :A 760.0 :B 400.0 :bPickA (Game|Player|IsInputKeyDown :self pc :Key "LeftShift"))))
-    (:CastFailed))
-  (if (Game|Player|WasInputKeyJustPressed :self pc :Key "F")
-    (CallFunction|ToggleDrive)))
+    (:CastFailed)))
