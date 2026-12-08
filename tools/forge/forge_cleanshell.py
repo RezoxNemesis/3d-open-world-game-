@@ -76,7 +76,8 @@ hwt = np.zeros((len(YB), len(ZB)))
 iy = np.clip(((V[:, 1] - ymin) / 0.1).astype(int), 0, len(YB) - 1); iz = np.clip((V[:, 2] / 0.1).astype(int), 0, len(ZB) - 1)
 np.maximum.at(hwt, (iy, iz), np.abs(V[:, 0]))
 _p = np.pad(hwt, 1, mode='edge')
-hwt = np.max([_p[1 + dy:_p.shape[0] - 1 + dy, 1 + dx:_p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)
+hwt = np.max([_p[1 + dy:_p.shape[0] - 1 + dy, 1:_p.shape[1] - 1] for dy in (-1, 0, 1)], axis=0)    # along the car only:
+# widening across heights made the inset side glass and belt line fall outside the door (a ragged gap at the belt)
 def hw(y, z):
     return hwt[np.clip(((np.asarray(y) - ymin) / 0.1).astype(int), 0, len(YB) - 1), np.clip((np.asarray(z) / 0.1).astype(int), 0, len(ZB) - 1)]
 
@@ -114,7 +115,11 @@ bm.faces.ensure_lookup_table()
 log('cabin cleared:', int(inside.sum()), 'faces')
 visible = visible[~inside]
 C = centres(); N = np.array([f.normal[:] for f in bm.faces])
-skin = visible & (np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.14)     # the outside of the sides (doors are cut from it)
+def side_skin():
+    # the outside of the sides: the panel band, and above the belt the glass that leans in (tumblehome)
+    band = np.where(C[:, 2] > belt - 0.05, 0.32, 0.15)
+    return visible & (np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - band)
+skin = side_skin()
 
 trim = bpy.data.materials.new('ForgeDoorTrim'); trim.use_nodes = True
 trim.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
@@ -150,6 +155,18 @@ for di, (y0_, y1_) in enumerate(doors_y):
         so = do.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.04; so.offset = -1.0
         so.material_offset = len(me.materials); so.material_offset_rim = len(me.materials); so.use_rim = True
         bpy.ops.object.modifier_apply(modifier='t')
+        # the door card: a clean inner panel under the window, so an open door shows a finished inside
+        xs = np.array([v.co.x * sd for v in dm.vertices if v.co.z < belt]) if len(dm.vertices) else np.zeros(1)
+        xin = (float(np.percentile(xs, 4)) - 0.015) * sd if len(xs) else sd * 0.7
+        pb = bmesh.new(); pb.from_mesh(dm)
+        ya, yb2, za, zb2 = y0_ + 0.03, y1_ - 0.03, door_bot + 0.04, belt - 0.02
+        vv = [pb.verts.new(q) for q in ((xin, ya, za), (xin, yb2, za), (xin, yb2, zb2), (xin, ya, zb2))]
+        fc = pb.faces.new(vv if sd > 0 else vv[::-1]); fc.material_index = len(me.materials)
+        # armrest: a small ledge along the card
+        za2 = za + 0.42 * (zb2 - za); xa = xin - sd * 0.06
+        va = [pb.verts.new(q) for q in ((xin, ya + 0.1, za2), (xin, yb2 - 0.1, za2), (xa, yb2 - 0.1, za2), (xa, ya + 0.1, za2))]
+        fa = pb.faces.new(va if sd < 0 else va[::-1]); fa.material_index = len(me.materials)
+        pb.to_mesh(dm); pb.free()
         hx = float(np.percentile([v.co.x * sd for v in dm.vertices], 95)) * sd
         hinge = [round(hx, 3), round(float(y0_), 3), round(float((door_bot + door_top) / 2), 3)]
         dm.transform(Matrix.Translation(-Vector(hinge)))
@@ -157,7 +174,7 @@ for di, (y0_, y1_) in enumerate(doors_y):
         door_objs.append(do)
         bmesh.ops.delete(bm, geom=faces, context='FACES'); bm.faces.ensure_lookup_table()
         visible = np.delete(visible, idx)
-        C = centres(); skin = visible & (np.abs(C[:, 0]) > hw(C[:, 1], C[:, 2]) - 0.14)
+        C = centres(); skin = side_skin()
         log(key, len(idx), 'faces, hinge', hinge)
 bm.to_mesh(me); bm.free(); me.update()
 for o in door_objs:
