@@ -87,7 +87,13 @@ func _process(dt: float) -> void:
 		var sf = FileAccess.open(out + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(out + "/stats.txt") else FileAccess.WRITE); sf.seek_end(); sf.store_line(line); sf.close()
 		print("SHOT ", shots[i][0], " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " objs=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 		i += 1; t = 0.0
-		if i >= shots.size(): print("SHOTS DONE"); get_tree().quit(); return
+		if i >= shots.size():
+			print("SHOTS DONE")
+			# leave the way the window close does: tearing the streamed city down node by node ends in a heap error
+			# inside the renderer (a core dump after every test run); everything is already written
+			if main.has_method("fast_quit"): main.fast_quit()
+			else: get_tree().quit()
+			return
 		_frame()
 func _face(dir: Vector3) -> void:
 	main.player.yaw = atan2(dir.x, dir.z); main.player.velocity = Vector3.ZERO

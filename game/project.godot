@@ -5,6 +5,7 @@ config_version=5
 config/name="Lumen City"
 config/description="Open-world New York, rebuilt from real map data."
 run/main_scene="res://scenes/main.tscn"
+run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
 
