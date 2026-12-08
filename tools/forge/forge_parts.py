@@ -381,6 +381,10 @@ if CAT == 'car':
                 lights.setdefault(k, []).append([round(c.x, 3), round(c.y, 3), round(c.z, 3)])
                 if k not in ('head', 'brake'): break
     info['lights'] = lights
+    # cabin floor height: the body's lower edge along the cab sides, measured before the doors are cut away
+    sill = [v.co.z for v in bm.verts if abs(v.co.x) > hw * 0.75 and y_a < v.co.y < y_b and v.co.z > R * 0.6
+            and abs(v.co.y - yf) > R * 1.25]
+    sill_z = float(np.percentile(sill, 4)) if len(sill) > 50 else None
     # remove the cut parts from the body (doors leave openings: the interior shell fills the view)
     bmesh.ops.delete(bm, geom=list(used), context='FACES')
     bm.to_mesh(me); bm.free()
@@ -403,10 +407,8 @@ if CAT == 'car':
     dash.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.7
     zf = R * 0.95                                              # cabin floor
     # tall cabs (step vans, trucks, buses): the floor is at the body's lower edge along the cab, not at the axle
-    sill = [v.co.z for v in me.vertices if abs(v.co.x) > hw * 0.75 and cab_y0 < v.co.y < cab_y1 and v.co.z > R * 0.6
-            and abs(v.co.y - yf) > R * 1.25]
-    if len(sill) > 50:
-        zf = max(zf, float(np.percentile(sill, 4)) + 0.04)
+    if sill_z is not None:
+        zf = min(max(zf, sill_z + 0.04), ztop * 0.4)
     print('cabin floor at %.2f m' % zf)
     box(0, (cab_y0 + cab_y1) / 2, zf, cab_w * 2, (cab_y1 - cab_y0), 0.06, dash)
     box(0, cab_y0 + 0.18, zf + 0.42, cab_w * 2, 0.36, 0.34, dash)                         # dashboard
