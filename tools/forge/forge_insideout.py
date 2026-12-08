@@ -186,7 +186,7 @@ for f0 in bm.faces:
             for g in e.link_faces:
                 if g.index not in seen:
                     seen.add(g.index); stack.append(g)
-    if len(comp) < max(60, len(bm.faces) * 0.004):
+    if len(comp) < 25:
         c = sum((f.calc_center_median() for f in comp), Vector()) / len(comp)
         if cab_front - 0.4 < c.y < cab_rear + 0.4 and c.z > floor - 0.3:
             drop += comp
