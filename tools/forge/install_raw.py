@@ -30,9 +30,10 @@ qlo, qhi = Q.min(0), Q.max(0); qc = (qlo + qhi) / 2; qsize = qhi - qlo
 Qo = occ(Q, qlo, qhi)
 axes = np.eye(3)
 best = None
-# every way the generator's model could be lying: which of its axes is up, and which of four headings is the front
-for up in range(3):
-    for su in (1, -1):
+# glTF is y-up and the generator follows it, so up stays up ("as generated"); only the heading is searched
+# (a silhouette alone can't tell a car from the same car upside down)
+for up in (1,):
+    for su in (1,):
         u = axes[up] * su
         f0 = axes[(up + 1) % 3]
         for k in range(4):
