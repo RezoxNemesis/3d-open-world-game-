@@ -50,6 +50,8 @@ class ToolRun(QObject):
     message = Signal(str, bool)       # text, ok
     log = Signal(str)
     finished = Signal(str, bool)      # job folder, ok
+    stagePreview = Signal(str, str, str)   # job folder, label, glb path
+    waiting = Signal(str, str)        # job folder, what is waiting for approval
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -57,12 +59,30 @@ class ToolRun(QObject):
         self.proc: QProcess | None = None
         self.cur = None
         self.out = ""
+        self.paused = None
+
+    def approve(self, folder: str):
+        if self.paused and self.paused[0] == folder:
+            self.paused = None
+            self._next()
+
+    def redo(self, folder: str):
+        """Run the inside-out build again (after an adjustment), then wait again."""
+        if self.paused and self.paused[0] == folder and self.cur:
+            self.cur[1][:0] = [("Building inside-out", [os.path.join(OM, "insideout_job.py"), folder]), ("WAIT", ["the build stages"])]
+            self.paused = None
+            self._next()
 
     def busy(self) -> bool:
         return self.proc is not None and self.proc.state() != QProcess.NotRunning
 
-    def post(self, job_folder: str, recipe: dict | None, install: str | None, assemble: bool = False):
+    def post(self, job_folder: str, recipe: dict | None, install: str | None, assemble: bool = False,
+             insideout: bool = False, review: bool = False):
         steps = []
+        if insideout:
+            steps.append(("Building inside-out", [os.path.join(OM, "insideout_job.py"), job_folder]))
+            if review:
+                steps.append(("WAIT", ["the build stages"]))
         if assemble:
             steps.append(("Assembling parts", [os.path.join(OM, "assemble_job.py"), job_folder]))
         if recipe:
@@ -77,7 +97,7 @@ class ToolRun(QObject):
             self._next()
 
     def _next(self):
-        if self.busy():
+        if self.busy() or getattr(self, "paused", None):
             return
         if self.cur is None:
             if not self.queue:
@@ -91,6 +111,11 @@ class ToolRun(QObject):
             self._next()
             return
         label, args = steps.pop(0)
+        if label == "WAIT":
+            # paused until the stages are approved (or redone) in the window
+            self.paused = (folder, args[0])
+            self.waiting.emit(folder, args[0])
+            return
         self.out = ""
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
@@ -105,10 +130,17 @@ class ToolRun(QObject):
         for line in t.splitlines():
             if line.strip():
                 self.log.emit("── tools: " + line[:300])
+            if line.startswith("STAGE ") and self.cur:
+                bits = line.split(" ", 2)
+                if len(bits) == 3 and " " in bits[2]:
+                    label, path = bits[2].rsplit(" ", 1)
+                    self.stagePreview.emit(self.cur[0], label, path)
 
     def _done(self, label, code):
         lines = [l for l in self.out.strip().splitlines() if l.strip()]
         text = (lines[-1] if lines else "") if code == 0 else ((lines[-1] if lines else "failed")[:200])
+        if code == 0 and label == "Building inside-out":
+            text = "skeleton, cabin, shell and moving parts built — see the stages under the viewer"
         if code == 0 and label == "Assembling parts":
             text = " · ".join(l[4:] for l in lines if l.startswith("ASM ")) or text
         if code == 0 and label == "Adjusting":

@@ -238,6 +238,7 @@ class Inbox(QObject):
     refine = Signal(object)         # existing Job to make Ultra
     adjust = Signal(object, dict, object)   # existing Object Mode job, recipe, install target (None = don't install)
     parts = Signal(object, str)             # finished Object Mode job, parts sheet path (moved into the job)
+    build = Signal(object, dict)            # finished vehicle job: rebuild inside out with stage previews
 
     def __init__(self, inbox_dir: str, library: Library, parent=None):
         super().__init__(parent)
@@ -293,6 +294,22 @@ class Inbox(QObject):
             except Exception as e:
                 print("adjust request failed:", e)
                 shutil.move(p, os.path.join(done_dir, n))
+        # 1a1) name.build.json: rebuild a finished vehicle inside out (stage previews, waits for approval unless "review": false)
+        for n in sorted(os.listdir(self.dir)):
+            p = os.path.join(self.dir, n)
+            if not n.lower().endswith(".build.json") or not os.path.isfile(p) or not self._settled(p):
+                continue
+            try:
+                rq = json.load(open(p))
+            except Exception:
+                rq = {}
+            key = rq.get("job") or n[: -len(".build.json")]
+            job = self.lib.find(key) or next((j for j in self.lib.all() if j.name == key and
+                                              (j.data.get("object") or {}).get("status") == "done"), None)
+            done_dir = os.path.join(self.dir, "processed"); os.makedirs(done_dir, exist_ok=True)
+            shutil.move(p, os.path.join(done_dir, n))
+            if job is not None:
+                self.build.emit(job, rq)
         # 1a2) name.parts.png: a sheet of separate parts (wheel, steering wheel, seat, dashboard...) for a vehicle.
         # It waits in the inbox until the vehicle's Object Mode job has finished.
         for n in sorted(os.listdir(self.dir)):
@@ -789,7 +806,10 @@ class Runner(QObject):
         recipe, target = spec_from_request(job.folder)
         if target is None and self.settings.get("auto_install"):
             target = ""
-        if recipe or target is not None:
+        if rep.get("category") == "car":
+            # vehicles are rebuilt inside out (skeleton, cabin, shell, moving parts) with a preview per stage
+            self.tools.post(job.folder, recipe, target, insideout=True, review=self.settings.get("review_stages", True))
+        elif recipe or target is not None:
             self.tools.post(job.folder, recipe, target)
         self._finish(job)
 

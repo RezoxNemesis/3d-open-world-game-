@@ -20,6 +20,7 @@ class ObjectRun(QObject):
     log = Signal(str)
     done = Signal(dict)
     failed = Signal(str)
+    stagePreview = Signal(str, str)      # label, glb path
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -64,6 +65,11 @@ class ObjectRun(QObject):
         for line in t.splitlines():
             if line.strip():
                 self.log.emit("── object: " + line[:300])
+            if line.startswith("STAGE "):
+                bits = line.split(" ", 2)
+                if len(bits) == 3 and " " in bits[2]:
+                    label, path = bits[2].rsplit(" ", 1)
+                    self.stagePreview.emit(label, path)
             for i, (key, label) in enumerate(STEPS):
                 if key in line:
                     self.stage.emit(min(i + 1, len(STEPS) - 1), len(STEPS), STEPS[min(i + 1, len(STEPS) - 1)][1])

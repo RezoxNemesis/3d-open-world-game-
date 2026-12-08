@@ -54,8 +54,11 @@ ASSETS_DIR = os.path.join(ROOT, "assets")
 INBOX_DIR = os.path.join(ROOT, "inbox")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-VERSION = "3.3.0"
-WHATS_NEW = ("<b>What's new in OREZ Forge 3.3</b><br><br>"
+VERSION = "4.0.0"
+WHATS_NEW = ("<b>What's new in OREZ Forge 4.0</b><br><br>"
+             "• <b>Inside-out builds with stage previews:</b> vehicles are built skeleton → cabin → shell → moving parts → "
+             "interior parts. Every stage appears under the viewer (BUILD STAGES) to turn and check; ✓ Approve, 🛠 Fix "
+             "or ↻ Redo before anything goes into the game.<br>"
              "• <b>Parts sheets:</b> give a vehicle a second sheet of its separate parts (wheel, steering wheel, seat, "
              "dashboard). Each part is made as its own 3-D model and fitted in: real wheels on the axles, a real "
              "dashboard and seats in the cabin, a real steering wheel. Right-click a finished vehicle → 🧩, or drop "
@@ -737,6 +740,21 @@ class MainWindow(QMainWindow):
         for b in (self.anim_btn, self.report_btn, self.reset_btn, self.folder_btn, self.blender_btn, self.save_btn):
             tb.addWidget(b)
         vcard.lay.addLayout(tb)
+        # build stages: every step of an inside-out build shows up here; click one to turn it in the viewer
+        sb = QHBoxLayout(); sb.setContentsMargins(8, 2, 8, 0)
+        cap = QLabel("BUILD STAGES"); cap.setObjectName("cardTitle"); sb.addWidget(cap)
+        self.stage_list = QListWidget(); self.stage_list.setFlow(QListWidget.LeftToRight); self.stage_list.setFixedHeight(34)
+        self.stage_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded); self.stage_list.setObjectName("stages")
+        self.stage_list.itemClicked.connect(lambda it: self.viewer.show_model(it.data(Qt.UserRole)))
+        sb.addWidget(self.stage_list, 1)
+        self.approve_btn = QPushButton("✓ Approve"); self.fix_btn = QPushButton("🛠 Fix"); self.redo_btn = QPushButton("↻ Redo")
+        for b in (self.approve_btn, self.fix_btn, self.redo_btn):
+            b.hide(); sb.addWidget(b)
+        self.approve_btn.setToolTip("These stages look right: carry on (parts, adjustments, install)")
+        self.fix_btn.setToolTip("Change size, direction or colour, then Redo the stages")
+        self.redo_btn.setToolTip("Build the stages again")
+        vcard.lay.addLayout(sb)
+        self._waiting_folder = None
         center.addWidget(vcard, 1)
 
         pcard = Card("Progress")
@@ -834,8 +852,15 @@ class MainWindow(QMainWindow):
         self.inbox.found.connect(self._inbox_job)
         self.inbox.adjust.connect(lambda job, rec, target: self.runner.tools.post(job.folder, rec, target))
         self.inbox.parts.connect(lambda job, sheet: self.runner.add_parts(job, sheet))
+        self.inbox.build.connect(lambda job, rq: self.runner.tools.post(job.folder, None, rq.get("install"),
+                                                                        insideout=True, review=rq.get("review", True)))
         self.runner.tools.message.connect(lambda t, ok: self._show_notice(t, "noticeOk" if ok else "noticeErr", 12000))
         self.runner.tools.finished.connect(self._tools_done)
+        self.runner.tools.stagePreview.connect(self._stage_preview)
+        self.runner.tools.waiting.connect(self._stages_waiting)
+        self.approve_btn.clicked.connect(lambda: self._stage_action("approve"))
+        self.fix_btn.clicked.connect(lambda: self._stage_action("fix"))
+        self.redo_btn.clicked.connect(lambda: self._stage_action("redo"))
         self.inbox.refine.connect(self._inbox_refine)
         self.runner.log.connect(self.log.appendPlainText)
         self.extra_add.clicked.connect(self.strip.choose)
@@ -1087,8 +1112,53 @@ class MainWindow(QMainWindow):
         it.setIcon(self._item_icon(job))
         it.setText(self._item_text(job))
 
+    # ---- build stages
+    def _load_stages(self, folder: str):
+        self.stage_list.clear()
+        d = os.path.join(folder, "stages")
+        if not os.path.isdir(d):
+            return
+        for f in sorted(os.listdir(d)):
+            if f.endswith(".glb"):
+                label = f[3:-4].replace("_", " ").capitalize()
+                it = QListWidgetItem(f"{int(f[:2])} · {label}"); it.setData(Qt.UserRole, os.path.join(d, f))
+                self.stage_list.addItem(it)
+
+    def _stage_preview(self, folder: str, label: str, path: str):
+        if self.selected is None or self.selected.folder == folder:
+            self._load_stages(folder)
+            self.viewer.show_model(path)
+            for i in range(self.stage_list.count()):
+                if self.stage_list.item(i).data(Qt.UserRole) == path:
+                    self.stage_list.setCurrentRow(i)
+
+    def _stages_waiting(self, folder: str, what: str):
+        self._waiting_folder = folder
+        for b in (self.approve_btn, self.fix_btn, self.redo_btn):
+            b.show()
+        name = os.path.basename(folder).split("_", 2)[-1]
+        self._show_notice(f"“{name}”: {what} are ready. Turn each one in the viewer, then ✓ Approve, 🛠 Fix or ↻ Redo.", "noticeOk", 0)
+
+    def _stage_action(self, what: str):
+        f = self._waiting_folder
+        if not f:
+            return
+        if what == "fix":
+            job = next((j for j in self.library.all() if j.folder == f), None)
+            if job:
+                self._adjust(job)
+            return
+        for b in (self.approve_btn, self.fix_btn, self.redo_btn):
+            b.hide()
+        self._waiting_folder = None
+        if what == "approve":
+            self.runner.tools.approve(f)
+        else:
+            self.runner.tools.redo(f)
+
     def _select(self, job: Job):
         self.selected = job
+        self._load_stages(job.folder)
         if job.status == "done" and os.path.isfile(job.best_glb):
             self.viewer.show_model(job.best_glb)
             r = job.data.get("result") or {}
@@ -1140,6 +1210,8 @@ class MainWindow(QMainWindow):
             if os.path.isfile(os.path.join(job.folder, "object_report.json")):
                 m.addAction("🛠 Adjust size, direction and colour…", lambda: self._adjust(job))
                 m.addAction("🧩 Add a parts sheet (wheel, steering wheel, seat, dashboard)…", lambda: self._parts_sheet(job))
+                m.addAction("🏗 Build inside-out with stage previews (skeleton → cabin → shell → moving parts)",
+                            lambda: self.runner.tools.post(job.folder, None, None, insideout=True, review=True))
                 m.addAction("🎮 Install into Lumen City", lambda: self._install_game(job))
                 if os.path.isdir(os.path.join(job.folder, "game")):
                     m.addAction("👁 Show the game model", lambda: self._show_game_model(job))
