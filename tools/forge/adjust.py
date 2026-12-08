@@ -600,6 +600,12 @@ def paint_match(job: str, log=print) -> dict:
     log(f"paint: sheet {np.round(want * 255).astype(int).tolist()} model {np.round(have * 255).astype(int).tolist()} (difference {diff:.2f})")
     if diff < 0.06:
         return {}
+    # a photo of a dark car is its reflections and shading, not its paint: near-black paint photographs as dark
+    # grey-blue. Lifting the texture to the photo's value turned a black car grey and blotchy (sedan3, 8 Dec), so
+    # dark colours are left as generated; only clear mistakes (wrong hue or a much too dark/light car) are fixed.
+    if lw < 0.3 and lh < 0.3:
+        log("paint: dark car, kept as generated")
+        return {}
     # shift the paint's average onto the sheet's, keep the panel shading and detail as they were generated
     return {"materials": {"Paint": {"shift": [round(float(w_ - h_), 4) for w_, h_ in zip(want, have)]}}}
 
