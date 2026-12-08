@@ -272,6 +272,14 @@ T = bpy.data.objects.new('Interior', tm); bpy.context.scene.collection.objects.l
 bpy.context.view_layer.objects.active = T; T.select_set(True)
 so = T.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.02; bpy.ops.object.modifier_apply(modifier='t')
 
+# ---- game budget: a city has dozens of cars; the body never needs more than this many triangles
+BUDGET = 90000 if LONG else 60000
+n_ = len(body.data.polygons)
+if n_ > BUDGET:
+    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+    md = body.modifiers.new('budget', 'DECIMATE'); md.ratio = BUDGET / n_; md.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier='budget')
+    log('body', n_, '->', len(body.data.polygons), 'faces (game budget)')
 # ---- stage previews 2-4
 stage(2, 'Cabin', [T])
 stage(3, 'Shell', [body, T])

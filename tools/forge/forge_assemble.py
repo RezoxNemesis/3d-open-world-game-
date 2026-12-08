@@ -90,7 +90,7 @@ R = float(info.get('radius', 0.4))
 
 # ---------------------------------------------------------------- wheel template
 if os.path.isfile(f'{PDIR}/wheel.glb'):
-    clean(); W = load(f'{PDIR}/wheel.glb'); decimate(W, 20000)
+    clean(); W = load(f'{PDIR}/wheel.glb'); decimate(W, 5000)
     V = verts(W); c, w, e = pca(V)
     axle = e[:, 0]                                   # least spread = the axle
     xform(W, Matrix.Translation(-Vector(c)))
@@ -113,7 +113,7 @@ if os.path.isfile(f'{PDIR}/wheel.glb'):
 
 # ---------------------------------------------------------------- steering wheel
 if os.path.isfile(f'{PDIR}/steer.glb'):
-    clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 15000)
+    clean(); S = load(f'{PDIR}/steer.glb'); decimate(S, 4000)
     V = verts(S)
     # the generator keeps the picture's up (the rim on top, the column hanging below and forward) and the rim's
     # tilt: only turn it about the vertical so the column points to the front (-y), the rim faces the driver
@@ -154,7 +154,7 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
     cw = (x1 - x0); cx = (x0 + x1) / 2
     newp = []; dash_box = None
     if os.path.isfile(f'{PDIR}/dash.glb'):
-        D = load(f'{PDIR}/dash.glb'); decimate(D, 30000)
+        D = load(f'{PDIR}/dash.glb'); decimate(D, 10000)
         V = verts(D); c = V.mean(0)
         xy = V[:, :2] - c[:2]; w_, e_ = np.linalg.eigh(np.cov(xy.T)); long_ = e_[:, 1]
         ang = math.atan2(long_[1], long_[0])
@@ -172,7 +172,7 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         matte(D, 0.7); newp.append(D); dV = verts(D); log('dashboard %.2f m wide, %.2f m tall' % (np.ptp(dV[:, 0]), hgt))
         dash_box = (float(dV[:, 1].max()), float(dV[:, 2].max()))
     if os.path.isfile(f'{PDIR}/seat.glb'):
-        S0 = load(f'{PDIR}/seat.glb'); decimate(S0, 25000)
+        S0 = load(f'{PDIR}/seat.glb'); decimate(S0, 7000)
         V = verts(S0); c = V.mean(0)
         top = V[V[:, 2] > np.percentile(V[:, 2], 85)]
         back = top[:, :2].mean(0) - c[:2]          # the backrest leans to the back of the seat
