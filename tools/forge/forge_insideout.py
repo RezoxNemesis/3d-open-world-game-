@@ -173,6 +173,25 @@ for di, (y0_, y1_) in enumerate(doors_y):
         visible = np.delete(visible, idx)
         C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
         log(key, len(idx), 'faces, hinge', hinge)
+# loose slivers left around the openings: small separate pieces near the cabin go
+bm.faces.ensure_lookup_table()
+seen = set(); drop = []
+for f0 in bm.faces:
+    if f0.index in seen:
+        continue
+    comp = []; stack = [f0]; seen.add(f0.index)
+    while stack:
+        f = stack.pop(); comp.append(f)
+        for e in f.edges:
+            for g in e.link_faces:
+                if g.index not in seen:
+                    seen.add(g.index); stack.append(g)
+    if len(comp) < max(60, len(bm.faces) * 0.004):
+        c = sum((f.calc_center_median() for f in comp), Vector()) / len(comp)
+        if cab_front - 0.4 < c.y < cab_rear + 0.4 and c.z > floor - 0.3:
+            drop += comp
+bmesh.ops.delete(bm, geom=drop, context='FACES')
+log('removed', len(drop), 'faces of loose slivers')
 bm.to_mesh(me); bm.free(); me.update()
 
 # ---- 2 cabin tub on the skeleton: floor, front wall, back wall, roof lining (doors open onto it)
