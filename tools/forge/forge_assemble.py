@@ -185,7 +185,7 @@ if os.path.isfile(f'{PDIR}/seat.glb') or os.path.isfile(f'{PDIR}/dash.glb'):
         xform(S0, Matrix.Translation(Vector((cx - off, 0, 0)))); xform(S1, Matrix.Translation(Vector((cx + off, 0, 0))))
         newp += [S0, S1]; log('seats %.2f m tall at y %.2f' % (np.ptp(V[:, 2]), sy))
         # the steering wheel in front of the driver's seat, at a real driving height
-        info['steer'] = [round(cx - off, 3), round(float(V[:, 1].min()) - 0.28, 3), round(z0 + 0.82, 3)]
+        info['steer'] = [round(float(cx - off), 3), round(float(V[:, 1].min()) - 0.28, 3), round(float(z0) + 0.82, 3)]
     bpy.ops.object.select_all(action='DESELECT')
     for o in newp:
         o.select_set(True)
