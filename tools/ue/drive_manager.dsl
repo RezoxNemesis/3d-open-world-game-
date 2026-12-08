@@ -1,5 +1,17 @@
+(event EventBeginPlay
+  (if (Utilities|HasLaunchOption "perftest")
+    (Variables|Default|SetPerf true)
+    (Utilities|FlowControl|Delay 10.0)
+    (Development|ExecuteConsoleCommand :Command "StartFPSChart")
+    (Utilities|FlowControl|Delay 30.0)
+    (Development|ExecuteConsoleCommand :Command "StopFPSChart")
+    (Utilities|FlowControl|Delay 2.0)
+    (Development|ExecuteConsoleCommand :Command "quit")))
+
 (event EventTick (DeltaSeconds)
   (bind pc (Game|GetPlayerController 0))
+  (if (Variables|Default|GetPerf)
+    (Pawn|Input|AddControllerYawInput :self (Pawn|GetControlledPawn :self pc) :Val 0.35))
   (if (Game|Player|WasInputKeyJustPressed :self pc :Key "F")
     (bind pawn (Pawn|GetControlledPawn :self pc))
     (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
