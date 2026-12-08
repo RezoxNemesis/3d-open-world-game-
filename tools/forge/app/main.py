@@ -1125,7 +1125,12 @@ class MainWindow(QMainWindow):
                 self.stage_list.addItem(it)
 
     def _stage_preview(self, folder: str, label: str, path: str):
-        if self.selected is None or self.selected.folder == folder:
+        # live build: the job being made takes the viewer unless a different finished model is open
+        cur = self.runner.current
+        live = cur is not None and cur.folder == folder
+        if self.selected is None or self.selected.folder == folder or (live and self.selected.status != "done"):
+            if self.selected is None and live:
+                self.selected = cur
             self._load_stages(folder)
             self.viewer.show_model(path)
             for i in range(self.stage_list.count()):

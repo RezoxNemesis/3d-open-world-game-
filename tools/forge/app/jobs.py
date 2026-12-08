@@ -341,6 +341,8 @@ class Inbox(QObject):
             is_dir = os.path.isdir(p) and any(f.lower().endswith(IMAGE_EXTS) for f in os.listdir(p))
             if not (is_sheet or is_dir) or not self._settled(p):
                 continue
+            if is_dir and self._project(p, n):
+                continue
             try:
                 self._object_job(p, is_sheet)
             except Exception as e:
@@ -392,6 +394,49 @@ class Inbox(QObject):
                 shutil.move(ptxt, os.path.join(job.folder, "prompt.txt"))
             self.found.emit(job)
 
+    def _project(self, p: str, n: str) -> bool:
+        """A project folder: several pictures of one asset (reference sheet, parts sheet, ...). Each picture is
+        recognised and handed on in build order: the sheet starts the build (skeleton first), the parts sheet waits
+        for it and is made into separate parts. Returns False for an ordinary folder of photos."""
+        import subprocess, sys
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+        if any(not self._settled(os.path.join(p, f)) for f in os.listdir(p)):
+            return True              # still being copied in
+        pics = [os.path.join(p, f) for f in sorted(os.listdir(p)) if f.lower().endswith(IMAGE_EXTS)]
+        if not pics:
+            return False
+        r = subprocess.run([sys.executable, os.path.join(app_dir, "objectmode", "recognise.py")] + pics,
+                           capture_output=True, text=True, timeout=120)
+        kinds = [json.loads(l) for l in r.stdout.splitlines() if l.startswith("{")]
+        refs = [k["file"] for k in kinds if k["kind"] == "reference"]
+        parts = [k["file"] for k in kinds if k["kind"] == "parts"]
+        if not refs:
+            return False
+        name = re.sub(r"[^A-Za-z0-9_]+", "_", n).strip("_").lower() or "asset"
+        for side in ("project.json", "settings.json", "request.json"):
+            sp = os.path.join(p, side)
+            if os.path.isfile(sp):
+                shutil.copy2(sp, os.path.join(self.dir, name + ".sheet.json")); break
+        if parts:
+            ext = os.path.splitext(parts[0])[1].lower()
+            shutil.copy2(parts[0], os.path.join(self.dir, "." + name + ".parts" + ext))
+            os.replace(os.path.join(self.dir, "." + name + ".parts" + ext), os.path.join(self.dir, name + ".parts" + ext))
+            ps = os.path.join(p, "parts.json")
+            if os.path.isfile(ps):
+                shutil.copy2(ps, os.path.join(self.dir, name + ".parts.json"))
+        ext = os.path.splitext(refs[0])[1].lower()
+        shutil.copy2(refs[0], os.path.join(self.dir, "." + name + ".sheet" + ext))
+        os.replace(os.path.join(self.dir, "." + name + ".sheet" + ext), os.path.join(self.dir, name + ".sheet" + ext))
+        done_dir = os.path.join(self.dir, "processed"); os.makedirs(done_dir, exist_ok=True)
+        dst = os.path.join(done_dir, n)
+        if os.path.exists(dst):
+            shutil.rmtree(dst, ignore_errors=True)
+        shutil.move(p, dst)
+        with open(os.path.join(dst, "recognised.json"), "w") as f:
+            json.dump(kinds, f, indent=1)
+        print(f"project {name}: sheet {os.path.basename(refs[0])}, parts {[os.path.basename(x) for x in parts]}")
+        return True
+
     def _object_job(self, p: str, is_sheet: bool):
         import subprocess, sys, tempfile
         app_dir = os.path.dirname(os.path.abspath(__file__))
@@ -428,6 +473,18 @@ class Inbox(QObject):
         if is_sheet and os.path.isfile(side):
             shutil.move(side, os.path.join(job.folder, "request.json"))
         shutil.rmtree(tmp, ignore_errors=True)
+        # skeleton first: measured from the sheet in a second or two, on screen before anything is generated
+        try:
+            st = job.data["settings"]
+            args = [sys.executable, os.path.join(app_dir, "objectmode", "skeleton_preview.py"), job.folder,
+                    "--category", "character" if person else st.get("category", "auto")]
+            if float(st.get("length", 0) or 0):
+                args += ["--length", str(st["length"])]
+            elif float(st.get("height", 0) or 0):
+                args += ["--height", str(st["height"])]
+            subprocess.run(args, capture_output=True, text=True, timeout=120)
+        except Exception as e:
+            print("skeleton preview failed:", e)
         self.found.emit(job)
 
     def _ultra_request(self, p):
@@ -624,6 +681,9 @@ class Runner(QObject):
         self.idx = 0
         job.data["status"] = "running"
         job.save()
+        sk = os.path.join(job.folder, "stages", "01_skeleton.glb")
+        if os.path.isfile(sk):
+            self.tools.stagePreview.emit(job.folder, "Skeleton", sk)
         self._attempt()
 
     def _attempt(self):
@@ -714,6 +774,13 @@ class Runner(QObject):
                               "model": step.get("model", "trellis"), "seed": att["seed"]}
         if job.data["settings"].get("mode") == "object":
             job.data["status"] = "refining"; job.save()
+            # the raw generated shell, live in the viewer while it is measured, fitted and cut
+            try:
+                st_dir = os.path.join(job.folder, "stages"); os.makedirs(st_dir, exist_ok=True)
+                raw = os.path.join(st_dir, "02_raw_shell.glb"); shutil.copyfile(job.glb, raw)
+                self.tools.stagePreview.emit(job.folder, "Raw shell", raw)
+            except Exception:
+                pass
             s = job.data["settings"]
             self.objrun.start(job.folder, s.get("category", "auto"), float(s.get("length", 0) or 0),
                               float(s.get("height", 0) or 0))
@@ -842,6 +909,23 @@ class Runner(QObject):
             tries.append({"iou": g.get("iou", 0.0), "threshold": g.get("threshold", 0.0), "glb": os.path.basename(keep), "seed": seed})
             job.save()
             if len(tries) < self.OM_TRIES and self.ladder:
+                # try 2: the clean cut-out of the 3/4 view; try 3: the same cut-out cropped tight (bigger in frame)
+                try:
+                    vdir = os.path.join(job.folder, "views")
+                    if len(tries) == 1 and os.path.isfile(os.path.join(vdir, "34_cut.png")):
+                        job.data["input"] = "views/34_cut.png"
+                    elif len(tries) == 2 and os.path.isfile(os.path.join(vdir, "34_cut.png")):
+                        from PIL import Image
+                        im = Image.open(os.path.join(vdir, "34_cut.png")).convert("RGBA")
+                        bb = im.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox()
+                        if bb:
+                            w, h = bb[2] - bb[0], bb[3] - bb[1]; side_ = int(max(w, h) * 1.12)
+                            c = Image.new("RGBA", (side_, side_), (0, 0, 0, 0))
+                            c.paste(im.crop(bb), ((side_ - w) // 2, (side_ - h) // 2))
+                            c.save(os.path.join(vdir, "34_tight.png")); job.data["input"] = "views/34_tight.png"
+                    job.save()
+                except Exception as e:
+                    self.log.emit(f"── object: input change for the next try failed ({e})")
                 self.notice.emit(f"“{job.name}”: try {len(tries)} matched its pictures {g.get('iou', 0):.2f} "
                                  f"(needs {g.get('threshold', 0):.2f}). Making it again automatically with a new seed "
                                  f"({len(tries) + 1} of {self.OM_TRIES})…")
