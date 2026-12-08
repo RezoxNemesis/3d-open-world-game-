@@ -43,6 +43,9 @@ func build(dir: String, name_: String, color: Color) -> void:
 	parts = CarParts.attach(self, dir, info)
 	for c in get_children():
 		if c.name == "Interior" or String(c.name).begins_with("Hinge_"): _materials(c)
+	# the cabin and the steering wheel are only drawn up close (they can't be seen from further away anyway)
+	var inner = find_child("Interior", true, false)
+	if inner: _range(inner, 35.0)
 	CarParts.light_mats(self, lmats)
 	for hp in info.get("lights", {}).get("head", []):
 		var sp = SpotLight3D.new(); sp.position = CarParts.b2g(hp) + Vector3(0, 0, 0.05); sp.rotation.x = deg_to_rad(-6.0)
@@ -79,8 +82,12 @@ func build(dir: String, name_: String, color: Color) -> void:
 	if info.has("steer"):
 		steer_mesh = _glb(dir + "/" + name_ + "_steer.glb")
 		if steer_mesh:
-			var s: Array = info.steer; var piv = Node3D.new(); piv.position = Vector3(float(s[0]), float(s[2]), -float(s[1])); add_child(piv); piv.add_child(steer_mesh); steer_mesh = piv
+			var s: Array = info.steer; var piv = Node3D.new(); piv.position = Vector3(float(s[0]), float(s[2]), -float(s[1])); add_child(piv); piv.add_child(steer_mesh); _range(steer_mesh, 35.0); steer_mesh = piv
 	engine_audio = AudioStreamPlayer3D.new(); add_child(engine_audio)
+
+func _range(n: Node, far: float) -> void:
+	if n is GeometryInstance3D: n.visibility_range_end = far; n.visibility_range_end_margin = 4.0
+	for c in n.get_children(): _range(c, far)
 
 func _glb(p: String) -> Node3D:
 	if not FileAccess.file_exists(p): return null
