@@ -185,15 +185,26 @@ for i in range(len(C)):
             visible[i] = True; break
 log('visible from outside', int(visible.sum()), 'of', len(C))
 # hollow the cabin: every hidden face inside the cabin box goes; glass stays (it is seen from inside)
-inside = ~visible & (C[:, 1] > cab_front - 0.25) & (C[:, 1] < cab_rear + 0.1) & (C[:, 2] > floor - 0.15) & (C[:, 2] < roof + 0.1) & ~glass
+inside = ~visible & (C[:, 1] > cab_front - 0.25) & (C[:, 1] < cab_rear + 0.1) & (C[:, 2] > floor - 0.15) & (C[:, 2] < roof + 0.1)
 bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(inside)[0]], context='FACES')
 bm.faces.ensure_lookup_table()
 log('hollowed', int(inside.sum()), 'inside faces')
 visible = visible[~inside]
 
-# ---- 4 doors: the outer skin inside each door outline, both sides
-C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
+# ---- 4 doors: first cut the skin along every door outline (straight panel gaps), then take the outer skin inside it
 door_top = roof - 0.01; door_bot = max(floor - 0.12, R * 0.7)
+geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+for yv in sorted(set(v for d_ in doors_y for v in d_)):
+    r_ = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=1e-5, plane_co=(0, yv, 0), plane_no=(0, 1, 0))
+for zv in (door_bot, door_top):
+    bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=1e-5, plane_co=(0, 0, zv), plane_no=(0, 0, 1))
+bm.faces.ensure_lookup_table()
+# the cut split faces: recompute what is visible (a split face keeps its parent's visibility by position)
+Cn = np.array([f.calc_center_median()[:] for f in bm.faces])
+from mathutils.kdtree import KDTree
+kd = KDTree(len(C)); [kd.insert(Vector(c), i) for i, c in enumerate(C)]; kd.balance()
+visible = np.array([visible[kd.find(Vector(c))[1]] for c in Cn])
+C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces])
 parts = {}; door_objs = []
 names = ['F', 'R'] if len(doors_y) > 1 else ['F']
 for di, (y0_, y1_) in enumerate(doors_y):
@@ -248,10 +259,14 @@ tub = bmesh.new()
 x0, x1 = -cab_hw, cab_hw
 def quad(p):
     vs = [tub.verts.new(q) for q in p]; tub.faces.new(vs)
-quad([(x0, cab_front, floor), (x1, cab_front, floor), (x1, cab_rear, floor), (x0, cab_rear, floor)])               # floor
-quad([(x0, cab_front, floor), (x0, cab_front, belt), (x1, cab_front, belt), (x1, cab_front, floor)])               # front wall
-quad([(x0, cab_rear, floor), (x1, cab_rear, floor), (x1, cab_rear, roof), (x0, cab_rear, roof)])                   # back wall
-quad([(x0, cab_front + 0.25, roof), (x0, cab_rear, roof), (x1, cab_rear, roof), (x1, cab_front + 0.25, roof)])     # roof lining
+def inner(y, z):
+    return max(0.2, float(hwloc(y, z)) - 0.1)
+xf = min(cab_hw, inner(cab_front, floor + 0.1)); xr = min(cab_hw, inner(cab_rear, floor + 0.1))
+quad([(-xf, cab_front, floor), (xf, cab_front, floor), (xr, cab_rear, floor), (-xr, cab_rear, floor)])            # floor
+xb = min(cab_hw, inner(cab_front, belt - 0.05))
+quad([(-xf, cab_front, floor), (-xb, cab_front, belt), (xb, cab_front, belt), (xf, cab_front, floor)])           # front wall (behind the dash)
+xb2 = min(cab_hw, inner(cab_rear, belt - 0.05))
+quad([(-xr, cab_rear, floor), (xr, cab_rear, floor), (xb2, cab_rear, belt), (-xb2, cab_rear, belt)])             # back wall up to the belt
 tm = bpy.data.meshes.new('Interior'); tub.to_mesh(tm); tub.free(); tm.materials.append(cab)
 T = bpy.data.objects.new('Interior', tm); bpy.context.scene.collection.objects.link(T)
 bpy.context.view_layer.objects.active = T; T.select_set(True)
