@@ -159,6 +159,23 @@ if a.yaw is None:
         if not proportion_ok(yaw): continue
         sc_, _ = score(normalise(to_obj(V0, yaw)), Fs)
         if sc_ > best[0]: best = (sc_, yaw)
+    # square it up: man-made things (vehicles, carts, benches, booths) sit square to their own footprint. The turn whose
+    # footprint box is smallest is the model's true axis; prefer it (or a quarter turn of it) unless the free search
+    # is clearly better, so a car never comes out 15 degrees askew with its wheels and cabin poking through the sides.
+    sub = V0[np.random.default_rng(1).choice(len(V0), min(len(V0), 30000), replace=False)]
+    areas = []
+    for t in np.arange(0, 90, 1.0):
+        Vr = to_obj(sub, t); ex = Vr.max(0) - Vr.min(0); areas.append((ex[0] * ex[1], t))
+    t_sq = min(areas)[1]
+    sq = None
+    for k in range(4):
+        yv = (t_sq + 90 * k) % 360
+        if not proportion_ok(yv): continue
+        sc_, _ = score(normalise(to_obj(V0, yv)), Fs)
+        if sq is None or sc_ > sq[0]: sq = (sc_, yv)
+    if sq is not None and not a.person and sq[0] >= best[0] - 0.03:
+        print('squared to its footprint: yaw %.0f (free search %.0f, %.3f vs %.3f)' % (sq[1], best[1], sq[0], best[0]))
+        best = sq
     yaw = best[1]
 else:
     yaw = a.yaw
