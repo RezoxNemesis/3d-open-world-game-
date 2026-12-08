@@ -38,6 +38,11 @@ s = L / (V[:, 0].max() - V[:, 0].min())
 c = (V.max(0) + V.min(0)) / 2
 bike.data.transform(Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-c[0], -c[1], -V[:, 2].min()))))
 V = np.array([list(v.co) for v in bike.data.vertices])
+# the front is the end with the mirrors / handlebar (the bike's highest points)
+top = V[V[:, 2] > V[:, 2].max() - 0.08]
+if top[:, 0].mean() < 0:
+    bike.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
+    V = np.array([list(v.co) for v in bike.data.vertices])
 xmin, xmax = V[:, 0].min(), V[:, 0].max()
 
 
