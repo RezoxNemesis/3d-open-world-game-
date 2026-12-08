@@ -57,6 +57,7 @@ func _ready() -> void:
 		["lab", null, null, 22.0],
 		["street_awnings", Vector3(-300, 1.7, 250), Vector3(-200, 4, 140), 10.5],
 		["stream_drive", Vector3(0, 60, 0), Vector3(0, 40, -200), 13.0, 75.0],
+		["soak", Vector3(0, 60, 0), Vector3(0, 40, -200), 13.0, 300.0],
 		# full New York: downtown, the harbour, the bridges, Central Park
 		["wtc_street", Vector3(-2160, 1.8, 4790), Vector3(-2353, 220, 5025), 11.0],
 		["statue_liberty", Vector3(-4650, 25, 7300), Vector3(-4979, 45, 7634), 16.0],
@@ -81,11 +82,13 @@ func _process(dt: float) -> void:
 		_filter()
 		cam = Camera3D.new(); cam.far = 15000.0; cam.near = 0.1; add_child(cam); i = 0; t = 0.0; _frame()
 		return
-	if shots[i][0] == "stream_drive":
+	if shots[i][0] == "stream_drive" or shots[i][0] == "soak":
 		# a fast run across the city (60 m/s, low over the streets: tiles load ahead and unload behind, the way driving
 		# does) measuring every frame: the worst frame and how many took over 50 / 100 ms
 		var route = [Vector3(0, 0, 0), Vector3(-900, 0, 3800), Vector3(-2000, 0, 5200), Vector3(-1200, 0, 1000), Vector3(1800, 0, -2600)]
-		var dist = t * 60.0; var p = route[0]; var acc = 0.0
+		var soak = shots[i][0] == "soak"
+		if soak: route = [Vector3(0, 0, 0), Vector3(-900, 0, 3800), Vector3(-2000, 0, 5200), Vector3(-1200, 0, 1000), Vector3(1800, 0, -2600), Vector3(3200, 0, -9000), Vector3(0, 0, 0)]
+		var dist = t * (35.0 if soak else 60.0); var p = route[0]; var acc = 0.0
 		for k in route.size() - 1:
 			var L = route[k].distance_to(route[k + 1])
 			if dist <= acc + L: p = route[k].lerp(route[k + 1], (dist - acc) / L); break
@@ -97,6 +100,8 @@ func _process(dt: float) -> void:
 			sd_n += 1; sd_max = max(sd_max, dt)
 			if dt > 0.05: sd_50 += 1
 			if dt > 0.1: sd_100 += 1
+		if soak and int(t / 30.0) != int((t - dt) / 30.0):
+			print("SOAK t=%d fps=%d worst=%.0fms over100=%d loaded=%d vram=%dMB mem=%dMB nodes=%d" % [int(t), Engine.get_frames_per_second(), sd_max * 1000.0, sd_100, main.city.loaded, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		if t > shots[i][4] - 0.05:
 			dbg = "frames=%d worst=%.0fms over50=%d over100=%d loaded=%d vram=%dMB" % [sd_n, sd_max * 1000.0, sd_50, sd_100, main.city.loaded, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576]
 			print("STREAMTEST ", dbg)
