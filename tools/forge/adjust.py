@@ -40,7 +40,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-COLOUR_KEYS = ("brightness", "contrast", "saturation", "gamma", "hue", "tint", "tint_strength", "select_hue")
+COLOUR_KEYS = ("brightness", "contrast", "saturation", "gamma", "hue", "tint", "tint_strength", "select_hue", "shift")
 MAT_KEYS = ("roughness", "metallic", "emissive")
 TEMPLATE_SUFFIXES = ("_wheel.glb", "_steer.glb")     # placed by the json, transformed around their own origin
 
@@ -279,6 +279,8 @@ def colour_ops(rgb: np.ndarray, o: dict, mask: np.ndarray | None):
     if "saturation" in o:
         lum = (x @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
         x = lum + (x - lum) * float(o["saturation"])
+    if "shift" in o:                       # move the colour's average, keeping the texture's own variation
+        x = x + np.array(o["shift"], dtype=np.float32)
     if "contrast" in o:
         x = (x - 0.5) * float(o["contrast"]) + 0.5
     if "brightness" in o:
@@ -598,9 +600,8 @@ def paint_match(job: str, log=print) -> dict:
     log(f"paint: sheet {np.round(want * 255).astype(int).tolist()} model {np.round(have * 255).astype(int).tolist()} (difference {diff:.2f})")
     if diff < 0.06:
         return {}
-    hexc = "#%02x%02x%02x" % tuple(int(round(c * 255)) for c in want)
-    return {"materials": {"Paint": {"brightness": round(float(np.clip(lw / max(lh, 1e-3), 0.6, 1.8)), 3),
-                                    "tint": hexc, "tint_strength": 0.45}}}
+    # shift the paint's average onto the sheet's, keep the panel shading and detail as they were generated
+    return {"materials": {"Paint": {"shift": [round(float(w_ - h_), 4) for w_, h_ in zip(want, have)]}}}
 
 
 # ---------------------------------------------------------------- main entry
