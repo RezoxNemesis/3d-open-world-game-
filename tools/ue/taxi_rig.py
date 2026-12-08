@@ -72,12 +72,14 @@ for w in wheel_src:
 st = J.get("steer")
 if st and os.path.isfile(os.path.join(src, name + "_steer.glb")):
     for s in [o for o in imp(os.path.join(src, name + "_steer.glb")) if o.type == "MESH"]:
-        mw = s.matrix_world.copy(); s.parent = None; s.matrix_world = mw
         parts.append((s, "steering"))
 
 # bake every transform into vertices, then turn the whole car to face +X
+bpy.context.view_layer.update()
+mws = [o.matrix_world.copy() for o, _ in parts]          # record all first: parts parent each other
 for o, _ in parts:
-    mw = o.matrix_world.copy(); o.parent = None
+    o.parent = None
+for (o, _), mw in zip(parts, mws):
     o.data = o.data.copy()
     o.data.transform(ROT @ mw); o.matrix_world = Matrix()
 
