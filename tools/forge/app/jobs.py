@@ -808,7 +808,12 @@ class Runner(QObject):
             target = ""
         if rep.get("category") == "car":
             # vehicles are rebuilt inside out (skeleton, cabin, shell, moving parts) with a preview per stage
-            self.tools.post(job.folder, recipe, target, insideout=True, review=self.settings.get("review_stages", True))
+            review = self.settings.get("review_stages", True)
+            try:
+                review = json.load(open(os.path.join(job.folder, "request.json"))).get("review", review)
+            except Exception:
+                pass
+            self.tools.post(job.folder, recipe, target, insideout=True, review=review)
         elif recipe or target is not None:
             self.tools.post(job.folder, recipe, target)
         self._finish(job)
