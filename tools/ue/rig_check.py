@@ -4,7 +4,7 @@ import bpy, sys, math
 from mathutils import Vector
 a = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=a[0])
+bpy.ops.import_scene.fbx(filepath=a[0], primary_bone_axis="X", secondary_bone_axis="Y")
 arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 mesh = next(o for o in bpy.data.objects if o.type == "MESH")
 cnt = {g.name: 0 for g in mesh.vertex_groups}
@@ -16,11 +16,10 @@ ang = {"door_FL": 62, "door_FR": -62, "door_RL": 62, "door_RR": -62, "bonnet": -
 for pb in arm.pose.bones:
     pb.rotation_mode = "XYZ"
     if pb.name in ang:
-        pb.rotation_euler = (0, math.radians(ang[pb.name]), 0) if False else (0, 0, 0)
         # bone y-axis runs along the hinge axis: rotate about local Y
         pb.rotation_euler = (0, math.radians(ang[pb.name]), 0)
     if pb.name == "steering":
-        pb.rotation_euler = (math.radians(90), 0, 0)
+        pb.rotation_euler = (0, math.radians(90), 0)
 sc = bpy.context.scene
 sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"
 sc.display.shading.color_type = "TEXTURE"
