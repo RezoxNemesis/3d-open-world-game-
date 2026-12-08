@@ -45,6 +45,7 @@ func setup(dir: String, q: String) -> void:
 		if FileAccess.file_exists(fp): WorkerThreadPool.add_task(_load_far.bind(key, fp))
 	var off = get_parent().get("off") if get_parent() else []
 	if not "props" in off: _props()
+	_landmarks()
 	if not "billboards" in off: _billboards()
 
 var _tex_cache := {}
@@ -134,6 +135,24 @@ func _water() -> void:
 	water_far_mat = m.duplicate(); water_far_mat.set_shader_parameter("is_far", true); mi.material_override = water_far_mat
 	water_near = MeshInstance3D.new(); water_near.mesh = near; water_near.material_override = m; water_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water_near.position.y = 0.02; add_child(water_near)
+
+# landmarks (OREZ Forge models: Empire State, Chrysler, One WTC, Statue of Liberty, Flatiron, Brooklyn Bridge towers):
+# always loaded, they are the skyline seen from everywhere
+var landmark_nodes = []
+func _landmarks() -> void:
+	for l in man.get("landmarks", []):
+		var p = data_dir + "/props/" + String(l.name) + ".glb"
+		if not FileAccess.file_exists(p): continue
+		var doc = GLTFDocument.new(); var st = GLTFState.new()
+		if doc.append_from_file(p, st) != OK: continue
+		var n: Node3D = doc.generate_scene(st)
+		n.position = Vector3(float(l.x), float(l.z), -float(l.y))
+		n.rotation.y = -deg_to_rad(float(l.heading))
+		add_child(n); landmark_nodes.append(n)
+		var body = StaticBody3D.new(); n.add_child(body)
+		for mi in _meshes(n):
+			var sh = (mi as MeshInstance3D).mesh.create_convex_shape(true, true)
+			if sh: var cs = CollisionShape3D.new(); cs.shape = sh; body.add_child(cs); cs.global_transform = (mi as Node3D).global_transform
 
 func _tile_dist(t: Dictionary) -> float:
 	return min(Vector2(t.center.x - focus.x, t.center.z - focus.z).length(), Vector2(t.center.x - anchor.x, t.center.z - anchor.z).length())

@@ -265,6 +265,22 @@ for b in blds:
                'concrete': [(0.66, 0.66, 0.64), (0.58, 0.58, 0.57), (0.74, 0.72, 0.68), (0.5, 0.5, 0.5)][int(r2 * 4)]}[mat]
     rc = colour(t.get('roof:colour'))
     b.update(h=h, mh=mh, rh=rh, shape=shape, mat=mat, col=col, rcol=rc, seed=H(b['id'], 'w'))
+# landmarks: made in OREZ Forge as whole models and stood on their real spot; the map's own outlines there are taken out
+LANDMARKS = [   # name, lat, lon, footprint radius m, heading (degrees, the model's front from north, clockwise)
+    ('empire_state', 40.748440, -73.985664, 60, 29), ('chrysler', 40.751652, -73.975311, 40, 29),
+    ('one_wtc', 40.712742, -74.013382, 50, 0), ('statue_of_liberty', 40.689247, -74.044502, 45, 135),
+    ('flatiron', 40.741061, -73.989699, 30, 29), ('bridge_tower', 40.707400, -73.999400, 30, 132),
+    ('bridge_tower', 40.704100, -73.993100, 30, 132)]
+LM = []
+for nm, la, lo, r_, hd in LANDMARKS:
+    x_, y_ = proj(la, lo)
+    if not WORLD.contains(Point(x_, y_)): continue
+    LM.append({'name': nm, 'x': round(x_, 2), 'y': round(y_, 2), 'r': r_, 'heading': hd})
+if LM:
+    cut = [Point(l['x'], l['y']).buffer(l['r']) for l in LM]
+    n0 = len(blds)
+    blds = [b for b in blds if not any(c.intersects(b['poly'].representative_point()) for c in cut)]
+    log('landmarks', [l['name'] for l in LM], 'replace', n0 - len(blds), 'map outlines')
 BTREE = shapely.STRtree([b['poly'] for b in blds])
 
 def write_far(path, TB, ox, oy):
@@ -456,7 +472,8 @@ log('walk-in buildings', len(OPEN))
 # ------------------------------------------------------------------ per-tile build
 props = {'water_tower': [], 'hvac': [], 'tree': [], 'lamp': [], 'traffic_light': [], 'hydrant': [], 'door': []}
 manifest = {'origin': {'lat': LAT0, 'lon': LON0}, 'tile': TILE, 'nx': NX, 'ny': NY, 'xa': XA, 'ya': YA, 'tiles': [], 'props': props,
-            'credits': 'Map data (c) OpenStreetMap contributors (ODbL). Elevation: Mapzen Terrarium / USGS 3DEP.'}
+            'credits': 'Map data (c) OpenStreetMap contributors (ODbL). Elevation: Mapzen Terrarium / USGS 3DEP.',
+            'landmarks': [{**l, 'z': round(float(ground(l['x'], l['y'])), 2)} for l in LM]}
 WATER = WORLD.difference(LAND).buffer(0)
 landB = LAND.boundary
 def bed(x, y):     # river bed: shelves down from the shore
