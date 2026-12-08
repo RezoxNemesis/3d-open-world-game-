@@ -52,8 +52,8 @@ YB = np.arange(ymin, ymax + 0.1, 0.1); ZB = np.arange(0, ztop + 0.1, 0.1)
 hwt = np.zeros((len(YB), len(ZB)))
 iy = np.clip(((V[:, 1] - ymin) / 0.1).astype(int), 0, len(YB) - 1); iz = np.clip((V[:, 2] / 0.1).astype(int), 0, len(ZB) - 1)
 np.maximum.at(hwt, (iy, iz), np.abs(V[:, 0]))
-from scipy.ndimage import maximum_filter
-hwt = maximum_filter(hwt, size=3)
+_p = np.pad(hwt, 1, mode='edge')
+hwt = np.max([_p[1 + dy:_p.shape[0] - 1 + dy, 1 + dx:_p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)
 def hwloc(y, z):
     return hwt[np.clip(((np.asarray(y) - ymin) / 0.1).astype(int), 0, len(YB) - 1), np.clip((np.asarray(z) / 0.1).astype(int), 0, len(ZB) - 1)]
 
