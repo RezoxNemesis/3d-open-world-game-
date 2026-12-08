@@ -54,25 +54,28 @@ ASSETS_DIR = os.path.join(ROOT, "assets")
 INBOX_DIR = os.path.join(ROOT, "inbox")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-VERSION = "4.0.0"
-WHATS_NEW = ("<b>What's new in OREZ Forge 4.0</b><br><br>"
-             "• <b>Inside-out builds with stage previews:</b> vehicles are built skeleton → cabin → shell → moving parts → "
-             "interior parts. Every stage appears under the viewer (BUILD STAGES) to turn and check; ✓ Approve, 🛠 Fix "
-             "or ↻ Redo before anything goes into the game.<br>"
-             "• <b>Parts sheets:</b> give a vehicle a second sheet of its separate parts (wheel, steering wheel, seat, "
-             "dashboard). Each part is made as its own 3-D model and fitted in: real wheels on the axles, a real "
-             "dashboard and seats in the cabin, a real steering wheel. Right-click a finished vehicle → 🧩, or drop "
-             "name.parts.png into the inbox.<br>"
-             "• <b>Adjust without Blender:</b> right-click a finished Object Mode model → 🛠 Adjust: exact length, width, "
-             "height, turn, tilt, colour of one part or one colour range, and shine. The shape is never re-meshed and "
-             "every adjustment starts from the untouched original, so nothing gets dull or bent out of shape. "
-             "Wheels, doors and lights move with the car.<br>"
-             "• <b>Describe it:</b> type “6.5 m long, facing back, less orange, matte, paint taxi yellow” and it is done.<br>"
-             "• <b>Straight into the game:</b> adjust and install into Lumen City in one step; a sheet's .json can ask for "
-             "size, direction, colour and install before the model is even made.<br>"
-             "• <b>Fewer redos:</b> a model that doesn't match its pictures is made again automatically (best of 3).<br>"
-             "• <b>GPU + RAM together:</b> when the graphics card's memory is full the job spills into system RAM instead "
-             "of failing or losing quality.")
+VERSION = "5.0.0"
+WHATS_NEW = ("<b>What's new in OREZ Forge 5.0</b><br><br>"
+             "• <b>Sheet check first:</b> before anything is made, the sheet is checked for views at different sizes, "
+             "a copied back view, shadows, see-through windows, a busy background and colours that disagree.<br>"
+             "• <b>The car looks like the generator made it:</b> the outside is the generated surface, untouched; Forge "
+             "only cuts what moves and fills what is hidden.<br>"
+             "• <b>Everything that opens, on real joints:</b> doors on hinges with an edge, a door card and an armrest; "
+             "side windows that slide down into the doors; a bonnet and a boot lid on gooseneck hinges, all found on the "
+             "car by Forge's own rules. Under the bonnet a fitted engine bay, in the boot a carpeted floor.<br>"
+             "• <b>Lamps that light:</b> headlights, tail lights and indicators found by colour and made glowing parts.<br>"
+             "• <b>Checks while building:</b> complete (nothing missing from any view), symmetric (a lopsided car is "
+             "repaired from its good half), cabin clearance (seats under the roof, room for the driver).<br>"
+             "• <b>Score card:</b> every build ends with a grade and what to fix; measurements are shown under the viewer.<br>"
+             "• <b>Redo only what failed:</b> select a stage under the viewer and ↻ Redo rebuilds from there; a failed "
+             "build continues where it stopped; every run keeps its previous stage previews.<br>"
+             "• <b>Learns from you:</b> approvals and fixes are remembered; a fix you keep making is built in next time.<br>"
+             "• <b>Parts library:</b> wheels, seats, dashboards and steering wheels made once are reused for vehicles "
+             "without a parts sheet.<br>"
+             "• <b>Game-ready:</b> a light far copy for distance and collision in the vehicle's own shape.<br>"
+             "• <b>Characters and trees inside out:</b> people show skeleton → body → weights → test pose; trees show "
+             "trunk and branches, then the leaves as their own part, which sway in the wind in Lumen City.<br>"
+             "• <b>Even out lighting:</b> type “even out the lighting” in Adjust to take baked light and shadow out of a texture.")
 MAX_EXTRAS = 5
 
 
@@ -752,8 +755,13 @@ class MainWindow(QMainWindow):
             b.hide(); sb.addWidget(b)
         self.approve_btn.setToolTip("These stages look right: carry on (parts, adjustments, install)")
         self.fix_btn.setToolTip("Change size, direction or colour, then Redo the stages")
-        self.redo_btn.setToolTip("Build the stages again")
+        self.redo_btn.setToolTip("Build again from the stage selected in the list (earlier stages are kept): "
+                                 "select a stage that looks wrong, then Redo")
         vcard.lay.addLayout(sb)
+        # live measurements of the build (from the game file): change them with 🛠 Fix
+        self.meas_lbl = QLabel(""); self.meas_lbl.setObjectName("muted"); self.meas_lbl.setContentsMargins(10, 0, 8, 2)
+        self.meas_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        vcard.lay.addWidget(self.meas_lbl)
         self._waiting_folder = None
         center.addWidget(vcard, 1)
 
@@ -969,7 +977,18 @@ class MainWindow(QMainWindow):
     def _inbox_job(self, job: Job):
         self._add_item(job, top=True)
         self.runner.add(job)
-        self._show_notice(f"New picture in the inbox: “{job.name}” — added to the queue.", "noticeOk", 6000)
+        msg = f"New picture in the inbox: “{job.name}” — added to the queue."
+        sc = os.path.join(job.folder, "views", "sheet_check.json")
+        try:
+            w = json.load(open(sc)).get("warnings", []) if os.path.isfile(sc) else []
+        except Exception:
+            w = []
+        if w:
+            self._show_notice(msg + "  Sheet check: " + "  •  ".join(w), "notice", 30000)
+            for x in w:
+                self._log_line("sheet check: " + x) if hasattr(self, "_log_line") else None
+        else:
+            self._show_notice(msg + ("  Sheet check passed." if os.path.isfile(sc) else ""), "noticeOk", 6000)
 
     def _inbox_refine(self, job: Job):
         self.runner.add_refine(job)
@@ -1113,8 +1132,34 @@ class MainWindow(QMainWindow):
         it.setText(self._item_text(job))
 
     # ---- build stages
+    def _measurements(self, folder: str) -> str:
+        try:
+            rep = json.load(open(os.path.join(folder, "object_report.json")))
+            info = json.load(open(os.path.join(folder, "game", rep["name"] + ".json")))
+        except Exception:
+            return ""
+        out = []
+        if info.get("min") and info.get("max"):
+            mn, mx = info["min"], info["max"]
+            out.append(f"{mx[1] - mn[1]:.2f} m long · {mx[0] - mn[0]:.2f} m wide · {mx[2] - mn[2]:.2f} m tall")
+        w = info.get("wheels") or {}
+        if "FL" in w and "RL" in w:
+            out.append(f"wheelbase {abs(w['RL'][1] - w['FL'][1]):.2f} m · wheels Ø {2 * float(info.get('radius', 0)):.2f} m")
+        parts = info.get("parts") or {}
+        if parts:
+            out.append("moving: " + ", ".join(sorted(k.replace("_", " ") for k in parts)))
+        sc = os.path.join(folder, "scorecard.json")
+        if os.path.isfile(sc):
+            try:
+                c = json.load(open(sc)); out.append(f"score {c['grade']}" + (f" ({'; '.join(c['issues'])})" if c.get("issues") else ""))
+            except Exception:
+                pass
+        return "   ·   ".join(out)
+
     def _load_stages(self, folder: str):
         self.stage_list.clear()
+        if hasattr(self, "meas_lbl"):
+            self.meas_lbl.setText(self._measurements(folder))
         d = os.path.join(folder, "stages")
         if not os.path.isdir(d):
             return
@@ -1159,7 +1204,12 @@ class MainWindow(QMainWindow):
         if what == "approve":
             self.runner.tools.approve(f)
         else:
-            self.runner.tools.redo(f)
+            # only the failing piece is rebuilt: from the stage selected in the list (1-2 skeleton/cabin,
+            # 3-4 shell and moving parts, 5 interior); nothing selected = everything
+            it = self.stage_list.currentItem()
+            n = int(it.text().split(" ")[0]) if it is not None and it.text()[:1].isdigit() else 1
+            stage = "skeleton" if n <= 2 else ("shell" if n <= 4 else "interior")
+            self.runner.tools.redo(f, stage)
 
     def _select(self, job: Job):
         self.selected = job

@@ -13,7 +13,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 OM = os.path.join(APP_DIR, "objectmode")
 ADJUST_KEYS = ("length", "width", "height", "scale", "keep_proportions", "yaw", "pitch", "roll", "ground", "center",
                "brightness", "contrast", "saturation", "gamma", "hue", "tint", "tint_strength", "select_hue",
-               "roughness", "metallic", "emissive", "materials", "text", "reset")
+               "roughness", "metallic", "emissive", "materials", "text", "reset", "even")
 
 
 def spec_from_request(job_folder: str) -> tuple[dict, str | None]:
@@ -61,15 +61,28 @@ class ToolRun(QObject):
         self.out = ""
         self.paused = None
 
+    def _learn(self, kind: str, folder: str, note: str = ""):
+        try:
+            sys.path.insert(0, OM)
+            import learn
+            cat = json.load(open(os.path.join(folder, "object_report.json"))).get("category", "prop")
+            learn.record(kind, cat, folder, note=note)
+        except Exception:
+            pass
+
     def approve(self, folder: str):
         if self.paused and self.paused[0] == folder:
+            self._learn("approve", folder)
             self.paused = None
             self._next()
 
-    def redo(self, folder: str):
-        """Run the inside-out build again (after an adjustment), then wait again."""
+    def redo(self, folder: str, stage: str = "skeleton"):
+        """Run the build again from one stage (the earlier stages are kept), then wait again.
+        stage: skeleton | shell | interior | colour | score."""
         if self.paused and self.paused[0] == folder and self.cur:
-            self.cur[1][:0] = [("Building inside-out", [os.path.join(OM, "insideout_job.py"), folder]), ("WAIT", ["the build stages"])]
+            self._learn("redo", folder, stage)
+            self.cur[1][:0] = [("Building inside-out", [os.path.join(OM, "insideout_job.py"), folder, "--from", stage]),
+                               ("WAIT", ["the build stages"])]
             self.paused = None
             self._next()
 
@@ -140,7 +153,13 @@ class ToolRun(QObject):
         lines = [l for l in self.out.strip().splitlines() if l.strip()]
         text = (lines[-1] if lines else "") if code == 0 else ((lines[-1] if lines else "failed")[:200])
         if code == 0 and label == "Building inside-out":
-            text = "skeleton, cabin, shell and moving parts built — see the stages under the viewer"
+            text = "skeleton, cabin, shell, moving parts and interior built — see the stages under the viewer"
+            score = [l[6:] for l in lines if l.startswith("SCORE ")]
+            if score:
+                text += "  ·  score card: " + " · ".join(score[-1:] + [x for x in score[:-1] if x.startswith("✗")])
+            learned = [l for l in lines if l.startswith("learned from your fixes")]
+            if learned:
+                text += "  ·  " + learned[0]
         if code == 0 and label == "Assembling parts":
             text = " · ".join(l[4:] for l in lines if l.startswith("ASM ")) or text
         if code == 0 and label == "Adjusting":

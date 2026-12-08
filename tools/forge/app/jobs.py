@@ -519,6 +519,12 @@ class Inbox(QObject):
             subprocess.run(args, capture_output=True, text=True, timeout=120)
         except Exception as e:
             print("skeleton preview failed:", e)
+        # the sheet itself is checked before anything is generated (sizes, shadows, see-through windows, ...)
+        try:
+            subprocess.run([sys.executable, os.path.join(app_dir, "objectmode", "sheet_check.py"), job.folder],
+                           capture_output=True, text=True, timeout=60)
+        except Exception as e:
+            print("sheet check failed:", e)
         self.found.emit(job)
 
     def _ultra_request(self, p):
