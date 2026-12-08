@@ -402,6 +402,11 @@ if CAT == 'car':
     dash.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.025, 0.025, 0.03, 1)
     dash.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.7
     zf = R * 0.95                                              # cabin floor
+    # tall cabs (step vans, trucks, buses): the floor is at the body's lower edge along the cab, not at the axle
+    sill = [v.co.z for v in me.vertices if abs(v.co.x) > hw * 0.75 and cab_y0 < v.co.y < cab_y1 and v.co.z > R * 0.6]
+    if len(sill) > 50:
+        zf = max(zf, float(np.percentile(sill, 4)) + 0.04)
+    print('cabin floor at %.2f m' % zf)
     box(0, (cab_y0 + cab_y1) / 2, zf, cab_w * 2, (cab_y1 - cab_y0), 0.06, dash)
     box(0, cab_y0 + 0.18, zf + 0.42, cab_w * 2, 0.36, 0.34, dash)                         # dashboard
     rows = [cab_y0 + (cab_y1 - cab_y0) * 0.42, cab_y0 + (cab_y1 - cab_y0) * 0.8]
