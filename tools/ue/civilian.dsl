@@ -11,6 +11,12 @@
     (Variables|Default|SetBrave (Math|Random|RandomBoolwithWeight 0.35))
     (Variables|Default|SetLastHP hp)
     (Rendering|SetVisibility :self (Variables|Default|GetLifeBar) :bNewVisibility false)
+    ; look: half are Quinn, every outfit gets its own colour
+    (bind body (Variables|Character|GetMesh))
+    (if (Math|Random|RandomBoolwithWeight 0.5)
+      (Components|SkeletalMesh|SetSkeletalMeshAsset :self body :NewMesh "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"))
+    (Rendering|Material|SetVectorParameterValueonMaterials :self body :ParameterName "Paint Tint"
+      :ParameterValue (Math|Color|HSVtoRGB(Vector) (Math|Vector|MakeVector :X (Math|Random|RandomFloatinRange 0.0 360.0) :Y (Math|Random|RandomFloatinRange 0.15 0.7) :Z (Math|Random|RandomFloatinRange 0.15 0.9))))
     (Variables|Default|SetNextMove (+ now (Math|Random|RandomFloatinRange 0.5 3.0))))
   (if (and (not (Variables|Default|GetFighting)) (> hp 0.0))
     (bind pl (Game|GetPlayerCharacter 0))
