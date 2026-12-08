@@ -36,6 +36,8 @@ func _ready() -> void:
 		["food_truck", null, null, 14.0],
 		["food_truck_in", null, null, 14.0],
 		["forge_door", null, null, 14.0],
+		["forge_front", null, null, 14.0],
+		["forge_rear", null, null, 14.0],
 		["hero_walk", null, null, 11.0],
 		["drive", null, null, 12.0],
 		["boat", null, null, 17.5, 9.0],
@@ -345,6 +347,21 @@ func _frame() -> void:
 			l = v3.global_position + Vector3(0, 0.7, 0)
 			cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
 			return
+	if s[0] == "forge_front" or s[0] == "forge_rear":
+		# the Forge car with everything open: bonnet (engine bay) from the front, boot from the back, high up
+		for v8 in get_tree().get_nodes_in_group("vehicles"):
+			if String(v8.get("info").get("name", "")) == forge_car:
+				if v8.has_method("open_door"):
+					for k in v8.parts: v8.open_door(k, 99.0)
+				await get_tree().create_timer(1.8).timeout
+				var b8 = v8.global_transform.basis; var sgn = 1.0 if s[0] == "forge_front" else -1.0
+				p = v8.global_position + b8.z * (4.2 * sgn) - b8.x * 1.6 + Vector3(0, 2.6, 0)
+				l = v8.global_position + b8.z * (1.3 * sgn) + Vector3(0, 0.7, 0)
+				cam.global_position = p; cam.look_at(l, Vector3.UP); cam.current = true
+				dbg = s[0] + " " + str(v8.parts.keys())
+				return
+		dbg = "no forge car parked"
+		return
 	if s[0] == "forge_door":
 		# the Forge car's front left door open, seen from beside it at standing height (the door's edge, inside and card)
 		for v7 in get_tree().get_nodes_in_group("vehicles"):
