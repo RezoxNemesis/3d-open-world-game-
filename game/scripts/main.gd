@@ -160,6 +160,7 @@ func _place() -> void:
 	cam_rig.global_position = spawn + Vector3(0, 1.6, 0)
 	_spawn_cars(spawn)
 	_spawn_boats()
+	var harbor = preload("res://scripts/harbor.gd").new(); add_child(harbor); harbor.setup(data_dir, city.man)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic)
 	if not "traffic" in off: traffic.setup(city, data_dir + "/vehicles")
 	peds = preload("res://scripts/peds.gd").new(); add_child(peds)
