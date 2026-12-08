@@ -20,5 +20,6 @@ echo "game done $(date +%T)"
 grep -iE "fps|frametime|frame time|hitch" "$P/Saved/Logs/LumenCityUE.log" | grep -v -i "console" | tail -25
 find "$P/Saved/Profiling" -name '*.log' -newer /tmp/ue_game.log -o -name '*.csv' -newer /tmp/ue_perftest.log 2>/dev/null | head
 cat /tmp/ue_gpu.log | tail -8
-cd /tmp && setsid nohup "$UE" "$P/LumenCityUE.uproject" > /tmp/ue_lumen.log 2>&1 < /dev/null &
+for i in $(seq 1 30); do ss -tan | grep -q ":8000 " || break; sleep 1; done; sleep 3
+cd /tmp && env -i HOME="$HOME" USER="$USER" PATH="/usr/bin:/bin" DISPLAY="$DISPLAY" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" XDG_SESSION_TYPE="$XDG_SESSION_TYPE" setsid nohup "$UE" "$P/LumenCityUE.uproject" > /tmp/ue_lumen.log 2>&1 < /dev/null &
 echo "PERFTEST DONE $(date +%T)"
