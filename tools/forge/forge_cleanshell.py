@@ -483,13 +483,30 @@ def box(c, s, mi):
     for f in {f for v in g['verts'] for f in v.link_faces}: f.material_index = mi
 
 wb = float(sk.get('windscreen_base', belt))
-# -- bonnet
+def slope_along(pr_, k=4):
+    """Rise per metre along the walk (sample i to i+k), the walk being 1 cm steps."""
+    z = pr_[:, 1].copy(); n = len(z); out = np.full(n, np.nan)
+    for i in range(n - k):
+        if not (np.isnan(z[i]) or np.isnan(z[i + k])):
+            out[i] = (z[i + k] - z[i]) / (0.01 * k)
+    return out
+# -- bonnet: walking back from the nose: the front edge is where the steep nose turns into a near-level top; the
+# rear edge is where the top dips (wiper cowl) or turns steep again (windscreen)
 pf = centre_profile(ymin + 0.02, y0c)
 bon = None
 if len(pf):
-    ok_ = ~np.isnan(pf[:, 1])
-    front_i = next((i for i in range(len(pf)) if ok_[i] and pf[i, 2] > 0.55 and pf[i, 1] > wb - 0.35), None)
-    rear_i = next((i for i in range(front_i or 0, len(pf)) if ok_[i] and pf[i, 1] > wb + 0.015), None) if front_i is not None else None
+    ok_ = ~np.isnan(pf[:, 1]); sl = slope_along(pf)
+    front_i = next((i for i in range(len(pf)) if ok_[i] and pf[i, 2] > 0.6 and not np.isnan(sl[i]) and sl[i] < 0.6), None)
+    rear_i = None
+    if front_i is not None:
+        top_ = pf[front_i, 1]
+        for i in range(front_i + 5, len(pf)):
+            if not ok_[i]: continue
+            top_ = max(top_, pf[i, 1])
+            if pf[i, 1] < top_ - 0.02 or (not np.isnan(sl[i]) and sl[i] > 0.45):
+                rear_i = i; break
+    log('bonnet search: front', None if front_i is None else round(float(pf[front_i, 0]), 2),
+        'rear', None if rear_i is None else round(float(pf[rear_i, 0]), 2))
     if front_i is not None and rear_i is not None and pf[rear_i, 0] - pf[front_i, 0] > 0.4:
         y_bf, y_br = float(pf[front_i, 0]) + 0.01, float(pf[rear_i, 0]) - 0.03
         ys_, xs_, P = lid_grid(y_bf, y_br, 0.12)
@@ -533,21 +550,22 @@ if len(pf):
 if not bon:
     log('bonnet: not found on this vehicle (no near-level top in front of the windscreen)')
 
-# -- boot lid
+# -- boot lid: walking forward from the tail: the rear lip is where the steep tail turns near-level; the front edge
+# is where it starts climbing into the rear window
 pr = centre_profile(ymax - 0.02, y1c)
 bt = None
 if len(pr):
-    ok_ = ~np.isnan(pr[:, 1])
-    rear_i = next((i for i in range(len(pr)) if ok_[i] and pr[i, 2] > 0.55 and pr[i, 1] > belt - 0.3), None)
+    ok_ = ~np.isnan(pr[:, 1]); sl = slope_along(pr)
+    rear_i = next((i for i in range(len(pr)) if ok_[i] and pr[i, 2] > 0.6 and pr[i, 1] > belt - 0.3
+                   and not np.isnan(sl[i]) and abs(sl[i]) < 0.6), None)
     front_i = None
     if rear_i is not None:
-        zmin_ = pr[rear_i, 1]
-        for i in range(rear_i, len(pr)):
-            if not ok_[i]: continue
-            zmin_ = min(zmin_, pr[i, 1])
-            if pr[i, 1] > zmin_ + 0.07 or pr[i, 2] < 0.5:
+        for i in range(rear_i + 12, len(pr)):
+            if ok_[i] and not np.isnan(sl[i]) and sl[i] > 0.33 and (np.nan_to_num(sl[i:i + 6]) > 0.3).all():
                 front_i = i; break
-    if rear_i is not None and front_i is not None and pr[rear_i, 0] - pr[front_i, 0] > 0.25:
+    log('boot search: rear', None if rear_i is None else round(float(pr[rear_i, 0]), 2),
+        'front', None if front_i is None else round(float(pr[front_i, 0]), 2))
+    if rear_i is not None and front_i is not None and pr[rear_i, 0] - pr[front_i, 0] > 0.2:
         y_tr, y_tf = float(pr[rear_i, 0]) - 0.01, float(pr[front_i, 0]) + 0.02
         ys_, xs_, P = lid_grid(y_tf, y_tr, 0.1)
         if P is not None and (~np.isnan(P[:, :, 0])).sum() > 150:
