@@ -201,7 +201,8 @@ def inspect():
         for o in objs:
             if o is body or "wheel" in o.name or "glass" in o.name:
                 continue
-            v = [o.matrix_world @ x.co for x in o.data.vertices[::max(1, len(o.data.vertices) // 400)]]
+            vs = o.data.vertices
+            v = [o.matrix_world @ vs[i].co for i in range(0, len(vs), max(1, len(vs) // 400))]
             dmin = min((bt.find_nearest(p)[3] or 9) for p in v) if v else 9
             if dmin > 0.03:
                 rep["problems"].append("%s floats %.1f cm away from the body" % (o.name, dmin * 100))
