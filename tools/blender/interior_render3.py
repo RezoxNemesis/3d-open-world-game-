@@ -18,7 +18,7 @@ wb.inputs[0].default_value = (1, 1, 1, 1); wb.inputs[1].default_value = 1.0
 mx = wn.nodes.new("ShaderNodeMixShader"); wo = wn.nodes["World Output"]
 wn.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); wn.links.new(bg.outputs[0], mx.inputs[1])
 wn.links.new(wb.outputs[0], mx.inputs[2]); wn.links.new(mx.outputs[0], wo.inputs["Surface"])
-sc.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+sc.view_settings.view_transform = "Standard"
 sc.view_settings.exposure = 0.0
 for o in list(sc.objects):
     if o.type == "LIGHT" or (o.type == "CAMERA"):
@@ -45,8 +45,9 @@ cam.location = (0.028, 0.0074, 6.0); cam.rotation_euler = (0, 0, -math.pi / 2)
 render("top.png", 580, int(887 * 0.00333 / 0.00369))
 # front, elevated like the reference
 cam.data.type = "PERSP"; cam.data.lens = 35
-cam.location = (3.3, 0.0, 1.55)
-cam.rotation_euler = (Vector((0.0, 0, 0.50)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+cam.data.lens = 38
+cam.location = (3.4, 0.0, 1.25)
+cam.rotation_euler = (Vector((0.0, 0, 0.58)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
 render("front.png", 1536, 1024)
 cam.location = (2.2, 2.3, 1.75)
 cam.rotation_euler = (Vector((-0.2, 0, 0.35)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()

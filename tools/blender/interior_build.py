@@ -30,6 +30,13 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+def groove(u, v, ue, v0, v1, d=0.008, w=0.035):
+    """sewn seam groove around an insert panel (|u| < ue, v0 < v < v1)."""
+    gu = math.exp(-((abs(u) - ue) / w) ** 2) * (1 if v0 - 0.03 < v < v1 + 0.03 else 0)
+    gv = (math.exp(-((v - v0) / w) ** 2) + math.exp(-((v - v1) / w) ** 2)) * (1 if abs(u) < ue + 0.03 else 0)
+    return -d * min(1.0, gu + gv)
+
+
 # ------------------------------------------------------------------ scene / materials
 def coll():
     c = bpy.data.collections.get(COL)
@@ -276,7 +283,7 @@ def backrest_front(u, v, o0, up, fwd, w, h, bolster, lumbar, top_round):
     if v > 1 - top_round:
         t = (v - (1 - top_round)) / top_round
         half *= math.sqrt(max(0.0, 1 - 0.55 * t ** 2.2))
-    x = bolster * abs(u) ** 3 * (1 - v ** 3) \
+    x = bolster * smooth(0.45, 0.95, abs(u)) * (1 - v ** 3) + groove(u, v, 0.58, 0.10, 0.80) \
         + lumbar * math.sin(math.pi * min(1.0, v * 1.7)) * (1 - u * u) \
         - 0.012 * (1 - u * u) * smooth(0.55, 0.9, v)
     z = h * v - 0.045 * abs(u) ** 5 * v ** 6
@@ -292,7 +299,8 @@ def front_seat(prefix, yc):
         half = w / 2 * (0.93 + 0.07 * v)
         x = xb + (xf - xb) * v
         z = SZ(240) + (SZ(228) - SZ(240)) * smooth(0, 0.8, v)
-        z += 0.05 * abs(u) ** 3 * math.sin(math.pi * min(1.0, v * 1.25))      # thigh bolsters
+        z += 0.075 * smooth(0.45, 0.95, abs(u)) * math.sin(math.pi * min(1.0, 0.15 + v * 1.1))   # thigh bolsters
+        z += groove(u, v, 0.56, 0.12, 0.84)
         z -= 0.010 * (1 - u * u) * math.sin(math.pi * v)                        # seated dip
         nose = smooth(0.86, 1.0, v)
         z -= 0.045 * nose ** 2; x -= 0.015 * nose ** 3
@@ -303,8 +311,8 @@ def front_seat(prefix, yc):
                        insert=lambda u, v: abs(u) < 0.56 and 0.12 < v < 0.84))
     # backrest
     o0, up, fwd = frame(F_BACK_BASE + Vector((0, yc, 0)), F_RECLINE)
-    bf = lambda u, v: backrest_front(u, v, o0, up, fwd, w * 0.98, F_BACK_H, 0.075, 0.022, 0.22)
-    bd = lambda u, v: -fwd * (0.16 - 0.05 * v ** 1.5 - 0.03 * abs(u) ** 4)
+    bf = lambda u, v: backrest_front(u, v, o0, up, fwd, w * 0.98, F_BACK_H, 0.10, 0.022, 0.22)
+    bd = lambda u, v: -fwd * (0.21 - 0.06 * v ** 1.5 - 0.02 * abs(u) ** 4 + 0.015 * (1 - u * u) * math.sin(math.pi * v))
     parts.append(shell(prefix + "_back", 17, 19, bf, bd, "fabric", 2,
                        insert=lambda u, v: abs(u) < 0.58 and 0.10 < v < 0.80))
     # headrest: 0.25 wide x 0.19 tall x 0.11 deep, tilted 14 deg, 4 cm above the backrest
@@ -387,7 +395,7 @@ def bench():
         x += 0.045 * smooth(0.82, 1.0, abs(u)) * (1 - v ** 2)          # outer bolsters
         z = B_BACK_H * v - 0.05 * smooth(0.75, 1.0, abs(u)) ** 2 * v ** 6
         return o0 + up * z + fwd * x + Vector((0, y * half_scale, 0))
-    bd = lambda u, v: -fwd * (0.17 - 0.05 * v ** 1.5)
+    bd = lambda u, v: -fwd * (0.22 - 0.06 * v ** 1.5)
     def ins_b(u, v):
         y = abs(u * B_YO)
         return 0.10 < v < 0.78 and (y < B_SEAM - 0.04 or B_SEAM + 0.05 < y < B_YO - 0.11)
@@ -466,6 +474,14 @@ def dash():
         nd = rbox("gauge_needle%d" % k, c - gn * 0.006 + Vector((0, 0.0, r * 0.3)), (0.002, 0.003, r * 0.6), "needle", bevel=0)
         nd.rotation_euler = (math.radians(-35 if dy >= 0 else 35), math.radians(-17), 0)
         parts.append(nd)
+    # hood: an arched visor over the dials (top view: the arch outline around the gauges)
+    def hood_f(u, v):          # u across the hood, v from the dash top (front) to the visor lip (rear)
+        y = SEAT_Y + u * 0.20
+        arch = math.sqrt(max(0.0, 1 - u * u))
+        x = 0.98 - 0.15 * v - 0.025 * arch * v
+        z = 0.70 + 0.065 * arch ** 0.6 * (0.4 + 0.6 * math.sin(math.pi / 2 * min(1, v * 1.4))) - 0.02 * smooth(0.85, 1.0, v)
+        return Vector((x, y, z))
+    parts.append(shell("gauge_hood", 21, 9, hood_f, lambda u, v: Vector((0.0, 0, -0.035 - 0.03 * (1 - u * u))), "soft", 2))
     parts.append(rbox("gauge_backplate", gc + gn * 0.006, (0.012, 0.24, 0.12), "gloss", rot=(0, math.radians(-17), 0), bevel=0.01))
     # centre stack: piano-black panel with the screen, hazard, climate panel + 2 knobs
     sn = Vector((-1, 0, 0.42)).normalized(); rot_st = (0, math.radians(-23), 0)
@@ -580,8 +596,8 @@ def floor():
     parts.append(rbox("pedal_accel_arm", (0.99, 0.47, 0.26), (0.012, 0.012, 0.14), "plastic", rot=(0, math.radians(-15), 0), bevel=0.003))
     parts.append(rbox("footrest", (0.95, 0.65, 0.07), (0.02, 0.06, 0.12), "rubber", rot=(0, math.radians(-45), 0), bevel=0.008))
     # rear deck behind the bench with the boot-floor hatch (top view)
-    parts.append(rbox("rear_deck", (-1.50, 0, 0.13), (0.26, 1.40, 0.26), "plastic", bevel=0.015))
-    parts.append(rbox("rear_deck_hatch", (-1.52, 0, 0.262), (0.07, 0.26, 0.004), "grille", bevel=0.003))
+    parts.append(rbox("rear_deck", (-1.50, 0, 0.012), (0.30, 1.40, 0.024), "plastic", bevel=0.006))
+    parts.append(rbox("rear_deck_hatch", (-1.52, 0, 0.026), (0.07, 0.26, 0.004), "grille", bevel=0.003))
     return parts
 
 
