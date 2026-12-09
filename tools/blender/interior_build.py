@@ -450,8 +450,8 @@ def dash_profile(y):
         (1.02, top + 0.004 + 0.045 * hood),             # top, hood rises over the gauges
         (0.88 - 0.01 * hood, top - 0.005 + 0.058 * hood),
         (0.815 - 0.03 * hood + 0.03 * end, top - 0.03 + 0.05 * hood),   # rounded rear edge / hood visor
-        (0.805 + 0.10 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
-        (0.83 + 0.05 * hood - 0.07 * stack + 0.03 * end, 0.53 + 0.02 * hood),
+        (0.805 + 0.135 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.095 * hood),   # upper face / under the hood visor
+        (0.83 + 0.11 * hood - 0.07 * stack + 0.03 * end, 0.53 + 0.06 * hood),   # gauge recess back wall
         (0.87 + 0.02 * hood - 0.15 * stack + 0.03 * end, 0.45 - 0.04 * hood - 0.08 * stack + lift),   # knee panel / stack
         (0.93 - 0.17 * stack + 0.02 * end, 0.40 - 0.05 * hood - 0.12 * stack + lift),
         (1.02 - 0.12 * stack, 0.43 - 0.14 * stack + lift * 0.8),     # underside rising to the firewall
@@ -468,13 +468,13 @@ def dash():
     st = [(y, dash_profile(y)) for y in ys]
     parts.append(loft("dash_main", st, "soft", 2))
     # gauges in the hood recess, facing the driver (2 big dials + a small centre one)
-    gc = Vector((0.885, SEAT_Y, 0.668)); gn = Vector((-1, 0, 0.30)).normalized()
+    gc = Vector((0.925, SEAT_Y, 0.668)); gn = Vector((-1, 0, 0.30)).normalized()
     for k, (dy, r) in enumerate(((0.068, 0.050), (-0.068, 0.050), (0.0, 0.026))):
         c = gc + Vector((0, dy, -0.012 if r < 0.04 else 0))
         parts.append(cyl("gauge%d" % k, c, r, 0.006, gn, "dial", 40))
-        parts.append(torus("gauge_ring%d" % k, c - gn * 0.0035, r * 0.88, 0.0018, gn, "dialmark", 40, 6))
-        parts.append(torus("gauge_bezel%d" % k, c - gn * 0.002, r + 0.004, 0.0035, gn, "satin", 40, 8))
-        nd = rbox("gauge_needle%d" % k, c - gn * 0.006 + Vector((0, 0.0, r * 0.3)), (0.002, 0.003, r * 0.6), "needle", bevel=0)
+        parts.append(torus("gauge_ring%d" % k, c + gn * 0.0035, r * 0.88, 0.0018, gn, "dialmark", 40, 6))
+        parts.append(torus("gauge_bezel%d" % k, c + gn * 0.002, r + 0.004, 0.0035, gn, "satin", 40, 8))
+        nd = rbox("gauge_needle%d" % k, c + gn * 0.005 + Vector((0, 0.0, r * 0.3)), (0.002, 0.003, r * 0.6), "needle", bevel=0)
         nd.rotation_euler = (math.radians(-35 if dy >= 0 else 35), math.radians(-17), 0)
         parts.append(nd)
     # hood: an arched visor over the dials (top view: the arch outline around the gauges)
@@ -485,7 +485,7 @@ def dash():
         z = 0.70 + 0.065 * arch ** 0.6 * (0.4 + 0.6 * math.sin(math.pi / 2 * min(1, v * 1.4))) - 0.02 * smooth(0.85, 1.0, v)
         return Vector((x, y, z))
     parts.append(shell("gauge_hood", 21, 9, hood_f, lambda u, v: Vector((0.0, 0, -0.035 - 0.03 * (1 - u * u))), "soft", 2))
-    parts.append(rbox("gauge_backplate", gc + gn * 0.006, (0.012, 0.24, 0.12), "gloss", rot=(0, math.radians(-17), 0), bevel=0.01))
+    parts.append(rbox("gauge_backplate", gc - gn * 0.008, (0.012, 0.24, 0.12), "gloss", rot=(0, math.radians(-17), 0), bevel=0.01))
     # centre stack: piano-black panel with the screen, hazard, climate panel + 2 knobs
     sn = Vector((-1, 0, 0.42)).normalized(); rot_st = (0, math.radians(-23), 0)
     parts.append(rbox("stack_panel", (0.80, 0.0, 0.565), (0.02, 0.25, 0.17), "gloss", rot=rot_st, bevel=0.012))
