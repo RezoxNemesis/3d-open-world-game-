@@ -191,6 +191,19 @@ def build(p):
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
     body.name = p["name"]
+    # final lift: soles on z=0, measured on the joined (export) mesh
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    me = ev.to_mesh()
+    minz2 = min((body.matrix_world @ v.co).z for v in me.vertices)
+    ev.to_mesh_clear()
+    for o in bpy.data.objects:
+        if o.parent is None:
+            o.location.z -= minz2
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    print("LIFT2", round(-minz2, 3))
     out = os.path.join(out_dir, p["name"] + ".glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True,
