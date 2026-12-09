@@ -19,7 +19,7 @@ def _ground(w, x, y, ignore):
     return t[4].z, (t[9].get_actor_label() if t[9] else "")
 
 
-def spots(max_r=420.0, min_r=25.0, spacing=6.0, kinds=("primary", "secondary", "tertiary", "residential", "unclassified")):
+def spots(max_r=75.0, min_r=10.0, spacing=5.0, kinds=("primary", "secondary", "tertiary", "residential", "unclassified")):
     m = json.load(open(CITY))
     junc = [tuple(v) for v in m["junctions"].values() if math.hypot(*v) < max_r + 40]
     out = []
@@ -38,7 +38,7 @@ def spots(max_r=420.0, min_r=25.0, spacing=6.0, kinds=("primary", "secondary", "
             while s < L:
                 x, y = a[0] + fx * s, a[1] + fy * s
                 d0 = math.hypot(x, y)
-                if min_r < d0 < max_r and all(math.hypot(x - j[0], y - j[1]) > 18 for j in junc):
+                if min_r < d0 < max_r and all(math.hypot(x - j[0], y - j[1]) > 11 for j in junc):
                     off = r["w"] / 2 - 1.25
                     out.append((x + rx * off, y + ry * off, math.degrees(math.atan2(fy, fx)), r["a"]))
                 s += spacing
@@ -78,7 +78,7 @@ def park(n=6):
     res = []
     for a, (x, y, yaw, z0) in zip(cars + bikes, placed):
         bike = a in bikes
-        a.set_actor_location_and_rotation(unreal.Vector(x * 100, y * 100, z0 + (15 if bike else 49)),
+        a.set_actor_location_and_rotation(unreal.Vector(x * 100, y * 100, z0 + (14 if bike else 49)),
                                           unreal.Rotator(0, 0, yaw), False, True)
         res.append((a.get_actor_label(), round(x, 1), round(y, 1), round(yaw)))
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
