@@ -19,7 +19,7 @@ MATS = {"TC_Paint": ((0.3, 0.3, 0.3), 0.25, 0.6, None), "TC_Glass": ((0.01, 0.01
 
 
 # ------------------------------------------------------------------ lanes
-def lanes(radius=520.0, trim=5.0):
+def lanes(radius=900.0, trim=5.0):
     m = json.load(open(CITY))
     out = []          # (start_node, end_node, pts_cm, speed, road_id)
     for ri, r in enumerate(m["roads"]):
@@ -197,7 +197,7 @@ def _put(bp, graph, dsl):
 def traffic_bp(data):
     bp = make_bp("BP_Traffic")
     have = [str(v) for v in BT.list_variables(bp)]
-    ARR = unreal.ContainerType.ARRAY if hasattr(unreal, "ContainerType") else unreal.PinContainerType.ARRAY
+    ARR = importlib.import_module("editor_toolset.toolsets.blueprint").ContainerType.ARRAY
     for n, t in (("LP", "Vector"), ("LS", "int"), ("LC", "int"), ("LV", "float"), ("NS", "int"), ("NC", "int"), ("NL", "int"),
                  ("CL", "int"), ("CP", "int"), ("CK", "int"), ("CS", "float"), ("CV", "float"), ("CB", "float")):
         if n not in have:
