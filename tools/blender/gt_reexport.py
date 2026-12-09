@@ -63,7 +63,9 @@ def move_handles(o):
     me = o.data
     tip = me.materials.find("GTTip")
     moved = 0
-    for v in me.vertices:
+    tipv = {i for pl in me.polygons if pl.material_index == tip for i in pl.vertices}
+    for vi in tipv:
+        v = me.vertices[vi]
         c = v.co
         if 0.58 < c.z < 0.65 and 0.90 < abs(c.y) < 1.03:
             for hx, dx in ((0.82, -0.54), (-0.07, -0.75)):
