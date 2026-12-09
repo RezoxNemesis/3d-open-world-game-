@@ -12,6 +12,25 @@ spec_file, out_dir, only = a[0], a[1], set(a[2:])
 from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 
 people = json.load(open(spec_file))
+from mathutils import Vector, Matrix
+MANNY_DIRS = {}
+_manny_fbx = os.path.expanduser("~/Games/LumenNYC/work/rider/manny.fbx")
+if os.path.isfile(_manny_fbx):
+    _before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=_manny_fbx)
+    _new = [o for o in bpy.data.objects if o not in _before]
+    _arm = next(o for o in _new if o.type == "ARMATURE")
+    _mw = _arm.matrix_world
+    for b in _arm.data.bones:
+        # direction towards the first child that carries the chain (skip twist/ik helper bones)
+        kids = [c for c in b.children if "twist" not in c.name and not c.name.startswith("ik_")]
+        if kids:
+            c = kids[0]
+            v = (_mw @ c.head_local) - (_mw @ b.head_local)
+            if v.length > 1e-5:
+                MANNY_DIRS[b.name] = (c.name, tuple(v.normalized()))
+    for o in _new:
+        bpy.data.objects.remove(o, do_unlink=True)
 os.makedirs(out_dir, exist_ok=True)
 
 
@@ -80,6 +99,42 @@ def build(p):
             alpha_in.default_value = 1.0
             m.surface_render_method = "DITHERED"
         bsdf.inputs["Roughness"].default_value = 0.55 if "body" in m.name else 0.75
+    # match the Unreal mannequin's rest pose (A-pose): point every bone the way the same-named Manny bone points,
+    # bake that into the meshes and make it the new rest pose, so Unreal's retargeter sees matching poses
+    if MANNY_DIRS:
+        arm0 = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+        bpy.context.view_layer.objects.active = arm0
+        bpy.ops.object.mode_set(mode="POSE")
+        mw = arm0.matrix_world
+        for pb in arm0.pose.bones:
+            d = MANNY_DIRS.get(pb.name)
+            if not d:
+                continue
+            child, tgt = d
+            ch = arm0.pose.bones.get(child)
+            if ch is None:
+                continue
+            bpy.context.view_layer.update()
+            cur = (mw @ ch.head) - (mw @ pb.head)
+            if cur.length < 1e-5:
+                continue
+            q = cur.normalized().rotation_difference(Vector(tgt))
+            M = pb.matrix.copy(); loc = M.to_translation()
+            R = (mw.inverted().to_3x3() @ q.to_matrix() @ mw.to_3x3()).to_4x4()
+            pb.matrix = Matrix.Translation(loc) @ R @ Matrix.Translation(-loc) @ M
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.context.view_layer.update()
+        for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+            md = next((m for m in o.modifiers if m.type == "ARMATURE"), None)
+            if md:
+                bpy.context.view_layer.objects.active = o
+                bpy.ops.object.modifier_apply(modifier=md.name)
+                nm = o.modifiers.new("Armature", "ARMATURE"); nm.object = arm0
+        bpy.context.view_layer.objects.active = arm0
+        bpy.ops.object.mode_set(mode="POSE")
+        bpy.ops.pose.select_all(action="SELECT")
+        bpy.ops.pose.armature_apply(selected=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
     # one skinned mesh per person (body, clothes, hair, eyes...) so Unreal gets a single skeletal mesh
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
