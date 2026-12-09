@@ -17,7 +17,7 @@
     (bind body (Variables|Character|GetMesh))
     (Components|SkeletalMesh|SetAnimInstanceClass :self body :NewClass "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")
     (Variables|Default|SetLook (Math|Random|RandomIntegerinRange 0 11))
-    (PerformanceCapture|Retarget|SetForceMeshesFollowLeader :self (Variables|Default|GetRetarget) :bInForceFollowLeader false)
+    (PerformanceCapture|Retarget|SetForceMeshesFollowLeader :self (Variables|Default|GetRetarget) :bInBool false)
     (PerformanceCapture|Retarget|SetSourcePerformerMesh :self (Variables|Default|GetRetarget) :InPerformerMesh body)
     (PerformanceCapture|Retarget|SetControlledMesh :self (Variables|Default|GetRetarget) :InControlledMesh (Variables|Default|GetPerson))
     (Rendering|SetVisibility :self body :bNewVisibility false :bPropagateToChildren false)
