@@ -334,6 +334,8 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
             while h[0] is None and abs(yy) > 0.02:     # past the rounded corner: step back toward the centre line
                 yy -= math.copysign(0.01, yy)
                 h = bvh.ray_cast(Vector((4.0 if front else -4.0, yy, z)), d)
+            if h[0] is not None and ((front and h[0].x < XF - 0.40) or ((not front) and h[0].x > XR + 0.40)):
+                h = (None,)                              # went past the end face (over the top): not on this face
             if h[0] is None:
                 return None
             last = h[0]
@@ -353,9 +355,8 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
 def details(body, pieces):
     parts = []
     bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(body.matrix_world)
-    hp = pieces["hood"]; bm2 = bmesh.new(); bm2.from_mesh(hp.data)
-    me_tmp = bpy.data.meshes.new("tmp"); bm2.to_mesh(me_tmp); bm2.free()
-    bm.from_mesh(me_tmp); bpy.data.meshes.remove(me_tmp)
+    for pn in ("hood", "trunk"):
+        bm.from_mesh(pieces[pn].data)
     bvh = BVHTree.FromBMesh(bm); bm.free()
     add = lambda o: o is not None and parts.append(o)
     for s in (1, -1):
@@ -379,11 +380,11 @@ def details(body, pieces):
                    lambda y: 0.105 - 0.03 * (y / 0.6) ** 2, 21, 6, "mesh", 0.004, 0.006))
     add(surf_patch("gt_splitter", bvh, True, -0.80, 0.80, lambda y: -0.245, lambda y: -0.215, 21, 2, "trim", 0.012, 0.02))
     # rear: full-width light bar inside a dark lens band, lower diffuser band
-    add(surf_patch("gt_tail_lens", bvh, False, -0.90, 0.90, lambda y: 0.625, lambda y: 0.695, 31, 4, "lens", 0.002, 0.008))
-    add(surf_patch("gt_tail", bvh, False, -0.88, 0.88, lambda y: 0.652, lambda y: 0.668, 31, 2, "tail", 0.004, 0.004))
+    add(surf_patch("gt_tail_lens", bvh, False, -0.62, 0.62, lambda y: 0.485, lambda y: 0.545, 31, 4, "lens", 0.002, 0.008))
+    add(surf_patch("gt_tail", bvh, False, -0.60, 0.60, lambda y: 0.508, lambda y: 0.522, 31, 2, "tail", 0.004, 0.004))
     for s in (1, -1):
-        add(surf_patch("gt_tail_end_%d" % s, bvh, False, min(s * 0.80, s * 0.88), max(s * 0.80, s * 0.88),
-                       lambda y: 0.60, lambda y: 0.70, 4, 4, "tail", 0.004, 0.004))
+        add(surf_patch("gt_tail_end_%d" % s, bvh, False, min(s * 0.52, s * 0.62), max(s * 0.52, s * 0.62),
+                       lambda y: 0.44, lambda y: 0.55, 4, 4, "tail", 0.004, 0.004))
     add(surf_patch("gt_diffuser_band", bvh, False, -0.75, 0.75, lambda y: -0.23, lambda y: -0.05, 21, 5, "trim", 0.003, 0.01))
     import chassis_build as cb
     xr = surf_x(bvh, 0, -0.16, front=False) or -2.33

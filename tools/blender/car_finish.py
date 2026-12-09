@@ -149,6 +149,18 @@ def box_uv(obj, tiles):
     bm.to_mesh(me); bm.free()
 
 
+def smooth_by_angle(o, deg=35):
+    """sharp edges stay sharp (no smeared shading on thin shells after decimation)."""
+    me = o.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    lim = math.radians(deg)
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0) > lim) and len(e.link_faces) == 2
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(me); bm.free()
+
+
 def make_lods(obj, ratios=(0.35, 0.12, 0.04)):
     lods = []
     for k, r in enumerate(ratios, 1):
@@ -159,6 +171,7 @@ def make_lods(obj, ratios=(0.35, 0.12, 0.04)):
         o.modifiers.move(len(o.modifiers) - 1, 0)
         with bpy.context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_apply(modifier="dec")
+        smooth_by_angle(o)
         o.hide_set(True); o.hide_render = True
         lods.append(o)
     return lods
@@ -183,6 +196,7 @@ def finish(name, out_dir):
         bpy.data.objects.remove(o, do_unlink=True)
     made = make_textures(os.path.join(out_dir, "textures"))
     box_uv(mesh, made)
+    smooth_by_angle(mesh, 50)
     lods = make_lods(mesh)
     export(arm, mesh, os.path.join(out_dir, name + ".fbx"))
     for k, o in enumerate(lods, 1):
