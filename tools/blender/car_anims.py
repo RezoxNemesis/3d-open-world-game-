@@ -14,6 +14,8 @@ import bpy, os, json, math
 from mathutils import Vector, Matrix, Quaternion
 
 W = os.path.expanduser("~/Games/LumenNYC/work")
+RIG = os.environ.get("LUMEN_RIG", W + "/rider/manny.fbx")      # LUMEN_RIG=.../vikas_body.fbx builds them on the hero's own MetaHuman body
+SUF = os.environ.get("LUMEN_SUFFIX", "")                         # e.g. "_MH" -> A_GT_Enter_MH
 OUT = W + "/car_anim/"
 os.makedirs(OUT + "preview", exist_ok=True)
 FPS = 30
@@ -25,7 +27,9 @@ BX = R @ Matrix.Translation(-A)               # car space -> mannequin space
 bpy.ops.wm.read_homefile(use_empty=True)
 sc = bpy.context.scene
 sc.render.fps = FPS
-bpy.ops.import_scene.fbx(filepath=W + "/rider/manny.fbx")
+bpy.ops.import_scene.fbx(filepath=RIG)
+for _o in [o for o in bpy.data.objects if o.type == "MESH"][1:]:
+    pass
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 manny_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 before = set(bpy.data.objects)
@@ -361,12 +365,12 @@ def make_action(name, frames, fn):
 T_END = 3.8
 N = int(round(T_END * FPS))
 STEP = 2
-enter = make_action("A_GT_Enter", list(range(0, N + 1, STEP)) + ([N] if N % STEP else []), lambda f: pose_at(f / FPS))
-sit = make_action("A_GT_Sit", [0, 1], lambda f: pose_at(T_END))
+enter = make_action("A_GT_Enter" + SUF, list(range(0, N + 1, STEP)) + ([N] if N % STEP else []), lambda f: pose_at(f / FPS))
+sit = make_action("A_GT_Sit" + SUF, [0, 1], lambda f: pose_at(T_END))
 LB = {"twist": -42.0, "look": -55.0, "lean": -6.0, "roll": 0.0, "P": V((0.17, 0.39, SEATZ)), "H": 0.0,
       "hands": {"l": ("hold", wheel_point(0), 1.0, 0.0, 1.0), "r": ("hold", V((0.02, -0.30, 0.83)), 1.0, 0.0, 0.6)},
       "feet": {"l": PEDAL["l"], "r": PEDAL["r"]}}
-look = make_action("A_GT_LookBack", [0, 1], lambda f: pose_at(T_END, LB))
+look = make_action("A_GT_LookBack" + SUF, [0, 1], lambda f: pose_at(T_END, LB))
 
 # door curve + attach for Unreal
 json.dump({"fps": FPS, "length": T_END, "door_front_l_deg": [[round(f / FPS, 3), round(door_angle(f / FPS), 2)] for f in range(0, N + 1)]},

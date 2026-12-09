@@ -9,8 +9,8 @@ SRC = os.path.expanduser("~/Games/LumenNYC/work/car_anim/")
 GT = "/Game/Lumen/Vehicles/LumenGT"
 
 
-def import_anims(names=("A_GT_Enter", "A_GT_Sit", "A_GT_LookBack"), src=None):
-    skel = unreal.load_asset(SKEL)
+def import_anims(names=("A_GT_Enter", "A_GT_Sit", "A_GT_LookBack"), src=None, skel_path=None):
+    skel = unreal.load_asset(skel_path or SKEL)
     tasks = []
     for n in names:
         ui = unreal.FbxImportUI()
