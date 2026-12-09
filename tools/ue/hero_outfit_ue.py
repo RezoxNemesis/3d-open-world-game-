@@ -49,16 +49,27 @@ def material(name, color, rough):
     return mat
 
 
+SHORT_MI = "/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Clothing/MI_WI_DefaultGarment_None_1_M_DG_bodyShapeA_Short"
+
+
 def materials(m):
-    mats = m.get_editor_property("materials")
-    for sm in mats:
+    """jeans share the MetaHuman shorts' denim material instance (same look where they meet); sneakers get plain PBR"""
+    m.modify()
+    new = []
+    for sm in m.get_editor_property("materials"):
         n = str(sm.get_editor_property("material_slot_name"))
-        key = [k for k in COLORS if k in n]
-        if key:
-            sm.set_editor_property("material_interface", material(key[0], *COLORS[key[0]]))
-    m.set_editor_property("materials", mats)
-    EAL.save_loaded_asset(m)
-    print([str(s.get_editor_property("material_slot_name")) for s in mats])
+        if n == "Hero_Jeans":
+            mi = unreal.load_asset(SHORT_MI)
+        else:
+            key = [k for k in COLORS if k in n]
+            mi = material(key[0], *COLORS[key[0]]) if key else sm.get_editor_property("material_interface")
+            mi.set_editor_property("used_with_skeletal_mesh", True)
+            EAL.save_loaded_asset(mi)
+        new.append(unreal.SkeletalMaterial(material_interface=mi, material_slot_name=sm.get_editor_property("material_slot_name"),
+                                           uv_channel_data=sm.get_editor_property("uv_channel_data")))
+    m.set_editor_property("materials", new)
+    EAL.save_loaded_asset(m, False)
+    print([s.get_editor_property("material_interface").get_name() for s in m.get_editor_property("materials")])
 
 
 def add_to_hero(m):
