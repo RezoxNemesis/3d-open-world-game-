@@ -41,7 +41,8 @@ def main(folder):
                         "-m", MODELS, "--bg-only", "--dump-bg"], env=env, capture_output=True)
         co = os.path.join(cut, r["name"] + "_cutout.png")
         refs.append(dict(r, image=co if os.path.isfile(co) else src, cutout=os.path.isfile(co), crop=None))
-    args = {"out": folder, "refs": refs}
+    args = {"out": folder, "refs": refs, "improve": g.get("improve", ["reshape", "project"]),
+            "reshape_rounds": g.get("reshape_rounds", 3)}
     aj = os.path.join(folder, "guided_args.json")
     json.dump(args, open(aj, "w"), indent=1)
     p = subprocess.Popen(blender_cmd() + ["-b", g["asset"], "--python", os.path.join(HERE, "guided.py"), "--", aj],

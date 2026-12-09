@@ -1340,10 +1340,14 @@ class MainWindow(QMainWindow):
             if line.startswith("GUIDED_STEP"):
                 self._show_notice("🧭 Guided Mode: " + line.split(" ", 2)[-1], "notice", 0)
             elif line.startswith("GUIDED_STAGE"):
-                path = line.split(" ", 1)[1].strip()
+                rest = line.split(" ", 1)[1].strip()
+                path, label = (rest.split("|", 1) + ["Blender body"])[:2]
                 self.viewer.show_model(path)
-                it = QListWidgetItem("1 · Blender asset (structure, parts, joints)"); it.setData(Qt.UserRole, path)
-                self.stage_list.addItem(it)
+                it = QListWidgetItem(label); it.setData(Qt.UserRole, path)
+                self.stage_list.addItem(it); self.stage_list.setCurrentItem(it)
+            elif line.startswith("GUIDED_SCORE"):
+                _, step, val = line.split()
+                self._show_notice(f"🧭 Guided Mode: {step} → outline match {float(val) * 100:.1f}%", "notice", 0)
             elif line.startswith("GUIDED_DONE"):
                 self._guided_report(line.split(" ", 1)[1].strip())
 
@@ -1354,6 +1358,9 @@ class MainWindow(QMainWindow):
             return
         self._guided_sheet = rep.get("sheet")
         parts = [f"{v['name']} {v['outline_match'] * 100:.0f}%" for v in rep.get("views", [])]
+        steps = rep.get("steps", [])
+        if len(steps) > 1:
+            parts.append(f"(started at {steps[0]['score'] * 100:.0f}% average, now {rep.get('score', 0) * 100:.0f}%)")
         probs = rep.get("inspect", {}).get("problems", [])
         msg = "🧭 Guided Mode finished. Outline match: " + ", ".join(parts)
         msg += (" · problems: " + "; ".join(probs[:3])) if probs else " · every part is attached, no gaps or crossings"

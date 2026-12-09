@@ -399,61 +399,296 @@ def colour_match(fit, objs_mats):
 
 
 # ------------------------------------------------------------------ main
-def run(args):
-    out = args["out"]
-    os.makedirs(out, exist_ok=True)
-    t0 = time.time()
-    print("GUIDED_STEP 1 Checking every part inside and out", flush=True)
-    rep = {"inspect": inspect(), "views": []}
-    st = os.path.join(out, "stages")
-    os.makedirs(st, exist_ok=True)
-    try:
-        for o in bpy.context.selected_objects:
-            o.select_set(False)
-        for o in bpy.context.scene.objects:
-            if o.type == "MESH" and o.visible_get():
-                o.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(st, "01_blender_asset.glb"), use_selection=True,
-                                  export_format="GLB", export_apply=True)
-        print("GUIDED_STAGE " + os.path.join(st, "01_blender_asset.glb"), flush=True)
-    except Exception as e:
-        print("GUIDED_WARN export failed", e, flush=True)
+# ------------------------------------------------------------------ export / check helpers
+def export_stage(path):
+    for o in bpy.context.scene.objects:
+        o.select_set(o.type == "MESH" and o.visible_get())
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_apply=True)
+
+
+def check_all(args, out, tag):
     P = sample_points()
     lo, hi = P.min(0), P.max(0)
     centre = Vector(((lo + hi) / 2).tolist())
     radius = float(np.linalg.norm(hi - lo) / 2)
-    for k, spec in enumerate(args["refs"]):
-        print("GUIDED_STEP %d Finding the camera of picture '%s' and comparing outlines" % (k + 2, spec["name"]), flush=True)
+    views, fits = [], {}
+    for spec in args["refs"]:
         fit = align(spec, P, centre, radius)
-        diffs = outline_diffs(fit, P)
-        ov = os.path.join(out, "overlay_%s.png" % spec["name"])
+        ov = os.path.join(out, "overlay_%s_%s.png" % (tag, spec["name"]))
         overlay_png(fit, ov)
-        make_camera(spec, fit)
-        if spec.get("view") == "side":
-            pr = side_profile(fit)
-            json.dump({"profile": pr, "iou": fit["iou"]}, open(os.path.join(out, "side_profile.json"), "w"))
-            rep["side_profile"] = os.path.join(out, "side_profile.json")
-        rep["views"].append({"name": spec["name"], "view": spec.get("view"), "outline_match": fit["iou"],
-                             "camera": {"turn": fit["yaw"], "tilt": fit["pitch"], "lens_fov": round(fit["fov"], 1)},
-                             "differences": diffs, "overlay": ov})
-    rep["seconds"] = round(time.time() - t0, 1)
-    # one sheet with every overlay, for the app's report button
+        fits[spec["name"]] = fit
+        views.append({"name": spec["name"], "view": spec.get("view"), "outline_match": fit["iou"],
+                      "camera": {"turn": fit["yaw"], "tilt": fit["pitch"], "lens_fov": round(fit["fov"], 1)},
+                      "differences": outline_diffs(fit, P), "overlay": ov})
+    score = float(np.mean([v["outline_match"] for v in views]))
+    return views, fits, score
+
+
+def sheet_png(paths, dst):
+    ims = [bpy.data.images.load(p) for p in paths]
+    h = 420
+    ws = [int(i.size[0] * h / i.size[1]) for i in ims]
+    sheet = np.zeros((h, sum(ws), 4), np.float32); sheet[..., 3] = 1
+    x = 0
+    for im, w in zip(ims, ws):
+        a = np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)
+        yi = (np.arange(h) * im.size[1] / h).astype(int); xi = (np.arange(w) * im.size[0] / w).astype(int)
+        sheet[:, x:x + w] = a[yi][:, xi]; x += w
+    sh = bpy.data.images.new("guided_sheet", sheet.shape[1], h, alpha=True)
+    sh.pixels[:] = sheet.ravel(); sh.filepath_raw = dst; sh.file_format = "PNG"; sh.save()
+    return dst
+
+
+# ------------------------------------------------------------------ IMPROVE 1: Forge reshapes the body
+FIXED = ("wheel",)                                   # wheels keep their size and place (game rig)
+
+
+def shell_objects():
+    return [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()
+            and not any(k in o.name for k in FIXED)]
+
+
+def model_top(xs_bins):
+    """Model's top silhouette z per x bin (points near the centre plane and on the shell)."""
+    P = sample_points(160000)
+    top = np.full(len(xs_bins) - 1, np.nan)
+    idx = np.digitize(P[:, 0], xs_bins) - 1
+    for i in range(len(top)):
+        sel = idx == i
+        if sel.any():
+            top[i] = P[sel, 2].max()
+    return top, P[:, 0].min(), P[:, 0].max()
+
+
+def reshape_field(fit):
+    """Height correction dz(x) and end stretch from the side picture, smooth, joint-safe."""
+    prof = np.array(side_profile(fit))
+    if len(prof) < 20:
+        return None
+    bins = np.arange(-3.2, 3.2001, 0.05)
+    xc = (bins[:-1] + bins[1:]) / 2
+    mt, mx0, mx1 = model_top(bins)
+    rt = np.full(len(xc), np.nan)
+    idx = np.digitize(prof[:, 0], bins) - 1
+    for i in range(len(xc)):
+        sel = idx == i
+        if sel.any():
+            rt[i] = np.median(prof[sel, 1])
+    dz = rt - mt
+    ok = ~np.isnan(dz) & (mt < 1.47) & (rt < 1.47)        # ignore the roof sign (both sides have one)
+    if ok.sum() < 10:
+        return None
+    dz = np.interp(xc, xc[ok], np.clip(dz[ok], -0.15, 0.15))
+    k = np.ones(7) / 7
+    dz = np.convolve(np.pad(dz, 3, mode="edge"), k, mode="valid")
+    return {"x": xc.tolist(), "dz": dz.tolist(), "ref_x0": float(prof[:, 0].min()), "ref_x1": float(prof[:, 0].max()),
+            "mod_x0": float(mx0), "mod_x1": float(mx1)}
+
+
+def deform_point(p, F, amount=1.0):
+    x, y, z = p
+    w = min(1.0, max(0.0, (z - 0.42) / 0.45))           # underside, sills and wheel arches stay put
+    z2 = z + amount * w * float(np.interp(x, F["x"], F["dz"]))
+    x2 = x
+    if x > 1.9 and F["mod_x1"] > 1.95:
+        x2 = 1.9 + (x - 1.9) * (1 + amount * ((F["ref_x1"] - 1.9) / (F["mod_x1"] - 1.9) - 1))
+    elif x < -1.9 and F["mod_x0"] < -1.95:
+        x2 = -1.9 + (x + 1.9) * (1 + amount * ((F["ref_x0"] + 1.9) / (F["mod_x0"] + 1.9) - 1))
+    return (x2, y, z2)
+
+
+def apply_reshape(F, amount):
+    for o in shell_objects():
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        M, Mi = o.matrix_world, o.matrix_world.inverted()
+        for v in o.data.vertices:
+            w = M @ v.co
+            v.co = Mi @ Vector(deform_point(w, F, amount))
+        o.data.update()
+        if "pivot" in o.keys():
+            o["pivot"] = list(deform_point(tuple(o["pivot"]), F, amount))
+
+
+def snapshot():
+    return {o.name: [v.co.copy() for v in o.data.vertices] for o in shell_objects()}
+
+
+def restore(snap):
+    for o in shell_objects():
+        if o.name in snap:
+            for v, c in zip(o.data.vertices, snap[o.name]):
+                v.co = c
+            o.data.update()
+
+
+# ------------------------------------------------------------------ IMPROVE 2: Forge paints picture detail
+TEX_MATS = {"Rubber", "Plate", "Trim", "HeadLight", "Lens", "TailLight", "TailDark", "Indicator", "Chrome", "Rim"}
+
+
+def save_ref_png(fit, path):
+    rgb = fit["rgb"]
+    H, W = rgb.shape[:2]
+    im = bpy.data.images.new(os.path.basename(path), W, H, alpha=True)
+    px = np.concatenate([rgb[::-1], np.ones((H, W, 1), np.float32)], 2)
+    im.pixels[:] = px.ravel()
+    im.filepath_raw = path; im.file_format = "PNG"; im.save()
+    return im
+
+
+def project_pictures(fits, out):
+    """Every texture-type face gets the real picture pixels from the reference camera that sees it most
+    squarely (and unblocked). Paint, glass and the rest keep their real materials."""
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
+    dg = bpy.context.evaluated_depsgraph_get()
+    bm_all = bmesh.new()
+    for o in objs:
+        t = bmesh.new(); t.from_object(o, dg); t.transform(o.matrix_world)
+        me = bpy.data.meshes.new("tmp"); t.to_mesh(me); t.free(); bm_all.from_mesh(me); bpy.data.meshes.remove(me)
+    bvh = BVHTree.FromBMesh(bm_all)
+    imgs, painted = {}, 0
+    for name, fit in fits.items():
+        imgs[name] = save_ref_png(fit, os.path.join(out, "tex_%s.png" % name))
+    for o in objs:
+        mats = [s.material for s in o.material_slots]
+        me = o.data
+        M = o.matrix_world
+        Nm = M.to_3x3().inverted().transposed()
+        uvs = {}
+        new_idx = {}
+        changed = False
+        for poly in me.polygons:
+            m = mats[poly.material_index] if poly.material_index < len(mats) else None
+            if not m or m.name.split("__")[0] not in TEX_MATS:
+                continue
+            c = M @ poly.center
+            n = (Nm @ poly.normal).normalized()
+            best = None
+            for name, fit in fits.items():
+                d = (c - fit["eye"])
+                dist = d.length
+                cosv = -n.dot(d / dist)
+                if cosv < 0.35:
+                    continue
+                hit = bvh.ray_cast(fit["eye"], d / dist, dist + 0.01)
+                if hit[0] is None or (hit[0] - c).length > 0.02:
+                    continue
+                if best is None or cosv > best[0]:
+                    best = (cosv, name)
+            if not best:
+                continue
+            name = best[1]
+            fit = fits[name]
+            key = (m.name.split("__")[0], name)
+            if key not in new_idx:
+                pm = bpy.data.materials.get(key[0] + "__" + name) or make_proj_mat(m, key[0] + "__" + name, imgs[name], "proj_" + name)
+                if pm.name not in [s.material.name for s in o.material_slots if s.material]:
+                    o.data.materials.append(pm)
+                new_idx[key] = [s.material.name if s.material else "" for s in o.material_slots].index(pm.name)
+            if name not in uvs:
+                uvs[name] = me.uv_layers.get("proj_" + name) or me.uv_layers.new(name="proj_" + name)
+            uvl = uvs[name]
+            s_, cx, cy, uc, vc = fit["tr"]
+            f = 1.0 / math.tan(math.radians(fit["fov"]) / 2)
+            H, W = fit["rgb"].shape[:2]
+            sd = fit["s"]
+            for li in poly.loop_indices:
+                wv = M @ me.vertices[me.loops[li].vertex_index].co
+                rel = wv - fit["eye"]
+                z = rel.dot(fit["fwd"]); xx = rel.dot(fit["right"]); yy = rel.dot(fit["up"])
+                u, v = xx / z * f, -yy / z * f
+                px = ((u - uc) * s_ + cx) / sd
+                py = ((v - vc) * s_ + cy) / sd
+                uvl.data[li].uv = (px / W, 1 - py / H)
+            poly.material_index = new_idx[key]
+            painted += 1
+            changed = True
+        if changed:
+            me.update()
+    return painted
+
+
+def make_proj_mat(base, name, img, uvname):
+    m = base.copy()
+    m.name = name
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img; tex.interpolation = "Cubic"
+    uv = nt.nodes.new("ShaderNodeUVMap"); uv.uv_map = uvname
+    nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    if "Emission Color" in b.inputs and b.inputs["Emission Strength"].default_value > 0:
+        nt.links.new(tex.outputs["Color"], b.inputs["Emission Color"])
+    return m
+
+
+# ------------------------------------------------------------------ main
+def run(args):
+    out = args["out"]
+    os.makedirs(out, exist_ok=True)
+    st = os.path.join(out, "stages")
+    os.makedirs(st, exist_ok=True)
+    t0 = time.time()
+    print("GUIDED_STEP 1 Checking every part inside and out", flush=True)
+    rep = {"inspect": inspect(), "steps": []}
     try:
-        ims = [bpy.data.images.load(v["overlay"]) for v in rep["views"]]
-        h = 420
-        ws = [int(i.size[0] * h / i.size[1]) for i in ims]
-        sheet = np.zeros((h, sum(ws), 4), np.float32); sheet[..., 3] = 1
-        x = 0
-        for im, w in zip(ims, ws):
-            a = np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)
-            yi = (np.arange(h) * im.size[1] / h).astype(int); xi = (np.arange(w) * im.size[0] / w).astype(int)
-            sheet[:, x:x + w] = a[yi][:, xi]; x += w
-        sh = bpy.data.images.new("guided_sheet", sheet.shape[1], h, alpha=True)
-        sh.pixels[:] = sheet.ravel(); sh.filepath_raw = os.path.join(out, "guided_sheet.png"); sh.file_format = "PNG"; sh.save()
-        rep["sheet"] = sh.filepath_raw
+        export_stage(os.path.join(st, "01_blender_body.glb"))
+        print("GUIDED_STAGE %s|1 · Blender body (structure, parts, joints)" % os.path.join(st, "01_blender_body.glb"), flush=True)
+    except Exception as e:
+        print("GUIDED_WARN export failed", e, flush=True)
+    print("GUIDED_STEP 2 Finding every picture's camera and comparing outlines", flush=True)
+    views, fits, score = check_all(args, out, "check")
+    rep["views"] = views
+    rep["steps"].append({"step": "check", "score": round(score, 3)})
+    print("GUIDED_SCORE check %.3f" % score, flush=True)
+    improve = args.get("improve", [])
+    n = 1
+    if "reshape" in improve and any(s.get("view") == "side" for s in args["refs"]):
+        for rnd in range(1, int(args.get("reshape_rounds", 3)) + 1):
+            side = next(s["name"] for s in args["refs"] if s.get("view") == "side")
+            F = reshape_field(fits[side])
+            if not F:
+                break
+            snap = snapshot()
+            best = (score, None)
+            for amt in (0.5, 1.0):
+                restore(snap)
+                apply_reshape(F, amt)
+                print("GUIDED_STEP 3 OREZ Forge reshaping the body, round %d (%.0f%%)" % (rnd, amt * 100), flush=True)
+                v2, f2, s2 = check_all(args, out, "r%d" % rnd)
+                if s2 > best[0] + 0.002:
+                    best = (s2, amt, v2, f2)
+            if best[1] is None:
+                restore(snap)
+                print("GUIDED_STEP 3 Reshape round %d did not improve the match; kept the previous shape" % rnd, flush=True)
+                break
+            restore(snap); apply_reshape(F, best[1])
+            score, views, fits = best[0], best[2], best[3]
+            n += 1
+            pth = os.path.join(st, "%02d_reshaped_round%d.glb" % (n, rnd))
+            export_stage(pth)
+            print("GUIDED_STAGE %s|%d · Forge reshaped, round %d (match %.0f%%)" % (pth, n, rnd, score * 100), flush=True)
+            print("GUIDED_SCORE reshape%d %.3f" % (rnd, score), flush=True)
+            rep["steps"].append({"step": "reshape round %d" % rnd, "amount": best[1], "score": round(score, 3)})
+    if "project" in improve:
+        print("GUIDED_STEP 4 OREZ Forge painting picture detail onto lamps, grille, tyres, plates", flush=True)
+        cnt = project_pictures(fits, out)
+        n += 1
+        pth = os.path.join(st, "%02d_picture_detail.glb" % n)
+        export_stage(pth)
+        print("GUIDED_STAGE %s|%d · Forge painted picture detail (%d faces)" % (pth, n, cnt), flush=True)
+        rep["steps"].append({"step": "picture detail", "faces": cnt})
+    rep["views"] = views
+    rep["score"] = round(score, 3)
+    if improve:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "improved.blend"), copy=True)
+        rep["improved_blend"] = os.path.join(out, "improved.blend")
+    rep["seconds"] = round(time.time() - t0, 1)
+    try:
+        rep["sheet"] = sheet_png([v["overlay"] for v in views], os.path.join(out, "guided_sheet.png"))
     except Exception as e:
         print("GUIDED_WARN sheet", e, flush=True)
-    json.dump(rep, open(os.path.join(out, "guided_report.json"), "w"), indent=1)
+    json.dump(rep, open(os.path.join(out, "guided_report.json"), "w"), indent=1, default=str)
     return rep
 
 
