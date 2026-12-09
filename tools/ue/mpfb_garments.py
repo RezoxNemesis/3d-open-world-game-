@@ -65,12 +65,8 @@ def _shell(body, name, keep, offset, thick, mat):
     for v in bm.verts:
         v.co += v.normal * offset
     # cloth, not skin: smooth away the anatomy and the stair-stepped cut edges
-    for _ in range(30):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.8, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    # smoothing shrinks the shell: push it back out over the body (bridges the chest like real fabric)
-    bm.normal_update()
-    for v in bm.verts:
-        v.co += v.normal * 0.006
+    for _ in range(4):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * 0.002
@@ -199,6 +195,187 @@ def skirt(body, arm, L, color, hem=None, flare=0.10, name="skirt", rings=10, seg
     return o
 
 
+def _bone_head(arm, b):
+    return arm.matrix_world @ arm.data.bones[b].head_local
+
+
+def _body_pts(body, groups=None, exclude=ARMS, minw=0.3):
+    """world positions of body vertices (optionally only those weighted to groups)"""
+    me = body.data
+    mw = body.matrix_world
+    names = {g.index: g.name for g in body.vertex_groups}
+    out = []
+    for v in me.vertices:
+        w = {names[g.group]: g.weight for g in v.groups}
+        if any(("helper" in n.lower() or "joint" in n.lower()) for n in w):
+            continue
+        if groups is not None and _wsum_d(w, groups) < minw:
+            continue
+        if exclude and _wsum_d(w, exclude) > 0.05:
+            continue
+        out.append(mw @ v.co)
+    return out
+
+
+def _loft_mesh(name, path, pts, off, seg=36, slab=0.025, cap_ratio=None, flare=None):
+    """tube along path (list of centres); each ring's outline = support function of nearby body points
+    (a convex hull of the body section) + off - fabric bridges hollows instead of hugging the skin."""
+    bm = bmesh.new()
+    rows, last = [], None
+    for i, c in enumerate(path):
+        a = path[max(i - 1, 0)]
+        b = path[min(i + 1, len(path) - 1)]
+        t = (b - a).normalized() if (b - a).length > 1e-6 else Vector((0, 0, 1))
+        ref = Vector((1, 0, 0)) if abs(t.x) < 0.9 else Vector((0, 1, 0))
+        u = t.cross(ref).normalized()
+        v = t.cross(u).normalized()
+        band = [p - c for p in pts if abs((p - c).dot(t)) < slab]
+        radii = []
+        for k in range(seg):
+            ang = 2 * math.pi * k / seg
+            d = u * math.cos(ang) + v * math.sin(ang)
+            r = max([q.dot(d) for q in band], default=None)
+            radii.append(r)
+        if all(r is None for r in radii):
+            radii = last or [0.05] * seg
+        radii = [r if r is not None else 0.05 for r in radii]
+        # gentle angular smoothing of the outline
+        radii = [(radii[k - 1] + 2 * radii[k] + radii[(k + 1) % seg]) / 4 for k in range(seg)]
+        last = radii
+        extra = flare(i / max(1, len(path) - 1)) if flare else 0.0
+        row = []
+        for k in range(seg):
+            ang = 2 * math.pi * k / seg
+            d = u * math.cos(ang) + v * math.sin(ang)
+            row.append(bm.verts.new(c + d * (radii[k] + off + extra)))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for k in range(seg):
+            bm.faces.new((rows[i][k], rows[i][(k + 1) % seg], rows[i + 1][(k + 1) % seg], rows[i + 1][k]))
+    m = bpy.data.meshes.new(name)
+    bm.to_mesh(m)
+    bm.free()
+    return m
+
+
+def _skin_like(body, arm, o, mat, thick=0.003):
+    o.data.materials.append(mat)
+    for pl in o.data.polygons:
+        pl.use_smooth = True
+    bpy.context.scene.collection.objects.link(o)
+    if thick:
+        s = o.modifiers.new("thick", "SOLIDIFY")
+        s.thickness = thick
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="thick")
+    for g in body.vertex_groups:
+        o.vertex_groups.new(name=g.name)
+    dt = o.modifiers.new("dt", "DATA_TRANSFER")
+    dt.object = body
+    dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}
+    dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"
+    dt.layers_vgroup_select_dst = "NAME"
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="dt")
+    am = o.modifiers.new("Armature", "ARMATURE")
+    am.object = arm
+    o.parent = body.parent
+    return o
+
+
+def _join(objs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    objs[0].name = name
+    return objs[0]
+
+
+def _centres(pts, z0, z1, n):
+    out = []
+    for i in range(n + 1):
+        z = z0 + (z1 - z0) * i / n
+        band = [p for p in pts if abs(p.z - z) < 0.03]
+        if band:
+            out.append(Vector((sum(p.x for p in band) / len(band), sum(p.y for p in band) / len(band), z)))
+        elif out:
+            out.append(Vector((out[-1].x, out[-1].y, z)))
+    return out
+
+
+def _chain(arm, bones, t_end):
+    """points along a bone chain from its first head, t_end = fraction of the total length to stop at"""
+    hs = [_bone_head(arm, b) for b in bones]
+    segs = list(zip(hs, hs[1:]))
+    total = sum((b - a).length for a, b in segs)
+    stop = total * t_end
+    out, acc = [hs[0]], 0.0
+    for a, b in segs:
+        L = (b - a).length
+        n = max(2, int(L / 0.03))
+        for i in range(1, n + 1):
+            d = acc + L * i / n
+            if d > stop:
+                return out
+            out.append(a.lerp(b, i / n))
+        acc += L
+    return out
+
+
+def top2(body, arm, L, color, kind="tee"):
+    """torso as a loft (fabric bridges the chest), shoulders/straps as a shell, sleeves lofted along the arms"""
+    mat = _mat("cloth_top_" + kind, color, 0.55 if kind == "jacket" else 0.85)
+    bottom = {"tee": L["pelvis"] + 0.02, "tank": L["pelvis"] + 0.03, "crop": L["spine2"] + 0.04,
+              "blouse": L["pelvis"], "jacket": L["pelvis"] - 0.07}[kind]
+    armpit = L["shoulder"] - 0.09
+    torso_pts = _body_pts(body)
+    path = _centres(torso_pts, bottom, armpit, 14)
+    off = 0.016 if kind == "jacket" else 0.008
+    parts = [_skin_like(body, arm, bpy.data.objects.new("torso", _loft_mesh("torso", path, torso_pts, off)), mat)]
+    neck = L["neck"] - (0.07 if kind in ("tank", "crop") else 0.035)
+
+    def keep(p, w):
+        if p.z < armpit - 0.03 or p.z > neck:
+            return False
+        a = _wsum_d(w, ARMS)
+        if kind in ("tank", "crop"):
+            return a < 0.35
+        return a < 0.6
+    parts.append(_shell(body, "shoulders", keep, off + 0.002, 0.003, mat))
+    sleeve = {"tee": 0.32, "blouse": 0.72, "jacket": 0.97}.get(kind)
+    if sleeve:
+        for sd in ("l", "r"):
+            pts = _body_pts(body, groups=("upperarm_" + sd, "lowerarm_" + sd), exclude=None, minw=0.4)
+            path = _chain(arm, ["upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd], sleeve)
+            mm = _loft_mesh("sleeve", path[1:], pts, off, seg=20, slab=0.02)
+            parts.append(_skin_like(body, arm, bpy.data.objects.new("sleeve_" + sd, mm), mat))
+    return _join(parts, "top_" + kind)
+
+
+def bottoms2(body, arm, L, color, kind="jeans"):
+    """hips lofted from the waist to the crotch, each leg lofted down its thigh/calf"""
+    mat = _mat("cloth_bottom_" + kind, color, {"jeans": 0.9, "trousers": 0.75, "shorts": 0.85, "leggings": 0.45}[kind])
+    off = {"jeans": 0.007, "trousers": 0.012, "shorts": 0.009, "leggings": 0.003}[kind]
+    crotch = _bone_head(arm, "thigh_l").z - 0.07
+    top_z = L["waist"] + (0.03 if kind == "leggings" else 0.0)
+    hip_pts = _body_pts(body)
+    parts = [_skin_like(body, arm, bpy.data.objects.new("hips", _loft_mesh("hips", _centres(hip_pts, crotch, top_z, 8), hip_pts, off)), mat)]
+    frac = {"shorts": 0.45, "jeans": 0.97, "trousers": 0.99, "leggings": 0.95}[kind]
+    for sd in ("l", "r"):
+        pts = _body_pts(body, groups=("thigh_" + sd, "calf_" + sd), exclude=ARMS, minw=0.4)
+        path = _chain(arm, ["thigh_" + sd, "calf_" + sd, "foot_" + sd], frac)
+        path = [p for p in path if p.z < crotch + 0.03]
+        flare = (lambda u: 0.012 * u) if kind == "trousers" else None
+        mm = _loft_mesh("leg", path, pts, off, seg=24, slab=0.02, flare=flare)
+        parts.append(_skin_like(body, arm, bpy.data.objects.new("leg_" + sd, mm), mat))
+    return _join(parts, "bottom_" + kind)
+
+
 def hide_under(body, keep):
     """delete the body faces fully covered by a garment (no skin poking through when walking)"""
     me = body.data
@@ -221,15 +398,15 @@ def garments(body, arm, specs):
     for s in specs:
         t, col = s["type"], s.get("color", (0.2, 0.2, 0.25))
         if t in ("tee", "tank", "crop", "blouse", "jacket"):
-            made.append(top(body, arm, L, col, t))
+            made.append(top2(body, arm, L, col, t))
         elif t in ("jeans", "trousers", "shorts", "leggings"):
-            made.append(bottoms(body, arm, L, col, t))
+            made.append(bottoms2(body, arm, L, col, t))
         elif t == "skirt":
             made.append(skirt(body, arm, L, col, hem=L["knee"] + s.get("above_knee", 0.08), flare=s.get("flare", 0.08)))
         elif t == "miniskirt":
             made.append(skirt(body, arm, L, col, hem=L["thigh_mid"] - 0.02, flare=0.05, name="miniskirt", rings=6))
         elif t == "dress":
-            made.append(top(body, arm, L, col, s.get("top", "tank")))
+            made.append(top2(body, arm, L, col, s.get("top", "tank")))
             made.append(skirt(body, arm, L, col, hem=L["knee"] + s.get("above_knee", 0.05), flare=s.get("flare", 0.12),
                               name="dress_skirt"))
     # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
