@@ -441,19 +441,21 @@ def dash_profile(y):
     end = smooth(DASH_Y - 0.08, DASH_Y, ay)            # ends tuck in towards the doors
     top = 0.705 + 0.008 * (1 - (y / DASH_Y) ** 2)      # slight crown across the car
     lift = 0.17 * smooth(0.50, DASH_Y, ay) * (1 - stack)   # lower edge curves up toward the doors
+    lift += 0.05 * (1 - smooth(0.10, 0.16, abs(y - SEAT_Y)))   # knee cut-out under the steering column
     pts = [
-        (1.19, 0.555),                                  # front face bottom (vents face, front view)
-        (1.225, 0.62),
-        (1.215, 0.685),                                 # front lip
+        (1.20, 0.60 + 0.3 * lift),                      # front face bottom (thin front lip like the front view)
+        (1.228, 0.645),
+        (1.218, 0.69),                                  # front lip
         (1.17, top),
         (1.02, top + 0.004 + 0.045 * hood),             # top, hood rises over the gauges
         (0.88 - 0.01 * hood, top - 0.005 + 0.058 * hood),
         (0.815 - 0.03 * hood + 0.03 * end, top - 0.03 + 0.05 * hood),   # rounded rear edge / hood visor
-        (0.805 + 0.06 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
-        (0.82 + 0.04 * hood - 0.07 * stack + 0.03 * end, 0.52),
-        (0.86 - 0.04 * hood - 0.15 * stack + 0.03 * end, 0.42 - 0.03 * hood - 0.06 * stack + lift),   # knee panel / stack
-        (0.92 - 0.02 * hood - 0.17 * stack + 0.02 * end, 0.36 - 0.03 * hood - 0.10 * stack + lift),
-        (1.05 - 0.10 * stack, 0.36 - 0.10 * stack + lift * 0.9),     # underside
+        (0.805 + 0.07 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
+        (0.83 + 0.05 * hood - 0.07 * stack + 0.03 * end, 0.53 + 0.02 * hood),
+        (0.87 + 0.02 * hood - 0.15 * stack + 0.03 * end, 0.45 - 0.04 * hood - 0.08 * stack + lift),   # knee panel / stack
+        (0.93 - 0.17 * stack + 0.02 * end, 0.40 - 0.05 * hood - 0.12 * stack + lift),
+        (1.02 - 0.12 * stack, 0.43 - 0.14 * stack + lift * 0.8),     # underside rising to the firewall
+        (1.12 - 0.05 * stack, 0.52 - 0.10 * stack + lift * 0.5),
     ]
     return _crisp(pts, 0.018)
 
