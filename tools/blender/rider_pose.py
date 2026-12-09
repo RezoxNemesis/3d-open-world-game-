@@ -203,6 +203,11 @@ def pose_frame(ph):
     rot_world("head", (0, 0, 1), look * 0.6)
     two_bone("foot_l", tgt["foot_l"].location, (0.25, -1.0, 0.2))
     two_bone("foot_r", tgt["foot_r"].location, (-0.25, -1.0, 0.2))
+    for sd in ("l", "r"):        # feet flat on the pegs (their standing orientation), toes a touch down
+        M = arm.matrix_world @ pb["foot_" + sd].matrix
+        pb["foot_" + sd].matrix = arm.matrix_world.inverted() @ (Matrix.Translation(M.to_translation()) @ REST_FOOT[sd].to_4x4())
+        bpy.context.view_layer.update()
+        rot_world("foot_" + sd, (1, 0, 0), 8)
     two_bone("hand_l", tgt["hand_l"].location, (0.9, 0.3, -0.6))
     two_bone("hand_r", tgt["hand_r"].location, (-0.9, 0.3, -0.6))
     # wrists: knuckles forward-up over the bar
@@ -212,6 +217,10 @@ def pose_frame(ph):
         grip(sd)
 
 
+for b in pb:
+    b.matrix_basis = Matrix.Identity(4)
+bpy.context.view_layer.update()
+REST_FOOT = {sd: (arm.matrix_world @ pb["foot_" + sd].matrix).to_3x3() for sd in ("l", "r")}
 sc = bpy.context.scene
 sc.render.fps = 30
 for o in bpy.context.selected_objects:
