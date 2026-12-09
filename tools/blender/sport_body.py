@@ -358,6 +358,104 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
     return o
 
 
+OPENINGS = {   # name: (y0, y1, z0, z1, corner radius, x_back)  - real cut-outs in the nose
+    "intake": (-0.58, 0.58, -0.165, 0.095, 0.055, 2.18),
+    "curtain_l": (0.665, 0.80, -0.09, 0.17, 0.03, 2.10),
+    "curtain_r": (-0.80, -0.665, -0.09, 0.17, 0.03, 2.10),
+}
+
+
+def rrect(y0, y1, z0, z1, r, n=6):
+    pts = []
+    for cy, cz, a0 in ((y1 - r, z1 - r, 0), (y0 + r, z1 - r, 90), (y0 + r, z0 + r, 180), (y1 - r, z0 + r, 270)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            pts.append((cy + r * math.cos(a), cz + r * math.sin(a)))
+    return pts
+
+
+def prism(name, outline, x0, x1, base, inward=False):
+    bm = bmesh.new()
+    A = [bm.verts.new((x0, y, z)) for y, z in outline]; B = [bm.verts.new((x1, y, z)) for y, z in outline]
+    n = len(outline)
+    for i in range(n):
+        bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    if not inward:
+        bm.faces.new(A); bm.faces.new(B[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if inward:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return ib.obj(name, bm, base, 0)
+
+
+def hex_panel(name, outline_box, x, cell=0.036, wall=0.0055, depth=0.014):
+    """real honeycomb: hex rings (cell across-flats ~ cell) inside the opening, extruded."""
+    y0, y1, z0, z1, r = outline_box
+    bm = bmesh.new()
+    R = cell / math.sqrt(3); Ri = R - wall / math.cos(math.radians(30))
+    dy, dz = cell, 1.5 * R
+    j = 0; z = z0 - R
+    while z < z1 + R:
+        y = y0 - cell + (cell / 2 if j % 2 else 0)
+        while y < y1 + cell:
+            # keep cells whose centre is inside the rounded opening (slightly larger so the edge is filled)
+            if y0 - 0.01 < y < y1 + 0.01 and z0 - 0.01 < z < z1 + 0.01:
+                o = [bm.verts.new((x, y + R * math.sin(math.radians(60 * k)), z + R * math.cos(math.radians(60 * k)))) for k in range(6)]
+                i_ = [bm.verts.new((x, y + Ri * math.sin(math.radians(60 * k)), z + Ri * math.cos(math.radians(60 * k)))) for k in range(6)]
+                for k in range(6):
+                    bm.faces.new((o[k], o[(k + 1) % 6], i_[(k + 1) % 6], i_[k]))
+            y += dy
+        z += dz; j += 1
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0004)
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=depth)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return ib.obj(name, bm, "blackgloss", 0, smooth_=False)
+
+
+def front_openings(body):
+    """cut the intake and the two air curtains into the nose, then fill them: black duct walls, a real 3D honeycomb
+    set back inside the intake, three vertical fins in each curtain, a gloss-black frame round every opening."""
+    import chassis_build as cb
+    parts = []
+    cutters = []
+    for nm, (y0, y1, z0, z1, r, xb) in OPENINGS.items():
+        c = prism("cut_" + nm, rrect(y0, y1, z0, z1, r), 2.70, xb, "inner")
+        for cc in list(c.users_collection):
+            cc.objects.unlink(c)
+        coll().objects.link(c); cutters.append(c)
+        m = body.modifiers.new("cut_" + nm, "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"
+    apply_all(body)
+    for c in cutters:
+        bpy.data.objects.remove(c, do_unlink=True)
+    bm = bmesh.new(); bm.from_mesh(body.data); bvh = BVHTree.FromBMesh(bm); bm.free()
+    for nm, (y0, y1, z0, z1, r, xb) in OPENINGS.items():
+        out = rrect(y0, y1, z0, z1, r)
+        # duct walls (seen inside the opening), back wall
+        xf = max((surf_x(bvh, y, z) or 2.3) for y, z in out[::4]) + 0.02
+        duct = prism("gt_duct_" + nm, rrect(y0 + 0.002, y1 - 0.002, z0 + 0.002, z1 - 0.002, r), xf, xb + 0.02, "inner", inward=True)
+        parts.append(link_body(duct, "body"))
+        back = prism("gt_duct_back_" + nm, rrect(y0, y1, z0, z1, r), xb + 0.03, xb + 0.02, "inner")
+        parts.append(link_body(back, "body"))
+        # frame: gloss-black tube hugging the cut edge on the surface
+        ring = []
+        for y, z in out:
+            h = bvh.ray_cast(Vector((3.5, y, z)), Vector((-1, 0, 0)))
+            ring.append(Vector((h[0].x if h[0] else xf, y, z)))
+        ring.append(ring[0])
+        parts.append(link_body(cb.tube("gt_frame_" + nm, ring, 0.0065, "blackgloss", 8), "body"))
+        if nm == "intake":
+            xs = [p.x for p in ring]
+            hp = hex_panel("gt_honeycomb", (y0, y1, z0, z1, r), min(xs) - 0.045)
+            parts.append(link_body(hp, "body"))
+        else:
+            for k in range(3):
+                y = y0 + (y1 - y0) * (k + 1) / 4
+                parts.append(link_body(place("gt_curtain_fin_%s_%d" % (nm, k), (min(p.x for p in ring) - 0.03, y, (z0 + z1) / 2),
+                                             (0.06, 0.006, z1 - z0 - 0.02), "blackgloss", rot=(0, 0, math.radians(-12 if y > 0 else 12)),
+                                             bevel=0.002), "body"))
+    return parts
+
+
 def details(body, pieces):
     parts = []
     bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(body.matrix_world)
@@ -376,16 +474,30 @@ def details(body, pieces):
         yc = s * 0.87
         add(surf_patch("gt_drl_drop_%d" % s, bvh, True, min(yc, yc - s * 0.02), max(yc, yc - s * 0.02),
                        lambda y: 0.20, lambda y: 0.39, 3, 6, "drl", 0.004, 0.004))
-        # side air curtains
-        add(surf_patch("gt_curtain_%d" % s, bvh, True, min(s * 0.66, s * 0.80), max(s * 0.66, s * 0.80),
-                       lambda y: -0.08, lambda y: 0.16, 5, 6, "mesh", 0.003, 0.01))
-    # lower intake (honeycomb) with a gloss-black frame, splitter
-    add(surf_patch("gt_intake_frame", bvh, True, -0.64, 0.64, lambda y: -0.19 + 0.04 * (y / 0.64) ** 2,
-                   lambda y: 0.13 - 0.03 * (y / 0.64) ** 2, 21, 6, "blackgloss", 0.002, 0.01))
-    add(surf_patch("gt_intake", bvh, True, -0.60, 0.60, lambda y: -0.165 + 0.04 * (y / 0.6) ** 2,
-                   lambda y: 0.105 - 0.03 * (y / 0.6) ** 2, 21, 6, "mesh", 0.004, 0.006))
-    xs_ = surf_x(bvh, 0, -0.05) or 2.36
-    parts.append(place("gt_splitter", (xs_ - 0.02, 0, -0.235), (0.16, 1.50, 0.02), "trim", bevel=0.008))
+    # black lower valance that follows the nose, and a thin splitter lip joined to it (3-4 cm proud)
+    add(surf_patch("gt_valance", bvh, True, -0.86, 0.86, lambda y: -0.255, lambda y: -0.175 + 0.03 * (y / 0.86) ** 2,
+                   35, 4, "trim", 0.003, 0.012))
+    lip = []
+    for i in range(41):
+        y = -0.86 + 1.72 * i / 40
+        x = surf_x(bvh, y * 0.98, -0.20)
+        lip.append((y, x if x is not None and x > XF - 0.40 else None))
+    good = [l for l in lip if l[1] is not None]
+    if good:
+        bm = bmesh.new(); rows = []
+        for y, x in lip:
+            if x is None:
+                x = min(good, key=lambda g: abs(g[0] - y))[1]
+            curl = 0.012 * (abs(y) / 0.86) ** 4                  # ends sweep up slightly
+            prof = [(x + 0.035, -0.262 + curl), (x + 0.03, -0.250 + curl), (x - 0.12, -0.250), (x - 0.12, -0.266), (x + 0.03, -0.270 + curl)]
+            rows.append([bm.verts.new((px, y, pz)) for px, pz in prof])
+        for r0, r1 in zip(rows, rows[1:]):
+            for k in range(len(r0)):
+                bm.faces.new((r0[k], r0[(k + 1) % len(r0)], r1[(k + 1) % len(r0)], r1[k]))
+        bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        o = ib.obj("gt_splitter", bm, "blackgloss", 1)
+        parts.append(link_body(o, "body"))
     # rear: full-width light bar inside a dark lens band, lower diffuser band
     add(surf_patch("gt_tail_lens", bvh, False, -0.62, 0.62, lambda y: 0.485, lambda y: 0.545, 31, 4, "lens", 0.002, 0.008))
     add(surf_patch("gt_tail_l", bvh, False, 0.075, 0.60, lambda y: 0.508, lambda y: 0.522, 16, 2, "tail", 0.004, 0.004))
@@ -617,6 +729,7 @@ def build():
                 apply_all(o)
         parts.append(o)
     parts += arches(pieces["body"])
+    parts += front_openings(pieces["body"])
     parts += details(pieces["body"], pieces)
     parts += door_bits(pieces)
     parts += window_line()
