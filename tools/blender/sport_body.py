@@ -477,8 +477,8 @@ def door_mirror(nm, s, bone):
     g = ib.obj("gt_mirror_glass_" + nm, bmg, "tip", 0, smooth_=False)
     g.location = hc + Vector((-0.0185, 0, 0)); g.rotation_euler = (0, 0, -s * math.radians(5))
     parts.append(link_body(g, bone))
-    rep = place("gt_mirror_repeater_" + nm, hc + Vector((0.012, s * 0.05, -0.052)), (0.035, 0.09, 0.004), "amber",
-                rot=(0, 0, -s * math.radians(5)), bevel=0.0015)
+    rep = place("gt_mirror_repeater_" + nm, hc + Vector((0.05, s * 0.065, -0.028)), (0.012, 0.055, 0.006), "amber",
+                rot=(0, math.radians(-30), -s * math.radians(20)), bevel=0.002)
     rep["bone"] = bone; parts.append(rep)
     # arm from the base up and out into the housing
     a0 = base_c + Vector((0.0, s * 0.012, 0.012)); a1 = hc + Vector((0.01, -s * 0.085, -0.02))
@@ -505,12 +505,9 @@ def cabin_bits():
     stem = cb.tube("gt_rvm_stem", [Vector((0.39, 0, zt - 0.02)), Vector((0.36, 0, zt - 0.055)), rc + Vector((0.018, 0, 0.012))], 0.008, "trim", 10)
     parts.append(link_body(stem, "body"))
     parts.append(link_body(cb.cyl("gt_rvm_ball", rc + Vector((0.018, 0, 0.012)), 0.012, 0.02, (1, 0, 0), "trim", 16), "body"))
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
-    for v in bm.verts:
-        v.co.x *= 0.03; v.co.y *= 0.27; v.co.z *= 0.072 * (1 - 0.25 * abs(v.co.y) * 2 * (v.co.z < 0))
-    o = ib.obj("gt_rvm_body", bm, "trim", 2); o.location = rc; o.rotation_euler = (0, math.radians(-6), yaw)
+    o = place("gt_rvm_body", rc, (0.03, 0.27, 0.072), "trim", rot=(0, math.radians(-6), yaw), bevel=0.014)
     parts.append(link_body(o, "body"))
-    g = place("gt_rvm_glass", rc + Vector((-0.016, 0, 0)), (0.003, 0.245, 0.058), "tip", rot=(0, math.radians(-6), yaw), bevel=0.01)
+    g = place("gt_rvm_glass", rc + Vector((-0.0155, 0, 0)), (0.003, 0.25, 0.06), "tip", rot=(0, math.radians(-6), yaw), bevel=0.012)
     parts.append(link_body(g, "body"))
     for s in (1, -1):
         v = place("gt_visor_%d" % s, (0.25, s * 0.37, cr(ZR, 0.25) - 0.035), (0.17, 0.36, 0.022), "soft",
