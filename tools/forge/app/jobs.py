@@ -1054,11 +1054,11 @@ class Runner(QObject):
         dst = os.path.splitext(src)[0] + "_polished.glb"
         person = bool(re.search(r"(man|woman|girl|boy|person|people|character|hero|kid|child|face)", job.name, re.I)) \
             if "re" in globals() else False
-        flat = "0.0" if person else "0.6"
+        flat = "0.0"            # de-oil made glass, lamps and the roof sign worse (owner's check, 9 Dec): seam fix only
         tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "objectmode", "polish.py")
 
         def work():
-            r = sp.run(bl + ["-b", "--factory-startup", "--python", tool, "--", src, dst, "--flatten", flat],
+            r = sp.run(bl + ["-b", "--factory-startup", "--python", tool, "--", src, dst, "--flatten", flat, "--paint", "none"],
                        capture_output=True, text=True)
             ok = "POLISH_OK" in (r.stdout or "")
             self.log.emit("── polish: " + ("done → " + os.path.basename(dst) if ok else "failed " + (r.stderr or r.stdout)[-300:]))
