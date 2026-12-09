@@ -50,7 +50,7 @@ zs = [v.co.z for v in body.data.vertices]
 H = max(zs) - min(zs)
 Z0 = min(zs)
 UNIT = 1.0 if H > 50 else 0.01  # body in cm (UE export) or m
-print("height", H)
+print("height", H, "Z0", Z0, "world zmin", min((body.matrix_world @ v.co).z for v in body.data.vertices))
 
 
 def w_sum(w, keys):
@@ -109,7 +109,8 @@ def shell(name, faces, offset, thick, color, rough=0.8):
     o.data.materials.append(mat)
     for p in o.data.polygons:
         p.use_smooth = True
-    print(name, len(o.data.vertices), "verts")
+    bb = [o.matrix_world @ Vector(b) for b in o.bound_box]
+    print(name, len(o.data.vertices), "verts", "zmin", round(min(b.z for b in bb), 3), "zmax", round(max(b.z for b in bb), 3))
     return o
 
 
