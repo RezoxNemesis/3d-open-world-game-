@@ -69,8 +69,14 @@ def finish(o, base, bevel=0.0, sub=0):
     me = o.data
     me.materials.clear(); me.materials.append(M[base]); me.materials.append(M["photo"])
     uv = me.uv_layers.new(name="TopPhoto")
+    Mw = o.matrix_world.to_3x3()
     for p in me.polygons:
-        if p.normal.z > 0.55:
+        n = (Mw @ p.normal).normalized()
+        c = o.matrix_world @ p.center
+        px_, py_ = CX - c.y / S, Y0 - c.x / S
+        # the photo only goes on surfaces that really face up and lie inside the cabin in the picture
+        # (outside it the picture shows wheels and chassis, which smeared onto the dashboard's front slope)
+        if n.z > 0.72 and 205 <= px_ <= 883 and 112 <= py_ <= 1235:
             p.material_index = 1
         for li in p.loop_indices:
             co = o.matrix_world @ me.vertices[me.loops[li].vertex_index].co
@@ -167,7 +173,7 @@ def dash_body():
     """dashboard lofted across the car. Driver-facing edge measured from the picture: behind the steering wheel
     at py 335, centre stack bulges back to py 395 between px 470-620, passenger side py 330 (chrome trim).
     Top: 0.83 at the windscreen, 0.97 at the edge, gauge hood 1.04 over px 300-450 (driver)."""
-    xf = P(0, 95)[0]
+    xf = P(0, 112)[0]
     def edge_py(px):
         if 470 <= px <= 620:
             t = min(px - 470, 620 - px) / 25.0
