@@ -53,6 +53,33 @@ def build(p):
             for k in list(keys)[:-1]:
                 o.shape_key_remove(k)
             o.shape_key_remove(o.data.shape_keys.key_blocks[0])
+    # materials: solid skin/clothes/eyes/teeth; cut-out (alpha clip) hair, eyebrows, eyelashes
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and o.parent is None and o.name.startswith("Cube"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    cut = ("hair", "eyebrow", "eyelash") + tuple([p.get("hair") or "zz"])
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        nt = m.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            continue
+        alpha_in = bsdf.inputs["Alpha"]
+        links = list(alpha_in.links)
+        if any(k in m.name.lower() for k in cut):
+            for l in links:
+                src = l.from_socket
+                nt.links.remove(l)
+                rnd = nt.nodes.new("ShaderNodeMath"); rnd.operation = "ROUND"
+                nt.links.new(src, rnd.inputs[0]); nt.links.new(rnd.outputs[0], alpha_in)
+            m.surface_render_method = "DITHERED"
+        else:
+            for l in links:
+                nt.links.remove(l)
+            alpha_in.default_value = 1.0
+            m.surface_render_method = "DITHERED"
+        bsdf.inputs["Roughness"].default_value = 0.55 if "body" in m.name else 0.75
     out = os.path.join(out_dir, p["name"] + ".glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True,
