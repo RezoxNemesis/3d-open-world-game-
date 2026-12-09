@@ -204,6 +204,15 @@ def build(p):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     print("LIFT2", round(-minz2, 3))
+    # Unreal convention: Root bone on the ground between the feet (MPFB puts it at the hips)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    rb = arm.data.edit_bones.get("Root")
+    if rb:
+        rb.head = (0.0, 0.0, 0.0)
+        rb.tail = (0.0, 0.0, 0.15)
+        rb.roll = 0.0
+    bpy.ops.object.mode_set(mode="OBJECT")
     out = os.path.join(out_dir, p["name"] + ".glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True,
