@@ -231,7 +231,7 @@ def export_fbx(path):
     bpy.context.view_layer.objects.active = bpy.data.objects["TaxiSkeleton"]
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"},
                              add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False,
-                             mesh_smooth_type="FACE", apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
+                             mesh_smooth_type="FACE", apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              primary_bone_axis="Y", secondary_bone_axis="X")
 
 
