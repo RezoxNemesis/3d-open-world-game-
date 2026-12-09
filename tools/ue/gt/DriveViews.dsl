@@ -28,12 +28,12 @@
     (:then
       (if (== mode 1)
         (Components|SkinnedMesh|HideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01" :PhysBodyOption "PBO_None")
-        ; the eyes follow the driver's real head (the MetaHuman sits taller than the mannequin the seat was built for)
+        ; the eyes follow the driver's real neck (the hidden head bone collapses onto it) (the MetaHuman sits taller than the mannequin the seat was built for)
         (if (not back)
-          (bind hp (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "head"))
+          (bind hp (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "neck_01"))
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
-              :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 11.0) (* (Transformation|GetActorUpVector :self car) 7.0)))
+              :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 9.0) (* (Transformation|GetActorUpVector :self car) 21.0)))
               :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -8.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)))
         (else
