@@ -194,22 +194,154 @@ def build_lower():
     sub.levels = 2
     sub.render_levels = 2
     mod_apply(o, sub)
-    # wheel arches (one short cylinder per wheel, black well material)
-    for sx in (WX, -WX):
-        for sy in (1, -1):
-            c = cyl_y("tx_cut", sx, WZ + 0.02, 0.455, sy * 0.62, sy * 1.2, matname="Well")
-            boolean(o, c)
-            delete(c)
-    # hollow cabin (firewall x 0.93, rear bulkhead -1.52, floor 0.36, side walls ~6 cm)
+    # hollow cabin (firewall x 0.93, rear bulkhead -1.52, floor 0.36, side walls ~7 cm)
     c = box("tx_cut", -1.52, 0.93, -0.865, 0.865, 0.36, 1.5, "Carpet")
     boolean(o, c)
     delete(c)
+    # rear wheel tubs inside the cabin, then the arches (black well material)
+    for sy in (1, -1):
+        t = cyl_y("tx_tub", -WX, WZ + 0.02, 0.51, sy * 0.60, sy * 0.90, matname="Carpet")
+        boolean(o, t, "UNION")
+        delete(t)
+    for sx in (WX, -WX):
+        for sy in (1, -1):
+            c = cyl_y("tx_cut", sx, WZ + 0.02, 0.455, sy * 0.655, sy * 1.2, matname="Well")
+            boolean(o, c)
+            delete(c)
     for p in o.data.polygons:
         p.use_smooth = True
     return o
+
+
+# ------------------------------------------------------------------ greenhouse (roof, pillars, glass)
+BELT = 0.985
+
+
+def roof_z(x):
+    if x > 0.05:
+        t = (0.95 - x) / 0.90                      # windshield
+        return BELT + (1.45 - BELT) * math.sin(min(max(t, 0), 1) * math.pi / 2) ** 0.9
+    if x < -0.88:
+        t = (x + 1.64) / 0.76                      # rear glass
+        return 1.03 + (1.445 - 1.03) * math.sin(min(max(t, 0), 1) * math.pi / 2) ** 0.8
+    return 1.45 + 0.008 * math.cos((x + 0.4) / 0.6)
+
+
+def build_greenhouse():
+    xs = [0.95, 0.90, 0.82, 0.72, 0.60, 0.46, 0.32, 0.18, 0.05, -0.07, -0.13, -0.19, -0.35, -0.55, -0.75,
+          -0.88, -1.0, -1.12, -1.24, -1.36, -1.48, -1.58, -1.64]
+    bm = bmesh.new()
+    rings = []
+    fr = [0.0, 0.06, 0.40, 0.80, 0.97, 1.0]         # height fractions of side+corner
+    for x in xs:
+        rz = roof_z(x)
+        base = BELT + (0.045 if x < -1.0 else 0.0) * (x + 1.0) / -0.64
+        base = min(base, rz)
+        s = rz - base
+        half = []
+        for k, f in enumerate(fr):
+            y = 0.875 - (0.875 - 0.70) * f ** 1.3
+            half.append((y, base + s * f))
+        half += [(0.36, rz + 0.012), (0.0, rz + 0.016)]
+        ring = half + [(-y, z) for (y, z) in reversed(half[:-1])]
+        rings.append([bm.verts.new((x, y, z)) for (y, z) in ring])
+    n = len(rings[0])
+    nseg = len(fr) - 1                                # side segments per half
+    for xi, (a, b) in enumerate(zip(rings, rings[1:])):
+        xm = (xs[xi] + xs[xi + 1]) / 2
+        for i in range(n - 1):
+            f = bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+            seg = i if i < n // 2 else n - 2 - i       # 0 = belt strip ... nseg-1 = corner, >= nseg top
+            if seg == 0:
+                m = 2                                   # black belt moulding
+            elif seg < nseg - 1:                        # side windows
+                if -1.36 < xm < -0.19 or -0.07 < xm < 0.80:
+                    m = 1
+                elif -0.19 <= xm <= -0.07:
+                    m = 2                               # B pillar black
+                else:
+                    m = 0
+            elif seg == nseg - 1:                       # roof rail / A and C pillars
+                m = 0
+            else:
+                m = 1 if (xm > 0.10 or xm < -0.90) else 0
+            f.material_index = m
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    top = max(bm.faces, key=lambda f: f.calc_center_median().z)
+    if top.normal.z < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    o = new_obj("tx_green", bm)
+    set_mats(o, ["Paint", "Glass", "Trim", "Headliner", "Glass", "Trim"])
+    # make sure normals face outward (centre of car is inside)
+    o.data.update()
+    sm = o.modifiers.new("solid", "SOLIDIFY")
+    sm.thickness = 0.03
+    sm.offset = -1
+    sm.material_offset = 3
+    sm.use_even_offset = True
+    sub = o.modifiers.new("sub", "SUBSURF")
+    sub.levels = 1
+    mod_apply(o, sm)
+    mod_apply(o, sub)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+# ------------------------------------------------------------------ doors (cut out of the lower body with real gaps)
+DOORS = {  # name: (x_back, x_front, side)  side -1 = -Y
+    "door_FL": (-0.118, 0.962, -1), "door_FR": (-0.118, 0.962, 1),
+    "door_RL": (-1.20, -0.150, -1), "door_RR": (-1.20, -0.150, 1),
+}
+GAP = 0.0045
+
+
+def cut_doors(lower, green):
+    out = {}
+    for name, (x0, x1, sd) in DOORS.items():
+        yi, yo = (0.80, 1.3) if sd > 0 else (-1.3, -0.80)
+        dup = lower.copy()
+        dup.data = lower.data.copy()
+        coll().objects.link(dup)
+        dup.name = name
+        k = box("tx_cut", x0, x1, min(yi, yo), max(yi, yo), 0.285, BELT + 0.02, "DoorCard")
+        boolean(dup, k, "INTERSECT")
+        delete(k)
+        k = box("tx_cut", x0 - GAP, x1 + GAP, min(yi, yo), max(yi, yo), 0.285 - GAP, BELT + 0.05, "Trim")
+        boolean(lower, k)
+        delete(k)
+        out[name] = dup
+    # move the side glass inside each door range from the greenhouse into the door
+    bm = bmesh.new()
+    bm.from_mesh(green.data)
+    glass_idx = {1, 4}
+    for name, (x0, x1, sd) in DOORS.items():
+        faces = [f for f in bm.faces if f.material_index in glass_idx
+                 and x0 + 0.03 < f.calc_center_median().x < x1 - 0.03
+                 and f.calc_center_median().y * sd > 0.55]
+        if not faces:
+            continue
+        gb = bmesh.new()
+        vmap = {}
+        for f in faces:
+            vs = []
+            for v in f.verts:
+                if v not in vmap:
+                    vmap[v] = gb.verts.new(v.co)
+                vs.append(vmap[v])
+            gb.faces.new(vs)
+        go = new_obj(name + "_glass", gb)
+        set_mats(go, ["Glass"])
+        out[name + "_glass"] = go
+        bmesh.ops.delete(bm, geom=faces, context="FACES")
+    bm.to_mesh(green.data)
+    bm.free()
+    return out
 
 
 if __name__ == "__main__" or True:
     for ob in list(coll().objects):
         delete(ob)
     lower = build_lower()
+    green = build_greenhouse()
+    doors = cut_doors(lower, green)
