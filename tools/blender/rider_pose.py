@@ -127,36 +127,49 @@ for b, d in (("neck_01", -10), ("head", -12)):
     if b in pb:
         bend_forward(b, d)
 
-LIMB = {"hand_l": ("lowerarm_l", +1), "hand_r": ("lowerarm_r", -1), "foot_l": ("calf_l", +1), "foot_r": ("calf_r", -1)}
+LIMB = {"hand_l": ("upperarm_l", "lowerarm_l"), "hand_r": ("upperarm_r", "lowerarm_r"),
+        "foot_l": ("thigh_l", "calf_l"), "foot_r": ("thigh_r", "calf_r")}
 
 
-def limb_score(end):
-    mid = arm.matrix_world @ pb[LIMB[end][0]].head          # elbow / knee
-    eff = arm.matrix_world @ pb[end].head
-    miss = (eff - tgt[end].location).length
-    side = LIMB[end][1]
-    if end.startswith("foot"):
-        bend = -mid.y                                       # knees forward (mannequin faces -Y)
-    else:
-        bend = side * mid.x                                 # elbows out
-    return miss * 10 - bend
+def wpos(b):
+    return arm.matrix_world @ pb[b].head
 
 
-for end in LIMB:
-    c = pb[end].constraints.new("IK")
-    c.target = tgt[end]
-    c.pole_target = pole[end]
-    c.use_tail = False
-    c.chain_count = 2
-    best = None
-    for a in range(-180, 180, 15):
-        c.pole_angle = math.radians(a)
-        bpy.context.view_layer.update()
-        sc_ = limb_score(end)
-        if best is None or sc_ < best[0]:
-            best = (sc_, a)
-    c.pole_angle = math.radians(best[1])
+def rotate_bone_world(b, frm, to):
+    """rotate pose bone b about its head so world direction frm turns into to."""
+    q = frm.normalized().rotation_difference(to.normalized())
+    M = arm.matrix_world @ pb[b].matrix
+    piv = M.to_translation()
+    R = Matrix.Translation(piv) @ q.to_matrix().to_4x4() @ Matrix.Translation(-piv)
+    pb[b].matrix = arm.matrix_world.inverted() @ (R @ M)
     bpy.context.view_layer.update()
+
+
+def two_bone(end, target, bend_dir):
+    up, lo = LIMB[end]
+    S, E, W = wpos(up), wpos(lo), wpos(end)
+    a, b = (E - S).length, (W - E).length
+    T = Vector(target)
+    d = min((T - S).length, (a + b) * 0.999)
+    axis = (T - S).normalized()
+    # elbow/knee position: along axis by x, offset towards bend_dir by h
+    x = (a * a - b * b + d * d) / (2 * d)
+    h = math.sqrt(max(a * a - x * x, 0.0))
+    side = (Vector(bend_dir) - axis * Vector(bend_dir).dot(axis)).normalized()
+    E2 = S + axis * x + side * h
+    rotate_bone_world(up, E - S, E2 - S)
+    E, W = wpos(lo), wpos(end)
+    rotate_bone_world(lo, W - E, S + axis * d - E)
+
+
+# mannequin space: forward -Y, left +X, up +Z
+two_bone("foot_l", tgt["foot_l"].location, (0.25, -1.0, 0.2))
+two_bone("foot_r", tgt["foot_r"].location, (-0.25, -1.0, 0.2))
+two_bone("hand_l", tgt["hand_l"].location, (0.9, 0.3, -0.6))
+two_bone("hand_r", tgt["hand_r"].location, (-0.9, 0.3, -0.6))
+# hands roughly level, feet flat on the pegs
+for f in ("foot_l", "foot_r"):
+    pass
 dbg = {}
 for end in tgt:
     dbg[end] = [[round(v, 3) for v in arm.matrix_world @ pb[end].head], [round(v, 3) for v in tgt[end].location]]
@@ -171,8 +184,12 @@ arm.select_set(True)
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.mode_set(mode="POSE")
 bpy.ops.pose.select_all(action="SELECT")
-bpy.ops.nla.bake(frame_start=1, frame_end=2, only_selected=False, visual_keying=True, clear_constraints=True,
-                 bake_types={"POSE"})
+for f in (1, 2):
+    sc.frame_set(f) if False else None
+    for b in pb:
+        b.keyframe_insert("location", frame=f)
+        b.keyframe_insert("rotation_quaternion" if b.rotation_mode == "QUATERNION" else "rotation_euler", frame=f)
+        b.keyframe_insert("scale", frame=f)
 bpy.ops.object.mode_set(mode="OBJECT")
 bpy.context.view_layer.update()
 print("BAKED " + json.dumps({e: [round(v, 3) for v in arm.matrix_world @ pb[e].head] for e in tgt}))
