@@ -23,9 +23,9 @@ XF, XR = 2.42, -2.42
 HW = [(-2.42, 0.78), (-2.34, 0.88), (-2.20, 0.935), (-1.95, 0.97), (-1.45, 0.995), (-1.0, 0.972), (-0.5, 0.955), (0.3, 0.950),
       (0.95, 0.958), (1.42, 0.985), (1.90, 0.968), (2.18, 0.925), (2.34, 0.85), (2.42, 0.74)]
 ZB = [(-2.42, -0.17), (-2.33, -0.245), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.25), (2.42, -0.17)]
-ZSH = [(-2.42, 0.575), (-2.25, 0.635), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
+ZSH = [(-2.42, 0.60), (-2.30, 0.632), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
        (2.22, 0.435), (2.36, 0.33), (2.42, 0.20)]
-ZR = [(-2.42, 0.62), (-2.375, 0.715), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
+ZR = [(-2.42, 0.665), (-2.38, 0.728), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
       (-1.0, 1.035), (-0.5, 1.055), (0.0, 1.06), (0.30, 1.045), (0.50, 1.012), (0.75, 0.945), (1.0, 0.838), (1.20, 0.735),
       (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.465), (2.33, 0.43), (2.39, 0.36), (2.42, 0.24)]
 BELT = [(-2.05, 0.772), (-1.85, 0.80), (-1.60, 0.775), (-1.2, 0.725), (-0.5, 0.68), (0.5, 0.665), (1.10, 0.668), (1.40, 0.632)]
@@ -57,7 +57,7 @@ def cr(keys, x):
 def section(x):
     """half section (y, z) points 0..12 from the bottom edge to the roof centre (left side, +Y)."""
     hw, zb, zsh, zr = cr(HW, x), cr(ZB, x), cr(ZSH, x), cr(ZR, x)
-    g = smooth(GH0, GH0 + 0.08, x) * (1 - smooth(GH1 - 0.08, GH1, x))
+    g = smooth(GH0, GH0 + 0.08, x) * (1 - smooth(GH1 - 0.16, GH1, x))
     belt = cr(BELT, x) if GH0 <= x <= GH1 else zsh + 0.03
     belt = min(belt * g + (zsh + 0.03) * (1 - g), zr - 0.004)
     gwr = cr(GWR, x) * g + hw * 0.58 * (1 - g)
@@ -220,18 +220,26 @@ def loft_pieces():
         ring = [v for v in ring if v is not None]
         if len(ring) > 2:
             ring.append(bm.verts.new((xs[idx], 0.0, secs[idx][0][1])))
-            ring.append(ring[0])
-        if len(ring) > 2:
             c = sum((v.co for v in ring), Vector()) / len(ring)
-            cv = bm.verts.new(c)
-            for a, b in zip(ring, ring[1:]):
-                try:
-                    f = bm.faces.new((a, b, cv))
-                    f.normal_update()
-                    if f.normal.x * sgn < 0:
-                        f.normal_flip()
-                except ValueError:
-                    pass
+            prev = ring
+            for s_ in (0.86, 0.72, 0.58, 0.44, 0.30, 0.16):
+                cur = [bm.verts.new(c + (v.co - c) * s_ + Vector((sgn * 0.035 * (1 - s_ * s_), 0, 0))) for v in ring]
+                m_ = len(ring)
+                for i_ in range(m_):
+                    try:
+                        f = bm.faces.new((prev[i_], prev[(i_ + 1) % m_], cur[(i_ + 1) % m_], cur[i_]))
+                        f.normal_update()
+                        if f.normal.x * sgn < 0:
+                            f.normal_flip()
+                    except ValueError:
+                        pass
+                prev = cur
+            cv = bm.verts.new(c + Vector((sgn * 0.035, 0, 0)))
+            for i_ in range(len(prev)):
+                f = bm.faces.new((prev[i_], prev[(i_ + 1) % len(prev)], cv))
+                f.normal_update()
+                if f.normal.x * sgn < 0:
+                    f.normal_flip()
     out = {}
     for nm, (bm, _) in pieces.items():
         base = nm.split(":")[1] if ":" in nm else nm
@@ -479,7 +487,7 @@ def details(body, pieces):
                    35, 4, "trim", 0.003, 0.012))
     lip = []
     for i in range(41):
-        y = -0.86 + 1.72 * i / 40
+        y = -0.80 + 1.60 * i / 40
         x = surf_x(bvh, y * 0.98, -0.20)
         lip.append((y, x if x is not None and x > XF - 0.40 else None))
     good = [l for l in lip if l[1] is not None]
@@ -488,8 +496,10 @@ def details(body, pieces):
         for y, x in lip:
             if x is None:
                 x = min(good, key=lambda g: abs(g[0] - y))[1]
-            curl = 0.012 * (abs(y) / 0.86) ** 4                  # ends sweep up slightly
-            prof = [(x + 0.035, -0.262 + curl), (x + 0.03, -0.250 + curl), (x - 0.12, -0.250), (x - 0.12, -0.266), (x + 0.03, -0.270 + curl)]
+            e = (abs(y) / 0.80) ** 4
+            curl = 0.012 * e                                      # ends sweep up slightly
+            pr = 0.035 * (1 - e) + 0.004                          # and tuck back into the corner
+            prof = [(x + pr, -0.262 + curl), (x + pr - 0.005, -0.250 + curl), (x - 0.12, -0.250), (x - 0.12, -0.266), (x + pr - 0.005, -0.270 + curl)]
             rows.append([bm.verts.new((px, y, pz)) for px, pz in prof])
         for r0, r1 in zip(rows, rows[1:]):
             for k in range(len(r0)):
@@ -499,22 +509,23 @@ def details(body, pieces):
         o = ib.obj("gt_splitter", bm, "blackgloss", 1)
         parts.append(link_body(o, "body"))
     # rear: full-width light bar inside a dark lens band, lower diffuser band
-    add(surf_patch("gt_tail_lens", bvh, False, -0.62, 0.62, lambda y: 0.485, lambda y: 0.545, 31, 4, "lens", 0.002, 0.008))
-    add(surf_patch("gt_tail_l", bvh, False, 0.075, 0.60, lambda y: 0.508, lambda y: 0.522, 16, 2, "tail", 0.004, 0.004))
-    add(surf_patch("gt_tail_r", bvh, False, -0.60, -0.075, lambda y: 0.508, lambda y: 0.522, 16, 2, "tail", 0.004, 0.004))
+    tz = lambda y, a: a + 0.03 * (abs(y) / 0.9) ** 3          # the band lifts slightly as it wraps the corners
+    add(surf_patch("gt_tail_lens", bvh, False, -0.90, 0.90, lambda y: tz(y, 0.488), lambda y: tz(y, 0.542), 45, 4, "lens", 0.002, 0.008))
+    add(surf_patch("gt_tail_l", bvh, False, 0.075, 0.88, lambda y: tz(y, 0.507), lambda y: tz(y, 0.523) + 0.012 * (abs(y) > 0.70), 24, 2, "tail", 0.004, 0.004))
+    add(surf_patch("gt_tail_r", bvh, False, -0.88, -0.075, lambda y: tz(y, 0.507), lambda y: tz(y, 0.523) + 0.012 * (abs(y) > 0.70), 24, 2, "tail", 0.004, 0.004))
     # LUMEN signature light line across the nose (gap in the middle for the lit emblem)
     for s_, (ya, yb) in ((1, (0.085, 0.47)), (-1, (-0.47, -0.085))):
         add(surf_patch("gt_lightline_%d" % s_, bvh, True, ya, yb, lambda y: 0.356, lambda y: 0.364, 12, 2, "drl", 0.004, 0.004))
     parts.extend(brand_bits(bvh))
-    for s in (1, -1):
-        add(surf_patch("gt_tail_end_%d" % s, bvh, False, min(s * 0.52, s * 0.62), max(s * 0.52, s * 0.62),
-                       lambda y: 0.44, lambda y: 0.55, 4, 4, "tail", 0.004, 0.004))
-    add(surf_patch("gt_diffuser_band", bvh, False, -0.75, 0.75, lambda y: -0.23, lambda y: -0.05, 21, 5, "trim", 0.003, 0.01))
+    # 6 rear diffuser band: arched top edge, exhaust tips sit inside it, fins tucked under, closed under-tray
+    add(surf_patch("gt_diffuser_band", bvh, False, -0.80, 0.80, lambda y: -0.25,
+                   lambda y: -0.075 - 0.06 * (abs(y) / 0.8) ** 2, 33, 6, "trim", 0.003, 0.012))
     import chassis_build as cb
     xr = surf_x(bvh, 0, -0.16, front=False) or -2.33
     for k in range(5):
-        parts.append(place("gt_diffuser_fin_%d" % k, (xr + 0.09, -0.30 + 0.15 * k, -0.235), (0.22, 0.008, 0.05), "trim",
+        parts.append(place("gt_diffuser_fin_%d" % k, (xr + 0.10, -0.30 + 0.15 * k, -0.222), (0.20, 0.008, 0.04), "trim",
                            rot=(0, math.radians(-10), 0), bevel=0.003))
+    parts.append(place("gt_undertray_rear", (xr + 0.24, 0, -0.248), (0.42, 1.36, 0.01), "trim", bevel=0.003))
     for y in (-0.44, -0.31, 0.31, 0.44):
         o = cb.cyl("gt_tip_%d" % int(y * 100), (xr - 0.02, y, -0.14), 0.042, 0.09, (1, 0, 0), "tip", 28)
         for cc in list(o.users_collection):
@@ -691,6 +702,37 @@ def brand_bits(bvh):
     return parts
 
 
+def cowl():
+    """black cowl panel filling the trough between the hood's rear edge and the windscreen, with two wipers."""
+    import chassis_build as cb
+    xs = [1.325 + 0.13 * i / 8 for i in range(9)]
+    bm = bmesh.new(); rows = []
+    for x in xs:
+        sec = section(x)
+        pts = [(y, z) for y, z in sec[7:]]
+        full = pts + [(-y, z) for y, z in pts[::-1][1:]]
+        rows.append([bm.verts.new((x, y, z + 0.004)) for y, z in full])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(len(r0) - 1):
+            bm.faces.new((r0[k], r1[k], r1[k + 1], r0[k + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.004)
+    parts = [link_body(ib.obj("gt_cowl", bm, "trim", 1), "body")]
+    for k, (y0, y1) in enumerate(((0.62, -0.08), (-0.05, -0.62))):
+        pts = []
+        for i in range(12):
+            y = y0 + (y1 - y0) * i / 11
+            x = 1.33 - 0.06 * math.sin(math.pi * i / 11)
+            sec = section(x)
+            z = max(p[1] for p in sec[9:]) + 0.012
+            pts.append(Vector((x, y, z)))
+        parts.append(link_body(cb.tube("gt_wiper_%d" % k, pts, 0.006, "blackgloss", 8), "body"))
+    return parts
+
+
 def window_line():
     import chassis_build as cb
     parts = []
@@ -734,6 +776,7 @@ def build():
     parts += door_bits(pieces)
     parts += window_line()
     parts += cabin_bits()
+    parts += cowl()
     for o in parts:
         if "bone" not in o.keys():
             o["bone"] = "body"
