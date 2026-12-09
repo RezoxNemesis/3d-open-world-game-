@@ -25,7 +25,7 @@ HW = [(-2.42, 0.78), (-2.34, 0.88), (-2.20, 0.935), (-1.95, 0.97), (-1.45, 0.995
 ZB = [(-2.42, -0.17), (-2.33, -0.245), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.25), (2.42, -0.17)]
 ZSH = [(-2.42, 0.60), (-2.30, 0.632), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
        (2.22, 0.435), (2.36, 0.33), (2.42, 0.20)]
-ZR = [(-2.42, 0.665), (-2.38, 0.728), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
+ZR = [(-2.42, 0.665), (-2.38, 0.728), (-2.30, 0.752), (-2.15, 0.758), (-2.05, 0.775), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
       (-1.0, 1.035), (-0.5, 1.055), (0.0, 1.06), (0.30, 1.045), (0.50, 1.012), (0.75, 0.945), (1.0, 0.838), (1.20, 0.735),
       (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.465), (2.33, 0.43), (2.39, 0.36), (2.42, 0.24)]
 BELT = [(-2.05, 0.772), (-1.85, 0.80), (-1.60, 0.775), (-1.2, 0.725), (-0.5, 0.68), (0.5, 0.665), (1.10, 0.668), (1.40, 0.632)]
@@ -57,7 +57,7 @@ def cr(keys, x):
 def section(x):
     """half section (y, z) points 0..12 from the bottom edge to the roof centre (left side, +Y)."""
     hw, zb, zsh, zr = cr(HW, x), cr(ZB, x), cr(ZSH, x), cr(ZR, x)
-    g = smooth(GH0, GH0 + 0.08, x) * (1 - smooth(GH1 - 0.16, GH1, x))
+    g = smooth(GH0 - 0.02, GH0 + 0.20, x) * (1 - smooth(GH1 - 0.16, GH1, x))
     belt = cr(BELT, x) if GH0 <= x <= GH1 else zsh + 0.03
     belt = min(belt * g + (zsh + 0.03) * (1 - g), zr - 0.004)
     gwr = cr(GWR, x) * g + hw * 0.58 * (1 - g)
@@ -350,8 +350,8 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
         rf, rb = [], []
         for j in range(nv):
             p, hit, n = G[i][j]
-            if hit is None:
-                gi, gj = min(good, key=lambda g: (g[0] - i) ** 2 + (g[1] - j) ** 2)
+            if hit is None:                     # prefer a good hit in the same column (same y), then anywhere
+                gi, gj = min(good, key=lambda g: (0 if g[0] == i else 1000) + (g[0] - i) ** 2 + (g[1] - j) ** 2)
                 hit = Vector((G[gi][gj][1].x, p.y, p.z)); n = -d
             n = n.normalized()
             if n.dot(-d) < 0:
@@ -709,7 +709,7 @@ def cowl():
     bm = bmesh.new(); rows = []
     for x in xs:
         sec = section(x)
-        pts = [(y, z) for y, z in sec[7:]]
+        pts = [(y, z) for y, z in sec[8:]]
         full = pts + [(-y, z) for y, z in pts[::-1][1:]]
         rows.append([bm.verts.new((x, y, z + 0.004)) for y, z in full])
     for r0, r1 in zip(rows, rows[1:]):
