@@ -41,5 +41,5 @@
   ; night exposure: PPV_Night (tag NightPP, higher priority) keeps the camera from brightening the night into day
   (for pp (Actor|GetAllActorswithTag :Tag "NightPP")
     (bind ppv (Utilities|Casting|CastToPostProcessVolume :Object pp)
-      (:then (Class|PostProcessVolume|SetBlendWeight :self ppv :NewBlendWeight night))
+      (:then (Class|PostProcessVolume|SetBlendWeight :self ppv :BlendWeight night))
       (:CastFailed))))
