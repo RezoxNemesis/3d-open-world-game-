@@ -62,7 +62,7 @@ FOOT = ("foot", "ball", "toe")
 TORSO = ("spine", "clavicle", "upperarm")
 ARMS_LOW = ("lowerarm", "hand", "neck", "head")
 
-jeans = lambda w, co: w_sum(w, LEG + ("spine_01",)) > 0.55 and w_sum(w, FOOT) < 0.05 and co.z > Z0 + 0.06 * H and co.z < Z0 + 0.60 * H
+jeans = lambda w, co: w_sum(w, LEG + ("spine_01",)) > 0.45 and w_sum(w, FOOT) < 0.4 and co.z > Z0 + 0.045 * H and co.z < Z0 + 0.60 * H
 tee = lambda w, co: w_sum(w, TORSO) > 0.5 and w_sum(w, ARMS_LOW) < 0.15 and w_sum(w, ("thigh",)) < 0.05 and co.z > Z0 + 0.50 * H and co.z < Z0 + 0.83 * H \
     and not (w_sum(w, ("upperarm",)) > 0.5 and abs(co.x) > 0.25 * H)
 shoe = lambda w, co: co.z < Z0 + 0.075 * H
@@ -149,12 +149,12 @@ def sneakers():
             ls = [(v - a).dot(lat) for v in sl]
             cx = (min(ls) + max(ls)) / 2
             hw = (max(ls) - min(ls)) / 2 + 0.010
-            top = max(v.z for v in sl) + 0.010
+            top = max(v.z for v in sl) + 0.010 + 0.025 * max(0.0, 1 - abs(t - 0.25) / 0.25)
             # toe cap rounds down, heel counter rounds the back
             end = min(t / 0.12, (1 - t) / 0.22, 1.0)
             hw *= 0.55 + 0.45 * math.sqrt(max(end, 0))
             top = ground + (top - ground) * (0.55 + 0.45 * math.sqrt(max(end, 0)))
-            top = min(top, ground + 0.115)
+            top = min(top, ground + 0.13)
             ring = []
             for k in range(M):
                 ang = 2 * math.pi * k / M
