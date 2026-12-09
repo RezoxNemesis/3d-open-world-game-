@@ -90,9 +90,12 @@ def mat(name):
 
 
 def set_mats(o, names):
+    idx = [p.material_index for p in o.data.polygons]
     o.data.materials.clear()
     for n in names:
         o.data.materials.append(mat(n))
+    for p, i in zip(o.data.polygons, idx):
+        p.material_index = i
 
 
 def mod_apply(o, m):
@@ -201,6 +204,9 @@ def build_lower():
     # rear wheel tubs inside the cabin, then the arches (black well material)
     for sy in (1, -1):
         t = cyl_y("tx_tub", -WX, WZ + 0.02, 0.51, sy * 0.60, sy * 0.90, matname="Carpet")
+        k = box("tx_clip", -2.2, -0.6, -1.0, 1.0, 0.36, 1.2)
+        boolean(t, k, "INTERSECT")
+        delete(k)
         boolean(o, t, "UNION")
         delete(t)
     for sx in (WX, -WX):
@@ -339,9 +345,275 @@ def cut_doors(lower, green):
     return out
 
 
+# ------------------------------------------------------------------ generic shapes
+def rbox(name, c, size, rot=(0, 0, 0), matname="Trim", bevel=0.01, seg=2):
+    """Rounded box centred at c with full size (sx, sy, sz), rotation in degrees (x, y, z)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(size) * 0.45), segments=seg,
+                        affect="EDGES", profile=0.5)
+    from mathutils import Euler
+    m = Euler([math.radians(a) for a in rot]).to_matrix()
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=m)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=c)
+    o = new_obj(name, bm)
+    set_mats(o, [matname])
+    for p in o.data.polygons:
+        p.use_smooth = True
+    o.data.shade_smooth() if hasattr(o.data, "shade_smooth") else None
+    return o
+
+
+def torus(name, c, R, r, normal, matname, seg=48, rseg=12):
+    bm = bmesh.new()
+    rings = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        ring = []
+        for j in range(rseg):
+            b = 2 * math.pi * j / rseg
+            p = Vector(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b)))
+            ring.append(bm.verts.new(p))
+        rings.append(ring)
+    for i in range(seg):
+        for j in range(rseg):
+            a, b = rings[i], rings[(i + 1) % seg]
+            bm.faces.new((a[j], b[j], b[(j + 1) % rseg], a[(j + 1) % rseg]))
+    q = Vector((0, 0, 1)).rotation_difference(Vector(normal).normalized())
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=q.to_matrix())
+    bmesh.ops.translate(bm, verts=bm.verts, vec=c)
+    o = new_obj(name, bm)
+    set_mats(o, [matname])
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+def cyl(name, a, b, r, matname, seg=24):
+    a, b = Vector(a), Vector(b)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=(b - a).length)
+    q = Vector((0, 0, 1)).rotation_difference((b - a).normalized())
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=q.to_matrix())
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(a + b) / 2)
+    o = new_obj(name, bm)
+    set_mats(o, [matname])
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+def hit(obj, origin, direction):
+    ok, loc, nor, idx = obj.ray_cast(Vector(origin), Vector(direction).normalized())
+    return (loc, nor) if ok else (None, None)
+
+
+def on_surface(name, body, y, z, dx, thick, size_y, size_z, matname, front=True, bevel=0.008):
+    """A flush panel (lamp, grille, plate) on the front (front=True) or back of the car at (y, z)."""
+    o0 = (3.5 if front else -3.5, y, z)
+    loc, nor = hit(body, o0, (-1 if front else 1, 0, 0))
+    if loc is None:
+        return None
+    x = loc.x + (-dx if front else dx)
+    return rbox(name, (x, y, z), (thick, size_y, size_z), matname=matname, bevel=bevel)
+
+
+# ------------------------------------------------------------------ interior (left-hand drive: driver at +Y)
+DRV_Y = 0.40
+STEER_C = Vector((0.50, DRV_Y, 0.985))
+STEER_N = Vector((-1.0, 0.0, 0.42)).normalized()     # wheel faces the driver, tilted up
+
+
+def seat(prefix, x, y, width):
+    parts = [
+        rbox(prefix + "_cush", (x + 0.05, y, 0.50), (0.52, width, 0.13), matname="Seat", bevel=0.045, seg=3),
+        rbox(prefix + "_back", (x - 0.24, y, 0.86), (0.13, width, 0.66), rot=(0, -14, 0), matname="Seat", bevel=0.05, seg=3),
+        rbox(prefix + "_base", (x + 0.05, y, 0.40), (0.40, width * 0.8, 0.08), matname="Trim", bevel=0.01),
+    ]
+    if width < 0.6:
+        parts.append(rbox(prefix + "_head", (x - 0.31, y, 1.27), (0.09, width * 0.55, 0.17), rot=(0, -8, 0),
+                          matname="Seat", bevel=0.035, seg=3))
+    return parts
+
+
+def build_interior():
+    p = []
+    p += seat("tx_seatD", -0.02, DRV_Y, 0.50)
+    p += seat("tx_seatP", -0.02, -DRV_Y, 0.50)
+    p += seat("tx_bench", -0.98, 0.0, 1.46)
+    # dashboard: main body + top pad + glovebox line
+    p.append(rbox("tx_dash", (0.80, 0, 0.83), (0.34, 1.70, 0.26), rot=(0, 8, 0), matname="Dash", bevel=0.05, seg=3))
+    p.append(rbox("tx_dashtop", (0.74, 0, 0.965), (0.42, 1.68, 0.05), rot=(0, 6, 0), matname="Dash", bevel=0.02))
+    p.append(rbox("tx_cluster", (0.64, DRV_Y, 1.00), (0.12, 0.40, 0.09), rot=(0, -10, 0), matname="Dash", bevel=0.03))
+    p.append(rbox("tx_gauges", (0.585, DRV_Y, 0.985), (0.01, 0.34, 0.07), rot=(0, -10, 0), matname="Gauge", bevel=0.004))
+    p.append(rbox("tx_screen", (0.63, 0.0, 0.90), (0.015, 0.22, 0.12), rot=(0, -12, 0), matname="Gauge", bevel=0.005))
+    p.append(rbox("tx_vents", (0.62, -DRV_Y, 0.92), (0.02, 0.30, 0.04), matname="Trim", bevel=0.005))
+    # console, gear lever
+    p.append(rbox("tx_console", (0.30, 0, 0.50), (0.62, 0.24, 0.22), matname="Dash", bevel=0.03))
+    p.append(cyl("tx_gear", (0.40, 0, 0.60), (0.36, 0, 0.72), 0.012, "Chrome"))
+    p.append(rbox("tx_gearknob", (0.355, 0, 0.73), (0.05, 0.04, 0.035), matname="Trim", bevel=0.015))
+    # steering column + wheel (wheel is its own part so it can turn in-game)
+    col_end = STEER_C - STEER_N * 0.05
+    p.append(cyl("tx_column", col_end, col_end - STEER_N * 0.30, 0.03, "Dash"))
+    # pedals
+    for k, dy in enumerate((0.15, 0.0, -0.13)):
+        p.append(rbox("tx_pedal%d" % k, (0.80, DRV_Y + dy - 0.02, 0.47), (0.02, 0.07 if k else 0.10, 0.09), rot=(0, 20, 0),
+                      matname="Rubber", bevel=0.005))
+    # NYC partition behind the front seats: solid lower panel + clear upper screen
+    p.append(rbox("tx_part_low", (-0.40, 0, 0.62), (0.04, 1.66, 0.42), matname="Trim", bevel=0.01))
+    # rear-view mirror
+    p.append(rbox("tx_rvm", (0.80, 0, 1.36), (0.03, 0.26, 0.07), matname="Trim", bevel=0.015))
+    p.append(rbox("tx_rvm_glass", (0.783, 0, 1.36), (0.004, 0.24, 0.055), matname="Mirror", bevel=0.0))
+    return p
+
+
+def build_partition_glass():
+    return rbox("tx_part_glass", (-0.40, 0, 1.08), (0.012, 1.58, 0.52), matname="Partition", bevel=0.0)
+
+
+def build_steering():
+    parts = [torus("tx_wheelrim", STEER_C, 0.185, 0.017, STEER_N, "Seat"),
+             cyl("tx_hub", STEER_C - STEER_N * 0.02, STEER_C + STEER_N * 0.025, 0.055, "Trim")]
+    up = Vector((0, 0, 1))
+    side = STEER_N.cross(up).normalized()
+    upv = side.cross(STEER_N).normalized()
+    for ang in (0, 180, 270):
+        a = math.radians(ang)
+        d = side * math.cos(a) + upv * math.sin(a)
+        parts.append(cyl("tx_spoke%d" % ang, STEER_C + d * 0.04, STEER_C + d * 0.175, 0.012, "Trim"))
+    return parts
+
+
+# ------------------------------------------------------------------ exterior details
+def build_details(body):
+    p = []
+    for s in (1, -1):
+        p.append(on_surface("tx_head%d" % s, body, s * 0.66, 0.70, 0.012, 0.05, 0.30, 0.10, "HeadLight"))
+        p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
+        p.append(on_surface("tx_tail%d" % s, body, s * 0.70, 0.86, 0.012, 0.05, 0.26, 0.12, "TailLight", front=False))
+        p.append(on_surface("tx_rev%d" % s, body, s * 0.50, 0.86, 0.010, 0.04, 0.10, 0.06, "HeadLight", front=False))
+    p.append(on_surface("tx_grille", body, 0.0, 0.64, 0.015, 0.05, 0.80, 0.13, "Trim"))
+    p.append(on_surface("tx_grillebar", body, 0.0, 0.64, 0.032, 0.02, 0.78, 0.015, "Chrome", bevel=0.005))
+    p.append(on_surface("tx_intake", body, 0.0, 0.42, 0.015, 0.05, 1.10, 0.12, "Trim"))
+    p.append(on_surface("tx_plateF", body, 0.0, 0.50, 0.035, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
+    p.append(on_surface("tx_plateR", body, 0.0, 0.70, 0.02, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
+    p.append(on_surface("tx_bumpR", body, 0.0, 0.48, 0.015, 0.05, 1.40, 0.06, "Trim", front=False))
+    # side mirrors: housing + mirror glass on the back face
+    for s in (1, -1):
+        p.append(rbox("tx_mirror%d" % s, (0.84, s * 1.00, 1.06), (0.12, 0.17, 0.10), matname="Paint", bevel=0.03, seg=3))
+        p.append(rbox("tx_mirrorarm%d" % s, (0.86, s * 0.92, 1.03), (0.06, 0.08, 0.03), matname="Trim", bevel=0.01))
+        p.append(rbox("tx_mirrorglass%d" % s, (0.775, s * 1.00, 1.06), (0.005, 0.15, 0.085), matname="Mirror", bevel=0.0))
+    # roof sign
+    p.append(rbox("tx_signbase", (-0.25, 0, 1.475), (0.40, 0.18, 0.03), matname="Trim", bevel=0.01))
+    p.append(rbox("tx_sign", (-0.25, 0, 1.56), (0.36, 0.14, 0.14), matname="SignLight", bevel=0.025, seg=3))
+    for sx in (1, -1):
+        t = bpy.data.curves.new("tx_txt", "FONT")
+        t.body = "TAXI"
+        t.size = 0.085
+        t.extrude = 0.002
+        t.align_x = "CENTER"
+        t.align_y = "CENTER"
+        to = bpy.data.objects.new("tx_signtxt%d" % sx, t)
+        coll().objects.link(to)
+        to.location = (-0.25 + sx * 0.181, 0, 1.56)
+        to.rotation_euler = (math.radians(90), 0, math.radians(90 if sx > 0 else -90))
+        bpy.context.view_layer.objects.active = to
+        for s_ in bpy.context.selected_objects:
+            s_.select_set(False)
+        to.select_set(True)
+        bpy.ops.object.convert(target="MESH")
+        to = bpy.context.view_layer.objects.active
+        set_mats(to, ["Trim"])
+        p.append(to)
+    return p
+
+
+def build_handles(doors):
+    p = []
+    for name, (x0, x1, sd) in DOORS.items():
+        d = doors[name]
+        x = x0 + 0.20
+        loc, nor = hit(d, (x, sd * 2.0, 0.88), (0, -sd, 0))
+        if loc is None:
+            continue
+        h = rbox(name + "_handle", (x, loc.y + sd * 0.008, 0.88), (0.16, 0.02, 0.03), matname="Chrome", bevel=0.009)
+        p.append((name, h))
+    return p
+
+
+# ------------------------------------------------------------------ wheel (centred at origin, axle along Y, outer face -Y)
+def build_wheel(name="tx_wheel"):
+    bm = bmesh.new()
+    prof = [(0.255, 0.105), (0.30, 0.112), (0.355, 0.108), (0.383, 0.095), (0.393, 0.06), (0.393, -0.06),
+            (0.383, -0.095), (0.355, -0.108), (0.30, -0.112), (0.255, -0.105)]
+    seg = 48
+    rings = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        rings.append([bm.verts.new((r * math.cos(a), y, r * math.sin(a))) for (r, y) in prof])
+    for i in range(seg):
+        A, B = rings[i], rings[(i + 1) % seg]
+        for j in range(len(prof) - 1):
+            bm.faces.new((A[j], B[j], B[j + 1], A[j + 1]))
+    tire = new_obj(name + "_tire", bm)
+    set_mats(tire, ["Rubber"])
+    for p_ in tire.data.polygons:
+        p_.use_smooth = True
+    # rim: barrel + face with five spokes + hub
+    parts = [tire]
+    barrel = cyl(name + "_barrel", (0, -0.10, 0), (0, 0.10, 0), 0.258, "Rim", seg=48)
+    inner = cyl(name + "_inner", (0, -0.105, 0), (0, 0.105, 0), 0.24, "Well", seg=48)
+    boolean(barrel, inner)
+    delete(inner)
+    parts.append(barrel)
+    parts.append(cyl(name + "_hub", (0, -0.095, 0), (0, -0.02, 0), 0.075, "Rim", seg=32))
+    parts.append(cyl(name + "_cap", (0, -0.10, 0), (0, -0.09, 0), 0.04, "Chrome", seg=24))
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        parts.append(rbox(name + "_spoke%d" % k, d * 0.165 + Vector((0, -0.07, 0)), (0.19, 0.035, 0.045),
+                          rot=(0, -math.degrees(a), 0), matname="Rim", bevel=0.012))
+    parts.append(cyl(name + "_disc", (0, 0.02, 0), (0, 0.04, 0), 0.245, "Well", seg=48))
+    return parts
+
+
+def join(objs, name):
+    objs = [o for o in objs if o]
+    for s in bpy.context.selected_objects:
+        s.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = name
+    return o
+
+
 if __name__ == "__main__" or True:
     for ob in list(coll().objects):
         delete(ob)
     lower = build_lower()
     green = build_greenhouse()
     doors = cut_doors(lower, green)
+    details = build_details(lower)
+    interior = build_interior()
+    part_glass = build_partition_glass()
+    steering = join(build_steering(), "tx_steering")
+    for name, h in build_handles(doors):
+        doors[name] = join([doors[name], h], name)
+    wheel = join(build_wheel(), "tx_wheel_FL")
+    # preview copies of the wheel at the four corners
+    wheel.location = (WX, -WY, WZ)
+    for k, (sx, sy) in enumerate(((WX, WY), (-WX, -WY), (-WX, WY))):
+        w2 = wheel.copy()
+        w2.data = wheel.data
+        coll().objects.link(w2)
+        w2.name = "tx_wheel_prev%d" % k
+        w2.location = (sx, sy, WZ)
+        if sy > 0:
+            w2.rotation_euler = (0, 0, math.pi)
+    body = join([lower, green] + details + interior, "tx_body")
