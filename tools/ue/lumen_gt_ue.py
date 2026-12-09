@@ -179,3 +179,20 @@ def reimport_mesh():
     res = materials()
     unreal.EditorAssetLibrary.save_directory(DST, only_if_is_dirty=True, recursive=True)
     return res
+
+
+def phys_boxes():
+    """Collision on the 'body' bone. Measured with get_closest_point_on_collision: in that bone's frame
+    world X = local X, world Y = local Z, world Z = -local Y, so world (centre, size) are mapped here."""
+    bs = [b for b in unreal.ObjectIterator(unreal.BodySetup) if "SKM_LumenGT_PhysicsAsset" in b.get_path_name()][0]
+
+    def mk(c, s):
+        b = unreal.KBoxElem()
+        b.set_editor_property("center", unreal.Vector(c[0], -c[2], c[1]))
+        b.set_editor_property("x", float(s[0])); b.set_editor_property("y", float(s[2])); b.set_editor_property("z", float(s[1]))
+        return b
+    ag = bs.get_editor_property("agg_geom")
+    ag.set_editor_property("box_elems", [mk((2, 0, 15), (470, 182, 90)),       # lower body: 16 cm ground clearance
+                                         mk((-15, 0, 82), (260, 130, 44))])     # glasshouse
+    bs.set_editor_property("agg_geom", ag)
+    EAL.save_loaded_asset(unreal.load_asset(DST + "/SKM_LumenGT_PhysicsAsset"), False)
