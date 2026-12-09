@@ -32,6 +32,18 @@ report = {"objects": len(objs)}
 # ---------------------------------------------------------------- 1+2 mesh clean-up and smooth shading
 for o in objs:
     me = o.data
+    if me.has_custom_normals:
+        # Forge's own smooth normals are better than anything recomputed: only close real holes
+        # (small boundary loops that are not UV seams), shading untouched
+        bm = bmesh.new(); bm.from_mesh(me)
+        loops = [e for e in bm.edges if e.is_boundary]
+        if loops:
+            r = bmesh.ops.holes_fill(bm, edges=loops, sides=6)
+            report["holes_filled"] = report.get("holes_filled", 0) + len(r.get("faces", []))
+            bm.to_mesh(me)
+        bm.free()
+        me.update()
+        continue
     bm = bmesh.new(); bm.from_mesh(me)
     size = max(o.dimensions) or 1.0
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=size * 0.0004)
@@ -122,12 +134,16 @@ def deoil(px, valid, strength):
         spread = float(np.percentile(rgb[m].mean(-1), 90) - np.percentile(rgb[m].mean(-1), 10))
         smooth = m & (detail < 0.035)               # leave detailed pixels alone
         w = strength * min(1.0, spread / 0.12)       # blotchier regions are evened out more
-        out[smooth, :3] = rgb[smooth] * (1 - w) + med * w
+        # only pixels that really are this colour move (dark glass next to red paint stays glass)
+        dist = np.linalg.norm(rgb[smooth] - med, axis=1)
+        wp = w * np.exp(-(dist / 0.12) ** 2)
+        out[smooth, :3] = rgb[smooth] * (1 - wp[:, None]) + med * wp[:, None]
         kind = "paint" if sat > 0.18 and bright > 0.25 else ("metal" if sat < 0.06 and bright > 0.45 else
                                                             ("rubber" if bright < 0.12 else "plastic"))
         regions[j] = {"share": round(float(frac), 3), "kind": kind, "colour": [round(float(c), 3) for c in med]}
-        rough[m] = {"paint": 0.26, "metal": 0.22, "plastic": 0.55, "rubber": 0.85}[kind]
-        metal[m] = 0.85 if kind == "metal" else 0.0
+        close = m & (np.linalg.norm(rgb - med, axis=-1) < 0.15)
+        rough[close] = {"paint": 0.26, "metal": 0.22, "plastic": 0.55, "rubber": 0.85}[kind]
+        metal[close] = 0.85 if kind == "metal" else 0.0
     return out, regions, rough, metal
 
 
