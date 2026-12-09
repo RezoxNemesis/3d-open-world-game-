@@ -75,6 +75,12 @@ def build(p):
     st["scale"] = 0.1
     st["detailed_helpers"] = False
     base = HumanService.deserialize_from_dict(info, st)
+    # MPFB fits the rig before lifting the body onto the ground: refit the rig (and clothes) to the final body
+    bpy.context.view_layer.objects.active = base
+    try:
+        HumanService.refit(base)
+    except Exception as e:
+        print("REFIT_FAILED", e)
     # bake shape keys so the export keeps the final body shape
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o.data.shape_keys:
