@@ -31,7 +31,7 @@
   (CallFunction|CarPhases :DeltaSeconds DeltaSeconds)
   ; never leave the camera rolled (the death camera used to keep a 90 degree roll after respawning)
   (bind cr (Pawn|GetControlRotation :self _returnvalue))
-  (if (> (Math|Float|Abs (.roll cr)) 0.5)
+  (if (or (> (.roll cr) 0.5) (< (.roll cr) -0.5))
     (Pawn|SetControlRotation :self _returnvalue :NewRotation (Math|Rotator|MakeRotator 0.0 (.pitch cr) (.yaw cr))))
   (bind _ascharacter (Utilities|Casting|CastToCharacter _returnvalue_1)
     (:then
