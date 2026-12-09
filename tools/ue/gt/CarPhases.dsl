@@ -16,11 +16,13 @@
         (Pawn|Input|AddMovementInput :self hero :WorldDirection (Math|Vector|Normalize flat) :ScaleValue 1.0))))
   (if (or (== ph 1) (== ph 3))
     (Variables|Default|SetPhaseT (+ (Variables|Default|GetPhaseT) DeltaSeconds))
-    (bind t (select (== ph 1) (Variables|Default|GetPhaseT) (- 3.8 (Variables|Default|GetPhaseT))))
-    (bind u1 (Math|Float|Clamp(Float) (/ (- t 0.45) 0.6) 0.0 1.0))
-    (bind u2 (Math|Float|Clamp(Float) (/ (- t 2.9) 0.4) 0.0 1.0))
-    (bind ang (* (* 65.0 (* (* u1 u1) (- 3.0 (* 2.0 u1)))) (- 1.0 (* u2 u2))))
-    (if (>= (Variables|Default|GetPhaseT) 3.8)
+    (bind t (Variables|Default|GetPhaseT))
+    ; door curves from tools/blender/car_anims.py: in = opened 0.45-1.05 s, pulled shut 2.9-3.3 s;
+    ; out = pushed open 0.3-0.85 s, pushed shut 2.5-3.05 s (smoothstep both ways)
+    (bind u1 (Math|Float|Clamp(Float) (/ (- t (select (== ph 1) 0.45 0.3)) (select (== ph 1) 0.6 0.55)) 0.0 1.0))
+    (bind u2 (Math|Float|Clamp(Float) (/ (- t (select (== ph 1) 2.9 2.5)) (select (== ph 1) 0.4 0.55)) 0.0 1.0))
+    (bind ang (* (* 65.0 (* (* u1 u1) (- 3.0 (* 2.0 u1)))) (select (== ph 1) (- 1.0 (* u2 u2)) (- 1.0 (* (* u2 u2) (- 3.0 (* 2.0 u2)))))))
+    (if (>= (Variables|Default|GetPhaseT) (select (== ph 1) 3.8 3.6))
       (if (== ph 1)
         (CallFunction|SeatDriver)
         (else

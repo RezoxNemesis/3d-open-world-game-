@@ -1,4 +1,4 @@
-; end of getting out: the driver stands where the animation left him (car space -0.42, +1.40 m, facing -20 deg)
+; end of getting out: the driver stands where A_GT_Exit left him (car space -0.05, +1.62 m, facing the back of the car)
 (fn LeaveCar ()
   (bind car (Variables|Default|GetTarget))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
@@ -7,8 +7,8 @@
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Transformation|DetachFromActor :self ch :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")
-      (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -32.0 -140.0 48.0)))
-      (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (+ (.yaw (Transformation|GetActorRotation car)) 12.0)))
+      (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -5.0 -162.0 48.0)))
+      (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (- (.yaw (Transformation|GetActorRotation car)) 160.0)))
       (Collision|SetActorEnableCollision :self ch :bNewActorEnableCollision true)
       (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
       (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")

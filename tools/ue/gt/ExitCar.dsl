@@ -1,4 +1,4 @@
-; F while driving the GT: stop, give control back to the driver and play the getting-in animation backwards
+; F while driving the GT: stop, give control back to the driver and play the getting-out animation (A_GT_Exit, 3.6 s)
 (fn ExitCar ()
   (bind pc (Game|GetPlayerController 0))
   (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
@@ -23,7 +23,5 @@
       (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self ch))
       (bind mesh (Class|Character|GetMesh :self ch))
       (Components|SkinnedMesh|UnHideBoneByName :self mesh :BoneName "neck_01")
-      (Components|Animation|PlayAnimation :self mesh :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Enter.A_GT_Enter" :bLooping false)
-      (Components|Animation|SetPosition :self mesh :InPos 3.8 :bFireNotifies false)
-      (Components|Animation|SetPlayRate :self mesh :Rate -1.0))
+      (Components|Animation|PlayAnimation :self mesh :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Exit.A_GT_Exit" :bLooping false))
     (:CastFailed)))
