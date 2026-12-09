@@ -12,7 +12,7 @@
   ; spawn: one try every 0.2 s
   (if (and (> now (Variables|Default|GetNextSpawn)) (and (< (Utilities|Array|Length (Variables|Default|GetCars)) (Variables|Default|GetMaxCars)) (> nl 0)))
     (Variables|Default|SetNextSpawn (+ now 0.2))
-    (for tryi (range 40)
+    (for tryi (range 12)
       (bind l (Math|Random|RandomIntegerinRange 0 (- nl 1)))
       (bind cnt (Utilities|Array|Get(acopy) (Variables|Default|GetLC) l))
       (if (> cnt 1)
@@ -33,8 +33,7 @@
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCK) :NewItem k)
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCS) :NewItem 0.0)
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCV) :NewItem 600.0)
-          (Utilities|Array|Add :TargetArray (Variables|Default|GetCB) :NewItem 0.0)
-          (break))))))
+          (Utilities|Array|Add :TargetArray (Variables|Default|GetCB) :NewItem 0.0))))))
   ; move every car (backwards, so removing one keeps the others' indices)
   (bind n (Utilities|Array|Length (Variables|Default|GetCars)))
   (for j (range n)
