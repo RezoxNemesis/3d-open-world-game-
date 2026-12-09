@@ -16,5 +16,5 @@
       (:CastFailed)))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
-      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Hero/MH/A_GT_Sit_MH.A_GT_Sit_MH" :bLooping true))
+      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))
     (:CastFailed)))

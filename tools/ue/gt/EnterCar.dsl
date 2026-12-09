@@ -18,7 +18,7 @@
       (Transformation|AttachActorToComponent :self pawn :Parent (Actor|GetComponentByClass car "/Script/Engine.SkeletalMeshComponent") :SocketName "None" :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
       (Transformation|SetActorRelativeLocation :self pawn :NewRelativeLocation (Math|Vector|MakeVector 17.0 -39.0 44.1))
       (Transformation|SetActorRelativeRotation :self pawn :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
-      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Hero/MH/A_GT_Enter_MH.A_GT_Enter_MH" :bLooping false)
+      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Enter.A_GT_Enter" :bLooping false)
       (Variables|Default|SetPhaseT 0.0)
       (Variables|Default|SetPhase 1))
     (:CastFailed)))
