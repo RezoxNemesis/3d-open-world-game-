@@ -113,18 +113,23 @@ def reflect(X, n, d):
     return X - 2.0 * ((X @ n) - d)[:, None] * n
 
 
-TAU = 0.006 * DIAG          # "matches" when the mirrored surface is within 0.6% of the model's size
+TAU = 0.003 * DIAG          # "matches" when the mirrored surface is within 0.6% of the model's size
+
+
+def make_bvh(P_):
+    return BVHTree.FromPolygons([tuple(p) for p in P_], [tuple(f) for f in F], all_triangles=True)
 
 
 def sym_score(S, tree, n, d, tau=TAU):
+    """share of the surface whose mirror image lies on the surface (within tau); tree = BVH of the mesh"""
     m = reflect(S, n, d)
-    dist = np.array([tree.find(p)[2] for p in m])
+    dist = np.array([(tree.find_nearest(Vector(p))[3] or 1e9) for p in m])
     return float(np.mean(dist < tau)), dist
 
 
 # ---------------------------------------------------------------- 1. symmetry plane
 S_all = samples(P0, 24000)
-tree_all = kdt(S_all)
+tree_all = make_bvh(P0)
 S_small = S_all[rng.choice(len(S_all), 3000, replace=False)]
 cen = S_all.mean(0)
 cands = []
@@ -144,8 +149,8 @@ _, n, d = best
 # ICP-like refinement (plane = perpendicular bisector of matched pairs)
 for it in range(6):
     m = reflect(S_all, n, d)
-    res = [tree_all.find(p) for p in m]
-    q_ = np.array([r[0] for r in res]); dist = np.array([r[2] for r in res])
+    res = [tree_all.find_nearest(Vector(p)) for p in m]
+    q_ = np.array([r[0] if r[0] is not None else (0, 0, 0) for r in res]); dist = np.array([r[3] if r[0] is not None else 1e9 for r in res])
     ok = dist < 3 * TAU
     pq = S_all[ok] - reflect(q_[ok], n, d) * 0 - q_[ok]       # p - q, q ~ mirror partner of p
     sgn = np.sign(pq @ n); wgt = np.abs(pq @ n)
@@ -241,6 +246,11 @@ def find_wheels():
             acc[np.abs((yy[:, 0] - r) - (zmin - z0) / cell) > max(3, 0.12 * r), :] = 0
             acc_all.append(acc)
         acc_all = np.stack(acc_all)
+        log(f"wheel search side {side}: best vote {acc_all.max():.2f}, edge px {len(ey)}, grid {W}x{H}")
+        if A.debug:
+            im = (np.stack([occ, edge, edge], -1) * 255).astype(np.uint8)[::-1]
+            with open(os.path.join(A.debug, f"side{side}.ppm"), "wb") as fh:
+                fh.write(b"P6 %d %d 255\n" % (W, H)); fh.write(im.tobytes())
         for k in range(4):
             i = np.unravel_index(np.argmax(acc_all), acc_all.shape)
             v = acc_all[i]
@@ -507,7 +517,7 @@ def ring_step(cands):
 
 # ---------------------------------------------------------------- 3. symmetrize
 def symmetrize(rounds=3, t1=None, t2=None):
-    t1 = t1 or 2.0 * TAU; t2 = t2 or 5.0 * TAU
+    t1 = t1 or 4.0 * TAU; t2 = t2 or 10.0 * TAU
     onesided = None
     for rd in range(rounds):
         bvh = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(f) for f in F], all_triangles=True)
@@ -551,8 +561,7 @@ else:
     log(f"symmetrize skipped (symmetry {SYM0:.2f} < {A.min_sym})")
 
 S_new = samples(P, 24000)
-tree_new = kdt(S_new)
-SYM1, _ = sym_score(S_new, tree_new, n, d)
+SYM1, _ = sym_score(S_new, make_bvh(P), n, d)
 move = np.linalg.norm(P - P0, axis=1)
 report.update({"symmetry_after": round(SYM1, 4), "round_parts": rounds,
                "wheels": sum(1 for r in rounds if r["kind"] == "wheel"), "rings": sum(1 for r in rounds if r["kind"] == "ring"),
