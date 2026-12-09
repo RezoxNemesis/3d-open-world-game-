@@ -53,4 +53,10 @@ cam.location = (2.2, 2.3, 1.75)
 cam.rotation_euler = (Vector((-0.2, 0, 0.35)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
 cam.data.lens = 26
 render("three_quarter.png", 1536, 1024)
+cam.location = (-0.05, 0.25, 0.98); cam.data.lens = 18
+cam.rotation_euler = (Vector((1.0, 0.05, 0.55)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+render("driver_view.png", 1536, 1024)
+cam.location = (0.25, -1.6, 1.05); cam.data.lens = 24
+cam.rotation_euler = (Vector((0.9, 0.1, 0.55)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+render("dash_side.png", 1536, 1024)
 print("RENDER_OK")
