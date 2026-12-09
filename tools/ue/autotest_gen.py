@@ -1,0 +1,110 @@
+"""Generate the AutoStep function DSL for BP_DriveManager: a 3-minute scripted play test that drives the game through the
+real Enhanced Input actions (walk, look, jump, ride, drive, camera toggles, punches), logs once per second and takes
+screenshots, then writes the FPS chart and quits.  Runs only when the game is launched with -autotest.
+Usage (editor Python):  import autotest_gen; autotest_gen.install()"""
+import unreal
+
+IA = "/Game/Input/Actions/%s.%s"
+VIA = "/Game/VehicleTemplate/Input/Actions/%s.%s"
+CIA = "/Game/Variant_Combat/Input/Actions/%s.%s"
+MOVE, LOOK, JUMP = IA % ("IA_Move", "IA_Move"), IA % ("IA_MouseLook", "IA_MouseLook"), IA % ("IA_Jump", "IA_Jump")
+THR, STEER, CAM = VIA % ("IA_Throttle", "IA_Throttle"), VIA % ("IA_Steering", "IA_Steering"), VIA % ("IA_ToggleCamera", "IA_ToggleCamera")
+ATK = CIA % ("IA_ComboAttack", "IA_ComboAttack")
+BIKE = "/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C"
+TAXI = "/Game/NYC/Vehicles/Taxi/BP_Taxi.BP_Taxi_C"
+CIV = "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+END = 186.0
+
+
+def inj(action, x, y=0.0):
+    return '(Input|InjectInputVectorforAction :self sub :Action "%s" :Value (Math|Vector|MakeVector %s %s 0.0))' % (action, x, y)
+
+
+def at(T, *body):
+    """run body once, on the first tick at or after game time T"""
+    return "(if (Math|Boolean|AND (>= t %s) (< prev %s))\n      %s)" % (T, T, "\n      ".join(body))
+
+
+def between(a, b, *body):
+    return "(if (Math|Boolean|AND (>= t %s) (< t %s))\n      %s)" % (a, b, "\n      ".join(body))
+
+
+def shot():
+    return '(Development|ExecuteConsoleCommand :Command "HighResShot 1280x720")'
+
+
+def log(tag):
+    return ('(Development|PrintString :InString (Utilities|String|Append "AUTOTEST %s t=" (Utilities|String|Append '
+            '(Utilities|String|ToString(Float) t) (Utilities|String|Append " pos=" (Utilities|String|ToString(Vector) '
+            '(Transformation|GetActorLocation pawn))))) :bPrintToScreen false :bPrintToLog true)' % tag)
+
+
+def teleport_near(cls, dx=110.0):
+    return ('(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation '
+            '(Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector %s %s 120.0)))' % (cls, dx, dx))
+
+
+def build():
+    steer = "(* (Math|Trig|Sin(Radians) (* t 0.55)) 0.6)"
+    look = "(* (Math|Trig|Sin(Radians) (* t 0.35)) 0.6)"
+    lines = [
+        "(fn AutoStep ()",
+        "  (bind pc (Game|GetPlayerController 0))",
+        "  (bind pawn (Pawn|GetControlledPawn pc))",
+        "  (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))",
+        "  (bind t (- (Utilities|Time|GetGameTimeinSeconds) (Variables|Default|GetAutoStart)))",
+        "  (bind prev (Variables|Default|GetAutoPrev))",
+        # on foot: walk and look around, sprint half the time, jump every 7 s
+        "  " + between(2, 30, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
+        "  " + at(9, inj(JUMP, 1.0)), "  " + at(16, inj(JUMP, 1.0)), "  " + at(23, inj(JUMP, 1.0)),
+        "  " + at(12, shot()),
+        # motorbike
+        "  " + at(30, teleport_near(BIKE)),
+        "  " + at(31.5, "(CallFunction|ToggleDrive)"),
+        "  " + between(32, 74, inj(THR, 0.85), inj(STEER, steer)),
+        "  " + at(36, shot()), "  " + at(45, inj(CAM, 1.0)), "  " + at(48, shot()),
+        "  " + at(58, inj(CAM, 1.0)), "  " + at(62, shot()),
+        "  " + at(75, "(CallFunction|ToggleDrive)"),
+        # taxi
+        "  " + at(77, teleport_near(TAXI, 150.0)),
+        "  " + at(78.5, "(CallFunction|ToggleDrive)"),
+        "  " + between(79, 124, inj(THR, 0.9), inj(STEER, steer)),
+        "  " + at(84, shot()), "  " + at(92, inj(CAM, 1.0)), "  " + at(96, shot()),
+        "  " + at(106, inj(CAM, 1.0)), "  " + at(110, shot()),
+        "  " + at(125, "(CallFunction|ToggleDrive)"),
+        # fight: walk at the nearest civilian and punch
+        "  " + at(127, teleport_near(CIV, 300.0)),
+        "  " + between(128, 168,
+                       "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % CIV,
+                       inj(MOVE, 0.0, 0.6), inj(ATK, 1.0)),
+        "  " + at(135, shot()), "  " + at(150, shot()), "  " + at(165, shot()),
+        # wander at the end
+        "  " + between(168, END, inj(MOVE, 0.3, 1.0), inj(LOOK, look, 0.0)),
+        "  " + at(180, shot()),
+    ]
+    for s in range(1, int(END)):
+        pass
+    lines.append("  " + "(if (Math|Boolean|NotEqual(Integer) (Math|Float|Truncate t) (Math|Float|Truncate prev))\n      %s)" % log("tick"))
+    lines.append("  " + at(END, '(Development|ExecuteConsoleCommand :Command "StopFPSChart")',
+                            '(Development|ExecuteConsoleCommand :Command "CsvProfile Stop")',
+                            '(Development|ExecuteConsoleCommand :Command "quit")'))
+    lines.append("  (Variables|Default|SetAutoPrev t))")
+    return "\n".join(lines)
+
+
+def install():
+    from editor_toolset.toolsets.blueprint import BlueprintTools as B
+    path = "/Game/Lumen/BP_DriveManager"
+    bp = unreal.load_asset(path)
+    have = [v for v in B.list_variables(bp)]
+    for name, typ in (("AutoT", "bool"), ("AutoStart", "real"), ("AutoPrev", "real")):
+        if name not in have:
+            B.add_variable(bp, name, typ)
+    graphs = {g.get_name(): g for g in B.list_graphs(bp)}
+    if "AutoStep" not in graphs:
+        B.add_function_graph(bp, "AutoStep")
+        graphs = {g.get_name(): g for g in B.list_graphs(bp)}
+    B.write_graph_dsl(graphs["AutoStep"], build())
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    unreal.EditorAssetLibrary.save_asset(path)
+    return "ok"
