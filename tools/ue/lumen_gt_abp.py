@@ -42,16 +42,16 @@ def build():
     g = BT.get_graph(bp, "AnimGraph")
     root = [n for n in BT.find_nodes(g, "", None, False) if "Root" in n.get_name()][0]
     x = -400 * (len(ROT_BONES) + len(LOC_BONES) + 3)
-    ref = BT.create_node(g, "Animation|Poses|MeshSpaceRefPose", unreal.Vector2D(x, 0), None)
+    ref = BT.create_node(g, "Animation|Poses|MeshSpaceRefPose", unreal.IntPoint(int(x), 0), None)
     x += 400
-    wheel = BT.create_node(g, "Animation|SkeletalControls|WheelControllerforWheeledVehicle", unreal.Vector2D(x, 0), None)
+    wheel = BT.create_node(g, "Animation|SkeletalControls|WheelControllerforWheeledVehicle", unreal.IntPoint(int(x), 0), None)
     _, o = _pins(ref); i, _ = _pins(wheel)
     BT.connect_pins(list(o.values())[0], i["ComponentPose"])
     prev = wheel
     for kind, bones in (("rot", ROT_BONES), ("loc", LOC_BONES)):
         for b in bones:
             x += 400
-            mb = BT.create_node(g, "Animation|SkeletalControls|Transform(Modify)Bone", unreal.Vector2D(x, 0), None)
+            mb = BT.create_node(g, "Animation|SkeletalControls|Transform(Modify)Bone", unreal.IntPoint(int(x), 0), None)
             gn = unreal.load_object(None, mb.get_path_name())
             node = gn.get_editor_property("node")
             br = unreal.BoneReference(); br.set_editor_property("bone_name", b)
@@ -63,13 +63,13 @@ def build():
             node.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_BONE_SPACE)
             node.set_editor_property("translation_space", unreal.BoneControlSpace.BCS_BONE_SPACE)
             gn.set_editor_property("node", node)
-            get = BT.create_node(g, "Variables|Default|Get" + _var_name(b, kind), unreal.Vector2D(x - 200, 200), None)
+            get = BT.create_node(g, "Variables|Default|Get" + _var_name(b, kind), unreal.IntPoint(int(x) - 200, 200), None)
             mi, mo = _pins(mb); _, go = _pins(get)
             BT.connect_pins(list(_pins(prev)[1].values())[0], mi["ComponentPose"])
             BT.connect_pins(list(go.values())[0], mi["Rotation" if kind == "rot" else "Translation"])
             prev = mb
     x += 400
-    c2l = BT.create_node(g, "Animation|ConvertSpaces|ComponentToLocal", unreal.Vector2D(x, 0), None)
+    c2l = BT.create_node(g, "Animation|ConvertSpaces|ComponentToLocal", unreal.IntPoint(int(x), 0), None)
     ci, co = _pins(c2l)
     BT.connect_pins(list(_pins(prev)[1].values())[0], list(ci.values())[0])
     ri, _ = _pins(root)
