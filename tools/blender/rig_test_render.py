@@ -27,7 +27,9 @@ def pose(v):
     for pb in ao.pose.bones:
         pb.rotation_mode = "XYZ"; pb.rotation_euler = (0, 0, 0); pb.location = (0, 0, 0)
     for n, (kind, val) in v.items():
-        pb = ao.pose.bones[n]
+        pb = ao.pose.bones.get(n)
+        if pb is None:
+            continue
         if kind == "rot":
             pb.rotation_euler = [math.radians(a) for a in val]
         else:
@@ -37,8 +39,9 @@ def pose(v):
 
 def shots(tag):
     sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
-    for nm, loc, tgt, lens in (("front34", (4.2, 3.4, 1.9), (0.1, 0, -0.05), 30), ("rear34", (-4.0, -3.4, 1.7), (0, 0, -0.05), 30),
-                               ("top", (0, 0, 7.0), (0, 0, 0), 32), ("wheel", (2.6, 2.2, 0.35), (WX, 0.875, -0.07), 40)):
+    for nm, loc, tgt, lens in (("front34", (5.2, 4.2, 1.6), (0.1, 0, 0.1), 32), ("rear34", (-5.0, -4.2, 1.5), (0, 0, 0.1), 32),
+                               ("top", (0, 0, 8.0), (0, 0, 0), 32), ("wheel", (2.6, 2.2, 0.35), (WX, 0.875, -0.07), 40),
+                               ("side", (0.0, 7.5, 0.3), (0.0, 0.0, 0.3), 40)):
         cam.location = loc; cam.data.lens = lens
         cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         if nm == "top":
@@ -55,6 +58,6 @@ pose({"steer_FL": ("rot", (0, 25, 0)), "steer_FR": ("rot", (0, 25, 0)),
       "door_front_l": ("rot", (0, -65, 0)), "door_rear_l": ("rot", (0, -60, 0)),
       "door_front_r": ("rot", (0, 65, 0)), "door_rear_r": ("rot", (0, 60, 0)),
       "seat_driver": ("loc", (0, -0.12, 0)), "seat_pass_back": ("rot", (0, 20, 0)),
-      "steering_wheel": ("rot", (0, 90, 0)), "gear_lever": ("rot", (15, 0, 0)), "pedal_brake": ("rot", (20, 0, 0))})
+      "steering_wheel": ("rot", (0, 90, 0)), "hood": ("rot", (0, -50, 0)), "trunk": ("rot", (0, 55, 0)), "gear_lever": ("rot", (15, 0, 0)), "pedal_brake": ("rot", (20, 0, 0))})
 shots("moved")
 print("RIGTEST_OK")
