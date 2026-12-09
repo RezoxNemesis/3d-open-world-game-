@@ -547,7 +547,7 @@ def door_bits(pieces):
     for nm, (x0, x1, s) in DOORS.items():
         bone = "door_" + nm
         hw = cr(HW, (x0 + x1) / 2)
-        hx = x1 - 0.16 if nm.startswith("front") else x1 - 0.13
+        hx = x0 + 0.16 if nm.startswith("front") else x0 + 0.13      # at the trailing (free) edge, away from the hinge
         o = place("gt_handle_" + nm, (hx, s * (cr(HW, hx) + 0.004), 0.615), (0.16, 0.012, 0.022), "tip", bevel=0.006)
         o["bone"] = bone; parts.append(o)
         # belt cap between the inner panel (0.80) and the window (gwb)

@@ -58,7 +58,24 @@ def mirror_slots(o):
     return n
 
 
+def move_handles(o):
+    """the flush door handles were built next to the hinges; slide them to the doors' free (rear) edges"""
+    me = o.data
+    tip = me.materials.find("GTTip")
+    moved = 0
+    for v in me.vertices:
+        c = v.co
+        if 0.58 < c.z < 0.65 and 0.90 < abs(c.y) < 1.03:
+            for hx, dx in ((0.82, -0.54), (-0.07, -0.75)):
+                if abs(c.x - hx) < 0.095:
+                    c.x += dx
+                    moved += 1
+                    break
+    info.setdefault("handles", {})[o.name] = moved
+
+
 for o in [mesh] + lods:
+    move_handles(o)
     mirror_slots(o)
 
 # the physics/vehicle bone must have an identity frame in Unreal: point 'body' along +Y like 'root'

@@ -135,27 +135,28 @@ def ease(u):
 
 
 def door_angle(t):
-    """driver door angle in degrees: opened by the outside handle 0.45-1.0 s, closed by the inside pull 3.0-3.4 s"""
+    """driver door angle in degrees: pulled open by the outside handle 0.45-1.05 s, pulled shut from inside 2.9-3.3 s"""
     if t < 0.45:
         return 0.0
-    if t < 1.0:
-        return 65.0 * ease((t - 0.45) / 0.55)
-    if t < 3.0:
+    if t < 1.05:
+        return 65.0 * ease((t - 0.45) / 0.60)
+    if t < 2.9:
         return 65.0
-    if t < 3.4:
-        u = (t - 3.0) / 0.4
+    if t < 3.3:
+        u = (t - 2.9) / 0.4
         return 65.0 * (1 - u * u)
     return 0.0
 
 
 HINGE = Vector((0.98, 0.90))
+HANDLE_D, HANDLE_Z = 0.70, 0.615          # flush handle at x 0.28 (0.70 behind the hinge), belt height
 
 
 def door_point(phi, d, z, inner=False):
     a = math.radians(phi)
     p = HINGE + d * Vector((-math.cos(a), math.sin(a)))
     n = Vector((math.sin(a), math.cos(a)))            # door outer normal (points out of the car)
-    p = p + n * (0.04 if not inner else -0.07)
+    p = p + n * (0.035 if not inner else -0.07)
     return Vector((p.x, p.y, z))
 
 
@@ -175,14 +176,17 @@ def track(keys, t):
 
 
 V = Vector
-PELVIS = [(0.0, V((-0.42, 1.40, STAND))), (0.45, V((-0.22, 1.37, STAND - 0.03))), (1.0, V((0.02, 1.43, STAND - 0.02))),
-          (1.45, V((0.17, 1.24, STAND))), (1.7, V((0.20, 1.13, STAND - 0.04))), (2.15, V((0.18, 0.74, SEATZ + 0.07))),
-          (2.75, V((0.17, 0.45, SEATZ + 0.01))), (3.0, V((0.17, 0.39, SEATZ))), (3.9, V((0.17, 0.39, SEATZ)))]
-HEAD = [(0.0, -20.0), (0.45, -28.0), (1.0, -18.0), (1.45, 55.0), (1.7, 95.0), (2.15, 90.0), (2.75, 22.0), (3.0, 0.0), (3.9, 0.0)]
-LEAN = [(0.0, 2.0), (0.45, 9.0), (1.0, 6.0), (1.45, 4.0), (1.7, 10.0), (2.15, 30.0), (2.75, 8.0), (3.0, -10.0),
-        (3.25, -4.0), (3.45, -6.0), (3.9, -15.0)]
-ROLL = [(0.0, 0.0), (2.9, 0.0), (3.15, 14.0), (3.4, 10.0), (3.7, 0.0), (3.9, 0.0)]     # + = lean to the car's left (out of the door)
-LOOK = [(0.0, -10.0), (0.45, -25.0), (1.0, -10.0), (1.6, 0.0), (2.9, 0.0), (3.1, 25.0), (3.5, 0.0), (3.9, 0.0)]
+# walk up beside the rear of the door facing forward, take the handle with the right hand, pull the door open while
+# stepping forward with it, turn into the opening, right leg in, lower in head first, slide across, left leg in, sit
+# square, reach out with the left hand and pull the door shut, both hands to the wheel.  Heading never turns outward.
+PELVIS = [(0.0, V((-0.32, 1.40, STAND))), (0.45, V((-0.10, 1.38, STAND - 0.02))), (1.05, V((0.22, 1.50, STAND - 0.02))),
+          (1.45, V((0.24, 1.24, STAND - 0.03))), (1.95, V((0.22, 0.80, SEATZ + 0.12))), (2.45, V((0.18, 0.44, SEATZ + 0.01))),
+          (2.7, V((0.17, 0.39, SEATZ))), (3.8, V((0.17, 0.39, SEATZ)))]
+HEAD = [(0.0, -12.0), (0.45, -22.0), (1.05, -18.0), (1.45, -50.0), (1.95, -48.0), (2.45, -14.0), (2.7, 0.0), (3.8, 0.0)]
+LEAN = [(0.0, 2.0), (0.45, 7.0), (1.05, 5.0), (1.45, 10.0), (1.95, 30.0), (2.45, 8.0), (2.7, -8.0), (3.0, -4.0),
+        (3.3, -6.0), (3.8, -15.0)]
+ROLL = [(0.0, 0.0), (2.75, 0.0), (3.0, 14.0), (3.3, 9.0), (3.6, 0.0), (3.8, 0.0)]   # + = lean out of the door
+LOOK = [(0.0, -15.0), (0.3, -30.0), (1.05, -15.0), (1.5, -5.0), (2.75, 0.0), (2.95, 30.0), (3.35, 0.0), (3.8, 0.0)]
 
 
 def foot_rest(P, H, side, fwd=0.04):
@@ -198,27 +202,28 @@ def at(keys, t):
 
 
 PEDAL = {"r": V((0.85, 0.32, 0.17)), "l": V((0.79, 0.50, 0.09))}
-# steps: (t0, t1, foot, (target point or key time to stand at))
-STEPS = [(0.42, 0.72, "r", 1.0), (0.62, 0.95, "l", 1.0), (1.12, 1.40, "r", 1.7), (1.30, 1.62, "l", 1.7),
-         (2.22, 2.80, "r", "pedal"), (2.38, 2.95, "l", "pedal")]
+R_IN = V((0.60, 0.58, 0.07))            # right foot planted in the footwell while sitting down
+L_SILL = V((0.30, 1.14, ZG + 0.083))    # left foot beside the sill before it comes in
+# steps: (t0, t1, foot, target, sill_arc)   target = key time to stand at, or a point
+STEPS = [(0.30, 0.62, "r", 1.05, False), (0.50, 0.88, "l", 1.05, False),
+         (1.28, 1.80, "r", R_IN, True), (1.50, 1.85, "l", L_SILL, False),
+         (2.05, 2.60, "l", PEDAL["l"], True), (2.20, 2.62, "r", PEDAL["r"], False)]
 
 
 def foot_target(side, t):
     pos = foot_rest(at(PELVIS, 0.0), at(HEAD, 0.0), side)
-    for t0, t1, s, tgt in STEPS:
+    for t0, t1, s, tgt, arc in STEPS:
         if s != side or t < t0:
             continue
-        dest = PEDAL[side] if tgt == "pedal" else foot_rest(at(PELVIS, tgt), at(HEAD, tgt), side)
+        dest = tgt if isinstance(tgt, Vector) else foot_rest(at(PELVIS, tgt), at(HEAD, tgt), side)
         if t >= t1:
             pos = dest
             continue
         u = ease((t - t0) / (t1 - t0))
-        if tgt == "pedal":                               # over the sill: quadratic arc through a raised mid point
-            mid = Vector(((pos.x + dest.x) / 2 + 0.12, 0.93, 0.30))
-            p = (1 - u) ** 2 * pos + 2 * u * (1 - u) * mid + u * u * dest
-        else:
-            p = pos.lerp(dest, u) + Vector((0, 0, 0.09 * math.sin(math.pi * u)))
-        return p
+        if arc:                                          # over the sill: quadratic arc through a raised mid point
+            mid = Vector(((pos.x + dest.x) / 2 + 0.05, 0.93, 0.32))
+            return (1 - u) ** 2 * pos + 2 * u * (1 - u) * mid + u * u * dest
+        return pos.lerp(dest, u) + Vector((0, 0, (0.09 if dest.z < 0 else 0.06) * math.sin(math.pi * u)))
     return pos
 
 
@@ -231,29 +236,34 @@ def wheel_point(clock_deg):
 
 
 def hand_targets(t):
-    """returns {side: (car point or None, grip 0..1)}; None = relaxed hanging arm"""
+    """{side: (kind, car point, weight, _, grip)}; (None, 0) = relaxed hanging arm"""
     out = {"l": (None, 0.0), "r": (None, 0.0)}
-    # right hand: outside handle, then follow it while the door opens, let go, later the wheel at 2 o'clock
-    if 0.0 <= t < 1.05:
-        handle = door_point(door_angle(t), 0.76, 0.43)
+    # right hand: the outside handle, held while the door swings open, let go; then the wheel at 2 o'clock
+    if t < 1.05:
+        handle = door_point(door_angle(t), HANDLE_D, HANDLE_Z)
         if t < 0.45:
-            out["r"] = ("reach", handle, ease(t / 0.45), 0.0, (t - 0.25) / 0.2)
+            out["r"] = ("reach", handle, ease((t - 0.05) / 0.40), 0.0, (t - 0.32) / 0.13)
         else:
-            out["r"] = ("hold", handle, 1.0, 1.0, 1.0)
-    elif 1.05 <= t < 1.35:
-        out["r"] = ("release", door_point(65, 0.76, 0.43), 1 - ease((t - 1.05) / 0.3), 0.0, 0.0)
-    elif t >= 3.4:
-        out["r"] = ("reach", wheel_point(-60), ease((t - 3.4) / 0.4), 0.0, (t - 3.6) / 0.2)
-    # left hand: inside pull on the door (waits where the door meets it), then the wheel at 10 o'clock
-    if 2.9 <= t < 3.42:
+            out["r"] = ("hold", handle, 1.0, 0.0, 1.0)
+    elif t < 1.35:
+        out["r"] = ("release", door_point(65, HANDLE_D, HANDLE_Z), 1 - ease((t - 1.05) / 0.3), 0.0, 0.0)
+    elif 1.75 <= t < 2.3:
+        # steadies himself on the seat cushion edge while lowering in
+        out["r"] = ("reach", V((0.30, 0.20, 0.30)), ease((t - 1.75) / 0.25) * (1 - ease((t - 2.15) / 0.15)), 0.0, 0.0)
+    elif t >= 2.55:
+        out["r"] = ("reach", wheel_point(-60), ease((t - 2.55) / 0.40), 0.0, (t - 2.8) / 0.2)
+    # left hand: on the roof edge while ducking in, then out to the door's inside pull, then 10 o'clock
+    if 1.55 <= t < 2.3:
+        w = ease((t - 1.55) / 0.25) * (1 - ease((t - 2.1) / 0.2))
+        out["l"] = ("hold", V((0.30, 0.86, 0.98)), w, 0.0, 0.6)
+    elif 2.75 <= t < 3.32:
         phi = min(door_angle(t), 25.0)
         p = door_point(phi, 0.62, 0.42, inner=True)
-        w = ease((t - 2.9) / 0.22)
+        w = ease((t - 2.75) / 0.25)
         out["l"] = ("hold" if door_angle(t) <= 25 else "reach", p, w, 0.0, 1.0 if door_angle(t) <= 25 else 0.3)
-    elif t >= 3.42:
-        out["l"] = ("reach", wheel_point(60), ease((t - 3.42) / 0.38), 0.0, (t - 3.65) / 0.2)
+    elif t >= 3.32:
+        out["l"] = ("reach", wheel_point(60), ease((t - 3.32) / 0.38), 0.0, (t - 3.55) / 0.2)
     return out
-
 
 # ------------------------------------------------------------------ build a pose at time t
 def side_axis(H):
@@ -348,7 +358,7 @@ def make_action(name, frames, fn):
     return act
 
 
-T_END = 3.9
+T_END = 3.8
 N = int(round(T_END * FPS))
 STEP = 2
 enter = make_action("A_GT_Enter", list(range(0, N + 1, STEP)) + ([N] if N % STEP else []), lambda f: pose_at(f / FPS))
@@ -425,7 +435,7 @@ def shoot(name, cpos, look_at, lens=28):
 
 
 arm.animation_data.action = enter
-for tt in (0.0, 0.45, 0.8, 1.2, 1.7, 2.15, 2.5, 2.8, 3.15, 3.4, 3.9):
+for tt in (0.0, 0.45, 0.8, 1.05, 1.45, 1.75, 1.95, 2.2, 2.45, 2.8, 3.1, 3.3, 3.8):
     sc.frame_set(int(round(tt * FPS)))
     set_door(door_angle(tt))
     shoot("enter_%04d_side" % int(tt * 100), (0.2, 4.2, 0.9), (0.2, 0.7, 0.2))
