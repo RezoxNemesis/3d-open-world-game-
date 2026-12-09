@@ -41,7 +41,7 @@
     ; respawn: a new hero means the old one died -> the city forgets: no wanted level, police leave
     (bind hc (Utilities|Casting|CastToBP_LumenHero :Object pl)
       (:then
-        (if (!= hc (Variables|Default|GetLastHero))
+        (if (and (== hc pl) (!= hc (Variables|Default|GetLastHero)))
           (Variables|Default|SetWanted 0)
           (Variables|Default|SetLastHurt 999)
           (for cop2 (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C")
