@@ -359,7 +359,7 @@ def torus_into(name, c, R, r, axis, base):
 def doors():
     p = []
     for s in (-1, 1):
-        p += door("front_%s" % ("l" if s > 0 else "r"), 0.12, 1.05, s)
+        p += door("front_%s" % ("l" if s > 0 else "r"), 0.12, 0.98, s)
         p += door("rear_%s" % ("l" if s > 0 else "r"), -0.95, 0.01, s)
     return p
 

@@ -1,0 +1,434 @@
+"""Lumen GT - an original sport-sedan body for the shared platform (chassis_build.py + interior_build.py + car_rig.py).
+Platform frame: +X forward, +Y left, Z up, cabin floor z = 0, ground z = -0.459, wheels x +-1.423 / y +-0.875 / r 0.393.
+
+The shell is lofted from cross-sections. Every line below is a design key (x, value):
+  HW    half width (wide hips over the rear wheels, tyres sit flush)
+  ZB    bottom edge of the body side (16 cm ground clearance)
+  ZSH   shoulder crease (low at the nose, rising to the rear haunch)
+  ZR    top centre line: nose, hood, cowl, windscreen, roof, fastback glass, ducktail deck
+  BELT  bottom of the side windows (rising toward the C-pillar)
+  GWR   half width of the roof / glass top
+Separate pieces (each later skinned to its bone in car_rig): body, doors (front/rear, l/r) with their glass, mirror,
+handle and shut faces, hood, trunk lid, glass (windscreen, rear glass), lights, grille, diffuser, exhaust tips."""
+import bpy, bmesh, math
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+import interior_build as ib
+from interior_build import M, mat, smooth
+
+COL = "GTBody"
+WX, WY, WZ = 1.423, 0.875, -0.066
+XF, XR = 2.42, -2.42
+
+HW = [(-2.42, 0.78), (-2.34, 0.88), (-2.20, 0.935), (-1.95, 0.97), (-1.45, 0.995), (-1.0, 0.972), (-0.5, 0.955), (0.3, 0.950),
+      (0.95, 0.958), (1.42, 0.985), (1.90, 0.968), (2.18, 0.925), (2.34, 0.85), (2.42, 0.74)]
+ZB = [(-2.42, -0.06), (-2.33, -0.20), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.23), (2.42, -0.10)]
+ZSH = [(-2.42, 0.575), (-2.25, 0.635), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
+       (2.22, 0.445), (2.42, 0.30)]
+ZR = [(-2.42, 0.62), (-2.375, 0.715), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
+      (-1.0, 1.035), (-0.5, 1.055), (0.0, 1.06), (0.30, 1.045), (0.50, 1.012), (0.75, 0.945), (1.0, 0.838), (1.20, 0.735),
+      (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.472), (2.36, 0.425), (2.42, 0.33)]
+BELT = [(-2.05, 0.772), (-1.85, 0.805), (-1.60, 0.792), (-1.2, 0.752), (-0.5, 0.722), (0.5, 0.705), (1.10, 0.70), (1.36, 0.648)]
+GWR = [(-2.05, 0.66), (-1.6, 0.56), (-1.0, 0.575), (0.3, 0.60), (1.0, 0.68), (1.36, 0.74)]
+GH0, GH1 = -2.05, 1.36            # greenhouse from the deck to the cowl
+
+DOORS = {"front_l": (0.12, 0.98, 1), "front_r": (0.12, 0.98, -1), "rear_l": (-0.95, 0.06, 1), "rear_r": (-0.95, 0.06, -1)}
+HOOD = (1.42, 2.30)
+TRUNK = (-2.335, -2.07)
+GAP = 0.0025
+
+
+def cr(keys, x):
+    """Catmull-Rom through the design keys (clamped ends)."""
+    xs = [k[0] for k in keys]
+    if x <= xs[0]:
+        return keys[0][1]
+    if x >= xs[-1]:
+        return keys[-1][1]
+    i = max(j for j in range(len(xs) - 1) if xs[j] <= x)
+    p0 = keys[max(i - 1, 0)]; p1 = keys[i]; p2 = keys[i + 1]; p3 = keys[min(i + 2, len(keys) - 1)]
+    t = (x - p1[0]) / (p2[0] - p1[0])
+    m1 = (p2[1] - p0[1]) / max(1e-6, (p2[0] - p0[0])) * (p2[0] - p1[0])
+    m2 = (p3[1] - p1[1]) / max(1e-6, (p3[0] - p1[0])) * (p2[0] - p1[0])
+    t2, t3 = t * t, t * t * t
+    return (2 * t3 - 3 * t2 + 1) * p1[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[1] + (t3 - t2) * m2
+
+
+def section(x):
+    """half section (y, z) points 0..12 from the bottom edge to the roof centre (left side, +Y)."""
+    hw, zb, zsh, zr = cr(HW, x), cr(ZB, x), cr(ZSH, x), cr(ZR, x)
+    g = smooth(GH0, GH0 + 0.08, x) * (1 - smooth(GH1 - 0.08, GH1, x))
+    belt = cr(BELT, x) if GH0 <= x <= GH1 else zsh + 0.03
+    belt = min(belt * g + (zsh + 0.03) * (1 - g), zr - 0.004)
+    gwr = cr(GWR, x) * g + hw * 0.58 * (1 - g)
+    gwb = hw - 0.085 * g - 0.10 * (1 - g)
+    zsh = min(zsh, belt - 0.02)
+    gm = (gwb + gwr) / 2 + 0.02 * g
+    return [
+        (hw - 0.13, zb),
+        (hw - 0.035, zb + 0.022),
+        (hw - 0.004, zb + 0.12),
+        (hw + 0.006, zb + 0.46 * (zsh - zb)),
+        (hw, zsh - 0.05),
+        (hw - 0.010, zsh),
+        (hw - 0.042, zsh + 0.026),
+        (gwb, belt),
+        (gm, belt + 0.55 * (zr - belt)),
+        (gwr + 0.045, zr - 0.03),
+        (gwr, zr - 0.006),
+        (gwr * 0.5, zr + 0.004),
+        (0.0, zr + 0.006),
+    ]
+
+
+def stations():
+    xs = set()
+    x = XR
+    while x < XF - 1e-6:
+        xs.add(round(x, 4)); x += 0.02
+    xs.add(XF)
+    for b in [d[0] for d in DOORS.values()] + [d[1] for d in DOORS.values()] + list(HOOD) + list(TRUNK):
+        for dx in (-GAP, GAP):
+            xs.add(round(b + dx, 4))
+    xs = sorted(xs)
+    # drop regular stations that sit too close to a gap pair
+    out = []
+    for x in xs:
+        if out and x - out[-1] < 0.004 and not any(abs(x - (b + d)) < 1e-6 for b in _bounds() for d in (-GAP, GAP)):
+            continue
+        out.append(x)
+    return out
+
+
+def _bounds():
+    return [d[0] for d in DOORS.values()] + [d[1] for d in DOORS.values()] + list(HOOD) + list(TRUNK)
+
+
+# ------------------------------------------------------------------ piece classification
+def classify(xm, k, side):
+    """face between stations (mid x = xm) and section points k..k+1 on side (+1 / -1) -> piece name or None (gap)."""
+    for nm, (x0, x1, s) in DOORS.items():
+        if s == side and 2 <= k <= 8:
+            if x0 - GAP < xm < x0 + GAP or x1 - GAP < xm < x1 + GAP:
+                return None
+            if x0 < xm < x1:
+                return "door_" + nm + (":glass" if k >= 7 and _window(xm) else "")
+    if HOOD[0] < xm < HOOD[1] and k >= 5:
+        return "hood"
+    if (HOOD[0] - GAP < xm < HOOD[0] + GAP or HOOD[1] - GAP < xm < HOOD[1] + GAP) and k >= 5:
+        return None
+    if TRUNK[0] < xm < TRUNK[1] and k >= 5:
+        return "trunk"
+    if (TRUNK[0] - GAP < xm < TRUNK[0] + GAP or TRUNK[1] - GAP < xm < TRUNK[1] + GAP) and k >= 5:
+        return None
+    if k >= 9 and 0.30 < xm < 1.34:
+        return "glass_front"
+    if k >= 9 and -2.02 < xm < -1.12:
+        return "glass_rear"
+    if k >= 9 and -1.12 <= xm <= 0.30:
+        return "roof"
+    if 7 <= k <= 8 and 0.02 <= xm <= 0.16:
+        return "pillar"
+    if 7 <= k <= 8 and _window(xm):
+        return "glass_side"          # quarter windows behind the rear doors
+    return "body"
+
+
+def _window(xm):
+    return (0.16 < xm < 1.28) or (-0.92 < xm < 0.02) or (-1.62 < xm < -0.98)
+
+
+# ------------------------------------------------------------------ build
+def coll():
+    c = bpy.data.collections.get(COL)
+    if not c:
+        c = bpy.data.collections.new(COL); bpy.context.scene.collection.children.link(c)
+    return c
+
+
+def mats():
+    M["paint"] = mat("GTPaint", (0.012, 0.045, 0.16), 0.22, 0.85, coat=1.0)        # deep metallic Lumen blue
+    M["glass"] = mat("GTGlass", (0.02, 0.025, 0.03), 0.02, 0.0)
+    g = M["glass"]; b = g.node_tree.nodes["Principled BSDF"]
+    b.inputs["Alpha"].default_value = 0.35
+    try:
+        g.surface_render_method = "BLENDED"
+    except Exception:
+        g.blend_method = "BLEND"
+    M["blackgloss"] = mat("GTBlackGloss", (0.006, 0.006, 0.007), 0.12, 0.0, coat=1.0)
+    M["trim"] = mat("GTTrimBlack", (0.015, 0.015, 0.016), 0.5)
+    M["drl"] = mat("GTDRL", (0.9, 0.95, 1.0), 0.3, emit=(0.85, 0.92, 1.0), estr=8.0)
+    M["tail"] = mat("GTTail", (0.5, 0.0, 0.0), 0.3, emit=(1.0, 0.02, 0.01), estr=6.0)
+    M["lens"] = mat("GTLens", (0.05, 0.05, 0.06), 0.05, 0.6, coat=1.0)
+    M["tip"] = mat("GTTip", (0.6, 0.6, 0.62), 0.25, 1.0)
+    M["inner"] = mat("GTInner", (0.01, 0.01, 0.011), 0.8)
+
+
+PIECE_MAT = {"body": "paint", "hood": "paint", "trunk": "paint", "roof": "blackgloss", "glass_front": "glass",
+             "glass_rear": "glass", "glass_side": "glass", "pillar": "blackgloss"}
+
+
+def loft_pieces():
+    xs = stations()
+    secs = [section(x) for x in xs]
+    pieces = {}
+
+    def bmfor(nm):
+        if nm not in pieces:
+            pieces[nm] = (bmesh.new(), {})
+        return pieces[nm]
+
+    def vert(nm, key, co):
+        bm, vm = bmfor(nm)
+        if key not in vm:
+            vm[key] = bm.verts.new(co)
+        return vm[key]
+
+    n = len(secs[0])
+    for i in range(len(xs) - 1):
+        xm = (xs[i] + xs[i + 1]) / 2
+        for side in (1, -1):
+            for k in range(n - 1):
+                nm = classify(xm, k, side)
+                if nm is None:
+                    continue
+                q = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]
+                vs = [vert(nm, (a, b, side if b < n - 1 else 0),
+                           (xs[a], side * secs[a][b][0], secs[a][b][1])) for a, b in q]
+                if side > 0:
+                    vs = vs[::-1]          # outward normals on both sides
+                bm, _ = pieces[nm]
+                try:
+                    bm.faces.new(vs)
+                except ValueError:
+                    pass
+    # nose / tail caps on the body
+    bm, vm = bmfor("body")
+    for idx, sgn in ((0, -1), (len(xs) - 1, 1)):
+        ring = [vm.get((idx, k, 1)) for k in range(n - 1)] + [vm.get((idx, n - 1, 0))] + [vm.get((idx, k, -1)) for k in range(n - 2, -1, -1)]
+        ring = [v for v in ring if v is not None]
+        if len(ring) > 2:
+            c = sum((v.co for v in ring), Vector()) / len(ring)
+            cv = bm.verts.new(c)
+            for a, b in zip(ring, ring[1:]):
+                try:
+                    f = bm.faces.new((a, b, cv))
+                    f.normal_update()
+                    if f.normal.x * sgn < 0:
+                        f.normal_flip()
+                except ValueError:
+                    pass
+    out = {}
+    for nm, (bm, _) in pieces.items():
+        base = nm.split(":")[1] if ":" in nm else nm
+        matname = "glass" if base == "glass" else PIECE_MAT.get(base, "paint")
+        o = ib.obj("gt_" + nm.replace(":", "_"), bm, matname)
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        coll().objects.link(o)
+        out[nm] = o
+    return out
+
+
+def solidify(o, t, offset=-1):
+    m = o.modifiers.new("solid", "SOLIDIFY"); m.thickness = t; m.offset = offset
+    m.material_offset = 0
+    return m
+
+
+def apply_all(o):
+    bpy.context.view_layer.objects.active = o
+    for m in list(o.modifiers):
+        with bpy.context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_apply(modifier=m.name)
+
+
+def arches(body):
+    """cut the four wheel arches (r 0.425, 3 cm round the tyre) and add flared lips + black liners."""
+    parts = []
+    cutters = []
+    for x in (WX, -WX):
+        for s in (1, -1):
+            bm = bmesh.new()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=64, radius1=0.425, radius2=0.425, depth=0.8)
+            bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, "X"))
+            bmesh.ops.translate(bm, verts=bm.verts, vec=(x, s * 1.02, WZ + 0.02))
+            me = bpy.data.meshes.new("arch_cut"); bm.to_mesh(me); bm.free()
+            c = bpy.data.objects.new("arch_cut", me); coll().objects.link(c); cutters.append(c)
+            m = body.modifiers.new("arch", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"
+    apply_all(body)
+    for c in cutters:
+        bpy.data.objects.remove(c, do_unlink=True)
+    for x in (WX, -WX):
+        for s in (1, -1):
+            # lip following the arch edge on the body surface
+            pts = []
+            for i in range(41):
+                a = math.radians(-8 + 196 * i / 40)
+                px = x + 0.43 * math.cos(a); pz = WZ + 0.02 + 0.43 * math.sin(a)
+                if pz < cr(ZB, px) + 0.01:
+                    continue
+                pts.append(Vector((px, s * (cr(HW, px) - 0.004), pz)))
+            if len(pts) > 2:
+                import chassis_build as cb
+                lip = cb.tube("gt_arch_lip_%d_%d" % (int(x > 0), s), pts, 0.011, "paint", 10)
+                for cc in list(lip.users_collection):
+                    cc.objects.unlink(lip)
+                coll().objects.link(lip); parts.append(lip)
+            # liner (black half-cylinder inside the arch)
+            bm = bmesh.new(); seg = 40; ya, yb = s * 0.60, s * (cr(HW, x) - 0.02)
+            ring_a, ring_b = [], []
+            for i in range(seg + 1):
+                a = math.radians(-5 + 190 * i / seg)
+                ring_a.append(bm.verts.new((x + 0.44 * math.cos(a), ya, WZ + 0.02 + 0.44 * math.sin(a))))
+                ring_b.append(bm.verts.new((x + 0.44 * math.cos(a), yb, WZ + 0.02 + 0.44 * math.sin(a))))
+            for i in range(seg):
+                bm.faces.new((ring_a[i], ring_a[i + 1], ring_b[i + 1], ring_b[i]))
+            o = ib.obj("gt_liner_%d_%d" % (int(x > 0), s), bm, "inner")
+            for cc in list(o.users_collection):
+                cc.objects.unlink(o)
+            coll().objects.link(o); parts.append(o)
+    return parts
+
+
+def place(name, c, size, base, rot=(0, 0, 0), bevel=0.004):
+    o = ib.rbox(name, c, size, base, rot=rot, bevel=bevel)
+    for cc in list(o.users_collection):
+        cc.objects.unlink(o)
+    coll().objects.link(o)
+    return o
+
+
+def surf_x(bvh, y, z, front=True):
+    """x of the body surface at (y, z), hitting from the front (+X) or the rear (-X)."""
+    o = Vector((3.5 if front else -3.5, y, z)); d = Vector((-1 if front else 1, 0, 0))
+    h = bvh.ray_cast(o, d)
+    return h[0].x if h[0] else None
+
+
+def details(body, pieces):
+    parts = []
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(body.matrix_world)
+    bvh = BVHTree.FromBMesh(bm); bm.free()
+    # --- front: slim LED headlights (dark lens + DRL blade), lower intake with honeycomb, splitter
+    for s in (1, -1):
+        for j in range(9):
+            y = s * (0.50 + 0.045 * j)
+            z = 0.36 + 0.012 * j
+            x = surf_x(bvh, y, z)
+            if x is None:
+                continue
+            parts.append(place("gt_head_lens_%d_%d" % (s, j), (x - 0.004, y, z), (0.03, 0.05, 0.065), "lens",
+                               rot=(0, math.radians(-25), -s * math.radians(4 + 5 * j)), bevel=0.006))
+            parts.append(place("gt_drl_%d_%d" % (s, j), (x + 0.008, y, z + 0.035), (0.012, 0.05, 0.010), "drl",
+                               rot=(0, math.radians(-25), -s * math.radians(4 + 5 * j)), bevel=0.003))
+        # DRL drop down the outer corner
+        for j in range(4):
+            y = s * 0.86; z = 0.34 - 0.03 * j
+            x = surf_x(bvh, y, z)
+            if x is not None:
+                parts.append(place("gt_drl_drop_%d_%d" % (s, j), (x + 0.004, y, z), (0.01, 0.012, 0.03), "drl", bevel=0.003))
+    for j in range(11):
+        y = -0.55 + 0.11 * j
+        for zz in (0.02, 0.12):
+            x = surf_x(bvh, y, zz)
+            if x is not None:
+                parts.append(place("gt_intake_%d_%d" % (j, int(zz * 100)), (x - 0.015, y, zz), (0.05, 0.10, 0.09), "trim", bevel=0.01))
+    x = surf_x(bvh, 0, -0.19) or 2.30
+    parts.append(place("gt_splitter", (x + 0.01, 0, -0.22), (0.10, 1.55, 0.02), "trim", bevel=0.006))
+    for s in (1, -1):
+        x = surf_x(bvh, s * 0.74, 0.05)
+        if x:
+            parts.append(place("gt_curtain_%d" % s, (x - 0.01, s * 0.74, 0.05), (0.04, 0.10, 0.16), "trim", bevel=0.01))
+    # --- rear: full-width light bar, diffuser with fins, four exhaust tips
+    for j in range(31):
+        y = -0.88 + 1.76 * j / 30
+        x = surf_x(bvh, y, 0.665, front=False)
+        if x is None:
+            continue
+        parts.append(place("gt_tail_%d" % j, (x - 0.004, y, 0.665), (0.02, 0.062, 0.024), "tail", bevel=0.003))
+        parts.append(place("gt_tail_lens_%d" % j, (x + 0.002, y, 0.665), (0.02, 0.062, 0.05), "lens", bevel=0.006))
+    xr = surf_x(bvh, 0, -0.16, front=False) or -2.33
+    parts.append(place("gt_diffuser", (xr + 0.12, 0, -0.25), (0.34, 1.30, 0.04), "trim", rot=(0, math.radians(-8), 0), bevel=0.008))
+    for k in range(5):
+        parts.append(place("gt_diffuser_fin_%d" % k, (xr + 0.10, -0.30 + 0.15 * k, -0.21), (0.28, 0.008, 0.07), "trim",
+                           rot=(0, math.radians(-8), 0), bevel=0.003))
+    for y in (-0.42, -0.30, 0.30, 0.42):
+        import chassis_build as cb
+        o = cb.cyl("gt_tip_%d" % int(y * 100), (xr - 0.02, y, -0.17), 0.04, 0.08, (1, 0, 0), "tip", 28)
+        for cc in list(o.users_collection):
+            cc.objects.unlink(o)
+        coll().objects.link(o); parts.append(o)
+        o = cb.cyl("gt_tip_in_%d" % int(y * 100), (xr - 0.06, y, -0.17), 0.033, 0.004, (1, 0, 0), "inner", 28)
+        for cc in list(o.users_collection):
+            cc.objects.unlink(o)
+        coll().objects.link(o); parts.append(o)
+    # side skirts
+    for s in (1, -1):
+        parts.append(place("gt_skirt_%d" % s, (0.0, s * (cr(HW, 0) - 0.03), -0.27), (1.95, 0.05, 0.05), "trim", bevel=0.012))
+    return parts
+
+
+def door_bits(pieces):
+    """mirrors, flush handles, belt caps and shut faces that travel with each door (named for their bone)."""
+    parts = []
+    for nm, (x0, x1, s) in DOORS.items():
+        bone = "door_" + nm
+        hw = cr(HW, (x0 + x1) / 2)
+        hx = x1 - 0.16 if nm.startswith("front") else x1 - 0.13
+        o = place("gt_handle_" + nm, (hx, s * (cr(HW, hx) + 0.004), 0.615), (0.16, 0.012, 0.022), "tip", bevel=0.006)
+        o["bone"] = bone; parts.append(o)
+        # belt cap between the inner panel (0.80) and the window (gwb)
+        xm = (x0 + x1) / 2
+        o = place("gt_beltcap_" + nm, (xm, s * 0.84, cr(BELT, xm) - 0.012), (x1 - x0 - 0.02, 0.10, 0.012), "trim", bevel=0.003)
+        o["bone"] = bone; parts.append(o)
+        for xe in (x0 + 0.006, x1 - 0.006):
+            o = place("gt_shut_%s_%d" % (nm, int(xe * 1000)), (xe, s * 0.875, 0.20), (0.008, 0.15, 0.94), "inner", bevel=0.002)
+            o["bone"] = bone; parts.append(o)
+        if nm.startswith("front"):
+            mx, mz = 0.92, 0.74
+            stalk = place("gt_mirror_stalk_" + nm, (mx, s * (hw + 0.04), mz - 0.02), (0.06, 0.09, 0.025), "trim", bevel=0.008)
+            stalk["bone"] = bone; parts.append(stalk)
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
+            for v in bm.verts:
+                v.co.x *= 0.075 if v.co.x > 0 else 0.04
+                v.co.y *= 0.115; v.co.z *= 0.06
+            o = ib.obj("gt_mirror_" + nm, bm, "paint")
+            o.location = (mx - 0.02, s * (hw + 0.13), mz); o.rotation_euler = (0, 0, -s * math.radians(6))
+            for cc in list(o.users_collection):
+                cc.objects.unlink(o)
+            coll().objects.link(o); o["bone"] = bone; parts.append(o)
+            g = place("gt_mirror_glass_" + nm, (mx - 0.062, s * (hw + 0.13), mz), (0.004, 0.19, 0.09), "tip", bevel=0.01)
+            g["bone"] = bone; parts.append(g)
+    return parts
+
+
+def build():
+    for o in list(coll().objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    mats()
+    pieces = loft_pieces()
+    parts = []
+    for nm, o in pieces.items():
+        base = nm.split(":")[0]
+        bone = base if base.startswith("door_") else {"hood": "hood", "trunk": "trunk"}.get(base, "body")
+        o["bone"] = bone
+        if "glass" not in nm:
+            solidify(o, 0.010)
+            if nm == "body":
+                apply_all(o)
+        parts.append(o)
+    parts += arches(pieces["body"])
+    parts += details(pieces["body"], pieces)
+    parts += door_bits(pieces)
+    for o in parts:
+        if "bone" not in o.keys():
+            o["bone"] = "body"
+        for p in o.data.polygons:
+            p.use_smooth = True
+    return parts
+
+
+if __name__ == "__main__":
+    print("GT_OK", len(build()))

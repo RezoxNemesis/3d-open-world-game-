@@ -57,7 +57,9 @@ def bone_table():
     g = Vector((0.565, -0.012, 0.31)); B["gear_lever"] = (g, g + Vector((0, 0, 0.1)), "body")
     pb = Vector((1.00, 0.33, 0.37)); B["pedal_brake"] = (pb, pb + Vector((0, -0.08, 0)), "body")
     pa = Vector((1.03, 0.47, 0.33)); B["pedal_accel"] = (pa, pa + Vector((0, -0.08, 0)), "body")
-    for nm, x, s in (("door_front_l", 1.05, 1), ("door_front_r", 1.05, -1), ("door_rear_l", 0.01, 1), ("door_rear_r", 0.01, -1)):
+    B["hood"] = (Vector((1.42, 0, 0.60)), Vector((1.42, 0.12, 0.60)), "body")        # hinge at the cowl, opens about car Y
+    B["trunk"] = (Vector((-2.07, 0, 0.772)), Vector((-2.07, 0.12, 0.772)), "body")   # hinge at the rear glass
+    for nm, x, s in (("door_front_l", 0.98, 1), ("door_front_r", 0.98, -1), ("door_rear_l", 0.01, 1), ("door_rear_r", 0.01, -1)):
         h = Vector((x, s * 0.80, 0.06)); B[nm] = (h, h + Vector((0, 0, 0.6)), "body")
     return B
 
@@ -112,12 +114,19 @@ def assign(name):
 
 
 # ------------------------------------------------------------------ build
-def build_rig(save=None, fbx=None):
+def build_rig(save=None, fbx=None, body=None, name="TaxiCar"):
+    """body=None -> platform only (taxi interior); body="gt" -> Lumen GT shell on the same skeleton, no taxi meter."""
     for cn in (ib.COL, cb.COL):
         lc = bpy.context.view_layer.layer_collection.children.get(cn)
         if lc:
             lc.exclude = False
     ib.build(); cb.build()
+    if body == "gt":
+        import sport_body as sb
+        lc = bpy.context.view_layer.layer_collection.children.get(sb.COL)
+        if lc:
+            lc.exclude = False
+        sb.build()
     rig = _coll(RIG)
     for o in list(rig.objects):
         bpy.data.objects.remove(o, do_unlink=True)
@@ -146,6 +155,8 @@ def build_rig(save=None, fbx=None):
     gi = {n: i for i, n in enumerate(groups)}
     mat_index = {}; mats = []
     srcs = list(bpy.data.collections[ib.COL].objects) + list(bpy.data.collections[cb.COL].objects)
+    if body == "gt":
+        srcs = [o for o in srcs if not o.name.startswith("meter_")] + list(bpy.data.collections["GTBody"].objects)
     stats = {}
     for o in srcs:
         if o.type != "MESH":
@@ -158,7 +169,7 @@ def build_rig(save=None, fbx=None):
             if m.name not in mat_index:
                 mat_index[m.name] = len(mats); mats.append(m)
             remap.append(mat_index[m.name])
-        rule = assign(o.name)
+        rule = o.get("bone") or assign(o.name)
         vmap = {}
         if isinstance(rule, tuple):
             # stretch part: weight runs from the wheel-side bone (low end) to the body (high end / inner end)
@@ -186,16 +197,16 @@ def build_rig(save=None, fbx=None):
         tmp.free(); bpy.data.meshes.remove(me)
         key = rule if isinstance(rule, str) else "blend:" + rule[1]
         stats[key] = stats.get(key, 0) + 1
-    me = bpy.data.meshes.new("TaxiCar"); bm_all.to_mesh(me); bm_all.free()
+    me = bpy.data.meshes.new(name); bm_all.to_mesh(me); bm_all.free()
     for m in mats:
         me.materials.append(m)
-    co = bpy.data.objects.new("TaxiCar", me); rig.objects.link(co)
+    co = bpy.data.objects.new(name, me); rig.objects.link(co)
     for n in groups:
         co.vertex_groups.new(name=n)
     co.parent = ao
     md = co.modifiers.new("Armature", "ARMATURE"); md.object = ao
     # source collections are kept (hidden) for editing; the rig is what gets exported
-    for cn in (ib.COL, cb.COL):
+    for cn in (ib.COL, cb.COL, "GTBody"):
         lc = bpy.context.view_layer.layer_collection.children.get(cn)
         if lc:
             lc.exclude = True
