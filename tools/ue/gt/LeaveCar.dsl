@@ -7,8 +7,8 @@
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Transformation|DetachFromActor :self ch :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")
-      (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -42.0 -140.0 48.0)))
-      (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (+ (.yaw (Transformation|GetActorRotation car)) 20.0)))
+      (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -32.0 -140.0 48.0)))
+      (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (+ (.yaw (Transformation|GetActorRotation car)) 12.0)))
       (Collision|SetActorEnableCollision :self ch :bNewActorEnableCollision true)
       (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
       (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")

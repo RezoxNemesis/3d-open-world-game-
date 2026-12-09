@@ -24,6 +24,6 @@
       (bind mesh (Class|Character|GetMesh :self ch))
       (Components|SkinnedMesh|UnHideBoneByName :self mesh :BoneName "neck_01")
       (Components|Animation|PlayAnimation :self mesh :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Enter.A_GT_Enter" :bLooping false)
-      (Components|Animation|SetPosition :self mesh :InPos 3.9 :bFireNotifies false)
+      (Components|Animation|SetPosition :self mesh :InPos 3.8 :bFireNotifies false)
       (Components|Animation|SetPlayRate :self mesh :Rate -1.0))
     (:CastFailed)))

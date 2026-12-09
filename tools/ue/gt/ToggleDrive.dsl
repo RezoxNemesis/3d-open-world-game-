@@ -39,7 +39,9 @@
             (:"Is Valid"
               (bind gt (Utilities|Casting|CastToBP_LumenGT :Object (Variables|Default|GetTarget))
                 (:then
-                  (CallFunction|EnterCar))
+                  (Variables|Default|SetDriver pawn)
+                  (Variables|Default|SetPhaseT 0.0)
+                  (Variables|Default|SetPhase 4))
                 (:CastFailed
                   (Variables|Default|SetDriver pawn)
                   (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
