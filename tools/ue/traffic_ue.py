@@ -181,6 +181,9 @@ def car_bp(sm):
     c.set_collision_profile_name("BlockAllDynamic")
     c.set_editor_property("cast_shadow", True)
     c.set_editor_property("can_character_step_up_on", unreal.CanBeCharacterBase.ECB_NO)
+    # moving cars must not touch the dynamic navmesh (every move rebuilt nav tiles: 8 fps) or fire overlaps
+    c.set_editor_property("can_ever_affect_navigation", False)
+    c.set_editor_property("generate_overlap_events", False)
     BT.compile_blueprint(bp)
     unreal.get_default_object(bp.generated_class()).set_editor_property("tags", ["TrafficCar"])
     _put(bp, "EventGraph", "traffic/car.dsl")
