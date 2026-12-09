@@ -238,7 +238,7 @@ def find_wheels():
             acc /= (2 * np.pi * r)
             # ground contact: circle bottom near the lowest point of the model
             yy = np.arange(H)[:, None]
-            acc[np.abs((yy - r) - (zmin - z0) / cell) > max(3, 0.12 * r)] = 0
+            acc[np.abs((yy[:, 0] - r) - (zmin - z0) / cell) > max(3, 0.12 * r), :] = 0
             acc_all.append(acc)
         acc_all = np.stack(acc_all)
         for k in range(4):
