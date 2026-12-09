@@ -20,11 +20,11 @@
       (select isday (- (Math|Float|Max(Float) el 2.0)) -42.0)
       (select isday (+ 100.0 (* (- h 6.0) 15.0)) 300.0)))
   (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetSunComp)
-    :NewIntensity (select isday (+ 0.3 (* 9.7 day)) 0.35))
+    :NewIntensity (select isday (+ 0.3 (* 9.7 day)) 1.2))
   (Rendering|Components|Light|SetTemperature :self (Variables|Default|GetSunComp)
     :NewTemperature (select isday (+ 3000.0 (* 2800.0 low)) 9500.0))
   (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp)
-    :NewIntensity (+ 0.15 (* 0.95 day)))
+    :NewIntensity (+ 0.4 (* 0.7 day)))
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
     :ParameterName "Night" :ParameterValue (- 1.0 day))
   (Variables|Default|SetNightNow (- 1.0 day)))
