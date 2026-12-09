@@ -38,7 +38,7 @@
       (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 760.0 400.0 (Game|Player|IsInputKeyDown _returnvalue "LeftShift")) (Class|Character|GetCharacterMovement _ascharacter))
       ; standing still for a while: the hero shifts his weight and glances around; any key brings the normal anims back
       (bind hm (Class|Character|GetMesh _ascharacter))
-      (if (or (> (Math|Vector|VectorLength (Actor|GetVelocity _ascharacter)) 5.0) (Game|Player|WasInputKeyJustPressed _returnvalue "AnyKey"))
+      (if (or (> (Math|Vector|VectorLength (Transformation|GetVelocity _ascharacter)) 5.0) (Game|Player|WasInputKeyJustPressed _returnvalue "AnyKey"))
         (Variables|Default|SetIdleT 0.0)
         (if (Variables|Default|GetHeroIdle)
           (Variables|Default|SetHeroIdle false)
