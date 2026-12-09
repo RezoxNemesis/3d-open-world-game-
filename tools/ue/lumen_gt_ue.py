@@ -1,0 +1,140 @@
+"""Lumen GT in Unreal: materials for SKM_LumenGT (one real Material per slot, built from the Blender look),
+physics asset (one box on the root), anim BP (Chaos WheelController + door/hood/trunk/steering/seat bone drivers).
+Run in the editor:  import lumen_gt_ue as g; g.materials(); ..."""
+import os
+import unreal
+
+DST = "/Game/Lumen/Vehicles/LumenGT"
+MATDIR = DST + "/Materials"
+MESH = DST + "/SKM_LumenGT"
+ML = unreal.MaterialEditingLibrary
+AT = unreal.AssetToolsHelpers.get_asset_tools()
+EAL = unreal.EditorAssetLibrary
+
+# slot: (rgb linear, metallic, roughness, emissive (r,g,b,strength) or None, opacity or None, clearcoat, textured)
+LOOK = {
+    "GTPaint": ((0.012, 0.045, 0.16), 0.85, 0.22, None, None, True, False),
+    "GTGlass": ((0.02, 0.025, 0.03), 0.0, 0.03, None, 0.28, False, False),
+    "GTBlackGloss": ((0.006, 0.006, 0.007), 0.0, 0.12, None, None, True, False),
+    "GTTrimBlack": ((0.015, 0.015, 0.016), 0.0, 0.5, None, None, False, True),
+    "GTDRL": ((0.9, 0.95, 1.0), 0.0, 0.3, (0.85, 0.92, 1.0, 25.0), None, False, False),
+    "GTTail": ((0.5, 0.0, 0.0), 0.0, 0.3, (1.0, 0.02, 0.01, 18.0), None, False, False),
+    "GTLens": ((0.05, 0.05, 0.06), 0.6, 0.05, None, None, True, False),
+    "GTTip": ((0.6, 0.6, 0.62), 1.0, 0.25, None, None, False, False),
+    "GTInner": ((0.01, 0.01, 0.011), 0.0, 0.8, None, None, False, False),
+    "GTMesh": ((0.01, 0.01, 0.011), 0.0, 0.6, None, None, False, True),
+    "GTMirror": ((0.95, 0.95, 0.95), 1.0, 0.02, None, None, False, False),
+    "LumenChrome": ((0.92, 0.93, 0.95), 1.0, 0.08, None, None, False, False),
+    "LumenStarLit": ((0.6, 0.9, 1.0), 0.0, 0.2, (0.55, 0.92, 1.0, 30.0), None, False, False),
+    "LumenCyanLit": ((0.0, 0.62, 0.85), 0.0, 0.3, (0.0, 0.62, 0.85, 15.0), None, False, False),
+    "LumenSillPlate": ((0.02, 0.02, 0.022), 0.8, 0.25, None, None, False, False),
+    "LumenCyanPaint": ((0.0, 0.62, 0.85), 0.3, 0.25, None, None, True, False),
+    "SeatFabric": ((0.04, 0.04, 0.043), 0.0, 0.92, None, None, False, True),
+    "SeatInsert": ((0.055, 0.055, 0.058), 0.0, 0.95, None, None, False, True),
+    "DashPlastic": ((0.03, 0.03, 0.032), 0.0, 0.55, None, None, False, True),
+    "SoftTouch": ((0.045, 0.045, 0.048), 0.0, 0.7, None, None, False, True),
+    "PianoBlack": ((0.008, 0.008, 0.009), 0.0, 0.15, None, None, True, False),
+    "Carpet": ((0.018, 0.018, 0.019), 0.0, 0.98, None, None, False, True),
+    "MatRubber": ((0.012, 0.012, 0.012), 0.0, 0.8, None, None, False, True),
+    "Chrome": ((0.85, 0.85, 0.87), 1.0, 0.12, None, None, False, False),
+    "SatinSilver": ((0.55, 0.56, 0.58), 1.0, 0.35, None, None, False, False),
+    "Belt": ((0.025, 0.025, 0.027), 0.0, 0.75, None, None, False, True),
+    "BuckleRed": ((0.7, 0.02, 0.02), 0.0, 0.35, None, None, False, False),
+    "Screen": ((0.01, 0.01, 0.012), 0.0, 0.15, (0.06, 0.16, 0.30, 4.0), None, False, False),
+    "Dial": ((0.006, 0.006, 0.007), 0.0, 0.3, None, None, False, False),
+    "DialMarks": ((0.9, 0.9, 0.9), 0.0, 0.4, (0.95, 0.95, 1.0, 3.0), None, False, False),
+    "DialNeedle": ((1.0, 0.25, 0.05), 0.0, 0.4, (1.0, 0.2, 0.02, 6.0), None, False, False),
+    "MeterRed": ((0.6, 0.02, 0.01), 0.0, 0.3, (1.0, 0.05, 0.02, 10.0), None, False, False),
+    "ButtonAmber": ((0.9, 0.55, 0.05), 0.0, 0.4, (1.0, 0.5, 0.0, 4.0), None, False, False),
+    "VentDark": ((0.004, 0.004, 0.004), 0.0, 0.6, None, None, False, False),
+    "FrameEcoat": ((0.018, 0.018, 0.02), 0.3, 0.45, None, None, False, True),
+    "RawSteel": ((0.35, 0.35, 0.36), 1.0, 0.4, None, None, False, False),
+    "CastAlu": ((0.55, 0.56, 0.58), 1.0, 0.35, None, None, False, False),
+    "RimGunmetal": ((0.26, 0.27, 0.285), 1.0, 0.25, None, None, True, False),
+    "RimMachined": ((0.45, 0.46, 0.48), 1.0, 0.2, None, None, False, False),
+    "TyreRubber": ((0.02, 0.02, 0.021), 0.0, 0.85, None, None, False, True),
+    "BrakeDisc": ((0.32, 0.31, 0.30), 1.0, 0.45, None, None, False, False),
+    "Caliper": ((0.0, 0.62, 0.85), 0.2, 0.3, None, None, False, True),
+    "SpringYellow": ((0.85, 0.58, 0.04), 0.1, 0.35, None, None, True, False),
+    "ZincGold": ((0.75, 0.55, 0.15), 1.0, 0.3, None, None, False, False),
+    "Hose": ((0.012, 0.012, 0.012), 0.0, 0.6, None, None, False, True),
+    "RadiatorCore": ((0.03, 0.03, 0.032), 0.6, 0.5, None, None, False, False),
+    "Exhaust": ((0.30, 0.27, 0.24), 1.0, 0.5, None, None, False, False),
+    "Battery": ((0.02, 0.02, 0.022), 0.0, 0.5, None, None, False, True),
+    "DoorVinyl": ((0.035, 0.035, 0.037), 0.0, 0.6, None, None, False, True),
+}
+TWO_SIDED = {"GTGlass", "GTInner", "Carpet", "SeatFabric", "SeatInsert", "DoorVinyl", "SoftTouch", "DashPlastic", "GTTrimBlack"}
+
+
+def _tex(name):
+    p = "%s/%s" % (DST, name)
+    return unreal.load_asset(p) if EAL.does_asset_exist(p) else None
+
+
+def material(name):
+    path = "%s/M_%s" % (MATDIR, name)
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    rgb, met, rough, emit, opac, coat, textured = LOOK[name]
+    m = AT.create_asset("M_" + name, MATDIR, unreal.Material, unreal.MaterialFactoryNew())
+
+    def c3(v, y):
+        e = ML.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, y)
+        e.set_editor_property("constant", unreal.LinearColor(v[0], v[1], v[2], 1)); return e
+
+    def c1(v, y):
+        e = ML.create_material_expression(m, unreal.MaterialExpressionConstant, -500, y)
+        e.set_editor_property("r", v); return e
+    bc, nm = (_tex(name + "_BC"), _tex(name + "_N")) if textured else (None, None)
+    if bc:
+        t = ML.create_material_expression(m, unreal.MaterialExpressionTextureSample, -700, 0)
+        t.set_editor_property("texture", bc)
+        ML.connect_material_property(t, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    else:
+        ML.connect_material_property(c3(rgb, 0), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    if nm:
+        nm.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        nm.set_editor_property("srgb", False)
+        EAL.save_loaded_asset(nm)
+        n = ML.create_material_expression(m, unreal.MaterialExpressionTextureSample, -700, 300)
+        n.set_editor_property("texture", nm)
+        n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        ML.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    ML.connect_material_property(c1(met, 100), "", unreal.MaterialProperty.MP_METALLIC)
+    ML.connect_material_property(c1(rough, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    if emit:
+        ML.connect_material_property(c3([emit[i] * emit[3] for i in range(3)], 400), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if opac is not None:
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+        m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        ML.connect_material_property(c1(opac, 500), "", unreal.MaterialProperty.MP_OPACITY)
+        ML.connect_material_property(c1(1.0, 600), "", unreal.MaterialProperty.MP_SPECULAR)
+    if coat:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+        ML.connect_material_property(c1(1.0, 700), "", unreal.MaterialProperty.MP_CUSTOM_DATA0)
+        ML.connect_material_property(c1(0.03, 800), "", unreal.MaterialProperty.MP_CUSTOM_DATA1)
+    if name in TWO_SIDED:
+        m.set_editor_property("two_sided", True)
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    ML.recompile_material(m)
+    EAL.save_asset(path)
+    return m
+
+
+def materials():
+    mesh = unreal.load_asset(MESH)
+    mats = mesh.get_editor_property("materials")
+    out, made, missing = [], {}, []
+    for s in mats:
+        slot = str(s.get_editor_property("material_slot_name"))
+        base = slot.split(".")[0]
+        if base in LOOK:
+            if base not in made:
+                made[base] = material(base)
+            s.set_editor_property("material_interface", made[base])
+        else:
+            missing.append(slot)
+        out.append(s)
+    mesh.set_editor_property("materials", out)
+    EAL.save_loaded_asset(mesh)
+    return {"made": len(made), "missing": missing}
