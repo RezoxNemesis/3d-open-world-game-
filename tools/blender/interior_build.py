@@ -440,7 +440,7 @@ def dash_profile(y):
     stack = 1 - smooth(STACK_Y - 0.02, STACK_Y + 0.04, ay)
     end = smooth(DASH_Y - 0.08, DASH_Y, ay)            # ends tuck in towards the doors
     top = 0.705 + 0.008 * (1 - (y / DASH_Y) ** 2)      # slight crown across the car
-    lift = 0.17 * smooth(0.50, DASH_Y, ay) * (1 - stack)   # lower edge curves up toward the doors
+    lift = 0.15 * smooth(0.62, DASH_Y, ay) * (1 - stack)   # lower edge curves up toward the doors
     lift += 0.05 * (1 - smooth(0.10, 0.16, abs(y - SEAT_Y)))   # knee cut-out under the steering column
     pts = [
         (1.20, 0.60 + 0.3 * lift),                      # front face bottom (thin front lip like the front view)
@@ -450,7 +450,7 @@ def dash_profile(y):
         (1.02, top + 0.004 + 0.045 * hood),             # top, hood rises over the gauges
         (0.88 - 0.01 * hood, top - 0.005 + 0.058 * hood),
         (0.815 - 0.03 * hood + 0.03 * end, top - 0.03 + 0.05 * hood),   # rounded rear edge / hood visor
-        (0.805 + 0.07 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
+        (0.805 + 0.10 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
         (0.83 + 0.05 * hood - 0.07 * stack + 0.03 * end, 0.53 + 0.02 * hood),
         (0.87 + 0.02 * hood - 0.15 * stack + 0.03 * end, 0.45 - 0.04 * hood - 0.08 * stack + lift),   # knee panel / stack
         (0.93 - 0.17 * stack + 0.02 * end, 0.40 - 0.05 * hood - 0.12 * stack + lift),
@@ -468,7 +468,7 @@ def dash():
     st = [(y, dash_profile(y)) for y in ys]
     parts.append(loft("dash_main", st, "soft", 2))
     # gauges in the hood recess, facing the driver (2 big dials + a small centre one)
-    gc = Vector((0.875, SEAT_Y, 0.655)); gn = Vector((-1, 0, 0.30)).normalized()
+    gc = Vector((0.885, SEAT_Y, 0.668)); gn = Vector((-1, 0, 0.30)).normalized()
     for k, (dy, r) in enumerate(((0.068, 0.050), (-0.068, 0.050), (0.0, 0.026))):
         c = gc + Vector((0, dy, -0.012 if r < 0.04 else 0))
         parts.append(cyl("gauge%d" % k, c, r, 0.006, gn, "dial", 40))
@@ -502,10 +502,10 @@ def dash():
                           rot=(0, math.radians(-38), 0), bevel=0.002))
     # side vents on the rear face (top view crop (112,172) / (472,172)) + two centre vents beside the screen
     for k, yv in enumerate((0.665, -0.665)):
-        parts.append(rbox("vent_side%d" % k, (0.845, yv, 0.625), (0.02, 0.085, 0.06), "satin", rot=(0, math.radians(-12), 0), bevel=0.012))
-        parts.append(rbox("vent_side_grille%d" % k, (0.838, yv, 0.625), (0.016, 0.072, 0.047), "grille", rot=(0, math.radians(-12), 0), bevel=0.004))
+        parts.append(rbox("vent_side%d" % k, (0.828, yv, 0.625), (0.02, 0.085, 0.06), "satin", rot=(0, math.radians(-12), 0), bevel=0.012))
+        parts.append(rbox("vent_side_grille%d" % k, (0.821, yv, 0.625), (0.016, 0.072, 0.047), "grille", rot=(0, math.radians(-12), 0), bevel=0.004))
         for s in range(5):
-            parts.append(rbox("vent_side_slat%d_%d" % (k, s), (0.832, yv, 0.607 + 0.009 * s), (0.008, 0.07, 0.0025), "plastic",
+            parts.append(rbox("vent_side_slat%d_%d" % (k, s), (0.815, yv, 0.607 + 0.009 * s), (0.008, 0.07, 0.0025), "plastic",
                               rot=(0, math.radians(-12), 0), bevel=0))
     # defrost grilles on top along the windscreen (top view: 3 grilles) and the 5 front-face vents (front view)
     for k, (ya, yb) in enumerate(((0.50, 0.24), (0.09, -0.10), (-0.25, -0.52))):
@@ -516,8 +516,8 @@ def dash():
         parts.append(rbox("front_vent%d" % k, (1.222, (ya + yb) / 2, 0.625), (0.012, abs(ya - yb), 0.032), "grille", bevel=0.003))
     # chrome trim strip across the passenger side + glovebox outline
     parts.append(rbox("trim_pass", (0.812, -0.40, 0.655), (0.008, 0.46, 0.012), "chrome", rot=(0, math.radians(-15), 0), bevel=0.003))
-    parts.append(rbox("glovebox", (0.835, -0.42, 0.50), (0.018, 0.36, 0.14), "soft", rot=(0, math.radians(-20), 0), bevel=0.012))
-    parts.append(rbox("glovebox_handle", (0.83, -0.30, 0.555), (0.012, 0.07, 0.016), "satin", rot=(0, math.radians(-20), 0), bevel=0.004))
+    parts.append(rbox("glovebox", (0.845, -0.40, 0.525), (0.018, 0.32, 0.12), "soft", rot=(0, math.radians(-20), 0), bevel=0.012))
+    parts.append(rbox("glovebox_handle", (0.838, -0.30, 0.565), (0.012, 0.07, 0.016), "satin", rot=(0, math.radians(-20), 0), bevel=0.004))
     parts += taxi_meter()
     return parts
 
@@ -624,7 +624,7 @@ def steering():
             bm.faces.new((A[j], B[j], B[(j + 1) % rs], A[(j + 1) % rs]))
     # airbag hub: rounded pad
     rr = bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=12, radius=1.0)
-    bmesh.ops.scale(bm, vec=(0.075, 0.085, 0.035), verts=rr["verts"])
+    bmesh.ops.scale(bm, vec=(0.06, 0.07, 0.028), verts=rr["verts"])
     bmesh.ops.translate(bm, vec=(0, 0, 0.012), verts=rr["verts"])
     # spokes at 3, 9 and 6 o'clock (local +-Y and -X when the wheel is upright)
     for ang, ln, wd in ((90, 0.115, 0.05), (270, 0.115, 0.05), (180, 0.12, 0.04)):
@@ -644,16 +644,16 @@ def steering():
     parts = [o]
     # chrome spoke inserts + buttons, the logo, the column shroud
     for s in (-1, 1):
-        p = c + yl * s * 0.12 - n * 0.003
+        p = c + yl * s * 0.12 + n * 0.006
         parts.append(rbox("wheel_trim%d" % s, p, (0.012, 0.06, 0.012), "satin", rot=_euler_from(Mx), bevel=0.003))
         for b in range(2):
-            parts.append(rbox("wheel_btn%d_%d" % (s, b), c + yl * s * 0.10 + xl * (0.012 - 0.024 * b) - n * 0.013,
+            parts.append(rbox("wheel_btn%d_%d" % (s, b), c + yl * s * 0.10 + xl * (0.012 - 0.024 * b) + n * 0.014,
                               (0.016, 0.016, 0.004), "satin", rot=_euler_from(Mx), bevel=0.002))
-    parts.append(cyl("wheel_logo", c - n * 0.048, 0.022, 0.003, n, "satin", 28))
-    parts.append(rbox("column_shroud", c + n * 0.16 + Vector((0, 0, -0.03)), (0.15, 0.11, 0.10), "plastic",
+    parts.append(cyl("wheel_logo", c + n * 0.047, 0.018, 0.003, n, "satin", 28))
+    parts.append(rbox("column_shroud", c - n * 0.17 + Vector((0, 0, -0.01)), (0.16, 0.11, 0.10), "plastic",
                       rot=(0, math.radians(-24), 0), bevel=0.02))
     for s in (-1, 1):
-        parts.append(rbox("stalk%d" % s, c + n * 0.12 + yl * s * 0.07 + Vector((0, 0, -0.01)), (0.012, 0.11, 0.012), "plastic",
+        parts.append(rbox("stalk%d" % s, c - n * 0.12 + yl * s * 0.07 + Vector((0, 0, -0.005)), (0.012, 0.11, 0.012), "plastic",
                           rot=(0, 0, 0), bevel=0.004))
     return parts
 
