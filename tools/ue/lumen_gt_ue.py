@@ -140,3 +140,42 @@ def materials():
     mesh.set_editor_property("materials", out)
     EAL.save_loaded_asset(mesh)
     return {"made": len(made), "missing": missing}
+
+
+WORK = os.path.expanduser("~/Games/LumenNYC/work/lumen_gt/")
+
+
+def reimport_mesh():
+    """Re-import SKM_LumenGT (+ LOD1-3) over the existing asset, keeping its skeleton and physics asset."""
+    skel = unreal.load_asset(DST + "/SKM_LumenGT_Skeleton")
+    pa = unreal.load_asset(DST + "/SKM_LumenGT_PhysicsAsset")
+    ui = unreal.FbxImportUI()
+    ui.set_editor_property("import_mesh", True)
+    ui.set_editor_property("import_as_skeletal", True)
+    ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    ui.set_editor_property("skeleton", skel)
+    ui.set_editor_property("create_physics_asset", False)
+    ui.set_editor_property("physics_asset", pa)
+    ui.set_editor_property("import_materials", False)
+    ui.set_editor_property("import_textures", False)
+    ui.set_editor_property("import_animations", False)
+    sk = ui.get_editor_property("skeletal_mesh_import_data")
+    sk.set_editor_property("import_morph_targets", False)
+    sk.set_editor_property("update_skeleton_reference_pose", True)
+    sk.set_editor_property("use_t0_as_ref_pose", False)
+    t = unreal.AssetImportTask()
+    t.set_editor_property("filename", WORK + "LumenGT.fbx")
+    t.set_editor_property("destination_path", DST)
+    t.set_editor_property("destination_name", "SKM_LumenGT")
+    t.set_editor_property("replace_existing", True)
+    t.set_editor_property("automated", True)
+    t.set_editor_property("save", False)
+    t.set_editor_property("options", ui)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    skm = unreal.load_asset(DST + "/SKM_LumenGT")
+    for k in (1, 2, 3):
+        unreal.EditorSkeletalMeshLibrary.import_lod(skm, k, WORK + "LumenGT_LOD%d.fbx" % k)
+    skm.set_editor_property("physics_asset", pa)
+    res = materials()
+    unreal.EditorAssetLibrary.save_directory(DST, only_if_is_dirty=True, recursive=True)
+    return res
