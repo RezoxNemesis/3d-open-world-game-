@@ -34,11 +34,13 @@
         (bind dir (Math|Vector|Normalize (- b a)))
         ; look ahead: anything in front within ~10 m -> stop; stuck for 6 s -> creep through
         (bind fwd (Transformation|GetActorForwardVector :self car))
-        ; only things that move count: people (Pawn), cars (WorldDynamic traffic, Vehicle, PhysicsBody) - not buildings
-        (bind (oh hit) (Collision|SphereTraceForObjects
+        ; only things that can move count (people, cars) - not buildings, kerbs or lamps the lane data runs into
+        (bind (oh hit0) (Collision|SphereTraceByChannel
           :Start (+ pos (+ (* fwd 380.0) (Math|Vector|MakeVector 0.0 0.0 130.0)))
           :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 130.0)))
-          :Radius 85.0 :ObjectTypes (Utilities|Array|MakeArray "ObjectTypeQuery2" "ObjectTypeQuery3" "ObjectTypeQuery4" "ObjectTypeQuery6")))
+          :Radius 85.0 :TraceChannel "TraceTypeQuery1"))
+        (bind (hb hio htm hds hlo hip hnm hinm hpm hact hcomp) (Collision|BreakHitResult oh))
+        (bind hit (and hit0 (== (Class|SceneComponent|GetMobility :self hcomp) "Movable")))
         (bind cb (Utilities|Array|Get(acopy) (Variables|Default|GetCB) i))
         (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select hit (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
         (bind tv (select (and hit (< cb 6.0)) 0.0 (select conn 650.0 (Utilities|Array|Get(acopy) (Variables|Default|GetLV) l))))
