@@ -65,8 +65,6 @@ def material(name):
         M.connect_material_property(const(1.0, 500), "", unreal.MaterialProperty.MP_SPECULAR)
     if coat:
         m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-        M.connect_material_property(const(1.0, 600), "", unreal.MaterialProperty.MP_CUSTOM_DATA0)
-        M.connect_material_property(const(0.03, 700), "", unreal.MaterialProperty.MP_CUSTOM_DATA1)
     if name in ("Headliner", "Carpet", "DoorCard", "Seat", "Dash", "Well", "Trim"):
         m.set_editor_property("two_sided", True)
     M.recompile_material(m)
