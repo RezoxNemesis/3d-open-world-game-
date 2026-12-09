@@ -650,10 +650,10 @@ def build_wheel(name="tx_wheel"):
     parts.append(barrel)
     parts.append(cyl(name + "_hub", (0, -0.095, 0), (0, -0.02, 0), 0.075, "Rim", seg=32))
     parts.append(cyl(name + "_cap", (0, -0.10, 0), (0, -0.09, 0), 0.04, "Chrome", seg=24))
-    for k in range(5):
-        a = 2 * math.pi * k / 5
+    for k in range(10):                       # five split (double) spokes like the reference alloy
+        a = 2 * math.pi * (k // 2) / 5 + (0.13 if k % 2 else -0.13)
         d = Vector((math.cos(a), 0, math.sin(a)))
-        parts.append(rbox(name + "_spoke%d" % k, d * 0.165 + Vector((0, -0.07, 0)), (0.19, 0.035, 0.045),
+        parts.append(rbox(name + "_spoke%d" % k, d * 0.165 + Vector((0, -0.075, 0)), (0.19, 0.03, 0.038),
                           rot=(0, -math.degrees(a), 0), matname="Rim", bevel=0.012))
     parts.append(cyl(name + "_disc", (0, 0.02, 0), (0, 0.04, 0), 0.245, "Well", seg=48))
     return parts
