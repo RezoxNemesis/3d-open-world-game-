@@ -81,7 +81,7 @@ def lanes(radius=900.0, trim=5.0):
     w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     miss = 0
     for i, p in enumerate(LP):
-        hit = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(p.x, p.y, p.z + 3000), unreal.Vector(p.x, p.y, p.z - 3000),
+        hit = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(p.x, p.y, p.z + 250), unreal.Vector(p.x, p.y, p.z - 1500),
                                                      unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
         if hit:
             LP[i] = unreal.Vector(p.x, p.y, hit.to_tuple()[4].z + 2.0)
