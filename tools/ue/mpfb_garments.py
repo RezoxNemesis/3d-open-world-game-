@@ -61,16 +61,22 @@ def _shell(body, name, keep, offset, thick, mat):
         if not keep(mw @ v.co, w):
             kill.append(v)
     bmesh.ops.delete(bm, geom=kill, context="VERTS")
-    # remove tiny islands / helpers
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * offset
+    # cloth, not skin: smooth away the anatomy and the stair-stepped cut edges
+    for _ in range(10):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.6, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co += v.normal * 0.002
     bm.to_mesh(me)
     bm.free()
     me.materials.clear()
     me.materials.append(mat)
     for p in me.polygons:
         p.material_index = 0
+        p.use_smooth = True
     if thick > 0:
         s = o.modifiers.new("thick", "SOLIDIFY")
         s.thickness = thick
@@ -109,7 +115,7 @@ def top(body, arm, L, color, kind="tee"):
         return _wsum_d(w, ("hand", "thumb", "index", "middle", "ring", "pinky")) < 0.05
     rough = 0.55 if kind == "jacket" else 0.85
     return _shell(body, "top_" + kind, keep, 0.009 if kind != "jacket" else 0.016, 0.003,
-                  _mat("cloth_top_" + kind, color, rough, sheen=0.3))
+                  _mat("cloth_top_" + kind, color, rough))
 
 
 def bottoms(body, arm, L, color, kind="jeans"):
@@ -122,7 +128,7 @@ def bottoms(body, arm, L, color, kind="jeans"):
         return hem < p.z < top_z and _wsum_d(w, ARMS) < 0.05
     off = {"jeans": 0.007, "trousers": 0.010, "shorts": 0.008, "leggings": 0.003}[kind]
     rough = {"jeans": 0.9, "trousers": 0.75, "shorts": 0.85, "leggings": 0.45}[kind]
-    return _shell(body, "bottom_" + kind, keep, off, 0.003, _mat("cloth_bottom_" + kind, color, rough, sheen=0.2))
+    return _shell(body, "bottom_" + kind, keep, off, 0.003, _mat("cloth_bottom_" + kind, color, rough))
 
 
 def skirt(body, arm, L, color, hem=None, flare=0.10, name="skirt", rings=10, seg=40):
@@ -165,7 +171,9 @@ def skirt(body, arm, L, color, hem=None, flare=0.10, name="skirt", rings=10, seg
     bm.free()
     o = bpy.data.objects.new(name, m)
     bpy.context.scene.collection.objects.link(o)
-    m.materials.append(_mat("cloth_" + name, color, 0.8, sheen=0.4))
+    m.materials.append(_mat("cloth_" + name, color, 0.8))
+    for pl in m.polygons:
+        pl.use_smooth = True
     s = o.modifiers.new("thick", "SOLIDIFY")
     s.thickness = 0.004
     bpy.context.view_layer.objects.active = o
@@ -187,9 +195,34 @@ def skirt(body, arm, L, color, hem=None, flare=0.10, name="skirt", rings=10, seg
     return o
 
 
+def hide_under(body, keep):
+    """delete the body faces fully covered by a garment (no skin poking through when walking)"""
+    me = body.data
+    names = {g.index: g.name for g in body.vertex_groups}
+    mw = body.matrix_world
+    inside = [keep(mw @ v.co, {names[g.group]: g.weight for g in v.groups}) for v in me.vertices]
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    dead = [f for f in bm.faces if all(inside[v.index] for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    return len(dead)
+
+
 def garments(body, arm, specs):
     L = _levels(arm)
     made = []
+    # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
+    tops = [s for s in specs if s["type"] in ("tee", "blouse", "jacket", "tank", "dress")]
+    bots = [s for s in specs if s["type"] in ("jeans", "trousers", "leggings", "shorts")]
+    if tops:
+        lo = L["pelvis"] + 0.09
+        hide_under(body, lambda p, w: lo < p.z < L["chest"] - 0.04 and _wsum_d(w, ARMS) < 0.02)
+    if bots:
+        hem = {"shorts": L["thigh_mid"] + 0.03}.get(bots[0]["type"], L["knee"] + 0.06)
+        hide_under(body, lambda p, w: hem < p.z < L["pelvis"] and _wsum_d(w, ARMS) < 0.02)
     for s in specs:
         t, col = s["type"], s.get("color", (0.2, 0.2, 0.25))
         if t in ("tee", "tank", "crop", "blouse", "jacket"):
