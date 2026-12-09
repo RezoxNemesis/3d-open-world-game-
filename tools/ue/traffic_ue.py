@@ -215,7 +215,10 @@ def traffic_bp(data):
             BT.add_variable(bp, n, t, None, ARR)
     if "Cars" not in have:
         BT.add_object_variable(bp, "Cars", unreal.Actor.static_class(), None, ARR)
-    for n, t in (("MaxCars", "int"), ("NextSpawn", "float"), ("TL", "int"), ("TK", "int")):
+    for n, t in (("MaxCars", "int"), ("NextSpawn", "float"), ("TL", "int"), ("TK", "int"), ("TCL", "int"), ("TCK", "int"),
+                 ("TCP", "int"), ("TLS", "int"), ("TS", "float"), ("TV", "float"), ("TCB", "float"), ("TSeg", "float"),
+                 ("TV2", "float"), ("TS2", "float"), ("TA", "Vector"), ("TB", "Vector"), ("TDir", "Vector"),
+                 ("TConn", "bool"), ("THit", "bool")):
         if n not in have:
             BT.add_variable(bp, n, t)
     if _graph(bp, "DropCar") is None:
