@@ -102,7 +102,7 @@ def build_facade():
     wn = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -1000, 450); wn.set_editor_property('parameter_name', 'WallNormal'); wn.set_editor_property('texture', tex('brick_n'))
     wn.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     mel.connect_material_expressions(wuv, '', wn, 'UVs')
-    st = scalar(m, 'Style', 2.0, -1400, 300); fh = scalar(m, 'FloorH', 3.2, -1400, 400); bw = scalar(m, 'BayW', 2.2, -1400, 500); ni = scalar(m, 'Night', 0.0, -1400, 600)
+    st = scalar(m, 'Style', 2.0, -1400, 300); fh = scalar(m, 'FloorH', 3.2, -1400, 400); bw = scalar(m, 'BayW', 2.2, -1400, 500); ni = expr(m, unreal.MaterialExpressionCollectionParameter, -1400, 600); ni.set_editor_property('collection', unreal.load_asset('/Game/NYC/MPC_City')); ni.set_editor_property('parameter_name', 'Night')
     for src, pin in ((tc, 'UV'), (vc, 'VC'), (vc, 'Seed'), (wp, 'WP'), (nn, 'N'), (cam, 'Cam'), (wt, 'WallT'), (st, 'Style'), (fh, 'FloorH'), (bw, 'BayW'), (ni, 'Night')):
         ok = mel.connect_material_expressions(src, 'RGB' if src is wt else ('A' if pin == 'Seed' else ''), c, pin)
         if not ok: raise RuntimeError('could not connect ' + pin)
