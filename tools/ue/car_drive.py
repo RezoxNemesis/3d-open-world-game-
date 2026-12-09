@@ -9,7 +9,7 @@ SRC = os.path.expanduser("~/Games/LumenNYC/work/car_anim/")
 GT = "/Game/Lumen/Vehicles/LumenGT"
 
 
-def import_anims(names=("A_GT_Enter", "A_GT_Sit", "A_GT_LookBack")):
+def import_anims(names=("A_GT_Enter", "A_GT_Sit", "A_GT_LookBack"), src=None):
     skel = unreal.load_asset(SKEL)
     tasks = []
     for n in names:
@@ -25,7 +25,7 @@ def import_anims(names=("A_GT_Enter", "A_GT_Sit", "A_GT_LookBack")):
         ad.set_editor_property("import_bone_tracks", True)
         ad.set_editor_property("remove_redundant_keys", False)
         t = unreal.AssetImportTask()
-        t.set_editor_property("filename", SRC + n + ".fbx")
+        t.set_editor_property("filename", (src or SRC) + n + ".fbx")
         t.set_editor_property("destination_path", ANIMS)
         t.set_editor_property("destination_name", n)
         t.set_editor_property("replace_existing", True)

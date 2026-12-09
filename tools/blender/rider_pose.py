@@ -120,13 +120,6 @@ def bend_forward(bone, deg):
     bpy.context.view_layer.update()
 
 
-for b, d in (("spine_01", 10), ("spine_02", 12), ("spine_03", 12), ("spine_04", 6)):
-    if b in pb:
-        bend_forward(b, d)
-for b, d in (("neck_01", -14), ("head", -18)):
-    if b in pb:
-        bend_forward(b, d)
-
 LIMB = {"hand_l": ("upperarm_l", "lowerarm_l"), "hand_r": ("upperarm_r", "lowerarm_r"),
         "foot_l": ("thigh_l", "calf_l"), "foot_r": ("thigh_r", "calf_r")}
 
@@ -162,37 +155,81 @@ def two_bone(end, target, bend_dir):
     rotate_bone_world(lo, W - E, S + axis * d - E)
 
 
-# mannequin space: forward -Y, left +X, up +Z
-two_bone("foot_l", tgt["foot_l"].location, (0.25, -1.0, 0.2))
-two_bone("foot_r", tgt["foot_r"].location, (-0.25, -1.0, 0.2))
-two_bone("hand_l", tgt["hand_l"].location, (0.9, 0.3, -0.6))
-two_bone("hand_r", tgt["hand_r"].location, (-0.9, 0.3, -0.6))
-# hands roughly level, feet flat on the pegs
-for f in ("foot_l", "foot_r"):
-    pass
-dbg = {}
-for end in tgt:
-    dbg[end] = [[round(v, 3) for v in arm.matrix_world @ pb[end].head], [round(v, 3) for v in tgt[end].location]]
-print("IKDBG " + json.dumps(dbg))
 
-# ---- bake to keys (frames 1-2) and drop the constraints
+def rot_world(bone, axis, deg):
+    b = pb[bone]
+    M = arm.matrix_world @ b.matrix
+    piv = M.to_translation()
+    R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(deg), 4, Vector(axis)) @ Matrix.Translation(-piv)
+    b.matrix = arm.matrix_world.inverted() @ (R @ M)
+    bpy.context.view_layer.update()
+
+
+def grip(side):
+    """close the fingers round the grip"""
+    k = (wpos("index_01_" + side) - wpos("pinky_01_" + side)).normalized()
+    if side == "r":
+        k = -k
+    for f in ("index", "middle", "ring", "pinky"):
+        for i, deg in ((1, 40), (2, 55), (3, 35)):
+            n = "%s_%02d_%s" % (f, i, side)
+            if n in pb:
+                rot_world(n, k, -deg)
+    if "thumb_02_" + side in pb:
+        rot_world("thumb_02_" + side, k, -25)
+
+
+def pose_frame(ph):
+    """one frame of the riding loop; ph 0..1.  Base racing crouch, breathing, a slow look around, the torso
+    rocking with the engine and the road; hands stay on the grips and feet on the pegs (IK every frame)."""
+    for b in pb:
+        b.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    s1, s2 = math.sin(2 * math.pi * ph), math.sin(4 * math.pi * ph + 0.7)
+    breathe = 1.2 * s2
+    for b, d in (("spine_01", 10), ("spine_02", 12 + breathe), ("spine_03", 12 - breathe * 0.5), ("spine_04", 6)):
+        if b in pb:
+            bend_forward(b, d)
+    # torso rock (roll about the forward axis -Y) and a little twist
+    for b, d in (("spine_02", 1.6 * s1), ("spine_03", 1.2 * s1)):
+        rot_world(b, (0, 1, 0), d)
+    rot_world("spine_04", (0, 0, 1), 2.5 * s1)
+    for b, d in (("neck_01", -14), ("head", -18)):
+        if b in pb:
+            bend_forward(b, d)
+    # look around: mostly ahead, a glance to each side over the loop
+    look = 14.0 * math.sin(2 * math.pi * ph) ** 3
+    rot_world("neck_01", (0, 0, 1), look * 0.4)
+    rot_world("head", (0, 0, 1), look * 0.6)
+    two_bone("foot_l", tgt["foot_l"].location, (0.25, -1.0, 0.2))
+    two_bone("foot_r", tgt["foot_r"].location, (-0.25, -1.0, 0.2))
+    two_bone("hand_l", tgt["hand_l"].location, (0.9, 0.3, -0.6))
+    two_bone("hand_r", tgt["hand_r"].location, (-0.9, 0.3, -0.6))
+    # wrists: knuckles forward-up over the bar
+    for sd in ("l", "r"):
+        d = wpos("middle_01_" + sd) - wpos("hand_" + sd)
+        rotate_bone_world("hand_" + sd, d, Vector((0.0, -1.0, 0.25)) + Vector((0.25 if sd == "l" else -0.25, 0, 0)))
+        grip(sd)
+
+
 sc = bpy.context.scene
-sc.frame_start, sc.frame_end = 1, 2
+sc.render.fps = 30
 for o in bpy.context.selected_objects:
     o.select_set(False)
 arm.select_set(True)
 bpy.context.view_layer.objects.active = arm
-bpy.ops.object.mode_set(mode="POSE")
-bpy.ops.pose.select_all(action="SELECT")
-for f in (1, 2):
-    sc.frame_set(f) if False else None
+for b in pb:
+    b.rotation_mode = "QUATERNION"
+LOOP = 60
+for f in range(1, LOOP + 2, 2):
+    pose_frame((f - 1) / LOOP)
     for b in pb:
         b.keyframe_insert("location", frame=f)
-        b.keyframe_insert("rotation_quaternion" if b.rotation_mode == "QUATERNION" else "rotation_euler", frame=f)
-        b.keyframe_insert("scale", frame=f)
-bpy.ops.object.mode_set(mode="OBJECT")
+        b.keyframe_insert("rotation_quaternion", frame=f)
+sc.frame_start, sc.frame_end = 1, LOOP + 1
 bpy.context.view_layer.update()
-print("BAKED " + json.dumps({e: [round(v, 3) for v in arm.matrix_world @ pb[e].head] for e in tgt}))
+dbg = {e: [[round(v, 3) for v in arm.matrix_world @ pb[e].head], [round(v, 3) for v in tgt[e].location]] for e in tgt}
+print("IKDBG " + json.dumps(dbg))
 if arm.animation_data and arm.animation_data.action:
     arm.animation_data.action.name = "A_Ride"
 
