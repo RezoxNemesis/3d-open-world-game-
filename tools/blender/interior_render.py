@@ -18,7 +18,11 @@ def shot(name, loc, tgt, lens=None, ortho=None, up_y=False):
     if ortho: cam.data.type = 'ORTHO'; cam.data.ortho_scale = ortho
     else: cam.data.type = 'PERSP'; cam.data.lens = lens
     sc.render.filepath = os.path.join(out, name); bpy.ops.render.render(write_still=True)
-shot("top.png", (-0.07, 0, 5), (-0.07, 0, 0), ortho=3.25, up_y=True)
+# straight down, front of the car at the top of the picture, same framing as the owner's picture
+S = 1.52 / 700.0
+cam.location = ((640 - 724) * S, 0, 5); cam.rotation_euler = (0, 0, -math.pi / 2)
+cam.data.type = 'ORTHO'; cam.data.ortho_scale = 1448 * S
+sc.render.filepath = os.path.join(out, "top.png"); bpy.ops.render.render(write_still=True)
 sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
 shot("three_quarter.png", (2.4, 1.9, 2.0), (-0.1, 0, 0.45), lens=28)
 shot("rear_view.png", (-2.6, -1.6, 1.8), (0.1, 0, 0.5), lens=28)

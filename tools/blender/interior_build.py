@@ -114,45 +114,76 @@ def cyl(name, c, r, depth, axis, base, seg=32):
 
 
 # ------------------------------------------------------------------ parts
-def seat(prefix, pcx, pcy0, pcy1, width_px):
-    """bucket seat from the picture: pcx = centre column, pcy0..pcy1 = front..back of the cushion rows."""
-    x0, yc = P(pcx, pcy1)[0], P(pcx, pcy0)[1]
-    x1 = P(pcx, pcy0)[0]
+def backrest(name, base_x, yc, width, height, recline, base_z, thick=0.14, sub=1):
+    """upright back built at the origin, tilted back around its bottom edge, then placed with that edge at base_x."""
+    bm = bmesh.new()
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(thick, width, height), verts=r["verts"])
+    for v in bm.verts:                       # slightly narrower at the top, lumbar curve at the front
+        if v.co.z > 0:
+            v.co.y *= 0.92
+    bmesh.ops.translate(bm, vec=(-thick / 2, 0, height / 2), verts=bm.verts)
+    o = obj(name, bm)
+    o.location = (base_x, yc, base_z)
+    o.rotation_euler = (0, math.radians(-recline), 0)
+    bpy.context.view_layer.update()
+    return finish(o, "fabric", 0.04, sub)
+
+
+def top_of(back, height):
+    """world position of the top-centre of a reclined back."""
+    return back.matrix_world @ Vector((-0.07, 0, height))
+
+
+def seat(prefix, pcx, py_front, py_back, width_px):
+    """bucket seat read from the top-down picture: cushion from py_front to the backrest base, backrest leaning
+    back so its top (and the headrest) lands near py_back - exactly where the picture shows them."""
+    yc = P(pcx, 0)[1]
     w = width_px * S
-    parts = []
-    parts.append(box(prefix + "_cushion", x0 + 0.05, x1, yc - w / 2, yc + w / 2, 0.28, 0.42, "fabric", 0.04, 1))
-    for s in (-1, 1):    # side bolsters
-        parts.append(box(prefix + "_bolster%d" % s, x0 + 0.08, x1 - 0.02, yc + s * (w / 2 - 0.05) - 0.05, yc + s * (w / 2 - 0.05) + 0.05,
-                         0.38, 0.47, "fabric", 0.03, 1))
-    back = box(prefix + "_back", x0 - 0.08, x0 + 0.08, yc - w / 2 + 0.01, yc + w / 2 - 0.01, 0.40, 1.02, "fabric", 0.04, 1, taper=0.12)
-    back.rotation_euler = (0, math.radians(-14), 0)
+    xf = P(0, py_front)[0]
+    xbase = P(0, py_front + (py_back - py_front) * 0.55)[0]
+    xtop = P(0, py_back)[0]
+    h = 0.62
+    recline = math.degrees(math.asin(min(0.6, (xbase - xtop) / h)))
+    parts = [box(prefix + "_cushion", xbase - 0.02, xf, yc - w / 2, yc + w / 2, 0.30, 0.44, "fabric", 0.04, 1)]
+    for s_ in (-1, 1):    # side bolsters of the cushion
+        yb = yc + s_ * (w / 2 - 0.045)
+        parts.append(box(prefix + "_bolster%d" % s_, xbase, xf - 0.03, yb - 0.045, yb + 0.045, 0.40, 0.50, "fabric", 0.03, 1))
+    back = backrest(prefix + "_back", xbase, yc, w * 0.96, h, recline, 0.42)
     parts.append(back)
-    hr = box(prefix + "_headrest", x0 - 0.17, x0 - 0.05, yc - 0.13, yc + 0.13, 1.06, 1.26, "fabric", 0.04, 1)
-    parts.append(hr)
-    for s in (-1, 1):
-        parts.append(cyl(prefix + "_hrpost%d" % s, (x0 - 0.11, yc + s * 0.07, 1.04), 0.007, 0.08, (0, 0, 1), "chrome", 12))
-    parts.append(box(prefix + "_rail", x0, x1 - 0.05, yc - w / 2 + 0.06, yc + w / 2 - 0.06, 0.02, 0.28, "plastic", 0.01))
-    parts.append(box(prefix + "_buckle", x0 + 0.02, x0 + 0.08, yc - w / 2 - 0.03, yc - w / 2 + 0.0, 0.36, 0.44, "red", 0.005))
+    for s_ in (-1, 1):    # back bolsters
+        bb = backrest(prefix + "_backbolster%d" % s_, xbase + 0.03, yc + s_ * (w / 2 - 0.04), 0.08, h * 0.8, recline, 0.44, thick=0.18)
+        parts.append(bb)
+    t = top_of(back, h)
+    parts.append(box(prefix + "_headrest", t.x - 0.06, t.x + 0.05, yc - 0.13, yc + 0.13, t.z + 0.07, t.z + 0.26, "fabric", 0.04, 1))
+    for s_ in (-1, 1):
+        parts.append(cyl(prefix + "_hrpost%d" % s_, (t.x - 0.005, yc + s_ * 0.07, t.z + 0.03), 0.007, 0.09, (0, 0, 1), "chrome", 12))
+    parts.append(box(prefix + "_rail", xbase, xf - 0.06, yc - w / 2 + 0.06, yc + w / 2 - 0.06, 0.02, 0.30, "plastic", 0.01))
+    parts.append(box(prefix + "_buckle", xbase - 0.01, xbase + 0.06, yc - w / 2 - 0.03, yc - w / 2, 0.38, 0.46, "red", 0.005))
     return parts
 
 
 def bench():
-    x0 = P(0, 1230)[0]; x1 = P(0, 1075)[0]
+    """rear bench: cushion from py 885 (front) to the backrest base, backrest leaning back to py 1230,
+    three headrests where the picture shows them (py ~1150-1210)."""
     yl, yr = P(222, 0)[1], P(862, 0)[1]
-    parts = [box("bench_cushion", x0 + 0.05, x1 + 0.05, yr, yl, 0.26, 0.42, "fabric", 0.04, 1)]
-    xb0 = P(0, 1075)[0]
+    xf = P(0, 885)[0]; xbase = P(0, 1070)[0]; xtop = P(0, 1215)[0]
+    h = 0.60
+    recline = math.degrees(math.asin(min(0.6, (xbase - xtop) / h)))
+    parts = [box("bench_cushion", xbase - 0.02, xf, yr, yl, 0.28, 0.44, "fabric", 0.04, 1)]
     for i, (pa, pb) in enumerate(((222, 435), (435, 650), (650, 862))):
         ya, yb = P(pa, 0)[1], P(pb, 0)[1]
-        b = box("bench_back%d" % i, x0 - 0.10, x0 + 0.06, yb + 0.005, ya - 0.005, 0.40, 0.98, "fabric", 0.04, 1)
-        b.rotation_euler = (0, math.radians(-12), 0); parts.append(b)
         yc = (ya + yb) / 2
-        parts.append(box("bench_headrest%d" % i, x0 - 0.16, x0 - 0.05, yc - 0.12, yc + 0.12, 1.00, 1.15, "fabric", 0.04, 1))
+        b = backrest("bench_back%d" % i, xbase, yc, (ya - yb) - 0.01, h, recline, 0.42)
+        parts.append(b)
+        t = top_of(b, h)
+        parts.append(box("bench_headrest%d" % i, t.x - 0.06, t.x + 0.05, yc - 0.12, yc + 0.12, t.z + 0.05, t.z + 0.20, "fabric", 0.04, 1))
     for i, pc in enumerate((470, 615)):     # red buckles in the picture
         y = P(pc, 0)[1]
-        parts.append(box("bench_buckle%d" % i, x1 - 0.12, x1 - 0.06, y - 0.02, y + 0.02, 0.40, 0.46, "red", 0.005))
-    for i, pc in enumerate((285, 445, 640, 800)):   # belt straps over the bench
+        parts.append(box("bench_buckle%d" % i, xbase - 0.02, xbase + 0.05, y - 0.02, y + 0.02, 0.42, 0.48, "red", 0.005))
+    for i, pc in enumerate((285, 445, 640, 800)):   # belt straps down the backrest
         y = P(pc, 0)[1]
-        parts.append(box("bench_belt%d" % i, x0 + 0.02, x1 + 0.02, y - 0.025, y + 0.025, 0.42, 0.432, "belt", 0.0))
+        parts.append(box("bench_belt%d" % i, xtop - 0.02, xbase + 0.02, y - 0.025, y + 0.025, 0.44, 0.452, "belt", 0.0))
     return parts
 
 
@@ -256,8 +287,8 @@ def build():
         bpy.data.objects.remove(o, do_unlink=True)
     mats()
     parts = []
-    parts += seat("seat_driver", 355, 480, 800, 265)
-    parts += seat("seat_pass", 731, 480, 800, 265)
+    parts += seat("seat_driver", 355, 480, 790, 265)
+    parts += seat("seat_pass", 731, 480, 790, 265)
     parts += bench() + dash() + console() + floor() + steering()
     return parts
 
