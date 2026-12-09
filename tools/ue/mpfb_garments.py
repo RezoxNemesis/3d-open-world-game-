@@ -214,15 +214,6 @@ def hide_under(body, keep):
 def garments(body, arm, specs):
     L = _levels(arm)
     made = []
-    # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
-    tops = [s for s in specs if s["type"] in ("tee", "blouse", "jacket", "tank", "dress")]
-    bots = [s for s in specs if s["type"] in ("jeans", "trousers", "leggings", "shorts")]
-    if tops:
-        lo = L["pelvis"] + 0.09
-        hide_under(body, lambda p, w: lo < p.z < L["chest"] - 0.04 and _wsum_d(w, ARMS) < 0.02)
-    if bots:
-        hem = {"shorts": L["thigh_mid"] + 0.03}.get(bots[0]["type"], L["knee"] + 0.06)
-        hide_under(body, lambda p, w: hem < p.z < L["pelvis"] and _wsum_d(w, ARMS) < 0.02)
     for s in specs:
         t, col = s["type"], s.get("color", (0.2, 0.2, 0.25))
         if t in ("tee", "tank", "crop", "blouse", "jacket"):
@@ -237,4 +228,13 @@ def garments(body, arm, specs):
             made.append(top(body, arm, L, col, s.get("top", "tank")))
             made.append(skirt(body, arm, L, col, hem=L["knee"] + s.get("above_knee", 0.05), flare=s.get("flare", 0.12),
                               name="dress_skirt"))
+    # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
+    tops = [s for s in specs if s["type"] in ("tee", "blouse", "jacket", "tank", "dress")]
+    bots = [s for s in specs if s["type"] in ("jeans", "trousers", "leggings", "shorts")]
+    if tops:
+        lo = L["pelvis"] + 0.09
+        hide_under(body, lambda p, w: lo < p.z < L["chest"] - 0.04 and _wsum_d(w, ARMS) < 0.02)
+    if bots:
+        hem = {"shorts": L["thigh_mid"] + 0.03}.get(bots[0]["type"], L["knee"] + 0.06)
+        hide_under(body, lambda p, w: hem < p.z < L["pelvis"] and _wsum_d(w, ARMS) < 0.02)
     return made
