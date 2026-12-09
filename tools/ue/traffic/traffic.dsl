@@ -20,7 +20,7 @@
       (bind p (Utilities|Array|Get(acopy) (Variables|Default|GetLP) i0))
       (bind p2 (Utilities|Array|Get(acopy) (Variables|Default|GetLP) (+ i0 1)))
       (bind d (Math|Vector|VectorLength (- p ploc)))
-      (bind (oh2 busy) (Collision|SphereTraceByChannel :Start (+ p (Math|Vector|MakeVector 0.0 0.0 150.0)) :End (+ p (Math|Vector|MakeVector 0.0 0.0 60.0)) :Radius 600.0 :TraceChannel "TraceTypeQuery1"))
+      (bind (oh2 busy) (Collision|SphereTraceByChannel :Start (+ p (Math|Vector|MakeVector 0.0 0.0 420.0)) :End (+ p (Math|Vector|MakeVector 0.0 0.0 320.0)) :Radius 260.0 :TraceChannel "TraceTypeQuery1"))
       (if (and (and (> d 5000.0) (< d 14000.0)) (not busy))
         (bind car (Game|SpawnActorfromClass :Class "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"
           :SpawnTransform (Math|Transform|MakeTransform :Location p :Rotation (Math|Rotator|MakeRotfromX (- p2 p)))
@@ -58,9 +58,9 @@
         ; look ahead: anything in front within ~10 m -> stop; stuck for 6 s -> creep through
         (bind fwd (Transformation|GetActorForwardVector :self car))
         (bind (oh hit) (Collision|SphereTraceByChannel
-          :Start (+ pos (+ (* fwd 320.0) (Math|Vector|MakeVector 0.0 0.0 90.0)))
-          :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 90.0)))
-          :Radius 120.0 :TraceChannel "TraceTypeQuery1"))
+          :Start (+ pos (+ (* fwd 320.0) (Math|Vector|MakeVector 0.0 0.0 130.0)))
+          :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 130.0)))
+          :Radius 85.0 :TraceChannel "TraceTypeQuery1"))
         (bind cb (Utilities|Array|Get(acopy) (Variables|Default|GetCB) i))
         (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select hit (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
         (bind tv (select (and hit (< cb 6.0)) 0.0 (select conn 650.0 (Utilities|Array|Get(acopy) (Variables|Default|GetLV) l))))
