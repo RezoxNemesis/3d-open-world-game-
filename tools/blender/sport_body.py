@@ -330,11 +330,12 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
         for j in range(nv):
             z = zf0(y) + (zf1(y) - zf0(y)) * j / (nv - 1)
             h = bvh.ray_cast(Vector((4.0 if front else -4.0, y, z)), d)
-            if h[0] is None:                           # off the edge: hug the nearest surface instead
-                guess = Vector(((last.x if last else (XF if front else XR)), y, z))
-                h = bvh.find_nearest(guess)
-                if h[0] is None:
-                    return None
+            yy = y
+            while h[0] is None and abs(yy) > 0.02:     # past the rounded corner: step back toward the centre line
+                yy -= math.copysign(0.01, yy)
+                h = bvh.ray_cast(Vector((4.0 if front else -4.0, yy, z)), d)
+            if h[0] is None:
+                return None
             last = h[0]
             n = h[1].normalized()
             if n.dot(-d) < 0:
