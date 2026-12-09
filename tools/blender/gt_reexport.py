@@ -11,6 +11,56 @@ mesh = bpy.data.objects["LumenGT"]
 lods = sorted([o for o in bpy.data.objects if o.name.startswith("LumenGT_LOD")], key=lambda o: o.name)
 if not lods:
     lods = car_finish.make_lods(mesh)
+# mirror glass gets its own slots (live SceneCapture images in Unreal) and a 0..1 planar UV each
+import bmesh
+
+
+def mirror_slots(o):
+    me = o.data
+    tip = me.materials.find("GTTip")
+    if tip < 0:
+        return 0
+    idx = {}
+    for nm in ("GTMirrorL", "GTMirrorR", "GTMirrorIn"):
+        m = bpy.data.materials.get(nm) or bpy.data.materials.new(nm)
+        m.diffuse_color = (0.75, 0.8, 0.85, 1)
+        if me.materials.find(nm) < 0:
+            me.materials.append(m)
+        idx[nm] = me.materials.find(nm)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.active
+    groups = {"GTMirrorL": [], "GTMirrorR": [], "GTMirrorIn": []}
+    for f in bm.faces:
+        if f.material_index != tip or f.normal.x > -0.6:
+            continue
+        c = f.calc_center_median()
+        if c.z > 0.45 and abs(c.y) > 0.85 and 0.5 < c.x < 1.4:
+            groups["GTMirrorL" if c.y > 0 else "GTMirrorR"].append(f)
+        elif c.z > 0.7 and abs(c.y) < 0.2 and 0.3 < c.x < 1.2:
+            groups["GTMirrorIn"].append(f)
+    n = 0
+    for nm, fs in groups.items():
+        if not fs:
+            continue
+        vs = [l.vert.co for f in fs for l in f.loops]
+        y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+        z0, z1 = min(v.z for v in vs), max(v.z for v in vs)
+        for f in fs:
+            f.material_index = idx[nm]
+            for l in f.loops:
+                # seen from behind the glass (looking +X) the car's +Y is on the left: u grows towards -Y = mirror image
+                l[uv].uv = ((y1 - l.vert.co.y) / max(y1 - y0, 1e-4), (l.vert.co.z - z0) / max(z1 - z0, 1e-4))
+        n += len(fs)
+        info.setdefault("mirror_faces", {})[o.name + ":" + nm] = len(fs)
+    bm.to_mesh(me)
+    bm.free()
+    return n
+
+
+for o in [mesh] + lods:
+    mirror_slots(o)
+
 # the physics/vehicle bone must have an identity frame in Unreal: point 'body' along +Y like 'root'
 bpy.context.view_layer.objects.active = arm
 arm.hide_set(False)

@@ -34,6 +34,7 @@ car_objs = [o for o in bpy.data.objects if o not in before]
 car_arm = [o for o in car_objs if o.type == "ARMATURE"][0]
 car_mesh = [o for o in car_objs if o.type == "MESH"]
 car_arm.matrix_world = BX @ car_arm.matrix_world
+sc.render.fps, sc.render.fps_base = FPS, 1.0          # the FBX importer set the scene to the file's rate
 bpy.context.view_layer.update()
 pb = arm.pose.bones
 for b in pb:
