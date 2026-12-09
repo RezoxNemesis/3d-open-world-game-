@@ -39,7 +39,7 @@ def bone_table():
     WX, WY, WZ = cb.WX, cb.WY, cb.WZ
     B = {}   # name: (head, tail, parent)
     B["root"] = (Vector((0, 0, cb.GROUND)), Vector((0, 0.3, cb.GROUND)), None)
-    B["body"] = (Vector((0, 0, 0)), Vector((0, 0, 0.3)), "root")
+    B["body"] = (Vector((0, 0, 0)), Vector((0, 0.3, 0)), "root")   # along +Y like root: identity frame in UE (Chaos uses it)
     for tag, x, y in (("FL", WX, WY), ("FR", WX, -WY), ("RL", -WX, WY), ("RR", -WX, -WY)):
         c = Vector((x, y, WZ)); side = 1 if y > 0 else -1
         B["susp_" + tag] = (c, c + Vector((0, 0, 0.15)), "body")
