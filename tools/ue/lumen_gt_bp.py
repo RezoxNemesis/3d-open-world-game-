@@ -58,6 +58,8 @@ def build():
         if isinstance(o, unreal.StaticMeshComponent):
             SDS.delete_subobject(root, h, bp)
             removed.append(name)
+    clear_construction(bp)
+    cameras(bp)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
 
     cdo = unreal.get_default_object(bp.generated_class())
@@ -81,3 +83,32 @@ def build():
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     EAL.save_loaded_asset(bp)
     return {"removed": removed, "bp": bp.get_path_name()}
+
+
+def clear_construction(bp):
+    """BP_Taxi's construction script hid the mesh and parented static tyres to PhysWheel_* - not ours."""
+    import importlib
+    BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
+    for g in BT.list_graphs(bp):
+        if not g.get_name().endswith("ConstructionScript"):
+            continue
+        ns = BT.find_nodes(g, "", None, False)
+        for n, i in zip(ns, BT.get_node_infos(ns)):
+            if "FunctionEntry" not in str(i.get_editor_property("node")):
+                BT.delete_node(n)
+
+
+# Driver eye: seat_driver at (25.8,-39,2) cm, back hinge (10,-39,19.8); roof ~1.0 m above cabin floor.
+CAMS = {
+    "BackSpringArm": dict(relative_location=unreal.Vector(0, 0, 55), target_arm_length=580.0,
+                          socket_offset=unreal.Vector(0, 0, 115)),
+    "FrontSpringArm": dict(relative_location=unreal.Vector(-6, -39, 88), relative_rotation=unreal.Rotator(-4, 0, 0),
+                           target_arm_length=0.0),
+}
+
+
+def cameras(bp):
+    for name, (h, o) in _handles(bp).items():
+        if name in CAMS:
+            for k, v in CAMS[name].items():
+                o.set_editor_property(k, v)
