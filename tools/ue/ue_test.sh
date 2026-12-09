@@ -23,7 +23,7 @@ date +%s > "$OUT/start"
 "$UE" "$P/LumenCityUE.uproject" -game -ResX=1920 -ResY=1080 -windowed -autotest -ExecCmds="t.MaxFPS 0,r.ScreenPercentage 70,sg.ShadowQuality 2,sg.GlobalIlluminationQuality 2,sg.ReflectionQuality 2,r.Streaming.PoolSize 1500" > "$OUT/game_stdout.log" 2>&1 &
 GP=$!
 ( while kill -0 $GP 2>/dev/null; do echo "$(date +%T) $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader)"; sleep 5; done ) > "$OUT/gpu.log" &
-for i in $(seq 1 300); do kill -0 $GP 2>/dev/null || break; sleep 1; done
+for i in $(seq 1 420); do kill -0 $GP 2>/dev/null || break; sleep 1; done
 kill $GP 2>/dev/null; sleep 2; kill -9 $GP 2>/dev/null
 echo "game done $(date +%T) after $(( $(date +%s) - $(cat $OUT/start) )) s"
 L="$P/Saved/Logs/LumenCityUE.log"

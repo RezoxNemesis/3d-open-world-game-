@@ -103,8 +103,17 @@ def _captures(rts):
         o.set_editor_property("capture_every_frame", False)
         o.set_editor_property("capture_on_movement", False)
         o.set_editor_property("component_tags", ["MirrorCap"])
-        if hasattr(o, "max_view_distance_override"):
-            o.set_editor_property("max_view_distance_override", 15000.0)
+        o.set_editor_property("max_view_distance_override", 9000.0)
+        o.set_editor_property("lod_distance_factor", 3.0)
+        sfs = []
+        for f in ("DynamicShadows", "AmbientOcclusion", "VolumetricFog", "LumenGlobalIllumination", "LumenReflections",
+                  "ScreenSpaceReflections", "MotionBlur", "Bloom", "ContactShadows", "DistanceFieldAO", "Grass",
+                  "Particles", "Decals"):        # mirrors are small: skip the expensive passes
+            sf = unreal.EngineShowFlagsSetting()
+            sf.set_editor_property("show_flag_name", f)
+            sf.set_editor_property("enabled", False)
+            sfs.append(sf)
+        o.set_editor_property("show_flag_settings", sfs)
         made.append(name)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     EAL.save_loaded_asset(bp)
