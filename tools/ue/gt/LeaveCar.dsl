@@ -13,6 +13,11 @@
       (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
       (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
       (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C")
+      (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self ch) :BoneName "neck_01")
+      (for gc (Actor|GetComponentsByClass ch "/Script/HairStrandsCore.GroomComponent")
+        (Rendering|SetHiddenInGame :self gc :NewHidden false))
+      (for sk (Actor|GetComponentsByClass ch "/Script/Engine.SkeletalMeshComponent")
+        (Rendering|SetHiddenInGame :self sk :NewHidden false))
       (Variables|Default|SetDriver)
       (Variables|Default|SetPhase 0))
     (:CastFailed
