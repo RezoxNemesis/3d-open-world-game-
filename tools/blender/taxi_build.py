@@ -42,7 +42,7 @@ def new_obj(name, bm):
 
 MATS = {
     # name: (base rgba, metallic, roughness, extra)
-    "Paint": ((0.98, 0.70, 0.02, 1), 0.0, 0.18, {"coat": 1.0}),
+    "Paint": ((0.93, 0.47, 0.0, 1), 0.0, 0.22, {"coat": 1.0}),
     "Glass": ((0.08, 0.10, 0.11, 0.25), 0.0, 0.03, {"alpha": 0.25}),
     "Trim": ((0.025, 0.025, 0.028, 1), 0.0, 0.55, {}),
     "Chrome": ((0.9, 0.9, 0.92, 1), 1.0, 0.08, {}),
@@ -305,7 +305,13 @@ GAP = 0.0045
 def cut_doors(lower, green):
     out = {}
     for name, (x0, x1, sd) in DOORS.items():
-        yi, yo = (0.80, 1.3) if sd > 0 else (-1.3, -0.80)
+        ya, yb = sorted((sd * 0.839, sd * 0.851))
+        for (a0, a1, b0, b1) in ((x0 - 0.02, x0 + 0.03, 0.30, BELT - 0.01), (x1 - 0.03, x1 + 0.02, 0.30, BELT - 0.01),
+                                 (x0 - 0.02, x1 + 0.02, 0.30, 0.34)):
+            j = box(name + "_jamb", a0, a1, ya, yb, b0, b1, "Trim")
+            boolean(lower, j, "UNION")
+            delete(j)
+        yi, yo = (0.856, 1.3) if sd > 0 else (-1.3, -0.856)
         dup = lower.copy()
         dup.data = lower.data.copy()
         coll().objects.link(dup)
@@ -475,7 +481,7 @@ def build_partition_glass():
 
 
 def build_steering():
-    parts = [torus("tx_wheelrim", STEER_C, 0.185, 0.017, STEER_N, "Seat"),
+    parts = [torus("tx_wheelrim", STEER_C, 0.185, 0.017, STEER_N, "Trim"),
              cyl("tx_hub", STEER_C - STEER_N * 0.02, STEER_C + STEER_N * 0.025, 0.055, "Trim")]
     up = Vector((0, 0, 1))
     side = STEER_N.cross(up).normalized()
@@ -491,9 +497,10 @@ def build_steering():
 def build_details(body):
     p = []
     for s in (1, -1):
-        p.append(on_surface("tx_head%d" % s, body, s * 0.66, 0.70, 0.012, 0.05, 0.30, 0.10, "HeadLight"))
+        p.append(on_surface("tx_headbez%d" % s, body, s * 0.64, 0.705, 0.010, 0.05, 0.36, 0.13, "Trim"))
+        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.020, 0.05, 0.33, 0.105, "HeadLight"))
         p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
-        p.append(on_surface("tx_tail%d" % s, body, s * 0.70, 0.86, 0.012, 0.05, 0.26, 0.12, "TailLight", front=False))
+        p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.014, 0.05, 0.30, 0.14, "TailLight", front=False))
         p.append(on_surface("tx_rev%d" % s, body, s * 0.50, 0.86, 0.010, 0.04, 0.10, 0.06, "HeadLight", front=False))
     p.append(on_surface("tx_grille", body, 0.0, 0.64, 0.015, 0.05, 0.80, 0.13, "Trim"))
     p.append(on_surface("tx_grillebar", body, 0.0, 0.64, 0.032, 0.02, 0.78, 0.015, "Chrome", bevel=0.005))
