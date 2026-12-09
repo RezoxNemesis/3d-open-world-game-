@@ -9,6 +9,7 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT, PREV = argv[0], argv[1], argv[2]
+OUTFIT = argv[3] if len(argv) > 3 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=SRC)
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
@@ -46,6 +47,7 @@ def pick(test):
     return [f.index for f in me.polygons if all(ok[i] for i in f.vertices)]
 
 
+L_SIGN = 1.0 if (arm.matrix_world @ arm.data.bones['thigh_l'].head_local).x > 0 else -1.0
 zs = [v.co.z for v in body.data.vertices]
 H = max(zs) - min(zs)
 Z0 = min(zs)
@@ -206,11 +208,75 @@ def sneakers():
     return o
 
 
+# the MetaHuman outfit's shorts stay on (the body has no hips under them): the jeans legs must meet their hem flush
+SHORTS = None
+if OUTFIT:
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=OUTFIT)
+    new_objs = [o for o in bpy.data.objects if o not in before]
+    for o in new_objs:
+        if o.type == "ARMATURE":
+            for c in list(o.children):
+                c.parent = None
+            bpy.data.objects.remove(o)
+    om = [o for o in bpy.data.objects if o.type == "MESH" and o not in (body,) and o in new_objs]
+    if om:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in om:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = om[0]
+        if len(om) > 1:
+            bpy.ops.object.join()
+        SHORTS = bpy.context.view_layer.objects.active
+        # keep only the shorts faces
+        names = [m.name if m else "" for m in SHORTS.data.materials]
+        bm = bmesh.new(); bm.from_mesh(SHORTS.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if "Short" not in names[f.material_index]], context="FACES")
+        bm.to_mesh(SHORTS.data); bm.free()
+        print("SHORTS", len(SHORTS.data.vertices), "verts", names)
 LEGTOP = max(body.data.vertices[i].co.z for f in pick(jeans) for i in body.data.polygons[f].vertices)
 # loose straight-leg fit: 1 cm off the skin at the ankle and knee, growing to 3 cm at the top of the thigh
 # so the trouser meets the MetaHuman shorts' hem (the shorts are recoloured denim in Unreal)
 jw = lambda co: 0.33 + 0.67 * min(max((co.z - (Z0 + 0.45 * (LEGTOP - Z0))) / (0.55 * (LEGTOP - Z0)), 0.0), 1.0)
-j = shell("Hero_Jeans", pick(jeans), 0.030, 0.005, (0.05, 0.09, 0.18), push_w=jw)
+j = shell("Hero_Jeans", pick(jeans), 0.016, 0.005, (0.05, 0.09, 0.18))
+if SHORTS:
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    sw = SHORTS.matrix_world
+    tree = BVHTree.FromPolygons([sw @ v.co for v in SHORTS.data.vertices], [p.vertices for p in SHORTS.data.polygons])
+    jm = j.matrix_world; jmi = jm.inverted()
+    me = j.data
+    me.calc_normals_split() if hasattr(me, "calc_normals_split") else None
+    pos = [jm @ v.co for v in me.vertices]
+    nrm = [(jm.to_3x3() @ v.normal).normalized() for v in me.vertices]
+    push = [0.0] * len(pos)
+    hem = {}
+    for i, (p, n) in enumerate(zip(pos, nrm)):
+        hit = tree.ray_cast(p - n * 0.01, n, 0.10)
+        if hit[0] is not None:
+            push[i] = max(0.0, (hit[0] - p).length + 0.004)
+            side = "l" if p.x * L_SIGN > 0 else "r"
+            hem.setdefault(side, []).append((p.z, push[i]))
+    for side, lst in hem.items():
+        zmin = min(z for z, _ in lst)
+        near = [d for z, d in lst if z < zmin + 0.03] or [0.0]
+        hp = sum(near) / len(near)
+        for i, p in enumerate(pos):
+            s_ = "l" if p.x * L_SIGN > 0 else "r"
+            if s_ != side or push[i] > 0:
+                continue
+            u = min(max((p.z - (zmin - 0.20)) / 0.20, 0.0), 1.0)
+            push[i] = hp * (u * u * (3 - 2 * u))
+    for _ in range(4):   # smooth the push field over the mesh
+        acc = list(push); cnt = [1] * len(push)
+        for e in me.edges:
+            a, b = e.vertices
+            acc[a] += push[b]; cnt[a] += 1; acc[b] += push[a]; cnt[b] += 1
+        push = [a / c for a, c in zip(acc, cnt)]
+    for i, v in enumerate(me.vertices):
+        v.co = jmi @ (pos[i] + nrm[i] * push[i])
+    print("JEANS fitted to the shorts hem:", {k: len(v) for k, v in hem.items()})
+    bpy.data.objects.remove(SHORTS)
 s = sneakers()
 
 bpy.ops.object.select_all(action="DESELECT")
