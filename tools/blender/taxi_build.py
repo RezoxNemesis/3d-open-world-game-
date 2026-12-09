@@ -162,6 +162,27 @@ HW = [(-2.50, 0.80), (-2.42, 0.885), (-2.25, 0.925), (-1.8, 0.935), (1.6, 0.935)
 CROWN = [(-2.5, 0.01), (-1.6, 0.03), (-1.0, 0.0), (0.93, 0.0), (1.2, 0.04), (2.4, 0.02)]
 
 
+# ---- OREZ Forge Guided Mode: body keys traced from the reference picture (profile_fit.json)
+PROFILE = None
+try:
+    import os as _os
+    _pp = globals().get("TX_PROFILE") or _os.path.expanduser("~/Games/LumenNYC/work/taxi3/profile_fit.json")
+    if _os.path.isfile(_pp) and not globals().get("TX_NO_PROFILE"):
+        import json as _json
+        PROFILE = _json.load(open(_pp))
+except Exception:
+    PROFILE = None
+if PROFILE:
+    _ws, _rg = 0.93, -1.60
+    TOP = sorted([tuple(k) for k in PROFILE["TOP"]] + [k for k in TOP if _rg <= k[0] <= _ws])
+    BOT = sorted([tuple(k) for k in PROFILE["BOT"] if not (-1.75 < k[0] < 1.75)] + [k for k in BOT if -1.75 <= k[0] <= 1.75])
+    XMIN, XMAX = PROFILE["xmin"], PROFILE["xmax"]
+    HW = [((k[0] + 2.5) / 4.9 * (XMAX - XMIN) + XMIN, k[1]) for k in HW]
+    CROWN = [((k[0] + 2.5) / 4.9 * (XMAX - XMIN) + XMIN, k[1]) for k in CROWN]
+else:
+    XMIN, XMAX = -2.50, 2.40
+
+
 def section(x):
     W, b, t, cr = lerp_keys(HW, x), lerp_keys(BOT, x), lerp_keys(TOP, x), lerp_keys(CROWN, x)
     h = t - b
@@ -176,6 +197,10 @@ def section(x):
 def build_lower():
     xs = [-2.50, -2.47, -2.42, -2.35, -2.25, -2.1, -1.95, -1.8, -1.6, -1.3, -1.0, -0.6, -0.2, 0.2, 0.6,
           0.93, 1.2, 1.5, 1.8, 2.0, 2.15, 2.27, 2.35, 2.39, 2.40]
+    if PROFILE:
+        ends = [x for x in xs if x < -1.6 or x > 0.93]
+        xs = sorted(set([x for x in xs if -1.6 <= x <= 0.93] +
+                        [(XMIN + (x + 2.5) / 0.9 * (-1.6 - XMIN)) if x < -1.6 else (0.93 + (x - 0.93) / 1.47 * (XMAX - 0.93)) for x in ends]))
     bm = bmesh.new()
     rings = []
     for x in xs:
@@ -231,6 +256,9 @@ BELT = 0.985
 
 
 def roof_z(x):
+    if PROFILE and PROFILE.get("ROOF"):
+        rk = [tuple(k) for k in PROFILE["ROOF"]]
+        return max(BELT, lerp_keys(rk, x))
     if x > 0.05:
         t = (0.95 - x) / 0.90                      # windshield
         return BELT + (1.45 - BELT) * math.sin(min(max(t, 0), 1) * math.pi / 2) ** 0.9
@@ -718,8 +746,8 @@ def build_cockpit_extras():
 
 # ------------------------------------------------------------------ hood + trunk as hinged parts, door cards
 PANELS = {  # name: (x0, x1, z0, hinge pivot)
-    "hood": (0.985, 2.45, 0.80, (0.985, 0.0, 0.975)),
-    "trunk": (-2.46, -1.665, 0.95, (-1.665, 0.0, 1.035)),
+    "hood": (0.985, 2.55, 0.80, (0.985, 0.0, 0.975)),
+    "trunk": (-2.60, -1.665, 0.95, (-1.665, 0.0, 1.035)),
 }
 
 

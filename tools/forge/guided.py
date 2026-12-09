@@ -326,6 +326,37 @@ def overlay_png(fit, path):
     bpy.data.images.remove(im)
 
 
+def side_profile(fit, plane_y=0.0):
+    """The reference's side outline in model metres: for every picture column the top and bottom of the
+    car, found by casting the pixel's ray from the fitted camera onto the car's centre plane (y = 0)."""
+    m = fit["mask_ref"]
+    H, W = m.shape
+    s, cx, cy, uc, vc = fit["tr"]
+    f = 1.0 / math.tan(math.radians(fit["fov"]) / 2)
+    eye, fwd, right, up = fit["eye"], fit["fwd"], fit["right"], fit["up"]
+
+    def to_model(px, py):
+        u = (px - cx) / s + uc
+        v = (py - cy) / s + vc
+        d = fwd + right * (u / f) - up * (v / f)
+        if abs(d.y) < 1e-6:
+            return None
+        t = (plane_y - eye.y) / d.y
+        return eye + d * t
+
+    prof = []
+    for x in range(W):
+        ys = np.nonzero(m[:, x])[0]
+        if len(ys) < 3:
+            continue
+        a, b = to_model(x + 0.5, ys[0]), to_model(x + 0.5, ys[-1] + 1)
+        if a is None or b is None:
+            continue
+        prof.append((round(a.x, 4), round(a.z, 4), round(b.z, 4)))
+    prof.sort()
+    return prof
+
+
 def make_camera(spec, fit, show=False):
     name = "guided_" + spec["name"]
     cam = bpy.data.objects.get(name)
@@ -395,6 +426,10 @@ def run(args):
         ov = os.path.join(out, "overlay_%s.png" % spec["name"])
         overlay_png(fit, ov)
         make_camera(spec, fit)
+        if spec.get("view") == "side":
+            pr = side_profile(fit)
+            json.dump({"profile": pr, "iou": fit["iou"]}, open(os.path.join(out, "side_profile.json"), "w"))
+            rep["side_profile"] = os.path.join(out, "side_profile.json")
         rep["views"].append({"name": spec["name"], "view": spec.get("view"), "outline_match": fit["iou"],
                              "camera": {"turn": fit["yaw"], "tilt": fit["pitch"], "lens_fov": round(fit["fov"], 1)},
                              "differences": diffs, "overlay": ov})
