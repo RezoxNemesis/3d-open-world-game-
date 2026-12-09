@@ -9,8 +9,8 @@
   (bind sky (Actor|GetActorOfClass "/Script/Engine.SkyLight"))
   (Variables|Default|SetSun (Utilities|Array|Get(acopy) suns 0))
   (Variables|Default|SetMoon (Utilities|Array|Get(acopy) moons 0))
-  (Variables|Default|SetSunComp (Class|Light|GetLightComponent (Utilities|Array|Get(acopy) suns 0)))
-  (Variables|Default|SetMoonComp (Class|Light|GetLightComponent (Utilities|Array|Get(acopy) moons 0)))
+  (Variables|Default|SetSunComp (Actor|GetComponentbyClass :self (Utilities|Array|Get(acopy) suns 0) :ComponentClass "/Script/Engine.DirectionalLightComponent"))
+  (Variables|Default|SetMoonComp (Actor|GetComponentbyClass :self (Utilities|Array|Get(acopy) moons 0) :ComponentClass "/Script/Engine.DirectionalLightComponent"))
   (Variables|Default|SetSkyComp (Class|SkyLight|GetLightComponent sky)))
 
 (event EventTick (DeltaSeconds)
