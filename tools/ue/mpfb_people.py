@@ -21,14 +21,26 @@ if os.path.isfile(_manny_fbx):
     _new = [o for o in bpy.data.objects if o not in _before]
     _arm = next(o for o in _new if o.type == "ARMATURE")
     _mw = _arm.matrix_world
-    for b in _arm.data.bones:
-        # direction towards the first child that carries the chain (skip twist/ik helper bones)
-        kids = [c for c in b.children if "twist" not in c.name and not c.name.startswith("ik_")]
-        if kids:
-            c = kids[0]
-            v = (_mw @ c.head_local) - (_mw @ b.head_local)
-            if v.length > 1e-5:
-                MANNY_DIRS[b.name] = (c.name, tuple(v.normalized()))
+    # limbs and fingers only (pelvis/spine/neck keep MPFB's shape); each bone aims at the named child
+    pairs = []
+    for sd in ("l", "r"):
+        pairs += [("clavicle", "upperarm"), ("upperarm", "lowerarm"), ("lowerarm", "hand"), ("hand", "middle_01"),
+                  ("thigh", "calf"), ("calf", "foot"), ("foot", "ball")]
+        pairs = [(p if p.endswith("_" + sd) else p, c) for p, c in pairs]
+        for f in ("thumb", "index", "middle", "ring", "pinky"):
+            pairs += [(f + "_01", f + "_02"), (f + "_02", f + "_03")]
+    seen = set()
+    for sd in ("l", "r"):
+        for p, c in [("clavicle", "upperarm"), ("upperarm", "lowerarm"), ("lowerarm", "hand"), ("hand", "middle_01"),
+                     ("thigh", "calf"), ("calf", "foot"), ("foot", "ball")] + \
+                    [(f + "_01", f + "_02") for f in ("thumb", "index", "middle", "ring", "pinky")] + \
+                    [(f + "_02", f + "_03") for f in ("thumb", "index", "middle", "ring", "pinky")]:
+            pb, cb = f"{p}_{sd}", f"{c}_{sd}"
+            B, C = _arm.data.bones.get(pb), _arm.data.bones.get(cb)
+            if B and C:
+                v = (_mw @ C.head_local) - (_mw @ B.head_local)
+                if v.length > 1e-5:
+                    MANNY_DIRS[pb] = (cb, tuple(v.normalized()))
     for o in _new:
         bpy.data.objects.remove(o, do_unlink=True)
 os.makedirs(out_dir, exist_ok=True)
