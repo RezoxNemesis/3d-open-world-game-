@@ -497,8 +497,8 @@ def build_steering():
 def build_details(body):
     p = []
     for s in (1, -1):
-        p.append(on_surface("tx_headbez%d" % s, body, s * 0.64, 0.705, 0.010, 0.05, 0.36, 0.13, "Trim"))
-        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.020, 0.05, 0.33, 0.105, "HeadLight"))
+        p.append(on_surface("tx_headbez%d" % s, body, s * 0.64, 0.705, 0.024, 0.05, 0.36, 0.13, "Trim"))
+        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.008, 0.05, 0.33, 0.105, "HeadLight"))
         p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
         p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.014, 0.05, 0.30, 0.14, "TailLight", front=False))
         p.append(on_surface("tx_rev%d" % s, body, s * 0.50, 0.86, 0.010, 0.04, 0.10, 0.06, "HeadLight", front=False))
