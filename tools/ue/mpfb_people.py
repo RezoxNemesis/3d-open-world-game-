@@ -91,15 +91,50 @@ def build(p):
             for k in list(keys)[:-1]:
                 o.shape_key_remove(k)
             o.shape_key_remove(o.data.shape_keys.key_blocks[0])
-    # the rig was fitted to the default body: fit it to the baked (final) body from its joint helpers
+    # the rig was fitted to the default body: refit every bone to the baked body from MPFB's joint helper cubes
     try:
-        from bl_ext.blender_org.mpfb.services.rigservice import RigService
+        import glob as _glob
         _rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
         _bm = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(".body"))
+        _rf = _glob.glob(os.path.expanduser("~/.config/blender/*/extensions/blender_org/mpfb/data/rigs/standard/rig.game_engine.json"))[0]
+        _spec = json.load(open(_rf))
+        _gi = {g.name: g.index for g in _bm.vertex_groups}
+        _acc = {}
+        for v in _bm.data.vertices:
+            for g in v.groups:
+                _acc.setdefault(g.group, []).append(v.co)
+        _mw = _bm.matrix_world
+        _aw = _rig.matrix_world.inverted()
+
+        def _pt(d):
+            if d.get("cube_name") in _gi and _gi[d["cube_name"]] in _acc:
+                vs = _acc[_gi[d["cube_name"]]]
+                c = sum(vs, Vector()) / len(vs)
+                return _aw @ (_mw @ c)
+            if "vertex_index" in d:
+                return _aw @ (_mw @ _bm.data.vertices[d["vertex_index"]].co)
+            if "vertex_indices" in d:
+                c = sum((_bm.data.vertices[i].co for i in d["vertex_indices"]), Vector()) / len(d["vertex_indices"])
+                return _aw @ (_mw @ c)
+            return None
         _before = (_rig.matrix_world @ _rig.data.bones["head"].head_local).z
-        RigService.refit_existing_armature(_rig, _bm)
-        print("REFIT2", round(_before, 3), round((_rig.matrix_world @ _rig.data.bones["head"].head_local).z, 3))
+        bpy.context.view_layer.objects.active = _rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        n = 0
+        for bn, d in _spec.items():
+            eb = _rig.data.edit_bones.get(bn)
+            if eb is None:
+                continue
+            h, t = _pt(d.get("head", {})), _pt(d.get("tail", {}))
+            roll = eb.roll
+            if h is not None and t is not None and (t - h).length > 1e-4:
+                eb.head, eb.tail = h, t
+                eb.roll = roll
+                n += 1
+        bpy.ops.object.mode_set(mode="OBJECT")
+        print("REFIT2", n, round(_before, 3), round((_rig.matrix_world @ _rig.data.bones["head"].head_local).z, 3))
     except Exception as e:
+        import traceback; traceback.print_exc()
         print("REFIT2_FAILED", e)
     # materials: solid skin/clothes/eyes/teeth; cut-out (alpha clip) hair, eyebrows, eyelashes
     for o in list(bpy.data.objects):
