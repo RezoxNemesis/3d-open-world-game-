@@ -1,0 +1,28 @@
+"""Write a DSL file into a Blueprint graph (clearing it first).  install_dsl.put('/Game/Lumen/BP_TimeOfDay', 'EventGraph', 'time_of_day.dsl')"""
+import importlib
+import os
+import unreal
+
+BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def find_bp(name):
+    ar = unreal.AssetRegistryHelpers.get_asset_registry()
+    for a in ar.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "Blueprint")):
+        if str(a.asset_name) == name:
+            return str(a.package_name)
+
+
+def put(bp_path, graph, dsl_file):
+    bp = unreal.load_asset(bp_path)
+    g = [x for x in BT.list_graphs(bp) if x.get_name() == graph][0]
+    ns = BT.find_nodes(g, "", None, False)
+    for n, i in zip(ns, BT.get_node_infos(ns)):
+        if "FunctionEntry" in str(i.get_editor_property("node")) or "FunctionResult" in str(i.get_editor_property("node")):
+            continue
+        BT.delete_node(n)
+    BT.write_graph_dsl(g, open(os.path.join(HERE, dsl_file)).read())
+    BT.compile_blueprint(bp)
+    unreal.EditorAssetLibrary.save_loaded_asset(bp)
+    return str(bp.get_editor_property("status"))
