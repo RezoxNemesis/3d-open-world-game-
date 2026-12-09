@@ -22,11 +22,11 @@ def inj(action, x, y=0.0):
 
 def at(T, *body):
     """run body once, on the first tick at or after game time T"""
-    return "(if (Math|Boolean|AND (>= t %s) (< prev %s))\n      %s)" % (T, T, "\n      ".join(body))
+    return "(if (and (>= t %s) (< prev %s))\n      %s)" % (T, T, "\n      ".join(body))
 
 
 def between(a, b, *body):
-    return "(if (Math|Boolean|AND (>= t %s) (< t %s))\n      %s)" % (a, b, "\n      ".join(body))
+    return "(if (and (>= t %s) (< t %s))\n      %s)" % (a, b, "\n      ".join(body))
 
 
 def shot():
@@ -82,9 +82,7 @@ def build():
         "  " + between(168, END, inj(MOVE, 0.3, 1.0), inj(LOOK, look, 0.0)),
         "  " + at(180, shot()),
     ]
-    for s in range(1, int(END)):
-        pass
-    lines.append("  " + "(if (Math|Boolean|NotEqual(Integer) (Math|Float|Truncate t) (Math|Float|Truncate prev))\n      %s)" % log("tick"))
+    lines.append("  " + "(if (!= (Math|Float|Floor t) (Math|Float|Floor prev))\n      %s)" % log("tick"))
     lines.append("  " + at(END, '(Development|ExecuteConsoleCommand :Command "StopFPSChart")',
                             '(Development|ExecuteConsoleCommand :Command "CsvProfile Stop")',
                             '(Development|ExecuteConsoleCommand :Command "quit")'))
@@ -105,6 +103,25 @@ def install():
         B.add_function_graph(bp, "AutoStep")
         graphs = {g.get_name(): g for g in B.list_graphs(bp)}
     B.write_graph_dsl(graphs["AutoStep"], build())
+    eg = graphs["EventGraph"]
+    dsl = B.read_graph_dsl(eg)
+    if "SetAutoT" not in dsl:
+        hook = ('(event EventBeginPlay\n'
+                '  (if (Utilities|HasLaunchOption "autotest")\n'
+                '    (Variables|Default|SetAutoT true)\n'
+                '    (Variables|Default|SetAutoStart (Utilities|Time|GetGameTimeinSeconds))\n'
+                '    (Variables|Default|SetAutoPrev 0.0)\n'
+                '    (Development|ExecuteConsoleCommand :Command "StartFPSChart")\n'
+                '    (Development|ExecuteConsoleCommand :Command "CsvProfile Start"))\n')
+        dsl = dsl.replace("(event EventBeginPlay\n", hook, 1)
+        anchor = "(Utilities|IsValid _returnvalue_2"
+        if anchor not in dsl:
+            anchor = "(Utilities|IsValid"
+            i = dsl.rfind(anchor)
+        else:
+            i = dsl.find(anchor)
+        dsl = dsl[:i] + "(if (Variables|Default|GetAutoT)\n    (CallFunction|AutoStep))\n  " + dsl[i:]
+        B.write_graph_dsl(eg, dsl)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     unreal.EditorAssetLibrary.save_asset(path)
     return "ok"
