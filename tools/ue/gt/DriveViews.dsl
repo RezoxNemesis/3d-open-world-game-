@@ -34,7 +34,7 @@
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
               :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 11.0) (* (Transformation|GetActorUpVector :self car) 7.0)))
-              :NewRotation (Math|Rotator|ComposeRotators (Math|Rotator|MakeRotator 0.0 -8.0 0.0) (Transformation|GetActorRotation :self car))
+              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -8.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)))
         (else
           (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01"))))
