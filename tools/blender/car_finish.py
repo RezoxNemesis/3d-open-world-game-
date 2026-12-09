@@ -13,7 +13,7 @@ import numpy as np
 TILES = {   # material: (kind, tile size m, normal strength, colour variation)
     "SeatFabric": ("weave", 0.05, 0.9, 0.25), "SeatInsert": ("pattern", 0.12, 1.2, 0.35), "Carpet": ("carpet", 0.10, 1.0, 0.3),
     "DashPlastic": ("grain", 0.08, 0.35, 0.08), "SoftTouch": ("grain", 0.12, 0.3, 0.06), "TyreRubber": ("grain", 0.10, 0.4, 0.1),
-    "FrameEcoat": ("grain", 0.25, 0.2, 0.06), "DoorVinyl": ("leather", 0.10, 0.6, 0.12), "GTMesh": ("hex", 0.06, 1.5, 0.2),
+    "FrameEcoat": ("grain", 0.25, 0.2, 0.06), "DoorVinyl": ("leather", 0.10, 0.6, 0.12), "GTMesh": ("hex", 0.06, 0.6, 0.2),
     "MatRubber": ("carpet", 0.08, 0.6, 0.15), "Belt": ("weave", 0.03, 0.8, 0.15), "GTTrimBlack": ("grain", 0.10, 0.25, 0.05),
     "Caliper": ("grain", 0.05, 0.2, 0.05), "Battery": ("grain", 0.1, 0.2, 0.05), "Hose": ("grain", 0.05, 0.3, 0.05),
 }

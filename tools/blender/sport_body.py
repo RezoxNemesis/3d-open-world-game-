@@ -172,7 +172,7 @@ def mats():
     M["lens"] = mat("GTLens", (0.05, 0.05, 0.06), 0.05, 0.6, coat=1.0)
     M["tip"] = mat("GTTip", (0.6, 0.6, 0.62), 0.25, 1.0)
     M["inner"] = mat("GTInner", (0.01, 0.01, 0.011), 0.8)
-    M["mesh"] = mat("GTMesh", (0.01, 0.01, 0.011), 0.45, 0.3, bump=("voronoi", 90.0, 0.9))
+    M["mesh"] = mat("GTMesh", (0.01, 0.01, 0.011), 0.6, 0.0, bump=("voronoi", 90.0, 0.9))
 
 
 PIECE_MAT = {"body": "paint", "hood": "paint", "trunk": "paint", "roof": "blackgloss", "glass_front": "glass",
@@ -321,28 +321,34 @@ def surf_x(bvh, y, z, front=True):
 
 
 def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, depth=0.006):
-    """thin shell that hugs the body: grid over y0..y1, z = zf0(y)..zf1(y), ray-cast from the front (+X) or rear."""
-    bm = bmesh.new(); F = []; B = []; last = None
+    """thin shell that hugs the end faces: grid over y0..y1, z = zf0(y)..zf1(y), ray-cast from the front (+X) or rear.
+    Rays that miss the end face (past a rounded corner or under the bumper) borrow the x of the nearest good hit."""
     d = Vector((-1, 0, 0)) if front else Vector((1, 0, 0))
+    G = []
     for i in range(nu):
         y = y0 + (y1 - y0) * i / (nu - 1)
-        rf, rb = [], []
+        row = []
         for j in range(nv):
             z = zf0(y) + (zf1(y) - zf0(y)) * j / (nv - 1)
             h = bvh.ray_cast(Vector((4.0 if front else -4.0, y, z)), d)
-            yy = y
-            while h[0] is None and abs(yy) > 0.02:     # past the rounded corner: step back toward the centre line
-                yy -= math.copysign(0.01, yy)
-                h = bvh.ray_cast(Vector((4.0 if front else -4.0, yy, z)), d)
-            if h[0] is not None and ((front and h[0].x < XF - 0.40) or ((not front) and h[0].x > XR + 0.40)):
-                h = (None,)                              # went past the end face (over the top): not on this face
-            if h[0] is None:
-                return None
-            last = h[0]
-            n = h[1].normalized()
+            ok = h[0] is not None and ((front and h[0].x > XF - 0.40) or ((not front) and h[0].x < XR + 0.40))
+            row.append((Vector((0, y, z)), h[0] if ok else None, h[1] if ok else None))
+        G.append(row)
+    good = [(i, j) for i in range(nu) for j in range(nv) if G[i][j][1] is not None]
+    if not good:
+        return None
+    bm = bmesh.new(); F = []; B = []
+    for i in range(nu):
+        rf, rb = [], []
+        for j in range(nv):
+            p, hit, n = G[i][j]
+            if hit is None:
+                gi, gj = min(good, key=lambda g: (g[0] - i) ** 2 + (g[1] - j) ** 2)
+                hit = Vector((G[gi][gj][1].x, p.y, p.z)); n = -d
+            n = n.normalized()
             if n.dot(-d) < 0:
                 n = -n
-            rf.append(bm.verts.new(h[0] + n * off)); rb.append(bm.verts.new(h[0] + n * (off - depth)))
+            rf.append(bm.verts.new(hit + n * off)); rb.append(bm.verts.new(hit + n * (off - depth)))
         F.append(rf); B.append(rb)
     ib.grid_solid(bm, F, B)
     o = ib.obj(name, bm, base, 1)
@@ -378,7 +384,8 @@ def details(body, pieces):
                    lambda y: 0.13 - 0.03 * (y / 0.64) ** 2, 21, 6, "blackgloss", 0.002, 0.01))
     add(surf_patch("gt_intake", bvh, True, -0.60, 0.60, lambda y: -0.165 + 0.04 * (y / 0.6) ** 2,
                    lambda y: 0.105 - 0.03 * (y / 0.6) ** 2, 21, 6, "mesh", 0.004, 0.006))
-    add(surf_patch("gt_splitter", bvh, True, -0.80, 0.80, lambda y: -0.245, lambda y: -0.215, 21, 2, "trim", 0.012, 0.02))
+    xs_ = surf_x(bvh, 0, -0.05) or 2.36
+    parts.append(place("gt_splitter", (xs_ - 0.02, 0, -0.235), (0.16, 1.50, 0.02), "trim", bevel=0.008))
     # rear: full-width light bar inside a dark lens band, lower diffuser band
     add(surf_patch("gt_tail_lens", bvh, False, -0.62, 0.62, lambda y: 0.485, lambda y: 0.545, 31, 4, "lens", 0.002, 0.008))
     add(surf_patch("gt_tail", bvh, False, -0.60, 0.60, lambda y: 0.508, lambda y: 0.522, 31, 2, "tail", 0.004, 0.004))
