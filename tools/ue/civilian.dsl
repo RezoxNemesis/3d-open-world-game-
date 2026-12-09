@@ -1,8 +1,5 @@
 ; BP_Civilian (child of BP_CombatEnemy): a pedestrian who strolls, panics, flees, or fights back.
 ; Brave ones (35 %) switch to the Combat AI when hit and fight; the rest run from the player.
-(event EventBeginPlay
-  (|Parent:BeginPlay))
-
 (event EventTick (DeltaSeconds)
   (bind now (Utilities|Time|GetGameTimeinSeconds))
   (bind me (Transformation|GetActorLocation))
