@@ -1318,6 +1318,24 @@ class MainWindow(QMainWindow):
         folder = os.path.join(ROOT, "library", "guided", time.strftime("%Y%m%d-%H%M%S_") + cfg["name"])
         os.makedirs(folder, exist_ok=True)
         json.dump(cfg, open(os.path.join(folder, "guided.json"), "w"), indent=1)
+        # the reference pictures are the target: show them in the picture panel while Forge works
+        tg = os.path.join(folder, "targets"); os.makedirs(tg, exist_ok=True)
+        shown = []
+        for r in cfg["refs"]:
+            img = QImage(r["image"])
+            if img.isNull():
+                continue
+            if r.get("crop"):
+                x0, y0, x1, y1 = r["crop"]
+                img = img.copy(x0, y0, x1 - x0, y1 - y0)
+            tp = os.path.join(tg, r["name"] + ".png"); img.save(tp)
+            shown.append((tp, r.get("view", "")))
+        if shown:
+            self.drop.set_image(shown[0][0])
+            try:
+                self.strip.set_items([(p_, "") for p_, _v in shown[1:]])
+            except Exception:
+                pass
         self.selected = None
         self._guided_folder = folder
         self._guided_sheet = None

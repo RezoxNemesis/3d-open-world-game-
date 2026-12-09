@@ -413,6 +413,8 @@ def check_all(args, out, tag):
     radius = float(np.linalg.norm(hi - lo) / 2)
     views, fits = [], {}
     for spec in args["refs"]:
+        if spec.get("view") in ("interior", "cockpit", "detail"):
+            continue                                  # targets for the inside / close-ups, not outline views
         fit = align(spec, P, centre, radius)
         ov = os.path.join(out, "overlay_%s_%s.png" % (tag, spec["name"]))
         overlay_png(fit, ov)
@@ -523,7 +525,7 @@ def restore(snap):
 
 
 # ------------------------------------------------------------------ IMPROVE 2: Forge paints picture detail
-TEX_MATS = {"Rubber", "Plate", "Trim", "HeadLight", "Lens", "TailLight", "TailDark", "Indicator", "Chrome", "Rim"}
+TEX_MATS = {"Rubber", "Plate", "Trim", "HeadLight", "Lens", "TailLight", "TailDark", "Indicator"}   # metal stays real metal
 
 
 def save_ref_png(fit, path):

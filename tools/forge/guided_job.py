@@ -30,6 +30,8 @@ def main(folder):
     os.makedirs(cut, exist_ok=True)
     refs = []
     for r in g["refs"]:
+        if r.get("view") in ("interior", "cockpit", "detail"):
+            refs.append(dict(r)); continue
         print("GUIDED_STEP 0 Cutting out reference picture '%s'" % r["name"], flush=True)
         src = os.path.join(cut, r["name"] + ".png")
         im = Image.open(r["image"]).convert("RGB")
