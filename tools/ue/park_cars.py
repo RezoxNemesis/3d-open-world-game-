@@ -19,7 +19,7 @@ def _ground(w, x, y, ignore):
     return t[4].z, (t[9].get_actor_label() if t[9] else "")
 
 
-def spots(max_r=260.0, min_r=35.0, spacing=9.0, kinds=("secondary", "tertiary", "residential", "unclassified")):
+def spots(max_r=420.0, min_r=25.0, spacing=6.0, kinds=("primary", "secondary", "tertiary", "residential", "unclassified")):
     m = json.load(open(CITY))
     junc = [tuple(v) for v in m["junctions"].values() if math.hypot(*v) < max_r + 40]
     out = []
