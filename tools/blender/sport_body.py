@@ -409,7 +409,7 @@ def hex_panel(name, outline_box, x, cell=0.036, wall=0.0055, depth=0.014):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0004)
     bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=depth)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return ib.obj(name, bm, "blackgloss", 0, smooth_=False)
+    return ib.obj(name, bm, "trim", 0, smooth_=False)
 
 
 def front_openings(body):
