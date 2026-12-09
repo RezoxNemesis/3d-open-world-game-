@@ -64,7 +64,7 @@ def build():
         "  (bind t (- (Utilities|Time|GetGameTimeinSeconds) (Variables|Default|GetAutoStart)))",
         "  (bind prev (Variables|Default|GetAutoPrev))",
         # on foot: walk and look around, sprint half the time, jump every 7 s
-        "  " + between(2, 20.5, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
+        "  " + between(2, 3.0, inj(MOVE, 0.0, 1.0)), "  " + between(5.4, 20.5, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
         "  " + at(9, inj(JUMP, 1.0)), "  " + at(16, inj(JUMP, 1.0)),
         # people: stand next to a civilian (they may wave), stay still until the hero's idle look-around starts
         "  " + at(20.5, teleport_near(CIV, 220.0)),
@@ -76,7 +76,7 @@ def build():
         "  " + at(27.0, shot()), "  " + at(28.6, shot()), "  " + at(29.7, shot()),
         "  " + at(12, shot()),
         # walk cycle burst: 24 frames, 0.08 s apart, straight walk from behind (inspected as a clip)
-        "  " + between(3.0, 5.2, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (.yaw (Transformation|GetActorRotation pawn))))'),
+        "  " + between(3.0, 5.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 0.0))', inj(MOVE, 1.0, 0.0)),
         ] + ["  " + at(round(3.2 + 0.05 * i, 2), '(Development|ExecuteConsoleCommand :Command "Shot")') for i in range(24)] + [
         "  " + at(20, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         "  " + at(95, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
