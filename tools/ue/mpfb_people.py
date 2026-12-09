@@ -73,7 +73,7 @@ def build(p):
     st = HumanService.get_default_deserialization_settings()
     st["subdiv_levels"] = 0
     st["scale"] = 0.1
-    st["detailed_helpers"] = False
+    st["detailed_helpers"] = True   # keeps the joint cubes so the rig fits the body (False left every rig at the default size)
     st["feet_on_ground"] = False   # MPFB lifts only the body, not the rig; we lift both together below
     base = HumanService.deserialize_from_dict(info, st)
     # MPFB fits the rig before lifting the body onto the ground: refit the rig (and clothes) to the final body

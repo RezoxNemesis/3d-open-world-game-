@@ -68,6 +68,9 @@ def _shell(body, name, keep, offset, thick, mat):
     for _ in range(4):
         bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
+    for v in bm.verts:            # smoothing shrinks a shell: put it back over the skin
+        v.co += v.normal * 0.006
+    bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * 0.002
     bm.to_mesh(me)
@@ -352,7 +355,7 @@ def top2(body, arm, L, color, kind="tee"):
         for sd in ("l", "r"):
             pts = _body_pts(body, groups=("upperarm_" + sd, "lowerarm_" + sd), exclude=None, minw=0.4)
             path = _chain(arm, ["upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd], sleeve)
-            mm = _loft_mesh("sleeve", path[1:], pts, off, seg=20, slab=0.02)
+            mm = _loft_mesh("sleeve", path, pts, off + 0.003, seg=20, slab=0.035)
             parts.append(_skin_like(body, arm, bpy.data.objects.new("sleeve_" + sd, mm), mat))
     return _join(parts, "top_" + kind)
 
@@ -371,7 +374,7 @@ def bottoms2(body, arm, L, color, kind="jeans"):
         path = _chain(arm, ["thigh_" + sd, "calf_" + sd, "foot_" + sd], frac)
         path = [p for p in path if p.z < crotch + 0.03]
         flare = (lambda u: 0.012 * u) if kind == "trousers" else None
-        mm = _loft_mesh("leg", path, pts, off, seg=24, slab=0.02, flare=flare)
+        mm = _loft_mesh("leg", path, pts, off + 0.003, seg=24, slab=0.035, flare=flare)
         parts.append(_skin_like(body, arm, bpy.data.objects.new("leg_" + sd, mm), mat))
     return _join(parts, "bottom_" + kind)
 
@@ -415,10 +418,10 @@ def garments(body, arm, specs):
     # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
     tops = [s for s in specs if s["type"] in ("tee", "blouse", "jacket", "tank", "dress")]
     bots = [s for s in specs if s["type"] in ("jeans", "trousers", "leggings", "shorts")]
-    if tops:
+    if False and tops:     # (removing covered skin left see-through holes where a garment dips)
         lo = L["pelvis"] + 0.09
         hide_under(body, lambda p, w: lo < p.z < L["chest"] - 0.04 and _wsum_d(w, ARMS) < 0.02)
-    if bots:
+    if False and bots:
         hem = {"shorts": L["thigh_mid"] + 0.03}.get(bots[0]["type"], L["knee"] + 0.06)
         hide_under(body, lambda p, w: hem < p.z < L["pelvis"] and _wsum_d(w, ARMS) < 0.02)
     return made
