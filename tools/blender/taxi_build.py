@@ -244,7 +244,7 @@ def build_lower():
         delete(t)
     for sx in (WX, -WX):
         for sy in (1, -1):
-            c = cyl_y("tx_cut", sx, WZ + 0.02, 0.455, sy * 0.655, sy * 1.2, matname="Well")
+            c = cyl_y("tx_cut", sx, WZ + 0.015, 0.428, sy * 0.655, sy * 1.2, matname="Well")
             boolean(o, c)
             delete(c)
     for p in o.data.polygons:
