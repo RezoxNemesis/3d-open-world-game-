@@ -60,8 +60,8 @@ for i in range(15, 70, 2):
         p = bike_ray((x, 2.0, z), (0, -1, 0))
         if p and (grip is None or p.y > grip.y):
             grip = p
-if grip is None:
-    grip = Vector((0.45, 0.32, 1.05))
+if grip is None or grip.z > 1.16:
+    grip = Vector((0.33, 0.31, 1.08))
 # pegs: bike width low down, a little ahead of the saddle
 peg_x = seat_x + 0.22
 pw = bike_ray((peg_x, 2.0, 0.40), (0, -1, 0))
@@ -134,6 +134,10 @@ for end, chain_bone in (("hand_l", "lowerarm_l"), ("hand_r", "lowerarm_r"), ("fo
     c.pole_angle = math.radians(-90)
     c.chain_count = 2
 bpy.context.view_layer.update()
+dbg = {}
+for end in tgt:
+    dbg[end] = [[round(v, 3) for v in arm.matrix_world @ pb[end].head], [round(v, 3) for v in tgt[end].location]]
+print("IKDBG " + json.dumps(dbg))
 
 # ---- bake to keys (frames 1-2) and drop the constraints
 sc = bpy.context.scene
@@ -147,6 +151,8 @@ bpy.ops.pose.select_all(action="SELECT")
 bpy.ops.nla.bake(frame_start=1, frame_end=2, only_selected=False, visual_keying=True, clear_constraints=True,
                  bake_types={"POSE"})
 bpy.ops.object.mode_set(mode="OBJECT")
+bpy.context.view_layer.update()
+print("BAKED " + json.dumps({e: [round(v, 3) for v in arm.matrix_world @ pb[e].head] for e in tgt}))
 if arm.animation_data and arm.animation_data.action:
     arm.animation_data.action.name = "A_Ride"
 
