@@ -21,9 +21,9 @@ n = len(files)
 mid = Vector(((n - 1) * 0.45, 0, 0.95))
 sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
 sc.render.resolution_x, sc.render.resolution_y = 300 * n + 200, 640
-cam.data.lens = 50
+cam.data.lens = 35
 for tag, y in (("front", -1), ("back", 1)):
-    cam.location = mid + Vector((0, y * (2.2 + 0.35 * n), 0.1))
+    cam.location = mid + Vector((0, y * (1.4 + 0.75 * n), 0.15))
     cam.rotation_euler = (mid - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = out.replace(".png", "_%s.png" % tag)
     bpy.ops.render.render(write_still=True)

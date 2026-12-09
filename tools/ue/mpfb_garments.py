@@ -58,15 +58,19 @@ def _shell(body, name, keep, offset, thick, mat):
     kill = []
     for v in bm.verts:
         w = {names[k]: x for k, x in v[dvl].items()} if dvl else {}
-        if not keep(mw @ v.co, w):
+        if any(("helper" in n.lower() or "joint" in n.lower()) for n in w) or not keep(mw @ v.co, w):
             kill.append(v)
     bmesh.ops.delete(bm, geom=kill, context="VERTS")
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * offset
     # cloth, not skin: smooth away the anatomy and the stair-stepped cut edges
-    for _ in range(10):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.6, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(30):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.8, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # smoothing shrinks the shell: push it back out over the body (bridges the chest like real fabric)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co += v.normal * 0.006
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * 0.002
