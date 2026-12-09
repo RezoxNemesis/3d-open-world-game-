@@ -12,7 +12,9 @@
     (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag want) :bReset false))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (if (Components|ComponentHasTag :self cam :Tag "CockpitCam")
-      (Transformation|SetRelativeRotation :self cam :NewRotation (Math|Rotator|MakeRotator 0.0 (select (and back (== mode 1)) -6.0 -4.0) (select (and back (== mode 1)) 155.0 0.0)) :bSweep false :bTeleport true)))
+      (Transformation|SetRelativeLocationAndRotation :self cam
+        :NewLocation (select (and back (== mode 1)) (Math|Vector|MakeVector 6.0 30.0 7.0) (Math|Vector|MakeVector 21.0 0.0 3.0))
+        :NewRotation (Math|Rotator|MakeRotator 0.0 (select (and back (== mode 1)) -6.0 -2.0) (select (and back (== mode 1)) 160.0 0.0)) :bSweep false :bTeleport true)))
   (if (!= back (Variables|Default|GetWasBack))
     (Variables|Default|SetWasBack back)
     (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
