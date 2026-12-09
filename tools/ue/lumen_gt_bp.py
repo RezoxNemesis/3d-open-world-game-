@@ -31,8 +31,10 @@ def wheels():
             cdo.set_editor_property("max_steer_angle", 36.0)
         else:
             cdo.set_editor_property("affected_by_handbrake", True)
-        cdo.set_editor_property("suspension_max_raise", 8.0)
-        cdo.set_editor_property("suspension_max_drop", 10.0)
+        cdo.set_editor_property("suspension_max_raise", 9.0)
+        cdo.set_editor_property("suspension_max_drop", 2.5)
+        cdo.set_editor_property("spring_rate", 320.0)
+        cdo.set_editor_property("spring_preload", 30.0)
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         EAL.save_loaded_asset(bp)
         out[tag] = bp
