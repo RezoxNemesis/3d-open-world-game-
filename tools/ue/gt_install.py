@@ -37,7 +37,7 @@ def _write(bp, name, path, clear=True):
 def install():
     dm = unreal.load_asset(DM)
     have = " ".join(str(v) for v in BT.list_variables(dm))
-    for v, t in (("Phase", "int"), ("PhaseT", "float"), ("CamMode", "int"), ("WasBack", "bool")):
+    for v, t in (("Phase", "int"), ("PhaseT", "float"), ("CamMode", "int"), ("WasBack", "bool"), ("AutoBack", "bool")):
         if v not in have.split():
             try:
                 BT.add_variable(dm, v, t)

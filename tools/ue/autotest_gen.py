@@ -14,6 +14,7 @@ BIKE = "/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C"
 TAXI = "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C"
 CIV = "/Game/Lumen/BP_Civilian.BP_Civilian_C"
 END = 186.0
+MVC = '(Actor|GetComponentByClass pawn "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent")'
 
 
 def inj(action, x, y=0.0):
@@ -76,9 +77,16 @@ def build():
         "  " + at(77, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -60.0 -170.0 60.0)))' % TAXI),
         "  " + at(78.0, "(CallFunction|ToggleDrive)"),
         "  " + at(78.6, shot()), "  " + at(79.4, shot()), "  " + at(80.3, shot()), "  " + at(81.4, shot()),
-        "  " + between(83, 122, inj(THR, 0.9), inj(STEER, steer)),
-        "  " + at(88, shot()), "  " + at(94, inj(CAM, 1.0)), "  " + at(98, shot()),
-        "  " + at(108, inj(CAM, 1.0)), "  " + at(112, shot()),
+        "  " + between(83, 122, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.75)' % MVC,
+                       '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
+        "  " + at(88, shot()),
+        "  " + at(92, "(Variables|Default|SetCamMode 1)"), "  " + at(95, shot()),
+        "  " + at(97, "(Variables|Default|SetAutoBack true)"), "  " + at(99, shot()), "  " + at(100, "(Variables|Default|SetAutoBack false)"),
+        "  " + at(102, "(Variables|Default|SetCamMode 2)"), "  " + at(105, shot()),
+        "  " + at(107, "(Variables|Default|SetAutoBack true)"), "  " + at(109, shot()), "  " + at(110, "(Variables|Default|SetAutoBack false)"),
+        "  " + at(112, "(Variables|Default|SetCamMode 0)"), "  " + at(115, shot()),
+        "  " + between(118, 122.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
+                       '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(123, "(CallFunction|ToggleDrive)"),
         "  " + at(124.5, shot()), "  " + at(126.2, shot()),
         # fight: walk at the nearest civilian and punch
