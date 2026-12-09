@@ -15,7 +15,7 @@ people = json.load(open(spec_file))
 from mathutils import Vector, Matrix
 MANNY_DIRS = {}
 _manny_fbx = os.path.expanduser("~/Games/LumenNYC/work/rider/manny.fbx")
-if os.path.isfile(_manny_fbx):
+if os.path.isfile(_manny_fbx) and os.environ.get("MPFB_APOSE") == "1":
     _before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=_manny_fbx)
     _new = [o for o in bpy.data.objects if o not in _before]

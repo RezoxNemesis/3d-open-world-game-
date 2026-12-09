@@ -64,7 +64,12 @@ def retargeter(n):
         c.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, tgt_rig)
     except Exception:
         pass
+    c.set_preview_mesh(unreal.RetargetSourceOrTarget.SOURCE, unreal.load_asset(MANNY))
+    c.set_preview_mesh(unreal.RetargetSourceOrTarget.TARGET, mesh)
     c.auto_map_chains(unreal.AutoMapChainType.FUZZY, True)
+    # target (MPFB, T-pose) is turned into the source's A-pose so FK chains copy rotations 1:1
+    c.create_retarget_pose('APose', unreal.RetargetSourceOrTarget.TARGET)
+    c.set_current_retarget_pose('APose', unreal.RetargetSourceOrTarget.TARGET)
     c.auto_align_all_bones(unreal.RetargetSourceOrTarget.TARGET)
     eal.save_loaded_asset(rtg, False)
     return rtg
