@@ -6,7 +6,7 @@
   (Utilities|IsValid drv
     (:"Is Valid"
       (Transformation|DetachFromActor :self drv :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")
-      (Transformation|SetActorLocation drv (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorRightVector pawn) -160.0) (Math|Vector|MakeVector 0.0 0.0 110.0))))
+      (Transformation|SetActorLocation drv (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorRightVector pawn) -160.0) (Math|Vector|MakeVector 0.0 0.0 60.0))))
       (Transformation|SetActorRotation :self drv :NewRotation (Math|Rotator|MakeRotfromX (* (Transformation|GetActorForwardVector pawn) (Math|Vector|MakeVector 1.0 1.0 0.0))))
       (Rendering|SetActorHiddenInGame :self drv :bNewHidden false)
       (Collision|SetActorEnableCollision drv true)
@@ -17,6 +17,8 @@
       (bind ch (Utilities|Casting|CastToCharacter :Object drv)
         (:then
           (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement ch) :NewMovementMode "MOVE_Walking")
+          ; the ride pose was a single-node animation: switch the mesh back to its animation blueprint
+          (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh ch) :InAnimationMode "AnimationBlueprint")
           (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh ch) :NewClass "/Game/Variant_Combat/Anims/ABP_Manny_Combat.ABP_Manny_Combat_C"))
         (:CastFailed)))
     (:"Is Not Valid"
