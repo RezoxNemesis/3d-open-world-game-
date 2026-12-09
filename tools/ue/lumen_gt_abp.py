@@ -25,7 +25,8 @@ def _pins(node):
 
 
 def _var_name(bone, kind):
-    return ("R_" if kind == "rot" else "T_") + bone
+    """RDoorFrontL / TSeatDriver - CamelCase so the Blueprint node ids match (Variables|Default|GetRDoorFrontL)."""
+    return ("R" if kind == "rot" else "T") + "".join(p.capitalize() for p in bone.split("_"))
 
 
 def build():
