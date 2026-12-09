@@ -9,14 +9,21 @@ names = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engin
 sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in names else "BLENDER_EEVEE"
 sc.render.film_transparent = False
 if not sc.world: sc.world = bpy.data.worlds.new("w")
-sc.world.use_nodes = True; sc.world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
-sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+sc.world.use_nodes = True
+wn = sc.world.node_tree; bg = wn.nodes["Background"]
+bg.inputs[0].default_value = (0.35, 0.35, 0.36, 1); bg.inputs[1].default_value = 1.0
+# the camera sees a white backdrop like the references, the lighting comes from a grey sky + softboxes
+lp = wn.nodes.new("ShaderNodeLightPath"); wb = wn.nodes.new("ShaderNodeBackground")
+wb.inputs[0].default_value = (1, 1, 1, 1); wb.inputs[1].default_value = 1.0
+mx = wn.nodes.new("ShaderNodeMixShader"); wo = wn.nodes["World Output"]
+wn.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); wn.links.new(bg.outputs[0], mx.inputs[1])
+wn.links.new(wb.outputs[0], mx.inputs[2]); wn.links.new(mx.outputs[0], wo.inputs["Surface"])
 sc.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-sc.view_settings.exposure = 0.3
+sc.view_settings.exposure = 0.0
 for o in list(sc.objects):
     if o.type == "LIGHT" or (o.type == "CAMERA"):
         bpy.data.objects.remove(o, do_unlink=True)
-for loc, en, sz in (((2.5, 2.5, 3.5), 900, 3), ((-2.0, -2.5, 3.0), 500, 3), ((0, 0, 4), 700, 4), ((3.5, -1.5, 1.2), 300, 2)):
+for loc, en, sz in (((2.5, 2.5, 3.5), 500, 3), ((-2.0, -2.5, 3.0), 250, 3), ((0, 0, 4), 400, 4), ((3.5, -1.5, 1.2), 150, 2)):
     l = bpy.data.objects.new("k", bpy.data.lights.new("k", "AREA")); l.data.energy = en; l.data.size = sz; l.location = loc
     l.rotation_euler = (Vector((0, 0, 0.4)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(l)
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam
@@ -33,13 +40,13 @@ cam.data.type = "ORTHO"; cam.data.ortho_scale = 1104 * 0.0033
 cam.location = (0.0204, 6.0, 0.281); cam.rotation_euler = (math.pi / 2, 0, math.pi)
 render("side.png", 1104, 440)
 # top: 580 px wide at 3.69 mm/px across; along the car 3.33 mm/px (picture is stretched, fixed in the sheet)
-cam.data.ortho_scale = 580 * 0.00369
+cam.data.ortho_scale = int(887 * 0.00333 / 0.00369) * 0.00369
 cam.location = (0.028, 0.0074, 6.0); cam.rotation_euler = (0, 0, -math.pi / 2)
 render("top.png", 580, int(887 * 0.00333 / 0.00369))
 # front, elevated like the reference
-cam.data.type = "PERSP"; cam.data.lens = 32
-cam.location = (3.05, 0.0, 2.05)
-cam.rotation_euler = (Vector((0.05, 0, 0.42)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+cam.data.type = "PERSP"; cam.data.lens = 35
+cam.location = (3.3, 0.0, 1.55)
+cam.rotation_euler = (Vector((0.0, 0, 0.50)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
 render("front.png", 1536, 1024)
 cam.location = (2.2, 2.3, 1.75)
 cam.rotation_euler = (Vector((-0.2, 0, 0.35)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()

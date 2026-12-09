@@ -145,7 +145,43 @@ def shell(name, nu, nv, front, depth, base, sub=2, insert=None):
     return obj(name, bm, base, sub, extra=("insert",) if insert else ())
 
 
-def loft(name, stations, base, sub=2, cap=True):
+def _inset(prof, k):
+    cx = sum(p[0] for p in prof) / len(prof); cz = sum(p[1] for p in prof) / len(prof)
+    return [(cx + (x - cx) * k, cz + (z - cz) * k) for x, z in prof]
+
+
+def loft(name, stations, base, sub=2, cap=True, flat_ends=True):
+    """stations: list of (y, [(x, z), ...]) closed profiles with the same point count -> solid along Y.
+    flat_ends adds an inset ring at both ends so the subdivided caps stay flat instead of ballooning."""
+    if flat_ends:
+        (y0, p0), (y1, p1) = stations[0], stations[-1]
+        stations = [(y0, _inset(p0, 0.9))] + stations + [(y1, _inset(p1, 0.9))]
+    bm = bmesh.new()
+    rings = [[bm.verts.new((x, y, z)) for (x, z) in prof] for y, prof in stations]
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(n):
+            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    if cap:
+        bm.faces.new(rings[0]); bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(name, bm, base, sub)
+
+
+def _crisp(pts, keep=0.012):
+    """add a support point either side of every corner so the subdivided outline keeps its edges."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        a, b, c = Vector(pts[i - 1]), Vector(pts[i]), Vector(pts[(i + 1) % n])
+        da, dc = (a - b), (c - b)
+        out.append(tuple(b + da.normalized() * min(keep, da.length * 0.3)))
+        out.append(tuple(b))
+        out.append(tuple(b + dc.normalized() * min(keep, dc.length * 0.3)))
+    return out
+
+
+def _loft_unused(name, stations, base, sub=2, cap=True):
     """stations: list of (y, [(x, z), ...]) closed profiles with the same point count -> solid along Y."""
     bm = bmesh.new()
     rings = [[bm.verts.new((x, y, z)) for (x, z) in prof] for y, prof in stations]
@@ -410,13 +446,15 @@ def dash_profile(y):
         (0.92 - 0.02 * hood - 0.17 * stack + 0.02 * end, 0.36 - 0.03 * hood - 0.10 * stack),
         (1.05 - 0.10 * stack, 0.36 - 0.10 * stack),     # underside
     ]
-    return pts
+    return _crisp(pts, 0.018)
 
 
 def dash():
     parts = []
     n = 61
-    st = [(DASH_Y - 2 * DASH_Y * i / (n - 1), dash_profile(DASH_Y - 2 * DASH_Y * i / (n - 1))) for i in range(n)]
+    ys = [DASH_Y - 2 * DASH_Y * i / (n - 1) for i in range(n)]
+    ys = [DASH_Y] + [DASH_Y - 0.012] + ys[1:-1] + [-DASH_Y + 0.012, -DASH_Y]
+    st = [(y, dash_profile(y)) for y in ys]
     parts.append(loft("dash_main", st, "soft", 2))
     # gauges in the hood recess, facing the driver (2 big dials + a small centre one)
     gc = Vector((0.875, SEAT_Y, 0.655)); gn = Vector((-1, 0, 0.30)).normalized()
@@ -536,12 +574,14 @@ def floor():
                                  "mat_rear_l": (-0.42, -0.06, 0.42, 0.42), "mat_rear_r": (-0.42, -0.06, -0.42, 0.42)}.items():
         parts.append(rbox(nm, ((x0 + x1) / 2, yc, 0.005), (x1 - x0, w, 0.01), "rubber", bevel=0.012))
     # pedals (driver)
-    parts.append(rbox("pedal_brake", (0.97, 0.33, 0.13), (0.03, 0.09, 0.06), "rubber", rot=(0, math.radians(-30), 0), bevel=0.008))
-    parts.append(rbox("pedal_accel", (0.99, 0.47, 0.11), (0.02, 0.05, 0.16), "rubber", rot=(0, math.radians(-40), 0), bevel=0.008))
-    parts.append(rbox("footrest", (0.93, 0.66, 0.08), (0.03, 0.07, 0.16), "satin", rot=(0, math.radians(-45), 0), bevel=0.008))
+    parts.append(rbox("pedal_brake", (0.90, 0.33, 0.17), (0.022, 0.085, 0.065), "rubber", rot=(0, math.radians(-25), 0), bevel=0.008))
+    parts.append(rbox("pedal_brake_arm", (0.95, 0.33, 0.27), (0.02, 0.02, 0.20), "plastic", rot=(0, math.radians(-25), 0), bevel=0.004))
+    parts.append(rbox("pedal_accel", (0.96, 0.47, 0.13), (0.015, 0.05, 0.15), "rubber", rot=(0, math.radians(-35), 0), bevel=0.008))
+    parts.append(rbox("pedal_accel_arm", (0.99, 0.47, 0.26), (0.012, 0.012, 0.14), "plastic", rot=(0, math.radians(-15), 0), bevel=0.003))
+    parts.append(rbox("footrest", (0.95, 0.65, 0.07), (0.02, 0.06, 0.12), "rubber", rot=(0, math.radians(-45), 0), bevel=0.008))
     # rear deck behind the bench with the boot-floor hatch (top view)
-    parts.append(rbox("rear_deck", (-1.47, 0, 0.30), (0.30, 1.40, 0.03), "plastic", bevel=0.008))
-    parts.append(rbox("rear_deck_hatch", (-1.53, 0, 0.317), (0.06, 0.26, 0.004), "grille", bevel=0.003))
+    parts.append(rbox("rear_deck", (-1.50, 0, 0.13), (0.26, 1.40, 0.26), "plastic", bevel=0.015))
+    parts.append(rbox("rear_deck_hatch", (-1.52, 0, 0.262), (0.07, 0.26, 0.004), "grille", bevel=0.003))
     return parts
 
 
