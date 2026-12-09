@@ -1,5 +1,6 @@
 ; BP_TrafficCar: a random paint colour per car (realistic palette: mostly white/silver/grey/black, some colours)
 (event EventBeginPlay
+  (Utilities|Array|Add :TargetArray (Variables|Default|GetTags) :NewItem "TrafficCar")
   (bind r (Math|Random|RandomIntegerinRange 0 11))
   (bind c (select (< r 3) (Math|Vector|MakeVector 0.75 0.75 0.74)
           (select (< r 5) (Math|Vector|MakeVector 0.32 0.33 0.35)
