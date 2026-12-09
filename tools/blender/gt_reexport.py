@@ -28,5 +28,5 @@ info["mesh_dim"] = list(mesh.dimensions)
 car_finish.export(arm, mesh, os.path.join(out, "LumenGT.fbx"))
 for k, o in enumerate(lods, 1):
     car_finish.export(arm, o, os.path.join(out, "LumenGT_LOD%d.fbx" % k))
-info["lods"] = [o.name for o in lods]
+info["lods"] = [(o.name, [round(v, 1) for v in o.dimensions], o.parent.name if o.parent else None) for o in lods]
 print("REEXPORT", json.dumps(info))
