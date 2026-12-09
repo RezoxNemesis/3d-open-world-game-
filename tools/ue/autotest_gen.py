@@ -37,11 +37,13 @@ def shot():
 def log(tag):
     def ap(x, y):
         return "(Utilities|String|Append %s %s)" % (x, y)
-    msg = ap('"AUTOTEST %s t="' % tag,
-             ap("(Utilities|String|ToString(Float) t)",
-                ap('" pos="', ap("(Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))",
-                                 ap('" pawn="', ap("(Utilities|GetDisplayName pawn)",
-                                    ap('" traffic="', '(Utilities|String|ToString(Integer) (Utilities|Array|Length (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C")))'))))))
+    parts = ['"AUTOTEST %s t="' % tag, "(Utilities|String|ToString(Float) t)",
+             '" pos="', "(Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))",
+             '" pawn="', "(Utilities|GetDisplayName pawn)",
+             '" traffic="', '(Utilities|String|ToString(Integer) (Utilities|Array|Length (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C")))']
+    msg = parts[-1]
+    for x in reversed(parts[:-1]):
+        msg = ap(x, msg)
     return "(Development|PrintString :InString %s :bPrintToScreen false :bPrintToLog true)" % msg
 
 
