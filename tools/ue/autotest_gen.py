@@ -45,7 +45,7 @@ def teleport_near(cls, dx=110.0):
 
 
 def build():
-    steer = "(* (Math|Trig|Sin(Radians) (* t 0.55)) 0.6)"
+    steer = "(* (Math|Trig|Sin(Radians) (* t 0.45)) 0.22)"
     look = "(* (Math|Trig|Sin(Radians) (* t 0.35)) 0.6)"
     lines = [
         "(fn AutoStep ()",
@@ -58,6 +58,8 @@ def build():
         "  " + between(2, 30, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
         "  " + at(9, inj(JUMP, 1.0)), "  " + at(16, inj(JUMP, 1.0)), "  " + at(23, inj(JUMP, 1.0)),
         "  " + at(12, shot()),
+        "  " + at(20, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
+        "  " + at(95, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         # motorbike
         "  " + at(30, teleport_near(BIKE)),
         "  " + at(31.5, "(CallFunction|ToggleDrive)"),
@@ -79,8 +81,12 @@ def build():
                        inj(MOVE, 0.0, 0.6), inj(ATK, 1.0)),
         "  " + at(135, shot()), "  " + at(150, shot()), "  " + at(165, shot()),
         # wander at the end
-        "  " + between(168, END, inj(MOVE, 0.3, 1.0), inj(LOOK, look, 0.0)),
-        "  " + at(180, shot()),
+        "  " + between(168, 172, inj(MOVE, 0.3, 1.0), inj(LOOK, look, 0.0)),
+        # death and respawn: who comes back, and do the police leave us alone?
+        "  " + at(172, '(Game|Damage|ApplyDamage :DamagedActor (Game|GetPlayerCharacter 0) :BaseDamage 9999.0)'),
+        "  " + at(178, shot()),
+        "  " + between(179, END, inj(MOVE, 0.0, 1.0)),
+        "  " + at(184, shot()),
     ]
     lines.append("  " + "(if (!= (Math|Float|Floor t) (Math|Float|Floor prev))\n      %s)" % log("tick"))
     lines.append("  " + at(END, '(Development|ExecuteConsoleCommand :Command "StopFPSChart")',
