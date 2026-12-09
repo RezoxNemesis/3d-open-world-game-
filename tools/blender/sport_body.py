@@ -776,7 +776,9 @@ def fair(o):
     m.vertex_group = "fair"; m.iterations = 12; m.lambda_factor = 0.6; m.lambda_border = 0.0
     m.use_volume_preserve = True; m.use_normalized = True
     apply_all(o)
-    o.vertex_groups.remove(vg)
+    g = o.vertex_groups.get("fair")
+    if g:
+        o.vertex_groups.remove(g)
 
 
 def build():
