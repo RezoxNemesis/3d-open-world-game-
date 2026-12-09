@@ -62,6 +62,7 @@ MATS = {
     "Plate": ((0.92, 0.88, 0.6, 1), 0.0, 0.5, {}),
     "Gauge": ((0.02, 0.02, 0.03, 1), 0.0, 0.2, {"emit": (0.2, 0.5, 1.0)}),
     "Partition": ((0.8, 0.85, 0.9, 0.15), 0.0, 0.05, {"alpha": 0.15}),
+    "Lens": ((0.95, 0.95, 0.97, 0.12), 0.0, 0.02, {"alpha": 0.12}),
     "Checker": ((0.012, 0.012, 0.012, 1), 0.0, 0.35, {}),
     "MeterRed": ((0.9, 0.02, 0.01, 1), 0.0, 0.2, {"emit": (1, 0.05, 0.02)}),
     "Leather": ((0.03, 0.028, 0.026, 1), 0.0, 0.42, {}),
@@ -503,12 +504,17 @@ def build_details(body):
     p = []
     for s in (1, -1):
         p.append(on_surface("tx_headbez%d" % s, body, s * 0.64, 0.705, 0.024, 0.05, 0.36, 0.13, "Trim"))
-        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.008, 0.05, 0.33, 0.105, "HeadLight"))
+        p.append(on_surface("tx_headrefl%d" % s, body, s * 0.64, 0.705, 0.012, 0.05, 0.33, 0.10, "Chrome"))
+        for k, yy in enumerate((0.57, 0.71)):
+            p.append(on_surface("tx_bulb%d%d" % (s, k), body, s * yy, 0.705, 0.010, 0.05, 0.085, 0.07, "HeadLight", bevel=0.02))
+        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.006, 0.05, 0.33, 0.105, "Lens"))
         p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
         p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.014, 0.05, 0.30, 0.14, "TailLight", front=False))
         p.append(on_surface("tx_rev%d" % s, body, s * 0.50, 0.86, 0.010, 0.04, 0.10, 0.06, "HeadLight", front=False))
+    p.append(on_surface("tx_grilleframe", body, 0.0, 0.64, 0.022, 0.05, 0.86, 0.16, "Chrome", bevel=0.012))
     p.append(on_surface("tx_grille", body, 0.0, 0.64, 0.015, 0.05, 0.80, 0.13, "Trim"))
-    p.append(on_surface("tx_grillebar", body, 0.0, 0.64, 0.032, 0.02, 0.78, 0.015, "Chrome", bevel=0.005))
+    for k, dz in enumerate((-0.045, -0.015, 0.015, 0.045)):
+        p.append(on_surface("tx_slat%d" % k, body, 0.0, 0.64 + dz, 0.010, 0.05, 0.78, 0.010, "Chrome", bevel=0.003))
     p.append(on_surface("tx_intake", body, 0.0, 0.42, 0.015, 0.05, 1.10, 0.12, "Trim"))
     p.append(on_surface("tx_plateF", body, 0.0, 0.50, 0.035, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
     p.append(on_surface("tx_plateR", body, 0.0, 0.70, 0.02, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
