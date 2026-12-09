@@ -102,16 +102,18 @@ def clear_construction(bp):
 
 # Driver eye: seat_driver at (25.8,-39,2) cm, back hinge (10,-39,19.8); roof ~1.0 m above cabin floor.
 CAMS = {
-    "BackSpringArm": dict(relative_location=unreal.Vector(0, 0, 55), target_arm_length=580.0,
-                          socket_offset=unreal.Vector(0, 0, 115)),
-    "FrontSpringArm": dict(relative_location=unreal.Vector(-6, -39, 88), relative_rotation=unreal.Rotator(-4, 0, 0),
-                           target_arm_length=0.0),
+    "BackSpringArm": dict(relative_location=unreal.Vector(0, 0, 50), target_arm_length=600.0,
+                          socket_offset=unreal.Vector(0, 0, 125), do_collision_test=True, enable_camera_lag=True,
+                          camera_lag_speed=8.0, enable_camera_rotation_lag=True, camera_rotation_lag_speed=6.0),
+    "FrontSpringArm": dict(relative_location=unreal.Vector(-3, -39, 90), relative_rotation=unreal.Rotator(0, -3, 0),
+                           target_arm_length=0.0, do_collision_test=False),   # the driver's eyes
 }
 
 
 def cameras(bp):
     for name, (h, o) in _handles(bp).items():
         if name in CAMS:
+            o.modify()          # without this the template change is not kept
             for k, v in CAMS[name].items():
                 o.set_editor_property(k, v)
 
