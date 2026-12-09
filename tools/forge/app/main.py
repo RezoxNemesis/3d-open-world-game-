@@ -810,6 +810,8 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         a = QAction("🧩 Object Mode: make from a reference sheet…", self); a.triggered.connect(self._object_sheet); m.addAction(a)
         a = QAction("🧩 Object Mode: make from a folder of photos…", self); a.triggered.connect(self._object_photos); m.addAction(a)
+        a = QAction("🧭 Guided Mode: improve a Blender-made asset with reference pictures…", self)
+        a.triggered.connect(self._guided_pick); m.addAction(a)
         m.addSeparator()
         self.ram_act = QAction("Use GPU + system RAM together (big jobs never run out of memory)", self, checkable=True)
         self.ram_act.setChecked(bool(self.settings.get("ram_spill", True)))
@@ -875,6 +877,8 @@ class MainWindow(QMainWindow):
         self.extra_clear.clicked.connect(self.strip.remove_selected)
         self.anim_btn.toggled.connect(self._toggle_anim)
         self.report_btn.clicked.connect(self._open_report)
+        self._guided_proc = None
+        self._guided_timer = QTimer(self); self._guided_timer.timeout.connect(self._guided_inbox); self._guided_timer.start(3000)
         self.e_combo.currentIndexChanged.connect(self._engine_choice)
         self.pixal = Pixal3DDownload(self.engine.models_dir(), self)
         self.pixal.progress.connect(self._pixal_progress)
@@ -1021,6 +1025,8 @@ class MainWindow(QMainWindow):
         self.anim_btn.setText("■ Stop" if on else "▶ Mouth")
 
     def _open_report(self):
+        if getattr(self, "_guided_sheet", None) and self.selected is None:
+            self._open_path(self._guided_sheet); return
         if self.selected:
             p = os.path.join(self.selected.folder, "score_sheet.jpg")
             if os.path.isfile(p):
@@ -1277,6 +1283,89 @@ class MainWindow(QMainWindow):
         m.exec(self.list.mapToGlobal(pos))
 
     # ---- Object Mode (exact size, true colour, separate parts + rig): the sheet or photo folder goes through the inbox
+    # ---- Guided Mode: Blender makes the structure, Forge checks it against the pictures and improves it
+    def _guided_pick(self):
+        a, _ = QFileDialog.getOpenFileName(self, "Blender-made asset", os.path.expanduser("~"), "Assets (*.blend *.glb *.gltf)")
+        if not a:
+            return
+        pics, _ = QFileDialog.getOpenFileNames(self, "Reference pictures (name them front / front34 / side / rear)",
+                                               os.path.expanduser("~/Pictures"), "Images (*.png *.jpg *.jpeg *.webp)")
+        if not pics:
+            return
+        refs = []
+        for p in pics:
+            n = os.path.splitext(os.path.basename(p))[0].lower()
+            view = next((v for v in ("front34", "rear34", "front", "side", "rear") if v in n), "front34")
+            refs.append({"name": n, "image": p, "view": view})
+        name = re.sub(r"[^A-Za-z0-9_]+", "_", os.path.splitext(os.path.basename(a))[0]).strip("_").lower()
+        self._guided_run({"name": name, "asset": a, "refs": refs})
+
+    def _guided_inbox(self):
+        for n in sorted(os.listdir(INBOX_DIR)) if os.path.isdir(INBOX_DIR) else []:
+            p = os.path.join(INBOX_DIR, n)
+            if n.endswith(".guided.json") and os.path.isfile(p) and not getattr(self, "_guided_proc", None):
+                try:
+                    cfg = json.load(open(p))
+                except Exception:
+                    continue
+                os.replace(p, p + ".taken")
+                cfg.setdefault("name", n[:-len(".guided.json")])
+                self._guided_run(cfg)
+                return
+
+    def _guided_run(self, cfg: dict):
+        from PySide6.QtCore import QProcess
+        folder = os.path.join(ROOT, "library", "guided", time.strftime("%Y%m%d-%H%M%S_") + cfg["name"])
+        os.makedirs(folder, exist_ok=True)
+        json.dump(cfg, open(os.path.join(folder, "guided.json"), "w"), indent=1)
+        self.selected = None
+        self._guided_folder = folder
+        self._guided_sheet = None
+        self.stage_list.clear()
+        pr = QProcess(self)
+        pr.setProcessChannelMode(QProcess.MergedChannels)
+        pr.readyReadStandardOutput.connect(lambda: self._guided_read(pr))
+        pr.finished.connect(lambda code, _st: self._guided_end(code))
+        self._guided_proc = pr
+        self._guided_buf = ""
+        pr.start(sys.executable, [os.path.join(APP_DIR, "objectmode", "guided_job.py"), folder])
+        self._show_notice(f"🧭 Guided Mode started on “{cfg['name']}”: checking the Blender asset against "
+                          f"{len(cfg['refs'])} reference pictures…", "notice", 0)
+
+    def _guided_read(self, pr):
+        self._guided_buf += bytes(pr.readAllStandardOutput()).decode(errors="replace")
+        while "\n" in self._guided_buf:
+            line, self._guided_buf = self._guided_buf.split("\n", 1)
+            self.log.appendPlainText(line)
+            if line.startswith("GUIDED_STEP"):
+                self._show_notice("🧭 Guided Mode: " + line.split(" ", 2)[-1], "notice", 0)
+            elif line.startswith("GUIDED_STAGE"):
+                path = line.split(" ", 1)[1].strip()
+                self.viewer.show_model(path)
+                it = QListWidgetItem("1 · Blender asset (structure, parts, joints)"); it.setData(Qt.UserRole, path)
+                self.stage_list.addItem(it)
+            elif line.startswith("GUIDED_DONE"):
+                self._guided_report(line.split(" ", 1)[1].strip())
+
+    def _guided_report(self, rp: str):
+        try:
+            rep = json.load(open(rp))
+        except Exception:
+            return
+        self._guided_sheet = rep.get("sheet")
+        parts = [f"{v['name']} {v['outline_match'] * 100:.0f}%" for v in rep.get("views", [])]
+        probs = rep.get("inspect", {}).get("problems", [])
+        msg = "🧭 Guided Mode finished. Outline match: " + ", ".join(parts)
+        msg += (" · problems: " + "; ".join(probs[:3])) if probs else " · every part is attached, no gaps or crossings"
+        msg += " · press Match report for the red/green overlays"
+        self.report_btn.show()
+        self._show_notice(msg, "noticeOk", 0)
+
+    def _guided_end(self, code: int):
+        self._guided_proc = None
+        if code != 0:
+            self._show_notice("🧭 Guided Mode stopped with an error — see Engine log.", "noticeErr", 0)
+
     def _object_sheet(self):
         p, _ = QFileDialog.getOpenFileName(self, "Reference sheet (3/4, front, back / side, top views)", os.path.expanduser("~/Pictures"),
                                            "Images (*.png *.jpg *.jpeg *.webp)")

@@ -77,7 +77,7 @@ def load_ref(spec, maxside=640):
     img = bpy.data.images.load(spec["image"], check_existing=True)
     W, H = img.size
     a = np.array(img.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1]     # top row first
-    x0, y0, x1, y1 = spec.get("crop", [0, 0, W, H])
+    x0, y0, x1, y1 = spec.get("crop") or [0, 0, W, H]
     if spec.get("cutout"):                    # OREZ Forge BiRefNet cut-out: alpha is the subject
         al = a[..., 3]
         mask = al > 0.5
@@ -369,12 +369,27 @@ def run(args):
     out = args["out"]
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
+    print("GUIDED_STEP 1 Checking every part inside and out", flush=True)
     rep = {"inspect": inspect(), "views": []}
+    st = os.path.join(out, "stages")
+    os.makedirs(st, exist_ok=True)
+    try:
+        for o in bpy.context.selected_objects:
+            o.select_set(False)
+        for o in bpy.context.scene.objects:
+            if o.type == "MESH" and o.visible_get():
+                o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(st, "01_blender_asset.glb"), use_selection=True,
+                                  export_format="GLB", export_apply=True)
+        print("GUIDED_STAGE " + os.path.join(st, "01_blender_asset.glb"), flush=True)
+    except Exception as e:
+        print("GUIDED_WARN export failed", e, flush=True)
     P = sample_points()
     lo, hi = P.min(0), P.max(0)
     centre = Vector(((lo + hi) / 2).tolist())
     radius = float(np.linalg.norm(hi - lo) / 2)
-    for spec in args["refs"]:
+    for k, spec in enumerate(args["refs"]):
+        print("GUIDED_STEP %d Finding the camera of picture '%s' and comparing outlines" % (k + 2, spec["name"]), flush=True)
         fit = align(spec, P, centre, radius)
         diffs = outline_diffs(fit, P)
         ov = os.path.join(out, "overlay_%s.png" % spec["name"])
@@ -384,6 +399,22 @@ def run(args):
                              "camera": {"turn": fit["yaw"], "tilt": fit["pitch"], "lens_fov": round(fit["fov"], 1)},
                              "differences": diffs, "overlay": ov})
     rep["seconds"] = round(time.time() - t0, 1)
+    # one sheet with every overlay, for the app's report button
+    try:
+        ims = [bpy.data.images.load(v["overlay"]) for v in rep["views"]]
+        h = 420
+        ws = [int(i.size[0] * h / i.size[1]) for i in ims]
+        sheet = np.zeros((h, sum(ws), 4), np.float32); sheet[..., 3] = 1
+        x = 0
+        for im, w in zip(ims, ws):
+            a = np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)
+            yi = (np.arange(h) * im.size[1] / h).astype(int); xi = (np.arange(w) * im.size[0] / w).astype(int)
+            sheet[:, x:x + w] = a[yi][:, xi]; x += w
+        sh = bpy.data.images.new("guided_sheet", sheet.shape[1], h, alpha=True)
+        sh.pixels[:] = sheet.ravel(); sh.filepath_raw = os.path.join(out, "guided_sheet.png"); sh.file_format = "PNG"; sh.save()
+        rep["sheet"] = sh.filepath_raw
+    except Exception as e:
+        print("GUIDED_WARN sheet", e, flush=True)
     json.dump(rep, open(os.path.join(out, "guided_report.json"), "w"), indent=1)
     return rep
 
