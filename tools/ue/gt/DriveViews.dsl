@@ -20,9 +20,11 @@
     (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
       (:then
         (if back
-          (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_LookBack.A_GT_LookBack" :bLooping true)
+          (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint" :bForceInitAnimScriptInstance false)
+      (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch)) :Asset "/Game/Lumen/Anims/A_GT_LookBack.A_GT_LookBack" :SlotNodeName "DefaultSlot" :BlendInTime 0.0 :BlendOutTime 0.0 :LoopCount 100000)
           (else
-            (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))))
+            (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint" :bForceInitAnimScriptInstance false)
+      (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch)) :Asset "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :SlotNodeName "DefaultSlot" :BlendInTime 0.0 :BlendOutTime 0.0 :LoopCount 100000))))
       (:CastFailed)))
   (bind dc (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
@@ -37,5 +39,13 @@
               :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -8.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)))
         (else
-          (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01"))))
+          (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01")))
+      ; hands on the steering wheel rim at 10 and 2 (car-space points from tools/blender/car_anims.py wheel_point)
+      (bind ai (Utilities|Casting|CastToABP_Hero_Combat_MH :Object (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self dc)))
+        (:then
+          (bind ct (Transformation|GetActorTransform :self car))
+          (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -55.3 157.8)))
+          (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -22.7 157.8)))
+          (Class|ABPHeroCombatMH|SetHandIK :self ai :HandIK (select back 0.0 1.0)))
+        (:CastFailed)))
     (:CastFailed)))

@@ -16,5 +16,7 @@
       (:CastFailed)))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
-      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))
+      ; through the anim graph (slot), so the hand IK at the end of the graph can put the hands on the rim
+      (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint" :bForceInitAnimScriptInstance false)
+      (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch)) :Asset "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :SlotNodeName "DefaultSlot" :BlendInTime 0.0 :BlendOutTime 0.0 :LoopCount 100000))
     (:CastFailed)))
