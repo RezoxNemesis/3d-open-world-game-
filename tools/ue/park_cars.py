@@ -19,12 +19,12 @@ def _ground(w, x, y, ignore):
     return t[4].z, (t[9].get_actor_label() if t[9] else "")
 
 
-def spots(max_r=75.0, min_r=10.0, spacing=5.0, kinds=("primary", "secondary", "tertiary", "residential", "unclassified")):
+def spots(max_r=130.0, min_r=10.0, spacing=5.0, kinds=("primary", "secondary", "tertiary", "residential", "unclassified")):
     m = json.load(open(CITY))
     junc = [tuple(v) for v in m["junctions"].values() if math.hypot(*v) < max_r + 40]
     out = []
     for r in m["roads"]:
-        if r["k"] not in kinds or r["lanes"] < 2 or r["w"] < 9:
+        if r["k"] not in kinds or r["w"] < 7.5:
             continue
         pts = r["pts"]
         for a, b in zip(pts, pts[1:]):
@@ -68,7 +68,7 @@ def park(n=6):
         for dx, dy in ((240, 95), (240, -95), (-240, 95), (-240, -95)):
             px, py = X + f[0] * dx - f[1] * dy, Y + f[1] * dx + f[0] * dy
             z, wh = _ground(w, px, py, ign)
-            if z is None or "Asphalt" not in wh or abs(z - z0) > 6:
+            if z is None or "Asphalt" not in wh or abs(z - z0) > 14:
                 ok = False
                 break
         if not ok:
