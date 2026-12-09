@@ -755,6 +755,30 @@ def window_line():
     return parts
 
 
+def fair(o):
+    """fairing pass: Laplacian-smooth the surface only where the loft changes topology - the C-pillar / deck / tail
+    corners and the cowl / A-pillar base - so those areas stop looking crumpled. Open edges (panel gaps) stay put."""
+    me = o.data
+    vg = o.vertex_groups.new(name="fair")
+    bm = bmesh.new(); bm.from_mesh(me)
+    w = {}
+    for v in bm.verts:
+        x, z = v.co.x, v.co.z
+        if v.is_boundary or z < 0.50:
+            continue
+        a = smooth(-1.55, -1.85, x) if x < 0 else smooth(1.10, 1.28, x) * (1 - smooth(1.62, 1.80, x))
+        if a > 0:
+            w[v.index] = a
+    bm.free()
+    for i, a in w.items():
+        vg.add([i], a, "REPLACE")
+    m = o.modifiers.new("fair", "LAPLACIANSMOOTH")
+    m.vertex_group = "fair"; m.iterations = 12; m.lambda_factor = 0.6; m.lambda_border = 0.0
+    m.use_volume_preserve = True; m.use_normalized = True
+    apply_all(o)
+    o.vertex_groups.remove(vg)
+
+
 def build():
     for o in list(coll().objects):
         bpy.data.objects.remove(o, do_unlink=True)
@@ -765,6 +789,8 @@ def build():
         base = nm.split(":")[0]
         bone = base if base.startswith("door_") else {"hood": "hood", "trunk": "trunk"}.get(base, "body")
         o["bone"] = bone
+        if nm in ("body", "trunk", "hood"):
+            fair(o)
         if "glass" not in nm:
             solidify(o, 0.010)
             if nm == "body":
