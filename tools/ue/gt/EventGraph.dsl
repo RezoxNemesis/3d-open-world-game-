@@ -47,7 +47,7 @@
           (Variables|Default|SetIdleT (+ (Variables|Default|GetIdleT) DeltaSeconds))
           (if (and (> (Variables|Default|GetIdleT) 8.0) (not (Variables|Default|GetHeroIdle)))
             (Variables|Default|SetHeroIdle true)
-            (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Idle.A_NPC_Idle" :bLooping true)))))
+            (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Hero/MH/A_NPC_Idle_MH.A_NPC_Idle_MH" :bLooping true)))))
     (:CastFailed
       (Utilities|IsValid _returnvalue_2
         (:"Is Valid"
