@@ -35,8 +35,8 @@
           (bind hp (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "neck_01"))
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
-              :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 9.0) (* (Transformation|GetActorUpVector :self car) 21.0)))
-              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -8.0 0.0) (Transformation|GetActorRotation :self car))
+              :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 16.0) (* (Transformation|GetActorUpVector :self car) 19.0)))
+              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -6.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)))
         (else
           (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01")))
