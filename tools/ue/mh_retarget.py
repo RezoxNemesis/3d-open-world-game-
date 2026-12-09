@@ -75,3 +75,23 @@ def make_abp():
     BT.compile_blueprint(bp)
     EAL.save_asset(ABP)
     return bp
+
+
+def retarget_hero_set():
+    """IK-retarget the hero's whole animation set from Manny onto the MetaHuman skeleton (/Game/Lumen/Hero/MH, suffix _MH).
+    Playing Manny anims on the MetaHuman through compatible skeletons gave stiff, short steps and the foot-IK control rig
+    froze the legs (no ik_* bones on the MetaHuman).  Root chain unmapped and the Root Motion op off: copying Manny's root
+    onto the MetaHuman root dropped the pelvis to the ground (shirt stretched into a 'tunic')."""
+    r = unreal.load_asset(RTG)
+    c = unreal.IKRetargeterController.get_controller(r)
+    c.set_source_chain("None", "Root")
+    c.set_retarget_op_enabled(c.get_index_of_op_by_name("Root Motion"), False)
+    EAL.save_loaded_asset(r)
+    ar = unreal.AssetRegistryHelpers.get_asset_registry()
+    paths = ["/Game/Lumen/Hero/ABP_Hero_Combat", "/Game/Lumen/Anims/A_GT_Enter", "/Game/Lumen/Anims/A_GT_Sit",
+             "/Game/Lumen/Anims/A_GT_LookBack", "/Game/Lumen/Anims/A_NPC_Idle"]
+    ads = [ar.get_asset_by_object_path(p + "." + p.split("/")[-1]) for p in paths]
+    return unreal.IKRetargetBatchOperation.duplicate_and_retarget(
+        ads, unreal.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"),
+        unreal.load_asset("/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Body/SKM_MH_Vikas_BodyMesh"), r,
+        "", "", "", "_MH", "/Game/Lumen/Hero/MH", False, True, True)
