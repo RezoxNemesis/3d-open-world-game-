@@ -68,7 +68,7 @@ tee = lambda w, co: w_sum(w, TORSO) > 0.5 and w_sum(w, ARMS_LOW) < 0.15 and w_su
 shoe = lambda w, co: co.z < Z0 + 0.075 * H
 
 
-def shell(name, faces, offset, thick, color, rough=0.8):
+def shell(name, faces, offset, thick, color, rough=0.8, push_w=None):
     me = body.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -91,6 +91,11 @@ def shell(name, faces, offset, thick, color, rough=0.8):
     sm.factor, sm.iterations, sm.use_only_smooth = 0.5, 6, True
     disp = o.modifiers.new("push", "DISPLACE")
     disp.strength, disp.mid_level, disp.direction = offset * UNIT * 100, 0.0, "NORMAL"
+    if push_w:
+        pg = o.vertex_groups.new(name="_push")
+        for v in o.data.vertices:
+            pg.add([v.index], push_w(v.co), "REPLACE")
+        disp.vertex_group = "_push"
     sol = o.modifiers.new("thick", "SOLIDIFY")
     sol.thickness, sol.offset, sol.use_rim = thick * UNIT * 100, 1.0, True
     for mod in list(o.modifiers):
@@ -201,7 +206,11 @@ def sneakers():
     return o
 
 
-j = shell("Hero_Jeans", pick(jeans), 0.010, 0.006, (0.05, 0.09, 0.18))
+LEGTOP = max(body.data.vertices[i].co.z for f in pick(jeans) for i in body.data.polygons[f].vertices)
+# loose straight-leg fit: 1 cm off the skin at the ankle and knee, growing to 3 cm at the top of the thigh
+# so the trouser meets the MetaHuman shorts' hem (the shorts are recoloured denim in Unreal)
+jw = lambda co: 0.33 + 0.67 * min(max((co.z - (Z0 + 0.45 * (LEGTOP - Z0))) / (0.55 * (LEGTOP - Z0)), 0.0), 1.0)
+j = shell("Hero_Jeans", pick(jeans), 0.030, 0.005, (0.05, 0.09, 0.18), push_w=jw)
 s = sneakers()
 
 bpy.ops.object.select_all(action="DESELECT")
