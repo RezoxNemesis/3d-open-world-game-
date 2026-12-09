@@ -111,6 +111,13 @@ def build(p):
             alpha_in.default_value = 1.0
             m.surface_render_method = "DITHERED"
         bsdf.inputs["Roughness"].default_value = 0.55 if "body" in m.name else 0.75
+    # bake every object transform so the skeleton and the skin agree in world space (MPFB leaves the rig offset)
+    arm0 = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    print("RIG_BEFORE", tuple(arm0.location), tuple(arm0.scale), [(o.name, tuple(o.location)) for o in bpy.data.objects if o.type == "MESH"][:2])
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.context.view_layer.objects.active = arm0
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    print("RIG_AFTER", [(b.name, tuple(round(v, 3) for v in b.head_local)) for b in arm0.data.bones if b.name in ("pelvis", "foot_l", "head")])
     # match the Unreal mannequin's rest pose (A-pose): point every bone the way the same-named Manny bone points,
     # bake that into the meshes and make it the new rest pose, so Unreal's retargeter sees matching poses
     if MANNY_DIRS:
