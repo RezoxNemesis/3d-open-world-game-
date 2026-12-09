@@ -40,7 +40,7 @@ def mats():
     M["frame"] = mat("FrameEcoat", (0.018, 0.018, 0.02), 0.45, 0.3, bump=("noise", 600.0, 0.05))
     M["steel"] = mat("RawSteel", (0.35, 0.35, 0.36), 0.4, 1.0)
     M["alu"] = mat("CastAlu", (0.55, 0.56, 0.58), 0.35, 1.0, bump=("noise", 900.0, 0.08))
-    M["rim"] = mat("RimGunmetal", (0.16, 0.165, 0.175), 0.25, 1.0, coat=0.6)
+    M["rim"] = mat("RimGunmetal", (0.26, 0.27, 0.285), 0.25, 1.0, coat=0.6)
     M["rimface"] = mat("RimMachined", (0.45, 0.46, 0.48), 0.2, 1.0)
     M["tyre"] = mat("TyreRubber", (0.02, 0.02, 0.021), 0.85, bump=("noise", 1500.0, 0.15))
     M["disc"] = mat("BrakeDisc", (0.32, 0.31, 0.30), 0.45, 1.0, bump=("noise", 3000.0, 0.1))
@@ -148,13 +148,13 @@ def wheel(tag, x, y):
     hub_y = TYRE_W / 2 - 0.035
     for k in range(5):
         for s in (-1, 1):
-            a = 2 * math.pi * k / 5 + s * math.radians(9)
+            a = 2 * math.pi * k / 5 + s * math.radians(7)
             r0, r1 = 0.055, RIM_R - 0.012
             p0 = Vector((r0 * math.cos(a - s * 0.10), hub_y + 0.006, r0 * math.sin(a - s * 0.10)))
             p1 = Vector((r1 * math.cos(a), hub_y - 0.012, r1 * math.sin(a)))
-            o = bar("spoke_%s_%d_%d" % (tag, k, s), p0, p1, (0.022, 0.026), "rim", bevel=0.007)
+            o = bar("spoke_%s_%d_%d" % (tag, k, s), p0, p1, (0.036, 0.03), "rim", bevel=0.009)
             parts.append(o)
-            o2 = bar("spokeface_%s_%d_%d" % (tag, k, s), p0 + Vector((0, 0.014, 0)), p1 + Vector((0, 0.002, 0)), (0.012, 0.004), "rimface", bevel=0.001)
+            o2 = bar("spokeface_%s_%d_%d" % (tag, k, s), p0 + Vector((0, 0.014, 0)), p1 + Vector((0, 0.002, 0)), (0.022, 0.004), "rimface", bevel=0.0015)
             parts.append(o2)
     parts.append(cyl("rim_centre_" + tag, (0, hub_y, 0), 0.07, 0.03, (0, 1, 0), "rim", 40, 0.06))
     parts.append(cyl("rim_cap_" + tag, (0, hub_y + 0.017, 0), 0.03, 0.006, (0, 1, 0), "rimface", 32))
