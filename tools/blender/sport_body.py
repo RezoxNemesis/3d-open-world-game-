@@ -388,7 +388,7 @@ def details(body, pieces):
     import chassis_build as cb
     xr = surf_x(bvh, 0, -0.16, front=False) or -2.33
     for k in range(5):
-        parts.append(place("gt_diffuser_fin_%d" % k, (xr - 0.04, -0.30 + 0.15 * k, -0.22), (0.20, 0.008, 0.06), "trim",
+        parts.append(place("gt_diffuser_fin_%d" % k, (xr + 0.09, -0.30 + 0.15 * k, -0.235), (0.22, 0.008, 0.05), "trim",
                            rot=(0, math.radians(-10), 0), bevel=0.003))
     for y in (-0.44, -0.31, 0.31, 0.44):
         o = cb.cyl("gt_tip_%d" % int(y * 100), (xr - 0.02, y, -0.14), 0.042, 0.09, (1, 0, 0), "tip", 28)
