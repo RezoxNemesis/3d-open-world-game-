@@ -97,6 +97,9 @@ def build():
         "  " + at(135, shot()), "  " + at(150, shot()), "  " + at(165, shot()),
         # wander at the end
         "  " + between(168, 172, inj(MOVE, 0.3, 1.0), inj(LOOK, look, 0.0)),
+        # night readability: jump the clock to 22:00 for the last shots
+        "  " + at(169, '(bind tod (Utilities|Casting|CastToBP_TimeOfDay :Object (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C")) (:then (Class|BPTimeOfDay|SetHours :self tod :Hours 22.0)) (:CastFailed))'),
+        "  " + at(171, shot()),
         # death and respawn: who comes back, and do the police leave us alone?
         "  " + at(172, '(Game|Damage|ApplyDamage :DamagedActor (Game|GetPlayerCharacter 0) :BaseDamage 9999.0)'),
         "  " + at(178, shot()),
