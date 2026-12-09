@@ -217,7 +217,9 @@ if OUTFIT:
     for o in new_objs:
         if o.type == "ARMATURE":
             for c in list(o.children):
+                mw_ = c.matrix_world.copy()
                 c.parent = None
+                c.matrix_world = mw_
             bpy.data.objects.remove(o)
     om = [o for o in bpy.data.objects if o.type == "MESH" and o not in (body,) and o in new_objs]
     if om:
@@ -233,7 +235,8 @@ if OUTFIT:
         bm = bmesh.new(); bm.from_mesh(SHORTS.data)
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if "Short" not in names[f.material_index]], context="FACES")
         bm.to_mesh(SHORTS.data); bm.free()
-        print("SHORTS", len(SHORTS.data.vertices), "verts", names)
+        bb = [SHORTS.matrix_world @ Vector(c) for c in SHORTS.bound_box]
+        print("SHORTS", len(SHORTS.data.vertices), "verts", "z", round(min(v.z for v in bb), 3), round(max(v.z for v in bb), 3))
 LEGTOP = max(body.data.vertices[i].co.z for f in pick(jeans) for i in body.data.polygons[f].vertices)
 # loose straight-leg fit: 1 cm off the skin at the ankle and knee, growing to 3 cm at the top of the thigh
 # so the trouser meets the MetaHuman shorts' hem (the shorts are recoloured denim in Unreal)
