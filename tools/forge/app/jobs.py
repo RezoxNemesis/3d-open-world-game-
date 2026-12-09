@@ -70,7 +70,11 @@ class Job:
     @property
     def best_glb(self):
         u = self.data.get("ultra") or {}
-        return self.ultra_glb if u.get("status") == "done" and os.path.isfile(self.ultra_glb) else self.glb
+        g = self.ultra_glb if u.get("status") == "done" and os.path.isfile(self.ultra_glb) else self.glb
+        pol = os.path.splitext(g)[0] + "_polished.glb"       # Forge 4.2 Polish (clean mesh, no oily paint)
+        if self.data.get("polish", True) and os.path.isfile(pol) and os.path.getmtime(pol) >= os.path.getmtime(g):
+            return pol
+        return g
     @property
     def thumb(self): return os.path.join(self.folder, "thumb.png")
     @property
@@ -1034,12 +1038,42 @@ class Runner(QObject):
         self.notice.emit(f"Ultra detail didn't work for “{job.name}” ({msg}) — the standard model is kept.")
         self._finish(job)
 
+    def _polish(self, job: Job):
+        """Forge 4.2 Polish on every finished model, in the background: welds gaps, fills holes, bleeds
+        texture seams, smooth shading, and 'de-oil' (even paint, real shine). The viewer switches to the
+        polished model when it is ready; the original stays next to it."""
+        import threading, subprocess as sp
+        try:
+            from ultra import find_blender
+        except Exception:
+            return
+        bl = find_blender()
+        src = job.best_glb
+        if not bl or not os.path.isfile(src) or src.endswith("_polished.glb"):
+            return
+        dst = os.path.splitext(src)[0] + "_polished.glb"
+        person = bool(re.search(r"(man|woman|girl|boy|person|people|character|hero|kid|child|face)", job.name, re.I)) \
+            if "re" in globals() else False
+        flat = "0.0" if person else "0.6"
+        tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "objectmode", "polish.py")
+
+        def work():
+            r = sp.run(bl + ["-b", "--factory-startup", "--python", tool, "--", src, dst, "--flatten", flat],
+                       capture_output=True, text=True)
+            ok = "POLISH_OK" in (r.stdout or "")
+            self.log.emit("── polish: " + ("done → " + os.path.basename(dst) if ok else "failed " + (r.stderr or r.stdout)[-300:]))
+            if ok:
+                job.data["polished"] = os.path.basename(dst); job.save()
+                self.jobDone.emit(job)
+        threading.Thread(target=work, daemon=True).start()
+
     def _finish(self, job: Job):
         job.data["status"] = "done"
         job.data.pop("pending", None)
         job.save()
         self.current = None
         self.jobDone.emit(job)
+        self._polish(job)
         if job.data.get("part_of"):
             self._part_done(job)
         QTimer.singleShot(200, self._next)
