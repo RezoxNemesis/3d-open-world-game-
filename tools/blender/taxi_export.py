@@ -43,6 +43,10 @@ res["body"] = export([ob["tx_body"], ob["tx_part_glass"]], "body", (0, 0, 0))
 for dn in ("door_FL", "door_FR", "door_RL", "door_RR"):
     parts = [ob[dn]] + ([ob[dn + "_glass"]] if dn + "_glass" in ob else [])
     res[dn] = export(parts, dn, OLD[dn]["pivot"])
+for pn in ("hood", "trunk"):
+    if pn in ob:
+        PV = {"hood": (0.985, 0.0, 0.975), "trunk": (-1.665, 0.0, 1.035)}[pn]
+        res[pn] = export([ob[pn]], pn, PV)
 w = ob["tx_wheel_FL"]
 loc = w.location.copy()
 w.location = (0, 0, 0)
@@ -51,5 +55,7 @@ w.location = loc
 res["steering"] = export([ob["tx_steering"]], "steering", tuple(STEER_C))
 piv = {k: OLD[k] for k in OLD}
 piv["steering"] = {"pivot": list(STEER_C), "axis": list(-STEER_N)}
+piv["hood"] = {"pivot": [0.985, 0.0, 0.975], "axis": [0, 1, 0], "open_deg": 55}
+piv["trunk"] = {"pivot": [-1.665, 0.0, 1.035], "axis": [0, -1, 0], "open_deg": 60}
 json.dump(piv, open(os.path.join(OUT, "pivots.json"), "w"), indent=1)
 print(res)

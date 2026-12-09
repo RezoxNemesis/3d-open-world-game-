@@ -440,13 +440,13 @@ STEER_N = Vector((-1.0, 0.0, 0.42)).normalized()     # wheel faces the driver, t
 
 def seat(prefix, x, y, width):
     parts = [
-        rbox(prefix + "_cush", (x + 0.05, y, 0.50), (0.52, width, 0.13), matname="Seat", bevel=0.045, seg=3),
-        rbox(prefix + "_back", (x - 0.24, y, 0.86), (0.13, width, 0.66), rot=(0, -14, 0), matname="Seat", bevel=0.05, seg=3),
+        rbox(prefix + "_cush", (x + 0.05, y, 0.50), (0.52, width, 0.13), matname="Leather", bevel=0.045, seg=3),
+        rbox(prefix + "_back", (x - 0.24, y, 0.86), (0.13, width, 0.66), rot=(0, -14, 0), matname="Leather", bevel=0.05, seg=3),
         rbox(prefix + "_base", (x + 0.05, y, 0.40), (0.40, width * 0.8, 0.08), matname="Trim", bevel=0.01),
     ]
     if width < 0.6:
         parts.append(rbox(prefix + "_head", (x - 0.31, y, 1.27), (0.09, width * 0.55, 0.17), rot=(0, -8, 0),
-                          matname="Seat", bevel=0.035, seg=3))
+                          matname="Leather", bevel=0.035, seg=3))
     return parts
 
 
@@ -458,8 +458,8 @@ def build_interior():
     # dashboard: main body + top pad + glovebox line
     p.append(rbox("tx_dash", (0.80, 0, 0.83), (0.34, 1.70, 0.26), rot=(0, 8, 0), matname="Dash", bevel=0.05, seg=3))
     p.append(rbox("tx_dashtop", (0.74, 0, 0.965), (0.42, 1.68, 0.05), rot=(0, 6, 0), matname="Dash", bevel=0.02))
-    p.append(rbox("tx_cluster", (0.64, DRV_Y, 1.00), (0.12, 0.40, 0.09), rot=(0, -10, 0), matname="Dash", bevel=0.03))
-    p.append(rbox("tx_gauges", (0.585, DRV_Y, 0.985), (0.01, 0.34, 0.07), rot=(0, -10, 0), matname="Gauge", bevel=0.004))
+    p.append(rbox("tx_cluster", (0.63, DRV_Y, 1.058), (0.14, 0.40, 0.035), rot=(0, -6, 0), matname="Dash", bevel=0.015))
+    p.append(rbox("tx_clusterbk", (0.625, DRV_Y, 0.985), (0.04, 0.36, 0.13), matname="Dial", bevel=0.01))
     p.append(rbox("tx_screen", (0.63, 0.0, 0.90), (0.015, 0.22, 0.12), rot=(0, -12, 0), matname="Gauge", bevel=0.005))
     p.append(rbox("tx_vents", (0.62, -DRV_Y, 0.92), (0.02, 0.30, 0.04), matname="Trim", bevel=0.005))
     # console, gear lever
@@ -679,6 +679,43 @@ def build_cockpit_extras():
     return p
 
 
+# ------------------------------------------------------------------ hood + trunk as hinged parts, door cards
+PANELS = {  # name: (x0, x1, z0, hinge pivot)
+    "hood": (0.985, 2.30, 0.835, (0.985, 0.0, 0.975)),
+    "trunk": (-2.46, -1.665, 0.95, (-1.665, 0.0, 1.035)),
+}
+
+
+def cut_panels(lower):
+    out = {}
+    for name, (x0, x1, z0, piv) in PANELS.items():
+        dup = lower.copy()
+        dup.data = lower.data.copy()
+        coll().objects.link(dup)
+        dup.name = name
+        k = box("tx_cut", x0, x1, -0.80, 0.80, z0, 1.40, "Well")
+        boolean(dup, k, "INTERSECT")
+        delete(k)
+        k = box("tx_cut", x0 - GAP, x1 + GAP, -0.80 - GAP, 0.80 + GAP, z0 - 0.06, 1.45, "Well")
+        boolean(lower, k)
+        delete(k)
+        out[name] = dup
+    return out
+
+
+def door_cards(doors):
+    for name, (x0, x1, sd) in DOORS.items():
+        xm = (x0 + x1) / 2
+        y = sd * 0.79
+        parts = [doors[name],
+                 rbox(name + "_card", (xm, y, 0.66), (x1 - x0 - 0.14, 0.03, 0.40), matname="DoorCard", bevel=0.012),
+                 rbox(name + "_arm", (xm - 0.05, y - sd * 0.035, 0.66), (0.42, 0.07, 0.05), matname="Leather", bevel=0.02, seg=3),
+                 rbox(name + "_pull", (x0 + 0.22, y - sd * 0.02, 0.78), (0.12, 0.02, 0.02), matname="Chrome", bevel=0.006)]
+        if name in ("door_FL", "door_FR"):
+            parts.append(rbox(name + "_sw", (xm + 0.05, y - sd * 0.07, 0.69), (0.14, 0.05, 0.01), matname="Trim", bevel=0.003))
+        doors[name] = join(parts, name)
+
+
 def join(objs, name):
     objs = [o for o in objs if o]
     for s in bpy.context.selected_objects:
@@ -698,12 +735,14 @@ if __name__ == "__main__" or True:
     lower = build_lower()
     green = build_greenhouse()
     doors = cut_doors(lower, green)
+    panels = cut_panels(lower)
     details = build_details(lower)
     interior = build_interior() + build_cockpit_extras()
     part_glass = build_partition_glass()
     steering = join(build_steering(), "tx_steering")
     for name, h in build_handles(doors):
         doors[name] = join([doors[name], h], name)
+    door_cards(doors)
     for dn in ("door_FL", "door_FR"):
         tx = door_text(doors, dn, "NYC TAXI", size=0.12)
         if tx:
