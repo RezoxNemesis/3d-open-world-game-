@@ -74,7 +74,7 @@ def build():
         "  " + at(26, teleport_near(TCAR, 700.0)),
         "  " + between(26, 29.9, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % TCAR),
         "  " + at(27.0, shot()), "  " + at(28.6, shot()), "  " + at(29.7, shot()),
-        "  " + at(12, shot()),
+        "  " + at(12, shot()), "  " + at(13.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'), "  " + at(90.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'), "  " + at(160.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'),
         # walk cycle burst: 24 frames, 0.08 s apart, straight walk from behind (inspected as a clip)
         "  " + between(3.0, 5.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 0.0))', inj(MOVE, 1.0, 0.0)),
         ] + ["  " + at(round(3.2 + 0.05 * i, 2), '(Development|ExecuteConsoleCommand :Command "Shot")') for i in range(24)] + [
