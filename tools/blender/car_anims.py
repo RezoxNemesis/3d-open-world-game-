@@ -372,6 +372,84 @@ LB = {"twist": -42.0, "look": -55.0, "lean": -6.0, "roll": 0.0, "P": V((0.17, 0.
       "feet": {"l": PEDAL["l"], "r": PEDAL["r"]}}
 look = make_action("A_GT_LookBack" + SUF, [0, 1], lambda f: pose_at(T_END, LB))
 
+# ------------------------------------------------------------------ getting OUT (its own choreography, not Enter reversed)
+# push the door open from inside with the left hand, left leg out, slide and duck out steadying on the roof edge,
+# stand, turn towards the back of the car walking forwards and push the door shut with the right hand.
+EX_END = 3.6
+def door_angle_exit(t):
+    if t < 0.3:
+        return 0.0
+    if t < 0.85:
+        return 65.0 * ease((t - 0.3) / 0.55)
+    if t < 2.5:
+        return 65.0
+    if t < 3.05:
+        u = (t - 2.5) / 0.55
+        return 65.0 * (1 - ease(u))
+    return 0.0
+
+
+EX_PELVIS = [(0.0, V((0.17, 0.39, SEATZ))), (0.9, V((0.17, 0.40, SEATZ))), (1.4, V((0.20, 0.62, SEATZ + 0.04))),
+             (1.9, V((0.22, 0.95, SEATZ + 0.15))), (2.35, V((0.18, 1.30, STAND - 0.06))), (2.6, V((0.12, 1.42, STAND - 0.02))),
+             (3.1, V((0.02, 1.55, STAND - 0.02))), (3.6, V((-0.05, 1.62, STAND)))]
+EX_HEAD = [(0.0, 0.0), (0.9, 10.0), (1.4, 40.0), (1.9, 70.0), (2.35, 90.0), (2.6, 110.0), (3.1, 150.0), (3.6, 160.0)]
+EX_LEAN = [(0.0, -15.0), (0.5, -8.0), (1.4, 10.0), (1.9, 30.0), (2.35, 12.0), (2.7, 4.0), (3.6, 2.0)]
+EX_ROLL = [(0.0, 0.0), (0.3, 8.0), (0.85, 10.0), (1.2, 0.0), (3.6, 0.0)]
+EX_LOOK = [(0.0, 0.0), (0.3, 30.0), (0.9, 25.0), (1.9, 0.0), (2.6, -10.0), (3.0, -25.0), (3.6, 0.0)]
+OUT_L = V((0.28, 1.22, ZG + ANK))
+OUT_R = V((0.16, 1.18, ZG + ANK))
+
+
+def foot_target_exit(side, t):
+    steps = [(0.9, 1.45, "l", OUT_L, True), (1.6, 2.25, "r", OUT_R, True),
+             (2.55, 2.9, "l", 3.1, False), (2.8, 3.25, "r", 3.6, False), (3.2, 3.55, "l", 3.6, False)]
+    pos = V(PEDAL[side])
+    for t0, t1, s_, tgt, arc in steps:
+        if s_ != side or t < t0:
+            continue
+        dest = tgt if isinstance(tgt, Vector) else foot_rest(at(EX_PELVIS, tgt), at(EX_HEAD, tgt), side)
+        if t >= t1:
+            pos = dest
+            continue
+        u = ease((t - t0) / (t1 - t0))
+        if arc:
+            mid = Vector(((pos.x + dest.x) / 2 + 0.05, 0.93, 0.32))
+            return (1 - u) ** 2 * pos + 2 * u * (1 - u) * mid + u * u * dest
+        return pos.lerp(dest, u) + Vector((0, 0, 0.07 * math.sin(math.pi * u)))
+    return pos
+
+
+def hand_targets_exit(t):
+    out = {"l": (None, 0.0), "r": (None, 0.0)}
+    # left: wheel -> inside door pull, pushes the door open -> roof edge while ducking out
+    if t < 0.25:
+        out["l"] = ("hold", wheel_point(60), 1.0, 0.0, 1.0)
+    elif t < 1.0:
+        phi = door_angle_exit(t)
+        out["l"] = ("hold", door_point(min(phi, 60.0), 0.62, 0.42, inner=True), min(1.0, (t - 0.1) / 0.2), 0.0, 0.8)
+    elif 1.35 <= t < 2.3:
+        out["l"] = ("hold", V((0.30, 0.86, 0.98)), ease((t - 1.35) / 0.25) * (1 - ease((t - 2.05) / 0.25)), 0.0, 0.6)
+    # right: wheel -> seat edge to push up -> outside of the door edge, pushes it shut
+    if t < 0.45:
+        out["r"] = ("hold", wheel_point(-60), 1.0 - ease((t - 0.25) / 0.2), 0.0, 1.0)
+    elif 1.2 <= t < 2.0:
+        out["r"] = ("reach", V((0.30, 0.20, 0.30)), ease((t - 1.2) / 0.25) * (1 - ease((t - 1.8) / 0.2)), 0.0, 0.0)
+    elif 2.35 <= t < 3.25:
+        phi = door_angle_exit(t)
+        w = ease((t - 2.35) / 0.2) * (1 - ease((t - 3.05) / 0.2))
+        out["r"] = ("hold", door_point(phi, 0.55, 0.80), w, 0.0, 0.2)
+    return out
+
+
+_saved = (PELVIS, HEAD, LEAN, ROLL, LOOK, foot_target, hand_targets)
+PELVIS, HEAD, LEAN, ROLL, LOOK, foot_target, hand_targets = EX_PELVIS, EX_HEAD, EX_LEAN, EX_ROLL, EX_LOOK, foot_target_exit, hand_targets_exit
+NX = int(round(EX_END * FPS))
+exit_act = make_action("A_GT_Exit" + SUF, list(range(0, NX + 1, STEP)) + ([NX] if NX % STEP else []), lambda f: pose_at(f / FPS))
+PELVIS, HEAD, LEAN, ROLL, LOOK, foot_target, hand_targets = _saved
+json.dump({"fps": FPS, "length": EX_END, "door_front_l_deg": [[round(f / FPS, 3), round(door_angle_exit(f / FPS), 2)] for f in range(0, NX + 1)],
+           "end_car_space": [-0.05, 1.62, 160.0]}, open(OUT + "door_curve_exit.json", "w"))
+
+
 # door curve + attach for Unreal
 json.dump({"fps": FPS, "length": T_END, "door_front_l_deg": [[round(f / FPS, 3), round(door_angle(f / FPS), 2)] for f in range(0, N + 1)]},
           open(OUT + "door_curve.json", "w"))
@@ -444,6 +522,11 @@ for tt in (0.0, 0.45, 0.8, 1.05, 1.45, 1.75, 1.95, 2.2, 2.45, 2.8, 3.1, 3.3, 3.8
     set_door(door_angle(tt))
     shoot("enter_%04d_side" % int(tt * 100), (0.2, 4.2, 0.9), (0.2, 0.7, 0.2))
     shoot("enter_%04d_top" % int(tt * 100), (0.25, 0.9, 4.0), (0.25, 0.8, 0.0), lens=22)
+arm.animation_data.action = exit_act
+for tt in (0.0, 0.6, 1.2, 1.7, 2.2, 2.6, 3.0, 3.6):
+    sc.frame_set(int(round(tt * FPS)))
+    set_door(door_angle_exit(tt))
+    shoot("exit_%04d_side" % int(tt * 100), (0.2, 4.2, 0.9), (0.2, 0.7, 0.2))
 for nm, act in (("sit", sit), ("lookback", look)):
     arm.animation_data.action = act
     sc.frame_set(0)
@@ -460,7 +543,7 @@ arm.select_set(True)
 for o in manny_meshes:
     o.select_set(True)
 bpy.context.view_layer.objects.active = arm
-for act in (enter, sit, look):
+for act in (enter, sit, look, exit_act):
     arm.animation_data.action = act
     sc.frame_start, sc.frame_end = int(act.frame_range[0]), int(act.frame_range[1])
     bpy.ops.export_scene.fbx(filepath=OUT + act.name + ".fbx", use_selection=True, object_types={"ARMATURE", "MESH"},
