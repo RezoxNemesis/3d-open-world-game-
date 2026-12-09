@@ -40,7 +40,8 @@ def log(tag):
     msg = ap('"AUTOTEST %s t="' % tag,
              ap("(Utilities|String|ToString(Float) t)",
                 ap('" pos="', ap("(Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))",
-                                 ap('" pawn="', "(Utilities|GetDisplayName pawn)")))))
+                                 ap('" pawn="', ap("(Utilities|GetDisplayName pawn)",
+                                    ap('" traffic="', '(Utilities|String|ToString(Integer) (Utilities|Array|Length (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C")))'))))))
     return "(Development|PrintString :InString %s :bPrintToScreen false :bPrintToLog true)" % msg
 
 
