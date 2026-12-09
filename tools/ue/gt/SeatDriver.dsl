@@ -8,6 +8,10 @@
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)
   (Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass car "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake false)
   (Variables|Default|SetPhase 2)
+  (for cap (Actor|GetComponentsbyTag car "/Script/Engine.SceneCaptureComponent2D" "MirrorCap")
+    (bind sc (Utilities|Casting|CastToSceneCaptureComponent2D :Object cap)
+      (:then (Class|SceneCaptureComponent|SetCaptureEveryFrame :self sc :bCaptureEveryFrame true))
+      (:CastFailed)))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))

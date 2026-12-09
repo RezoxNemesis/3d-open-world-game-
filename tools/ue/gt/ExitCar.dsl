@@ -11,6 +11,10 @@
   (Pawn|Possess :self pc :InPawn (Variables|Default|GetDriver))
   (Variables|Default|SetPhaseT 0.0)
   (Variables|Default|SetPhase 3)
+  (for cap (Actor|GetComponentsbyTag car "/Script/Engine.SceneCaptureComponent2D" "MirrorCap")
+    (bind sc (Utilities|Casting|CastToSceneCaptureComponent2D :Object cap)
+      (:then (Class|SceneCaptureComponent|SetCaptureEveryFrame :self sc :bCaptureEveryFrame false))
+      (:CastFailed)))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (bind mesh (Class|Character|GetMesh :self ch))
