@@ -74,6 +74,7 @@ def build(p):
     st["subdiv_levels"] = 0
     st["scale"] = 0.1
     st["detailed_helpers"] = False
+    st["feet_on_ground"] = False   # MPFB lifts only the body, not the rig; we lift both together below
     base = HumanService.deserialize_from_dict(info, st)
     # MPFB fits the rig before lifting the body onto the ground: refit the rig (and clothes) to the final body
     bpy.context.view_layer.objects.active = base
@@ -120,6 +121,15 @@ def build(p):
     # bake every object transform so the skeleton and the skin agree in world space (MPFB leaves the rig offset)
     arm0 = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     print("RIG_BEFORE", tuple(arm0.location), tuple(arm0.scale), [(o.name, tuple(o.location)) for o in bpy.data.objects if o.type == "MESH"][:2])
+    dg = bpy.context.evaluated_depsgraph_get()
+    bodyo = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(".body"))
+    ev = bodyo.evaluated_get(dg)
+    minz = min((bodyo.matrix_world @ v.co).z for v in ev.to_mesh().vertices)
+    ev.to_mesh_clear()
+    for o in bpy.data.objects:
+        if o.parent is None:
+            o.location.z -= minz
+    print("LIFT", round(-minz, 3))
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm0
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
