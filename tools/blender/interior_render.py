@@ -7,8 +7,8 @@ sc.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in 
 sc.render.resolution_x, sc.render.resolution_y = 1086, 1448
 if not sc.world: sc.world = bpy.data.worlds.new("w")
 sc.world.use_nodes = True; sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.65, 0.66, 0.68, 1)
-sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = -0.4
-for loc, en in (((2, -2, 4), 900), ((-2, 2, 3), 500), ((0, 0, 5), 500)):
+sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = -1.6
+for loc, en in (((2, -2, 4), 500), ((-2, 2, 3), 250), ((0, 0, 5), 250)):
     l = bpy.data.objects.new("k", bpy.data.lights.new("k", "AREA")); l.data.energy = en; l.data.size = 3; l.location = loc
     l.rotation_euler = (Vector((0, 0, 0.3)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(l)
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam

@@ -159,8 +159,13 @@ def bench():
 def dash():
     xf, xb = P(0, 120)[0], P(0, 330)[0]
     yl, yr = P(200, 0)[1], P(888, 0)[1]
-    parts = [box("dash_main", xb, xf, yr, yl, 0.55, 0.98, "plastic", 0.05, 1, taper=0.0)]
-    parts.append(box("dash_lower", xb + 0.08, xf, yr, yl, 0.30, 0.56, "plastic", 0.03))
+    dm = box("dash_main", xb, xf, yr, yl, 0.42, 0.98, "plastic", 0.06, 1)
+    for v in dm.data.vertices:                      # top slopes down toward the windscreen
+        if v.co.z > 0 and v.co.x > 0:
+            v.co.z -= 0.16
+        if v.co.z < 0 and v.co.x < 0:              # knee area set back under the driver-facing edge
+            v.co.x += 0.10
+    parts = [dm]
     # instrument cluster hood + gauges (driver side)
     gx, gy = P(370, 262)
     parts.append(box("cluster_hood", gx - 0.06, gx + 0.08, gy - 0.20, gy + 0.20, 0.96, 1.03, "plastic", 0.02, 1))
