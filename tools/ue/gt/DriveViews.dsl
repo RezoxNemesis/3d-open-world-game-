@@ -4,7 +4,7 @@
   (bind pc (Game|GetPlayerController 0))
   (bind car (Variables|Default|GetTarget))
   (if (Game|Player|WasInputKeyJustPressed :self pc :Key "V")
-    (Variables|Default|SetCamMode (% (+ (Variables|Default|GetCamMode) 1) 3)))
+    (Variables|Default|SetCamMode (select (>= (Variables|Default|GetCamMode) 2) 0 (+ (Variables|Default|GetCamMode) 1))))
   (bind back (or (Game|Player|IsInputKeyDown :self pc :Key "C") (Variables|Default|GetAutoBack)))
   (bind mode (Variables|Default|GetCamMode))
   (bind want (select back (select (== mode 1) "CockpitCam" "RearCam") (select (== mode 0) "ChaseCam" (select (== mode 1) "CockpitCam" "HoodCam"))))
