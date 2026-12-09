@@ -60,8 +60,12 @@ def build():
         "  (bind t (- (Utilities|Time|GetGameTimeinSeconds) (Variables|Default|GetAutoStart)))",
         "  (bind prev (Variables|Default|GetAutoPrev))",
         # on foot: walk and look around, sprint half the time, jump every 7 s
-        "  " + between(2, 30, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
-        "  " + at(9, inj(JUMP, 1.0)), "  " + at(16, inj(JUMP, 1.0)), "  " + at(23, inj(JUMP, 1.0)),
+        "  " + between(2, 20.5, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
+        "  " + at(9, inj(JUMP, 1.0)), "  " + at(16, inj(JUMP, 1.0)),
+        # people: stand next to a civilian (they may wave), stay still until the hero's idle look-around starts
+        "  " + at(20.5, teleport_near(CIV, 220.0)),
+        "  " + between(20.5, 22, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % CIV),
+        "  " + at(22.6, shot()), "  " + at(25.5, shot()), "  " + at(29.7, shot()),
         "  " + at(12, shot()),
         "  " + at(20, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         "  " + at(95, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
