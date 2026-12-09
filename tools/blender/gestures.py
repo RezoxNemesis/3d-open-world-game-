@@ -141,7 +141,7 @@ def pose(t, length, g):
     tw = g.get("twist", lambda t: 0.0)(t)
     for b, s in (("spine_01", 0.2), ("spine_02", 0.25), ("spine_03", 0.25), ("spine_04", 0.15), ("spine_05", 0.15)):
         if b in pb:
-            rot_about(b, L, -lean * s)                                 # + lean = forward
+            rot_about(b, L, lean * s)                                  # + lean = forward
             rot_about(b, F, -sway * 100 * s)                           # counter the hip tilt
             rot_about(b, UP, tw * s)
             rot_about(b, L, -0.8 * math.sin(2 * loop) * s)             # breathing
@@ -219,7 +219,7 @@ G["A_NPC_Arms"] = (6.0, {
 G["A_NPC_Wave"] = (2.4, {
     "head": lambda t: (0.0, -3.0, 6.0 * env(t, 0.3, 2.0)),
     "hands": lambda t: {
-        "r": {"at": SH["r"] + B(0.12, -0.26 + 0.09 * math.sin(2 * math.pi * t / 0.55), 0.30), "w": env(t, 0.15, 2.1, 0.35),
+        "r": {"at": SH["r"] + B(0.22, -0.24 + 0.09 * math.sin(2 * math.pi * t / 0.55), 0.20), "w": env(t, 0.15, 2.1, 0.35),
               "bend": B(-0.2, -1.0, -0.8), "dir": B(0.05, -0.1 + 0.4 * math.sin(2 * math.pi * t / 0.55), 1.0), "palm": -80, "grip": 0.05}}})
 G["A_NPC_Watch"] = (4.0, {
     "head": lambda t: (0.0, 28.0 * env(t, 0.7, 3.0, 0.4), 0.0),
@@ -230,8 +230,8 @@ G["A_NPC_Cower"] = (2.0, {
     "sway": 0.01, "drop": lambda t: 0.20 + 0.01 * math.sin(2 * math.pi * t / 0.5), "lean": lambda t: 28.0, "pfwd": lambda t: -0.06,
     "head": lambda t: (6 * math.sin(2 * math.pi * t / 0.7), 22.0, 0.0),
     "hands": lambda t: {
-        "r": {"at": HEAD0 + B(0.24, -0.06, 0.02) - UP * 0.22, "bend": B(-0.3, -1.0, -0.4), "dir": B(0.2, 0.3, 1.0), "palm": -40, "grip": 0.15},
-        "l": {"at": HEAD0 + B(0.24, 0.06, 0.04) - UP * 0.22, "bend": B(-0.3, 1.0, -0.4), "dir": B(0.2, -0.3, 1.0), "palm": 40, "grip": 0.15}}})
+        "r": {"at": HEAD0 + B(0.30, -0.07, -0.05) - UP * 0.25, "bend": B(-0.3, -1.0, -0.4), "dir": B(0.2, 0.3, 1.0), "palm": -40, "grip": 0.15},
+        "l": {"at": HEAD0 + B(0.30, 0.07, -0.03) - UP * 0.25, "bend": B(-0.3, 1.0, -0.4), "dir": B(0.2, -0.3, 1.0), "palm": 40, "grip": 0.15}}})
 G["A_NPC_Point"] = (3.0, {
     "head": lambda t: (-6.0 * env(t, 0.3, 2.6), -2.0, 0.0), "twist": lambda t: -8.0 * env(t, 0.3, 2.6),
     "hands": lambda t: {
