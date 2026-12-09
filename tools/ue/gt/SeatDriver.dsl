@@ -6,12 +6,9 @@
   (Pawn|Possess :self pc :InPawn car)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)
-  (bind mv (Actor|GetComponentByClass car "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent"))
-  (Utilities|IsValid mv
-    (:"Is Valid" (Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self mv :bNewHandbrake false))
-    (:"Is Not Valid"))
+  (Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass car "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake false)
+  (Variables|Default|SetPhase 2)
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))
-    (:CastFailed))
-  (Variables|Default|SetPhase 2))
+    (:CastFailed)))
