@@ -78,6 +78,16 @@ def load_ref(spec, maxside=640):
     W, H = img.size
     a = np.array(img.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1]     # top row first
     x0, y0, x1, y1 = spec.get("crop", [0, 0, W, H])
+    if spec.get("cutout"):                    # OREZ Forge BiRefNet cut-out: alpha is the subject
+        al = a[..., 3]
+        mask = al > 0.5
+        rgb = a[..., :3] * al[..., None] + 0.45 * (1 - al[..., None])
+        ys, xs = np.nonzero(mask)
+        pad = 8
+        y0, y1 = max(0, ys.min() - pad), min(H, ys.max() + pad)
+        x0, x1 = max(0, xs.min() - pad), min(W, xs.max() + pad)
+        mask, rgb = mask[y0:y1, x0:x1], rgb[y0:y1, x0:x1]
+        return rgb, mask, maxside / max(mask.shape)
     a = a[y0:y1, x0:x1, :3]
     # subject cut-out: distance from the border colour (studio backdrop)
     border = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
