@@ -11,7 +11,7 @@ MOVE, LOOK, JUMP = IA % ("IA_Move", "IA_Move"), IA % ("IA_MouseLook", "IA_MouseL
 THR, STEER, CAM = VIA % ("IA_Throttle", "IA_Throttle"), VIA % ("IA_Steering", "IA_Steering"), VIA % ("IA_ToggleCamera", "IA_ToggleCamera")
 ATK = CIA % ("IA_ComboAttack", "IA_ComboAttack")
 BIKE = "/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C"
-TAXI = "/Game/NYC/Vehicles/Taxi/BP_Taxi.BP_Taxi_C"
+TAXI = "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C"
 CIV = "/Game/Lumen/BP_Civilian.BP_Civilian_C"
 END = 186.0
 
