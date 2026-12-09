@@ -91,6 +91,16 @@ def build(p):
             for k in list(keys)[:-1]:
                 o.shape_key_remove(k)
             o.shape_key_remove(o.data.shape_keys.key_blocks[0])
+    # the rig was fitted to the default body: fit it to the baked (final) body from its joint helpers
+    try:
+        from bl_ext.blender_org.mpfb.services.rigservice import RigService
+        _rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+        _bm = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(".body"))
+        _before = (_rig.matrix_world @ _rig.data.bones["head"].head_local).z
+        RigService.refit_existing_armature(_rig, _bm)
+        print("REFIT2", round(_before, 3), round((_rig.matrix_world @ _rig.data.bones["head"].head_local).z, 3))
+    except Exception as e:
+        print("REFIT2_FAILED", e)
     # materials: solid skin/clothes/eyes/teeth; cut-out (alpha clip) hair, eyebrows, eyelashes
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o.parent is None and o.name.startswith("Cube"):
