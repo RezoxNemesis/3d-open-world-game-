@@ -37,4 +37,14 @@
       (if (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0))
         (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
           :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
-          :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))))
+          :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
+    ; respawn: a new hero means the old one died -> the city forgets: no wanted level, police leave
+    (bind hc (Utilities|Casting|CastToBP_LumenHero :Object pl)
+      (:then
+        (if (!= hc (Variables|Default|GetLastHero))
+          (Variables|Default|SetWanted 0)
+          (Variables|Default|SetLastHurt 999)
+          (for cop2 (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C")
+            (Actor|DestroyActor :self cop2))
+          (Variables|Default|SetLastHero hc)))
+      (:CastFailed))))
