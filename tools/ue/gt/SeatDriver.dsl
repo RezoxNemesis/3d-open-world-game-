@@ -3,6 +3,8 @@
   (bind pc (Game|GetPlayerController 0))
   (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
   (bind car (Variables|Default|GetTarget))
+  (for cam (Actor|GetComponentsbyClass car "/Script/Engine.CameraComponent")
+    (Components|Activation|SetActive :self cam :bNewActive (Components|Tags|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
   (Pawn|Possess :self pc :InPawn car)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)

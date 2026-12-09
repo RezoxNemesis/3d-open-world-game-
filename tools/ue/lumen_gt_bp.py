@@ -114,3 +114,35 @@ def cameras(bp):
         if name in CAMS:
             for k, v in CAMS[name].items():
                 o.set_editor_property(k, v)
+
+
+def entry_cam():
+    """A fixed camera off the driver's front-left corner, looking at the door, for getting in and out.
+    Tags: EntryCam (this one), ChaseCam (the template's BackCamera)."""
+    import math
+    bp = unreal.load_asset(f"{DIR}/BP_LumenGT")
+    hs = _handles(bp)
+    root = [h for n, (h, o) in hs.items() if n.startswith("Default__")][0]
+    if "EntryCam" in hs:
+        SDS.delete_subobject(root, hs["EntryCam"][0], bp)
+    p = unreal.AddNewSubobjectParams()
+    p.set_editor_property("parent_handle", hs["VehicleMesh"][0])
+    p.set_editor_property("new_class", unreal.CameraComponent)
+    p.set_editor_property("blueprint_context", bp)
+    h, _ = SDS.add_new_subobject(p)
+    SDS.rename_subobject(h, unreal.Text("EntryCam"))
+    o = LIB.get_object(LIB.get_data(h))
+    eye, look = unreal.Vector(270, -340, 150), unreal.Vector(10, -70, 55)
+    d = look - eye
+    yaw = math.degrees(math.atan2(d.y, d.x)); pitch = math.degrees(math.atan2(d.z, (d.x ** 2 + d.y ** 2) ** 0.5))
+    o.set_editor_property("relative_location", eye)
+    o.set_editor_property("relative_rotation", unreal.Rotator(0, pitch, yaw))
+    o.set_editor_property("field_of_view", 70.0)
+    o.set_editor_property("auto_activate", False)
+    o.set_editor_property("component_tags", ["EntryCam"])
+    hs = _handles(bp)
+    if "BackCamera" in hs:
+        hs["BackCamera"][1].set_editor_property("component_tags", ["ChaseCam"])
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    EAL.save_loaded_asset(bp)
+    return {"yaw": yaw, "pitch": pitch}

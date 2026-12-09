@@ -9,6 +9,9 @@
   (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default")
   (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook")
   (Pawn|Possess :self pc :InPawn (Variables|Default|GetDriver))
+  (for cam (Actor|GetComponentsbyClass car "/Script/Engine.CameraComponent")
+    (Components|Activation|SetActive :self cam :bNewActive (Components|Tags|ComponentHasTag :self cam :Tag "EntryCam") :bReset false))
+  (Camera|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.6)
   (Variables|Default|SetPhaseT 0.0)
   (Variables|Default|SetPhase 3)
   (for cap (Actor|GetComponentsbyTag car "/Script/Engine.SceneCaptureComponent2D" "MirrorCap")
@@ -17,6 +20,7 @@
       (:CastFailed)))
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
+      (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self ch))
       (bind mesh (Class|Character|GetMesh :self ch))
       (Components|Animation|PlayAnimation :self mesh :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Enter.A_GT_Enter" :bLooping false)
       (Components|Animation|SetPosition :self mesh :InPos 3.9 :bFireNotifies false)
