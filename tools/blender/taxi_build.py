@@ -282,7 +282,7 @@ def build_greenhouse():
     for x in xs:
         rz = roof_z(x)
         base = BELT + (0.045 if x < -1.0 else 0.0) * (x + 1.0) / -0.64
-        base = min(base, rz)
+        base = min(base, rz, lerp_keys(TOP, x) + 0.005)     # sit on the body's shoulder, never above it
         s = rz - base
         half = []
         for k, f in enumerate(fr):
