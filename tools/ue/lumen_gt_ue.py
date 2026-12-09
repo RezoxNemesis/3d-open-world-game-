@@ -14,7 +14,7 @@ EAL = unreal.EditorAssetLibrary
 # slot: (rgb linear, metallic, roughness, emissive (r,g,b,strength) or None, opacity or None, clearcoat, textured)
 LOOK = {
     "GTPaint": ((0.012, 0.045, 0.16), 0.85, 0.22, None, None, True, False),
-    "GTGlass": ((0.02, 0.025, 0.03), 0.0, 0.03, None, 0.28, False, False),
+    "GTGlass": ((0.008, 0.01, 0.012), 0.0, 0.02, None, 0.62, False, False),   # tinted: reads as glass from outside
     "GTBlackGloss": ((0.006, 0.006, 0.007), 0.0, 0.12, None, None, True, False),
     "GTTrimBlack": ((0.015, 0.015, 0.016), 0.0, 0.5, None, None, False, True),
     "GTDRL": ((0.9, 0.95, 1.0), 0.0, 0.3, (0.85, 0.92, 1.0, 25.0), None, False, False),
