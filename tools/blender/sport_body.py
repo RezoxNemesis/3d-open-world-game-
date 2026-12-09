@@ -24,10 +24,10 @@ HW = [(-2.42, 0.78), (-2.34, 0.88), (-2.20, 0.935), (-1.95, 0.97), (-1.45, 0.995
       (0.95, 0.958), (1.42, 0.985), (1.90, 0.968), (2.18, 0.925), (2.34, 0.85), (2.42, 0.74)]
 ZB = [(-2.42, -0.17), (-2.33, -0.245), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.25), (2.42, -0.17)]
 ZSH = [(-2.42, 0.575), (-2.25, 0.635), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
-       (2.22, 0.445), (2.42, 0.30)]
+       (2.22, 0.435), (2.36, 0.33), (2.42, 0.20)]
 ZR = [(-2.42, 0.62), (-2.375, 0.715), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
       (-1.0, 1.035), (-0.5, 1.055), (0.0, 1.06), (0.30, 1.045), (0.50, 1.012), (0.75, 0.945), (1.0, 0.838), (1.20, 0.735),
-      (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.472), (2.36, 0.425), (2.42, 0.33)]
+      (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.465), (2.33, 0.43), (2.39, 0.36), (2.42, 0.24)]
 BELT = [(-2.05, 0.772), (-1.85, 0.80), (-1.60, 0.775), (-1.2, 0.725), (-0.5, 0.68), (0.5, 0.665), (1.10, 0.668), (1.40, 0.632)]
 GWR = [(-2.05, 0.66), (-1.6, 0.56), (-1.0, 0.575), (0.3, 0.60), (1.0, 0.68), (1.40, 0.75)]
 GH0, GH1 = -2.05, 1.40            # greenhouse from the deck to the cowl
@@ -68,8 +68,8 @@ def section(x):
     pts = [
         (hw - 0.13, zb),
         (hw - 0.035, zb + 0.022),
-        (hw - 0.004, zb + 0.12),
-        (hw + 0.006 - 0.024 * sc, zb + 0.46 * (zsh - zb)),
+        (hw - 0.002 + 0.004 * sc, zb + 0.15),
+        (hw + 0.004 - 0.045 * sc, zb + 0.46 * (zsh - zb)),
         (hw, zsh - 0.05),
         (hw - 0.010, zsh),
         (hw - 0.042, zsh + 0.026),
@@ -86,7 +86,7 @@ def section(x):
         if d > 0:
             t = min(1.0, d / 0.14)
             zc = (zb + zr) / 2
-            fy = 1 - 0.22 * t ** 2; fz = 1 - 0.20 * t ** 2.5
+            fy = 1 - 0.26 * t ** 2; fz = 1 - 0.16 * t ** 2.5
             pts = [(py * fy, zc + (pz - zc) * fz) for py, pz in pts]
     return pts
 
@@ -219,6 +219,9 @@ def loft_pieces():
         ring = [vm.get((idx, k, 1)) for k in range(n - 1)] + [vm.get((idx, n - 1, 0))] + [vm.get((idx, k, -1)) for k in range(n - 2, -1, -1)]
         ring = [v for v in ring if v is not None]
         if len(ring) > 2:
+            ring.append(bm.verts.new((xs[idx], 0.0, secs[idx][0][1])))
+            ring.append(ring[0])
+        if len(ring) > 2:
             c = sum((v.co for v in ring), Vector()) / len(ring)
             cv = bm.verts.new(c)
             for a, b in zip(ring, ring[1:]):
@@ -319,7 +322,7 @@ def surf_x(bvh, y, z, front=True):
 
 def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, depth=0.006):
     """thin shell that hugs the body: grid over y0..y1, z = zf0(y)..zf1(y), ray-cast from the front (+X) or rear."""
-    bm = bmesh.new(); F = []; B = []
+    bm = bmesh.new(); F = []; B = []; last = None
     d = Vector((-1, 0, 0)) if front else Vector((1, 0, 0))
     for i in range(nu):
         y = y0 + (y1 - y0) * i / (nu - 1)
@@ -327,8 +330,12 @@ def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, dept
         for j in range(nv):
             z = zf0(y) + (zf1(y) - zf0(y)) * j / (nv - 1)
             h = bvh.ray_cast(Vector((4.0 if front else -4.0, y, z)), d)
-            if h[0] is None:
-                return None
+            if h[0] is None:                           # off the edge: hug the nearest surface instead
+                guess = Vector(((last.x if last else (XF if front else XR)), y, z))
+                h = bvh.find_nearest(guess)
+                if h[0] is None:
+                    return None
+            last = h[0]
             n = h[1].normalized()
             if n.dot(-d) < 0:
                 n = -n
@@ -393,7 +400,7 @@ def details(body, pieces):
         coll().objects.link(o); parts.append(o)
     # black side skirts (make the body look lower)
     for s in (1, -1):
-        parts.append(place("gt_skirt_%d" % s, (0.0, s * (cr(HW, 0) - 0.035), -0.255), (2.0, 0.06, 0.10), "trim", bevel=0.02))
+        parts.append(place("gt_skirt_%d" % s, (0.0, s * (cr(HW, 0) - 0.03), -0.225), (2.0, 0.07, 0.16), "trim", bevel=0.025))
     return parts
 
 
@@ -432,6 +439,28 @@ def door_bits(pieces):
     return parts
 
 
+def window_line():
+    import chassis_build as cb
+    parts = []
+    spans = [("body", 1.30, 0.985), ("door_front", 0.975, 0.125), ("body", 0.115, 0.065), ("door_rear", 0.055, -0.945),
+             ("body", -0.955, -1.62)]
+    for s in (1, -1):
+        sd = "l" if s > 0 else "r"
+        for k, (bn, xa, xb) in enumerate(spans):
+            pts = []
+            for i in range(25):
+                x = xa + (xb - xa) * i / 24
+                pz = section(x)[7]
+                pts.append(Vector((x, s * (pz[0] + 0.004), pz[1] + 0.004)))
+            o = cb.tube("gt_chrome_%s_%d" % (sd, k), pts, 0.0055, "tip", 8)
+            for cc in list(o.users_collection):
+                cc.objects.unlink(o)
+            coll().objects.link(o)
+            o["bone"] = (bn + "_" + sd) if bn != "body" else "body"
+            parts.append(o)
+    return parts
+
+
 def build():
     for o in list(coll().objects):
         bpy.data.objects.remove(o, do_unlink=True)
@@ -450,6 +479,7 @@ def build():
     parts += arches(pieces["body"])
     parts += details(pieces["body"], pieces)
     parts += door_bits(pieces)
+    parts += window_line()
     for o in parts:
         if "bone" not in o.keys():
             o["bone"] = "body"
