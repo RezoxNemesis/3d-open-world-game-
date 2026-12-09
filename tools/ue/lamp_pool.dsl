@@ -22,5 +22,5 @@
           :InstanceIndex (Utilities|Array|Get(acopy) idx k) :bWorldSpace true))
         (Transformation|SetWorldLocation :self l
           :NewLocation (Math|Transform|TransformLocation :T t :Location (Math|Vector|MakeVector :X 0.0 :Y -235.0 :Z 935.0)))
-        (Rendering|Components|Light|SetIntensity :self l :NewIntensity (* night 6500.0)))
+        (Rendering|Components|Light|SetIntensity :self l :NewIntensity (* night 2200.0)))
       (Variables|Default|SetK (+ k 1)))))
