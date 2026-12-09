@@ -1,9 +1,9 @@
 ; end of getting out: the driver stands where the animation left him (car space -0.42, +1.40 m, facing -20 deg)
 (fn LeaveCar ()
   (bind car (Variables|Default|GetTarget))
-  (for cam (Actor|GetComponentsbyClass car "/Script/Engine.CameraComponent")
-    (Components|Activation|SetActive :self cam :bNewActive (Components|Tags|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
-  (Camera|SetViewTargetwithBlend :self (Game|GetPlayerController 0) :NewViewTarget (Variables|Default|GetDriver) :BlendTime 0.6)
+  (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
+    (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
+  (Game|Player|SetViewTargetwithBlend :self (Game|GetPlayerController 0) :NewViewTarget (Variables|Default|GetDriver) :BlendTime 0.6)
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Transformation|DetachFromActor :self ch :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")

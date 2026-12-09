@@ -7,9 +7,9 @@
   (bind pc (Game|GetPlayerController 0))
   (bind pawn (Pawn|GetControlledPawn :self pc))
   (bind car (Variables|Default|GetTarget))
-  (for cam (Actor|GetComponentsbyClass car "/Script/Engine.CameraComponent")
-    (Components|Activation|SetActive :self cam :bNewActive (Components|Tags|ComponentHasTag :self cam :Tag "EntryCam") :bReset false))
-  (Camera|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.6)
+  (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
+    (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "EntryCam") :bReset false))
+  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.6)
   (bind ch (Utilities|Casting|CastToCharacter :Object pawn)
     (:then
       (Variables|Default|SetDriver pawn)
