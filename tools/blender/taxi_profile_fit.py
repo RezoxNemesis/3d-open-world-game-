@@ -56,6 +56,10 @@ for xi, t, b in zip(X, Ts, Bs):
         ROOF.append([round(xi, 3), round(t - 0.016, 4)])
     if min(abs(xi - WX), abs(xi + WX)) > 0.50:           # under the wheels the outline is the tyre
         BOT.append([round(xi, 3), round(max(b, 0.16), 4)])
+# the cabin (doors, glass, cut-out) is built for these ends; a longer traced glass would open a gap
+# between the rear door and the C-pillar, so the traced values only nudge them a little
+WS = min(max(WS, 0.93), 0.98)
+RG = min(max(RG, -1.66), -1.60)
 out = {"WS": round(WS, 3), "RG": round(RG, 3), "xmin": round(float(X.min()), 3), "xmax": round(float(X.max()), 3), "TOP": TOP, "ROOF": ROOF, "BOT": BOT}
 if old:
     def mix(a, b):
