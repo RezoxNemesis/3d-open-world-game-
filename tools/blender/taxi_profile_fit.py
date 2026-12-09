@@ -31,7 +31,7 @@ Bs = np.convolve(np.pad(B, 2, mode="edge"), k, mode="valid")
 # squared-off ends: the picture's outline rounds the bumper corners away, but the body itself keeps a
 # vertical front and rear face (lamps and grille sit there); hold the top height to the last 4 cm
 for end, sgn in ((X.max(), 1), (X.min(), -1)):
-    ref_x = end - sgn * 0.18
+    ref_x = end - sgn * (0.40 if sgn > 0 else 0.18)          # the front stays at hood height (tall boxy nose)
     h = float(np.interp(ref_x, X, Ts))
     for i in range(len(X)):
         if sgn * (X[i] - ref_x) > 0:

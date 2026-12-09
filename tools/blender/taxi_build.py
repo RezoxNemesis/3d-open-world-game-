@@ -537,22 +537,24 @@ def build_steering():
 def build_details(body):
     p = []
     for s in (1, -1):
-        p.append(on_surface("tx_headbez%d" % s, body, s * 0.64, 0.705, 0.024, 0.05, 0.36, 0.13, "Trim"))
-        p.append(on_surface("tx_headrefl%d" % s, body, s * 0.64, 0.705, 0.012, 0.05, 0.33, 0.10, "Chrome"))
-        for k, yy in enumerate((0.57, 0.71)):
-            p.append(on_surface("tx_bulb%d%d" % (s, k), body, s * yy, 0.705, 0.010, 0.05, 0.085, 0.07, "HeadLight", bevel=0.02))
-        p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.006, 0.05, 0.33, 0.105, "Lens"))
-        p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
+        HZ = 0.66
+        p.append(on_surface("tx_headbez%d" % s, body, s * 0.635, HZ, 0.024, 0.05, 0.40, 0.165, "Trim"))
+        p.append(on_surface("tx_headrefl%d" % s, body, s * 0.635, HZ, 0.012, 0.05, 0.37, 0.14, "Chrome"))
+        for k, yy in enumerate((0.55, 0.70)):
+            p.append(on_surface("tx_bulb%d%d" % (s, k), body, s * yy, HZ + 0.01, 0.010, 0.05, 0.10, 0.09, "HeadLight", bevel=0.025))
+        p.append(on_surface("tx_headamb%d" % s, body, s * 0.79, HZ, 0.010, 0.05, 0.06, 0.12, "Indicator", bevel=0.01))
+        p.append(on_surface("tx_head%d" % s, body, s * 0.635, HZ, 0.006, 0.05, 0.37, 0.145, "Lens"))
+
         p.append(on_surface("tx_tailbez%d" % s, body, s * 0.64, 0.86, 0.020, 0.05, 0.40, 0.17, "Chrome", front=False))
         p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.012, 0.05, 0.30, 0.15, "TailDark", front=False))
         p.append(on_surface("tx_tailin%d" % s, body, s * 0.70, 0.875, 0.008, 0.05, 0.20, 0.07, "TailLight", front=False, bevel=0.01))
         p.append(on_surface("tx_tailamb%d" % s, body, s * 0.70, 0.815, 0.008, 0.05, 0.20, 0.03, "Indicator", front=False, bevel=0.005))
         p.append(on_surface("tx_rev%d" % s, body, s * 0.485, 0.86, 0.012, 0.05, 0.08, 0.15, "Lens", front=False))
         p.append(on_surface("tx_revin%d" % s, body, s * 0.485, 0.86, 0.016, 0.05, 0.06, 0.12, "HeadLight", front=False))
-    p.append(on_surface("tx_grilleframe", body, 0.0, 0.64, 0.022, 0.05, 0.86, 0.16, "Chrome", bevel=0.012))
-    p.append(on_surface("tx_grille", body, 0.0, 0.64, 0.015, 0.05, 0.80, 0.13, "Trim"))
-    for k, dz in enumerate((-0.045, -0.015, 0.015, 0.045)):
-        p.append(on_surface("tx_slat%d" % k, body, 0.0, 0.64 + dz, 0.010, 0.05, 0.78, 0.010, "Chrome", bevel=0.003))
+    p.append(on_surface("tx_grilleframe", body, 0.0, 0.655, 0.022, 0.05, 0.84, 0.19, "Chrome", bevel=0.012))
+    p.append(on_surface("tx_grille", body, 0.0, 0.655, 0.015, 0.05, 0.78, 0.16, "Trim"))
+    for k in range(6):
+        p.append(on_surface("tx_slat%d" % k, body, 0.0, 0.595 + k * 0.024, 0.010, 0.05, 0.76, 0.008, "Chrome", bevel=0.003))
     p.append(on_surface("tx_plateF", body, 0.0, 0.40, -0.112, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
     p.append(on_surface("tx_platerecR", body, 0.0, 0.66, 0.018, 0.05, 0.58, 0.17, "Trim", front=False))
     p.append(on_surface("tx_plateR", body, 0.0, 0.66, -0.006, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
