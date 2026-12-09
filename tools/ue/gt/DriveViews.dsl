@@ -46,6 +46,12 @@
           (bind ct (Transformation|GetActorTransform :self car))
           (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -55.3 157.8)))
           (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -22.7 157.8)))
-          (Class|ABPHeroCombatMH|SetHandIK :self ai :HandIK (select back 0.0 1.0)))
+          (Class|ABPHeroCombatMH|SetHandIK :self ai :HandIK (select back 0.0 1.0))
+          ; cockpit: the camera sits inside his head, so his face and hair are hidden from it
+          (for gc (Actor|GetComponentsByClass dc "/Script/HairStrandsCore.GroomComponent")
+            (Rendering|SetHiddenInGame :self gc :NewHidden (and (== mode 1) (not back))))
+          (bind hero (Utilities|Casting|CastToBP_LumenHero :Object dc)
+            (:then (Rendering|SetHiddenInGame :self (Class|BPLumenHero|GetMHFace :self hero) :NewHidden (and (== mode 1) (not back))))
+            (:CastFailed)))
         (:CastFailed)))
     (:CastFailed)))
