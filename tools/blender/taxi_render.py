@@ -16,7 +16,7 @@ bgn.inputs[1].default_value = 1.0
 try:
     sc.view_settings.view_transform = "Standard"
     sc.view_settings.look = "None"
-    sc.view_settings.exposure = -0.3
+    sc.view_settings.exposure = -1.1
 except Exception:
     pass
 import bmesh

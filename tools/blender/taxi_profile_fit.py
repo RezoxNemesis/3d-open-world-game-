@@ -28,6 +28,15 @@ for i in range(len(X)):
 k = np.array([1, 2, 3, 2, 1], float); k /= k.sum()
 Ts = np.convolve(np.pad(Tc, 2, mode="edge"), k, mode="valid")
 Bs = np.convolve(np.pad(B, 2, mode="edge"), k, mode="valid")
+# squared-off ends: the picture's outline rounds the bumper corners away, but the body itself keeps a
+# vertical front and rear face (lamps and grille sit there); hold the top height to the last 4 cm
+for end, sgn in ((X.max(), 1), (X.min(), -1)):
+    ref_x = end - sgn * 0.18
+    h = float(np.interp(ref_x, X, Ts))
+    for i in range(len(X)):
+        if sgn * (X[i] - ref_x) > 0:
+            fall = max(0.0, 1 - sgn * (end - X[i]) / 0.04)      # only the last 4 cm round over
+            Ts[i] = max(Ts[i], h - 0.03 - 0.10 * fall)
 old = json.load(open(dst)) if blend < 1.0 else None
 # windshield base / rear-glass base, found where the steep glass slope meets the flatter hood / deck
 d = np.gradient(Ts, X)
