@@ -20,6 +20,7 @@ def px(x, y):
 
 for k in ["residential", "unclassified", "tertiary", "secondary", "primary", "trunk", "motorway"]:
     w, col = STYLE[k]
+    w = w * 2
     for r in m["roads"]:
         kk = r["k"].replace("_link", "")
         if kk != k:
