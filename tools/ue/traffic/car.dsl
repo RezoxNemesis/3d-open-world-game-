@@ -1,0 +1,13 @@
+; BP_TrafficCar: a random paint colour per car (realistic palette: mostly white/silver/grey/black, some colours)
+(event EventBeginPlay
+  (bind body (Variables|Default|GetBody))
+  (bind mid (Rendering|Material|CreateDynamicMaterialInstance :self body :ElementIndex 0))
+  (bind r (Math|Random|RandomIntegerinRange 0 11))
+  (bind c (select (< r 3) (Math|Color|MakeColor 0.75 0.75 0.74 1.0)
+          (select (< r 5) (Math|Color|MakeColor 0.32 0.33 0.35 1.0)
+          (select (< r 7) (Math|Color|MakeColor 0.015 0.015 0.018 1.0)
+          (select (< r 8) (Math|Color|MakeColor 0.35 0.02 0.02 1.0)
+          (select (< r 9) (Math|Color|MakeColor 0.02 0.06 0.25 1.0)
+          (select (< r 10) (Math|Color|MakeColor 0.45 0.32 0.12 1.0)
+          (Math|Color|MakeColor 0.06 0.12 0.08 1.0))))))))
+  (Rendering|Material|SetVectorParameterValue :self mid :ParameterName "Color" :Value c))
