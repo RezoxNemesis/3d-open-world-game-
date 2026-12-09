@@ -13,6 +13,7 @@ ATK = CIA % ("IA_ComboAttack", "IA_ComboAttack")
 BIKE = "/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C"
 TAXI = "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C"
 CIV = "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+TCAR = "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"
 END = 186.0
 MVC = '(Actor|GetComponentByClass pawn "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent")'
 
@@ -68,7 +69,11 @@ def build():
         # people: stand next to a civilian (they may wave), stay still until the hero's idle look-around starts
         "  " + at(20.5, teleport_near(CIV, 220.0)),
         "  " + between(20.5, 22, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % CIV),
-        "  " + at(22.6, shot()), "  " + at(25.5, shot()), "  " + at(29.7, shot()),
+        "  " + at(22.6, shot()), "  " + at(25.5, shot()),
+        # traffic: stand at the roadside next to a moving traffic car and watch it
+        "  " + at(26, teleport_near(TCAR, 700.0)),
+        "  " + between(26, 29.9, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % TCAR),
+        "  " + at(27.0, shot()), "  " + at(28.6, shot()), "  " + at(29.7, shot()),
         "  " + at(12, shot()),
         "  " + at(20, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         "  " + at(95, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
