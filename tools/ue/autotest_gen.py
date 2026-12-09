@@ -103,7 +103,7 @@ def build():
         "  " + between(118, 122.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(123, "(CallFunction|ToggleDrive)"),
-        "  " + at(124.5, shot()), "  " + at(126.2, shot()),
+        "  " + at(123.7, shot()), "  " + at(124.5, shot()), "  " + at(125.3, shot()), "  " + at(126.1, shot()), "  " + at(127.0, shot()),
         # fight: walk at the nearest civilian and punch
         "  " + at(128, teleport_near(CIV, 300.0)),
         "  " + between(128, 168,
