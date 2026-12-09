@@ -394,6 +394,9 @@ def hide_under(body, keep):
 
 def garments(body, arm, specs):
     L = _levels(arm)
+    zs = [(body.matrix_world @ v.co).z for v in body.data.vertices]
+    print("GLEVELS", {k: round(v, 3) for k, v in L.items()}, "body z", round(min(zs), 3), round(max(zs), 3),
+          "groups", [g.name for g in body.vertex_groups][:12], len(body.vertex_groups))
     made = []
     for s in specs:
         t, col = s["type"], s.get("color", (0.2, 0.2, 0.25))
