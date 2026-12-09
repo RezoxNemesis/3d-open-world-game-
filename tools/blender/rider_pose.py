@@ -127,13 +127,36 @@ for b, d in (("neck_01", -10), ("head", -12)):
     if b in pb:
         bend_forward(b, d)
 
-for end, chain_bone in (("hand_l", "lowerarm_l"), ("hand_r", "lowerarm_r"), ("foot_l", "calf_l"), ("foot_r", "calf_r")):
-    c = pb[chain_bone].constraints.new("IK")
+LIMB = {"hand_l": ("lowerarm_l", +1), "hand_r": ("lowerarm_r", -1), "foot_l": ("calf_l", +1), "foot_r": ("calf_r", -1)}
+
+
+def limb_score(end):
+    mid = arm.matrix_world @ pb[LIMB[end][0]].head          # elbow / knee
+    eff = arm.matrix_world @ pb[end].head
+    miss = (eff - tgt[end].location).length
+    side = LIMB[end][1]
+    if end.startswith("foot"):
+        bend = -mid.y                                       # knees forward (mannequin faces -Y)
+    else:
+        bend = side * mid.x                                 # elbows out
+    return miss * 10 - bend
+
+
+for end in LIMB:
+    c = pb[end].constraints.new("IK")
     c.target = tgt[end]
     c.pole_target = pole[end]
-    c.pole_angle = math.radians(-90)
+    c.use_tail = False
     c.chain_count = 2
-bpy.context.view_layer.update()
+    best = None
+    for a in range(-180, 180, 15):
+        c.pole_angle = math.radians(a)
+        bpy.context.view_layer.update()
+        sc_ = limb_score(end)
+        if best is None or sc_ < best[0]:
+            best = (sc_, a)
+    c.pole_angle = math.radians(best[1])
+    bpy.context.view_layer.update()
 dbg = {}
 for end in tgt:
     dbg[end] = [[round(v, 3) for v in arm.matrix_world @ pb[end].head], [round(v, 3) for v in tgt[end].location]]
