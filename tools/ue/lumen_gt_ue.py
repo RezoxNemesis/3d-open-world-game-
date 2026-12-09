@@ -111,8 +111,10 @@ def material(name):
         ML.connect_material_property(c1(1.0, 600), "", unreal.MaterialProperty.MP_SPECULAR)
     if coat:
         m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-        ML.connect_material_property(c1(1.0, 700), "", unreal.MaterialProperty.MP_CUSTOM_DATA0)
-        ML.connect_material_property(c1(0.03, 800), "", unreal.MaterialProperty.MP_CUSTOM_DATA1)
+        for prop, v, y in (("MP_CUSTOM_DATA0", 1.0, 700), ("MP_CUSTOM_DATA1", 0.03, 800), ("MP_CLEAR_COAT", 1.0, 700),
+                           ("MP_CLEAR_COAT_ROUGHNESS", 0.03, 800)):
+            if hasattr(unreal.MaterialProperty, prop):
+                ML.connect_material_property(c1(v, y), "", getattr(unreal.MaterialProperty, prop))
     if name in TWO_SIDED:
         m.set_editor_property("two_sided", True)
     m.set_editor_property("used_with_skeletal_mesh", True)
