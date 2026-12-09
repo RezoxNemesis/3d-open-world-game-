@@ -114,20 +114,98 @@ def shell(name, faces, offset, thick, color, rough=0.8):
     return o
 
 
-j = shell("Hero_Jeans", pick(jeans), 0.010, 0.006, (0.05, 0.09, 0.18))
-t = shell("Hero_Tee", pick(tee), 0.012, 0.004, (0.55, 0.06, 0.05))
-s = shell("Hero_Sneakers", pick(shoe), 0.012, 0.012, (0.85, 0.85, 0.83), 0.5)
+def _bone_head(name):
+    b = arm.data.bones.get(name)
+    return arm.matrix_world @ b.head_local
 
-# flatten the sneaker soles to the ground plane so they stand like shoes, not socks
-for v in s.data.vertices:
-    co = s.matrix_world @ v.co
-    floor = Z0 - 0.004 * H
-    if co.z < Z0 + 0.012 * H:
-        co.z = floor
-        v.co = s.matrix_world.inverted() @ co
+
+def sneakers():
+    """Real sneaker shape per foot: lofted rounded sections from heel to toe around the foot, flat sole on the ground,
+    white upper + dark sole, skinned to foot/ball bones."""
+    mw = body.matrix_world
+    wv = [mw @ v.co for v in body.data.vertices]
+    ground = min(v.z for v in wv)
+    bm = bmesh.new()
+    vg = {}
+    for side in ("l", "r"):
+        a, b = _bone_head("foot_" + side), _bone_head("ball_" + side)
+        fwd = Vector((b.x - a.x, b.y - a.y, 0)).normalized()
+        lat = Vector((-fwd.y, fwd.x, 0))
+        pts = [v for v in wv if v.z < ground + 0.11 and (v - a).xy.length < 0.25 and (v - a).dot(lat) * (1 if side == "l" else 1) is not None]
+        pts = [v for v in pts if abs((v - a).dot(lat)) < 0.09]
+        u = [(v - a).dot(fwd) for v in pts]
+        u0, u1 = min(u) - 0.012, max(u) + 0.018
+        N, M = 18, 20
+        rings = []
+        for i in range(N + 1):
+            t = i / N
+            uu = u0 + (u1 - u0) * t
+            sl = [v for v, x in zip(pts, u) if abs(x - uu) < 0.02] or pts
+            ls = [(v - a).dot(lat) for v in sl]
+            cx = (min(ls) + max(ls)) / 2
+            hw = (max(ls) - min(ls)) / 2 + 0.010
+            top = max(v.z for v in sl) + 0.010
+            # toe cap rounds down, heel counter rounds the back
+            end = min(t / 0.12, (1 - t) / 0.22, 1.0)
+            hw *= 0.55 + 0.45 * math.sqrt(max(end, 0))
+            top = ground + (top - ground) * (0.55 + 0.45 * math.sqrt(max(end, 0)))
+            top = min(top, ground + 0.115)
+            ring = []
+            for k in range(M):
+                ang = 2 * math.pi * k / M
+                cxs, sn = math.cos(ang), math.sin(ang)
+                # superellipse section: flat bottom, rounded top
+                ex = math.copysign(abs(cxs) ** 0.6, cxs)
+                ey = math.copysign(abs(sn) ** (0.6 if sn > 0 else 0.25), sn)
+                zc = ground + (top - ground) / 2
+                p = a + fwd * uu + lat * (cx + ex * hw)
+                p.z = zc + ey * (top - ground) / 2
+                p.z = max(p.z, ground - 0.002)
+                ring.append(bm.verts.new(mw.inverted() @ p))
+                vg[ring[-1]] = (side, t)
+            rings.append(ring)
+        for i in range(N):
+            for k in range(M):
+                bm.faces.new((rings[i][k], rings[i][(k + 1) % M], rings[i + 1][(k + 1) % M], rings[i + 1][k]))
+        for r, rev in ((rings[0], True), (rings[-1], False)):
+            bm.faces.new(list(reversed(r)) if rev else r)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("Hero_Sneakers")
+    bm.verts.index_update()
+    order = list(bm.verts)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("Hero_Sneakers", me)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = body.matrix_world
+    o.parent = arm
+    o.matrix_parent_inverse = arm.matrix_world.inverted()
+    white = bpy.data.materials.new("Hero_SneakerUpper"); white.use_nodes = True
+    white.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.86, 0.86, 0.84, 1)
+    sole = bpy.data.materials.new("Hero_SneakerSole"); sole.use_nodes = True
+    sole.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.06, 0.06, 0.07, 1)
+    o.data.materials.append(white); o.data.materials.append(sole)
+    for poly in o.data.polygons:
+        z = (o.matrix_world @ poly.center).z
+        poly.material_index = 1 if z < ground + 0.022 else 0
+        poly.use_smooth = True
+    for g in ("foot_l", "ball_l", "foot_r", "ball_r"):
+        o.vertex_groups.new(name=g)
+    for v, bv in zip(o.data.vertices, order):
+        side, t = vg[bv]
+        wb = min(max((t - 0.55) / 0.25, 0.0), 1.0)
+        o.vertex_groups["foot_" + side].add([v.index], 1 - wb, "REPLACE")
+        if wb > 0:
+            o.vertex_groups["ball_" + side].add([v.index], wb, "REPLACE")
+    am = o.modifiers.new("arm", "ARMATURE"); am.object = arm
+    print("Hero_Sneakers", len(o.data.vertices), "verts")
+    return o
+
+
+j = shell("Hero_Jeans", pick(jeans), 0.010, 0.006, (0.05, 0.09, 0.18))
+s = sneakers()
 
 bpy.ops.object.select_all(action="DESELECT")
-for o in (j, t, s):
+for o in (j, s):
     o.select_set(True)
 bpy.context.view_layer.objects.active = j
 bpy.ops.object.join()
