@@ -71,7 +71,7 @@ meas = {"seat": [seat_x, seat_z], "grip": list(grip), "peg": list(peg), "tops": 
 # ---- move the bike under the mannequin. Mannequin faces -Y; bike faces +X -> rotate bike -90 deg about Z.
 pelvis_rest = arm.matrix_world @ arm.pose.bones["pelvis"].head
 R = Matrix.Rotation(-math.pi / 2, 4, "Z")
-seat_w = R @ Vector((seat_x, 0, seat_z))
+seat_w = R @ Vector((seat_x + 0.06, 0, seat_z))
 T = Matrix.Translation(Vector((pelvis_rest.x - seat_w.x, pelvis_rest.y - seat_w.y, pelvis_rest.z - 0.11 - seat_w.z)))
 BX = T @ R                                   # bike space -> mannequin space
 for o in bike:
@@ -120,10 +120,10 @@ def bend_forward(bone, deg):
     bpy.context.view_layer.update()
 
 
-for b, d in (("spine_01", 7), ("spine_02", 8), ("spine_03", 8), ("spine_04", 4)):
+for b, d in (("spine_01", 10), ("spine_02", 12), ("spine_03", 12), ("spine_04", 6)):
     if b in pb:
         bend_forward(b, d)
-for b, d in (("neck_01", -10), ("head", -12)):
+for b, d in (("neck_01", -14), ("head", -18)):
     if b in pb:
         bend_forward(b, d)
 
