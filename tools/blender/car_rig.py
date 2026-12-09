@@ -166,6 +166,8 @@ def build_rig(save=None, fbx=None, body=None, name="TaxiCar"):
         tmp = bmesh.new(); tmp.from_mesh(me)
         remap = []
         for m in me.materials:
+            if m is None:
+                m = me.materials[0] if me.materials[0] is not None else bpy.data.materials["DashPlastic"]
             if m.name not in mat_index:
                 mat_index[m.name] = len(mats); mats.append(m)
             remap.append(mat_index[m.name])
