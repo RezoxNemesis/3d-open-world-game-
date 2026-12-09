@@ -19,7 +19,7 @@ COL = "TaxiChassis"
 WX, WY, WR = 1.423, 0.875, 0.393          # wheel rig
 WZ = -0.066                               # wheel centre relative to the cabin floor
 GROUND = WZ - WR
-TYRE_W, RIM_R = 0.225, 0.216              # 225 tyre, 17" rim
+TYRE_W, RIM_R = 0.235, 0.252              # 235 tyre, 19" rim (reference: rim ~60 % of the tyre)
 
 
 def coll():
@@ -122,13 +122,13 @@ def helix(name, c, R, wire, h, turns, base, axis=(0, 0, 1)):
 def tyre_profile():
     """225/45 R17 section: bead -> sidewall bulge -> shoulder -> tread with 4 grooves -> back."""
     hw = TYRE_W / 2; Rt = WR
-    p = [(RIM_R + 0.005, -hw + 0.012), (RIM_R + 0.04, -hw - 0.004), (RIM_R + 0.11, -hw - 0.008), (Rt - 0.03, -hw + 0.002),
+    p = [(RIM_R + 0.005, -hw + 0.012), (RIM_R + 0.04, -hw - 0.004), (RIM_R + 0.075, -hw - 0.008), (Rt - 0.03, -hw + 0.002),
          (Rt - 0.008, -hw + 0.015)]
     gx = [-0.07, -0.025, 0.025, 0.07]
     y = -hw + 0.02
     for g in gx:                         # circumferential grooves (visible in the top & front views)
         p += [(Rt, g - 0.009), (Rt - 0.009, g - 0.006), (Rt - 0.009, g + 0.006), (Rt, g + 0.009)]
-    p += [(Rt - 0.008, hw - 0.015), (Rt - 0.03, hw - 0.002), (RIM_R + 0.11, hw + 0.008), (RIM_R + 0.04, hw + 0.004),
+    p += [(Rt - 0.008, hw - 0.015), (Rt - 0.03, hw - 0.002), (RIM_R + 0.075, hw + 0.008), (RIM_R + 0.04, hw + 0.004),
           (RIM_R + 0.005, hw - 0.012)]
     return p
 
@@ -162,10 +162,10 @@ def wheel(tag, x, y):
         a = 2 * math.pi * (k + 0.5) / 5
         parts.append(cyl("lugnut_%s_%d" % (tag, k), (0.045 * math.cos(a), hub_y + 0.016, 0.045 * math.sin(a)), 0.009, 0.012, (0, 1, 0), "steel", 6))
     # brake: disc + hat behind the spokes, caliper at the rear-top
-    parts.append(cyl("disc_" + tag, (0, -0.005, 0), 0.165, 0.026, (0, 1, 0), "disc", 48))
-    parts.append(cyl("disc_hat_" + tag, (0, 0.012, 0), 0.075, 0.02, (0, 1, 0), "steel", 32))
+    parts.append(cyl("disc_" + tag, (0, -0.005, 0), 0.19, 0.026, (0, 1, 0), "disc", 48))
+    parts.append(cyl("disc_hat_" + tag, (0, 0.012, 0), 0.085, 0.02, (0, 1, 0), "steel", 32))
     cal = box("caliper_" + tag, (0, 0.0, 0), (0.13, 0.06, 0.05), "caliper", bevel=0.012)
-    cal.location = (-0.10 * (1 if x > 0 else -1) * 0.0 - 0.09, 0.0, 0.11)
+    cal.location = (-0.11, 0.0, 0.13)
     parts.append(cal)
     # bake every part into world space: right-hand wheels are mirrored (faces point outward), then moved to the hub
     for o in parts:
