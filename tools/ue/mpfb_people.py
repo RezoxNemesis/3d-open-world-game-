@@ -9,15 +9,19 @@ import bpy, json, os, sys
 
 a = sys.argv[sys.argv.index("--") + 1:]
 spec_file, out_dir, only = a[0], a[1], set(a[2:])
-from mpfb.services.humanservice import HumanService
-from mpfb.services.assetservice import AssetService
+from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 
 people = json.load(open(spec_file))
 os.makedirs(out_dir, exist_ok=True)
 
 
 def build(p):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images):
+        for d in list(coll):
+            if d.users == 0:
+                coll.remove(d)
     info = HumanService._create_default_human_info_dict()
     info["name"] = p["name"]
     info["phenotype"].update({k: p[k] for k in ("gender", "age", "muscle", "weight", "height", "proportions") if k in p})
