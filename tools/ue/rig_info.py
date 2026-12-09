@@ -13,3 +13,8 @@ for o in bpy.data.objects:
             b = o.data.bones.get(n)
             if b:
                 print("  BONE", n, tuple(round(v, 3) for v in (o.matrix_world @ b.head_local)), tuple(round(v, 3) for v in (o.matrix_world @ b.tail_local)), b.parent.name if b.parent else None)
+
+for o in bpy.data.objects:
+    if o.type == "MESH" and len(o.data.vertices) > 1000:
+        zs = [(o.matrix_world @ v.co).z for v in o.data.vertices]
+        print("MESHZ", o.name, round(min(zs), 3), round(max(zs), 3), len(o.data.vertices), [g.name for g in o.vertex_groups][:6])
