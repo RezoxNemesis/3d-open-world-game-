@@ -122,6 +122,12 @@ def build():
         "  " + at(184, shot()),
     ]
     lines.append("  " + "(if (!= (Math|Float|Floor t) (Math|Float|Floor prev))\n      %s)" % log("tick"))
+    # leg check while walking on foot: distance between the feet and the speed, every 0.1 s for 2-12 s
+    feet = ('(bind hm (Class|Character|GetMesh :self (Game|GetPlayerCharacter 0)))\n      '
+            '(Development|PrintString :InString (Utilities|String|Append "AUTOTEST feet t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
+            '(Utilities|String|Append " gap=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self hm :InSocketName "foot_l") (Transformation|GetSocketLocation :self hm :InSocketName "foot_r")))) '
+            '(Utilities|String|Append " speed=" (Utilities|String|ToString(Float) (Math|Vector|VectorLength (Transformation|GetVelocity (Game|GetPlayerCharacter 0))))))))) :bPrintToScreen false :bPrintToLog true)')
+    lines.append("  " + "(if (and (and (> t 2.0) (< t 12.0)) (!= (Math|Float|Floor (* t 10.0)) (Math|Float|Floor (* prev 10.0))))\n      %s)" % feet)
     lines.append("  " + at(END, '(Development|ExecuteConsoleCommand :Command "StopFPSChart")',
                             '(Development|ExecuteConsoleCommand :Command "CsvProfile Stop")',
                             '(Development|ExecuteConsoleCommand :Command "quit")'))
