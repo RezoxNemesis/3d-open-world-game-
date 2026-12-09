@@ -17,7 +17,10 @@
     (Variables|Default|SetWasBack back)
     (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
       (:then
-        (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay (select back "/Game/Lumen/Anims/A_GT_LookBack.A_GT_LookBack" "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit") :bLooping true))
+        (if back
+          (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_LookBack.A_GT_LookBack" :bLooping true)
+          (else
+            (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))))
       (:CastFailed)))
   (bind dc (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
