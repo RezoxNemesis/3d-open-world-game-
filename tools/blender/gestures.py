@@ -149,7 +149,7 @@ def pose(t, length, g):
     for b, s in (("neck_01", 0.4), ("neck_02", 0.2), ("head", 0.4)):
         if b in pb:
             rot_about(b, UP, yaw * s)
-            rot_about(b, L, -pitch * s)
+            rot_about(b, L, pitch * s)
             rot_about(b, F, tilt * s)
     # legs stay planted
     for s in ("l", "r"):
