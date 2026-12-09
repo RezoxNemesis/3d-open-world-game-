@@ -1,11 +1,17 @@
-; BP_TimeOfDay: drives the sun/moon, sky light and the city's Night amount (MPC_City.Night) from a 24 h clock.
+; BP_TimeOfDay: drives the sun, the moon, the sky light and the city's Night amount (MPC_City.Night) from a 24 h clock.
 ; Hours: 6 sunrise, 12 noon, 18 sunset. DaySpeed is game hours per real second (1/60 -> one day in 24 minutes).
+; The sun (tag "Sun") sets and switches off at night; the moon (tag "Moon", atmosphere light 1, cool white, own disc)
+; rises and lights the city. A character-only fill light on the hero (tag "CharFill", lighting channel 1) keeps
+; people readable against the street lamps at night.
 (event EventBeginPlay
-  (bind sun (Actor|GetActorOfClass "/Script/Engine.DirectionalLight"))
+  (bind suns (Actor|GetAllActorswithTag :Tag "Sun"))
+  (bind moons (Actor|GetAllActorswithTag :Tag "Moon"))
   (bind sky (Actor|GetActorOfClass "/Script/Engine.SkyLight"))
-  (Variables|Default|SetSunComp (Class|Light|GetLightComponent sun))
-  (Variables|Default|SetSkyComp (Class|SkyLight|GetLightComponent sky))
-  (Variables|Default|SetSun sun))
+  (Variables|Default|SetSun (Utilities|Array|Get(acopy) suns 0))
+  (Variables|Default|SetMoon (Utilities|Array|Get(acopy) moons 0))
+  (Variables|Default|SetSunComp (Class|Light|GetLightComponent (Utilities|Array|Get(acopy) suns 0)))
+  (Variables|Default|SetMoonComp (Class|Light|GetLightComponent (Utilities|Array|Get(acopy) moons 0)))
+  (Variables|Default|SetSkyComp (Class|SkyLight|GetLightComponent sky)))
 
 (event EventTick (DeltaSeconds)
   (bind h0 (+ (Variables|Default|GetHours) (* DeltaSeconds (Variables|Default|GetDaySpeed))))
@@ -14,17 +20,23 @@
   (bind el (* (Math|Trig|Sin(Degrees) (* (- h 6.0) 15.0)) 70.0))
   (bind day (Math|Float|Clamp(Float) (/ (+ el 4.0) 14.0) 0.0 1.0))
   (bind low (Math|Float|Clamp(Float) (/ el 35.0) 0.0 1.0))
+  (bind night (- 1.0 day))
   (bind isday (> el -4.0))
+  ; sun: follows the clock, off below the horizon
   (Transformation|SetActorRotation :self (Variables|Default|GetSun)
-    :NewRotation (Math|Rotator|MakeRotator 0.0
-      (select isday (- (Math|Float|Max(Float) el 2.0)) -42.0)
-      (select isday (+ 100.0 (* (- h 6.0) 15.0)) 300.0)))
-  (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetSunComp)
-    :NewIntensity (select isday (+ 0.3 (* 9.7 day)) 1.2))
-  (Rendering|Components|Light|SetTemperature :self (Variables|Default|GetSunComp)
-    :NewTemperature (select isday (+ 3000.0 (* 2800.0 low)) 9500.0))
-  (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp)
-    :NewIntensity (+ 0.4 (* 0.7 day)))
+    :NewRotation (Math|Rotator|MakeRotator 0.0 (- (Math|Float|Max(Float) el -4.0)) (+ 100.0 (* (- h 6.0) 15.0))))
+  (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetSunComp) :NewIntensity (+ 0.01 (* 9.99 day)))
+  (Rendering|Components|Light|SetTemperature :self (Variables|Default|GetSunComp) :NewTemperature (+ 3000.0 (* 2800.0 low)))
+  (Rendering|SetVisibility :self (Variables|Default|GetSunComp) :bNewVisibility isday)
+  ; moon: rises from the east-south-east as the night deepens, cool moonlight
+  (Transformation|SetActorRotation :self (Variables|Default|GetMoon)
+    :NewRotation (Math|Rotator|MakeRotator 0.0 (- 0.0 (+ 15.0 (* 35.0 night))) (+ 250.0 (* 40.0 night))))
+  (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetMoonComp) :NewIntensity (* 3.0 night))
+  (Rendering|SetVisibility :self (Variables|Default|GetMoonComp) :bNewVisibility (> night 0.05))
+  (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp) :NewIntensity (+ 0.55 (* 0.55 day)))
+  ; character fill light (only lights characters)
+  (for f (Actor|GetComponentsbyTag :self (Game|GetPlayerPawn 0) :ComponentClass "/Script/Engine.PointLightComponent" :Tag "CharFill")
+    (Rendering|Components|Light|SetIntensity :self f :NewIntensity (+ 4.0 (* 70.0 night))))
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
-    :ParameterName "Night" :ParameterValue (- 1.0 day))
-  (Variables|Default|SetNightNow (- 1.0 day)))
+    :ParameterName "Night" :ParameterValue night)
+  (Variables|Default|SetNightNow night))
