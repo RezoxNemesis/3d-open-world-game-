@@ -173,7 +173,7 @@ try:
 except Exception:
     PROFILE = None
 if PROFILE:
-    _ws, _rg = 0.93, -1.60
+    _ws, _rg = PROFILE.get("WS", 0.95) - 0.02, PROFILE.get("RG", -1.64) + 0.04
     TOP = sorted([tuple(k) for k in PROFILE["TOP"]] + [k for k in TOP if _rg <= k[0] <= _ws])
     BOT = sorted([tuple(k) for k in PROFILE["BOT"] if not (-1.75 < k[0] < 1.75)] + [k for k in BOT if -1.75 <= k[0] <= 1.75])
     XMIN, XMAX = PROFILE["xmin"], PROFILE["xmax"]
@@ -271,6 +271,10 @@ def roof_z(x):
 def build_greenhouse():
     xs = [0.95, 0.90, 0.82, 0.72, 0.60, 0.46, 0.32, 0.18, 0.05, -0.07, -0.13, -0.19, -0.35, -0.55, -0.75,
           -0.88, -1.0, -1.12, -1.24, -1.36, -1.48, -1.58, -1.64]
+    if PROFILE and PROFILE.get("WS"):
+        ws, rg = PROFILE["WS"], PROFILE["RG"]
+        xs = [ws + (x - 0.95) * (ws - 0.05) / 0.90 if x > 0.05 else
+              (x if x > -1.24 else -1.24 + (x + 1.24) * (rg + 1.24) / -0.40) for x in xs]
     bm = bmesh.new()
     rings = []
     fr = [0.0, 0.06, 0.40, 0.80, 0.97, 1.0]         # height fractions of side+corner
@@ -745,10 +749,16 @@ def build_cockpit_extras():
 
 
 # ------------------------------------------------------------------ hood + trunk as hinged parts, door cards
-PANELS = {  # name: (x0, x1, z0, hinge pivot)
+PANELS = {  # name: (x0, x1, z0, hinge pivot)  (moved to the traced cabin ends below)
     "hood": (0.985, 2.55, 0.80, (0.985, 0.0, 0.975)),
     "trunk": (-2.60, -1.665, 0.95, (-1.665, 0.0, 1.035)),
 }
+if PROFILE and PROFILE.get("WS"):
+    _hx = PROFILE["WS"] + 0.035
+    _tx = PROFILE["RG"] - 0.025
+    _tz = lerp_keys(TOP, _tx - 0.15) - 0.07
+    PANELS["hood"] = (_hx, XMAX + 0.1, 0.80, (_hx, 0.0, lerp_keys(TOP, _hx) - 0.01))
+    PANELS["trunk"] = (XMIN - 0.1, _tx, _tz, (_tx, 0.0, lerp_keys(TOP, _tx) - 0.01))
 
 
 def cut_panels(lower):
@@ -764,6 +774,7 @@ def cut_panels(lower):
         k = box("tx_cut", x0 - GAP, x1 + GAP, -0.80 - GAP, 0.80 + GAP, z0 - GAP, 1.45, "Well")
         boolean(lower, k)
         delete(k)
+        dup["pivot"] = list(piv)
         out[name] = dup
     return out
 

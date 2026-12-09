@@ -29,7 +29,15 @@ k = np.array([1, 2, 3, 2, 1], float); k /= k.sum()
 Ts = np.convolve(np.pad(Tc, 2, mode="edge"), k, mode="valid")
 Bs = np.convolve(np.pad(B, 2, mode="edge"), k, mode="valid")
 old = json.load(open(dst)) if blend < 1.0 else None
-WS, RG = 0.95, -1.64                                  # windshield base / rear-glass base (door layout fixed)
+# windshield base / rear-glass base, found where the steep glass slope meets the flatter hood / deck
+d = np.gradient(Ts, X)
+WS, RG = 0.95, -1.64
+for i in range(len(X)):
+    if 0.75 < X[i] < 1.25 and d[i] > -0.35 and i > 0 and d[i - 1] <= -0.35:
+        WS = float(X[i]); break
+for i in range(len(X) - 1, -1, -1):
+    if -2.15 < X[i] < -1.45 and d[i] < 0.35 and i + 1 < len(X) and d[i + 1] >= 0.35:
+        RG = float(X[i]); break
 WX = 1.423
 TOP, ROOF, BOT = [], [], []
 for xi, t, b in zip(X, Ts, Bs):
@@ -39,7 +47,7 @@ for xi, t, b in zip(X, Ts, Bs):
         ROOF.append([round(xi, 3), round(t - 0.016, 4)])
     if min(abs(xi - WX), abs(xi + WX)) > 0.50:           # under the wheels the outline is the tyre
         BOT.append([round(xi, 3), round(max(b, 0.16), 4)])
-out = {"xmin": round(float(X.min()), 3), "xmax": round(float(X.max()), 3), "TOP": TOP, "ROOF": ROOF, "BOT": BOT}
+out = {"WS": round(WS, 3), "RG": round(RG, 3), "xmin": round(float(X.min()), 3), "xmax": round(float(X.max()), 3), "TOP": TOP, "ROOF": ROOF, "BOT": BOT}
 if old:
     def mix(a, b):
         bd = dict((k, v) for k, v in b)

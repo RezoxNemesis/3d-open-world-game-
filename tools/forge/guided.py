@@ -83,10 +83,11 @@ def load_ref(spec, maxside=640):
         mask = al > 0.5
         rgb = a[..., :3] * al[..., None] + 0.45 * (1 - al[..., None])
         ys, xs = np.nonzero(mask)
-        pad = 8
-        y0, y1 = max(0, ys.min() - pad), min(H, ys.max() + pad)
-        x0, x1 = max(0, xs.min() - pad), min(W, xs.max() + pad)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         mask, rgb = mask[y0:y1, x0:x1], rgb[y0:y1, x0:x1]
+        ph, pw = int((y1 - y0) * 0.15) + 8, int((x1 - x0) * 0.15) + 8
+        mask = np.pad(mask, ((ph, ph), (pw, pw)))
+        rgb = np.pad(rgb, ((ph, ph), (pw, pw), (0, 0)), constant_values=0.45)
         return rgb, mask, maxside / max(mask.shape)
     a = a[y0:y1, x0:x1, :3]
     # subject cut-out: distance from the border colour (studio backdrop)
@@ -167,12 +168,12 @@ def project(P, eye, fwd, right, up, fov):
     return np.stack([x / z * f, -y / z * f], 1), z
 
 
-def raster(uv, H, W, box):
+def raster(uv, H, W, box, k=1.0):
     """Fit uv's bbox onto `box` (x0,y0,x1,y1 in px) keeping aspect by height; return mask + transform."""
     u0, v0 = uv.min(0)
     u1, v1 = uv.max(0)
     bx0, by0, bx1, by1 = box
-    s = (by1 - by0) / max(v1 - v0, 1e-6)
+    s = (by1 - by0) / max(v1 - v0, 1e-6) * k
     cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
     px = (uv[:, 0] - (u0 + u1) / 2) * s + cx
     py = (uv[:, 1] - (v0 + v1) / 2) * s + cy
@@ -241,7 +242,7 @@ def align(spec, P, centre, radius):
     best = (-1, None)
     for yaw in range(y0 - 30, y0 + 31, 5):
         for pitch in range(0, 36, 5):
-            for fov in (20, 32, 45, 60):
+            for fov in ((8, 13, 18, 24) if spec.get("view") in ("side", "rear", "front", "side_l") else (17, 25, 32, 45)):
                 dist = radius / math.tan(math.radians(fov) / 2) * 1.15
                 eye, fwd, right, up = cam_basis(yaw, pitch, centre, dist)
                 uv, z = project(sub, eye, fwd, right, up, fov)
@@ -250,21 +251,23 @@ def align(spec, P, centre, radius):
                 if sc > best[0]:
                     best = (sc, (yaw, pitch, fov, dist, tr))
     # refine around the best
-    sc0, (yaw, pitch, fov, dist, tr) = best
+    sc0, (yaw, pitch, fov, dist, tr) = best[0], best[1][:5]
     for yaw2 in np.arange(yaw - 4, yaw + 4.1, 1):
         for pitch2 in np.arange(max(0, pitch - 4), pitch + 4.1, 1):
             for fov2 in (fov * 0.85, fov, fov * 1.15):
                 d2 = radius / math.tan(math.radians(fov2) / 2) * 1.15
                 eye, fwd, right, up = cam_basis(yaw2, pitch2, centre, d2)
                 uv, z = project(sub, eye, fwd, right, up, fov2)
-                r, tr2 = raster(uv, H, W, box)
-                sc = iou(r, m)
-                if sc > best[0]:
-                    best = (sc, (float(yaw2), float(pitch2), float(fov2), d2, tr2))
-    sc, (yaw, pitch, fov, dist, tr) = best
+                for k in (0.94, 0.97, 1.0, 1.03):
+                    r, tr2 = raster(uv, H, W, box, k)
+                    sc = iou(r, m)
+                    if sc > best[0]:
+                        best = (sc, (float(yaw2), float(pitch2), float(fov2), d2, tr2, k))
+    sc, (yaw, pitch, fov, dist, tr) = best[0], best[1][:5]
+    kk = best[1][5] if len(best[1]) > 5 else 1.0
     eye, fwd, right, up = cam_basis(yaw, pitch, centre, dist)
     uv, z = project(P, eye, fwd, right, up, fov)
-    r, _ = raster(uv, H, W, box)
+    r, tr = raster(uv, H, W, box, kk)
     return {"iou": round(sc, 3), "yaw": yaw, "pitch": pitch, "fov": fov, "dist": dist, "tr": tr,
             "eye": eye, "fwd": fwd, "right": right, "up": up, "mask_ref": m, "mask_model": r, "rgb": rgb, "s": s}
 
