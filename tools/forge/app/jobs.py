@@ -1042,6 +1042,7 @@ class Runner(QObject):
         """Forge 4.2 Polish on every finished model, in the background: welds gaps, fills holes, bleeds
         texture seams, smooth shading, and 'de-oil' (even paint, real shine). The viewer switches to the
         polished model when it is ready; the original stays next to it."""
+        return                  # owner's call (9 Dec): no Polish pass at all; models stay exactly as Forge makes them
         import threading, subprocess as sp
         try:
             from ultra import find_blender
