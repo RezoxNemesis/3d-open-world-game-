@@ -34,9 +34,13 @@ def shot():
 
 
 def log(tag):
-    return ('(Development|PrintString :InString (Utilities|String|Append "AUTOTEST %s t=" (Utilities|String|Append '
-            '(Utilities|String|ToString(Float) t) (Utilities|String|Append " pos=" (Utilities|String|ToString(Vector) '
-            '(Transformation|GetActorLocation pawn))))) :bPrintToScreen false :bPrintToLog true)' % tag)
+    def ap(x, y):
+        return "(Utilities|String|Append %s %s)" % (x, y)
+    msg = ap('"AUTOTEST %s t="' % tag,
+             ap("(Utilities|String|ToString(Float) t)",
+                ap('" pos="', ap("(Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))",
+                                 ap('" pawn="', "(Utilities|GetDisplayName pawn)")))))
+    return "(Development|PrintString :InString %s :bPrintToScreen false :bPrintToLog true)" % msg
 
 
 def teleport_near(cls, dx=110.0):
