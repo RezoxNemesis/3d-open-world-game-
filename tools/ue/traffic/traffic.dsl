@@ -40,7 +40,7 @@
           :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 130.0)))
           :Radius 85.0 :TraceChannel "TraceTypeQuery1"))
         (bind (hb hio htm hds hlo hip hnm hinm hpm hact hcomp) (Collision|BreakHitResult oh))
-        (bind hit (and hit0 (or (Utilities|ClassIsChildOf (Utilities|GetObjectClass hact) "/Script/Engine.Pawn") (Actor|ActorHasTag :self hact :Tag "TrafficCar"))))
+        (bind hit (and hit0 (or (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Script/Engine.Pawn") (Actor|ActorHasTag :self hact :Tag "TrafficCar"))))
         (bind cb (Utilities|Array|Get(acopy) (Variables|Default|GetCB) i))
         (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select hit (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
         (bind tv (select (and hit (< cb 6.0)) 0.0 (select conn 650.0 (Utilities|Array|Get(acopy) (Variables|Default|GetLV) l))))

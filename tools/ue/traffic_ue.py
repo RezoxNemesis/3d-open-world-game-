@@ -182,6 +182,7 @@ def car_bp(sm):
     c.set_editor_property("cast_shadow", True)
     c.set_editor_property("can_character_step_up_on", unreal.CanBeCharacterBase.ECB_NO)
     BT.compile_blueprint(bp)
+    unreal.get_default_object(bp.generated_class()).set_editor_property("tags", ["TrafficCar"])
     _put(bp, "EventGraph", "traffic/car.dsl")
     return bp
 
