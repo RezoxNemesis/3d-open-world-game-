@@ -35,7 +35,7 @@
         ; look ahead: anything in front within ~10 m -> stop; stuck for 6 s -> creep through
         (bind fwd (Transformation|GetActorForwardVector :self car))
         (bind (oh hit) (Collision|SphereTraceByChannel
-          :Start (+ pos (+ (* fwd 320.0) (Math|Vector|MakeVector 0.0 0.0 130.0)))
+          :Start (+ pos (+ (* fwd 380.0) (Math|Vector|MakeVector 0.0 0.0 130.0)))
           :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 130.0)))
           :Radius 85.0 :TraceChannel "TraceTypeQuery1"))
         (bind cb (Utilities|Array|Get(acopy) (Variables|Default|GetCB) i))
