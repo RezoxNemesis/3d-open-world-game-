@@ -1,0 +1,40 @@
+(event EventBeginPlay
+  (if (Utilities|HasLaunchOption "autotest")
+    (Variables|Default|SetAutoT true)
+    (Variables|Default|SetAutoStart (Utilities|Time|GetGameTimeInSeconds))
+    (Variables|Default|SetAutoPrev 0.0)
+    (Development|ExecuteConsoleCommand "StartFPSChart")
+    (Development|ExecuteConsoleCommand "CsvProfile Start"))
+  (if (Utilities|HasLaunchOption "perftest")
+    (Variables|Default|SetPerf true)
+    (Utilities|FlowControl|Delay 10.0)
+    (Development|ExecuteConsoleCommand "StartFPSChart")
+    (Development|ExecuteConsoleCommand "CsvProfile Start")
+    (Utilities|FlowControl|Delay 30.0)
+    (Development|ExecuteConsoleCommand "CsvProfile Stop")
+    (Development|ExecuteConsoleCommand "StopFPSChart")
+    (Utilities|FlowControl|Delay 2.0)
+    (Development|ExecuteConsoleCommand "quit")))
+
+(event Collision|EventActorBeginOverlap (OtherActor))
+
+(event EventTick (DeltaSeconds)
+  (bind _returnvalue (Game|GetPlayerController 0))
+  (bind _returnvalue_1 (Pawn|GetControlledPawn _returnvalue))
+  (bind _returnvalue_2 (Actor|GetComponentByClass _returnvalue_1 "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent"))
+  (if (Variables|Default|GetAutoT)
+    (CallFunction|AutoStep))
+  (if (Variables|Default|GetPerf)
+    (Pawn|Input|AddControllerYawInput _returnvalue_1 0.35))
+  (if (Game|Player|WasInputKeyJustPressed _returnvalue "F")
+    (CallFunction|ToggleDrive))
+  (CallFunction|CarPhases DeltaSeconds)
+  (bind _ascharacter (Utilities|Casting|CastToCharacter _returnvalue_1)
+    (:then
+      (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 760.0 400.0 (Game|Player|IsInputKeyDown _returnvalue "LeftShift")) (Class|Character|GetCharacterMovement _ascharacter)))
+    (:CastFailed
+      (Utilities|IsValid _returnvalue_2
+        (:"Is Valid"
+          (bind _returnvalue_3 (Game|Components|ChaosVehicleMovement|GetSteeringInput _returnvalue_2))
+          (for _array_element (Actor|GetComponentsByTag _returnvalue_1 "/Script/Engine.SceneComponent" "SteerWheel")
+            (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387))))))))))

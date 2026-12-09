@@ -1,0 +1,61 @@
+(fn ToggleDrive ()
+  (bind pc (Game|GetPlayerController 0))
+  (bind pawn (Pawn|GetControlledPawn :self pc))
+  (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
+  (bind ph (Variables|Default|GetPhase))
+  (if (== ph 2)
+    (CallFunction|ExitCar)
+    (elif (== ph 0)
+      (bind drv (Variables|Default|GetDriver))
+      (Utilities|IsValid drv
+        (:"Is Valid"
+          ; getting off the motorbike
+          (Transformation|DetachFromActor :self drv :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")
+          (Transformation|SetActorLocation :self drv :NewLocation (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorRightVector pawn) -160.0) (Math|Vector|MakeVector 0.0 0.0 60.0))))
+          (Transformation|SetActorRotation :self drv :NewRotation (Math|Rotator|MakeRotfromX (* (Transformation|GetActorForwardVector pawn) (Math|Vector|MakeVector 1.0 1.0 0.0))))
+          (Rendering|SetActorHiddenInGame :self drv :bNewHidden false)
+          (Collision|SetActorEnableCollision :self drv :bNewActorEnableCollision true)
+          (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default")
+          (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook")
+          (Pawn|Possess :self pc :InPawn drv)
+          (Variables|Default|SetDriver)
+          (bind ch (Utilities|Casting|CastToCharacter :Object drv)
+            (:then
+              (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
+              (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
+              (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Variant_Combat/Anims/ABP_Manny_Combat.ABP_Manny_Combat_C"))
+            (:CastFailed)))
+        (:"Is Not Valid"
+          (Variables|Default|SetTarget)
+          (Variables|Default|SetBest 600.0)
+          (bind cars (Actor|GetAllActorsOfClass :ActorClass "/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPawnBase.BP_VehicleAdvPawnBase_C"))
+          (for car cars
+            (if (< (Transformation|GetDistanceTo :self pawn :OtherActor car) (Variables|Default|GetBest))
+              (Variables|Default|SetBest (Transformation|GetDistanceTo :self pawn :OtherActor car))
+              (bind vp (Utilities|Casting|CastToPawn :Object car)
+                (:then (Variables|Default|SetTarget vp))
+                (:CastFailed))))
+          (Utilities|IsValid (Variables|Default|GetTarget)
+            (:"Is Valid"
+              (bind gt (Utilities|Casting|CastToBP_LumenGT :Object (Variables|Default|GetTarget))
+                (:then
+                  (CallFunction|EnterCar))
+                (:CastFailed
+                  (Variables|Default|SetDriver pawn)
+                  (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
+                  (Pawn|Possess :self pc :InPawn (Variables|Default|GetTarget))
+                  (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
+                  (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)
+                  (bind bike (Utilities|Casting|CastToBP_Motorbike :Object (Variables|Default|GetTarget))
+                    (:then
+                      (Transformation|AttachActorToComponent :self pawn :Parent (Class|BPMotorbike|GetLean :self bike) :SocketName "None" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
+                      (Transformation|SetActorRelativeLocation :self pawn :NewRelativeLocation (Math|Vector|MakeVector -31.3 0.0 94.3))
+                      (Transformation|SetActorRelativeRotation :self pawn :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+                      (bind hc (Utilities|Casting|CastToCharacter :Object pawn)
+                        (:then
+                          (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self hc))
+                          (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self hc) :NewAnimToPlay "/Game/Lumen/Anims/A_Ride.A_Ride" :bLooping true))
+                        (:CastFailed)))
+                    (:CastFailed
+                      (Rendering|SetActorHiddenInGame :self pawn :bNewHidden true))))))
+            (:"Is Not Valid")))))))

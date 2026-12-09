@@ -1,0 +1,17 @@
+; end of getting in: drive the car, driver keeps sitting (A_GT_Sit, hands at 10 and 2)
+(fn SeatDriver ()
+  (bind pc (Game|GetPlayerController 0))
+  (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
+  (bind car (Variables|Default|GetTarget))
+  (Pawn|Possess :self pc :InPawn car)
+  (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
+  (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)
+  (bind mv (Actor|GetComponentByClass car "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent"))
+  (Utilities|IsValid mv
+    (:"Is Valid" (Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self mv :bNewHandbrake false))
+    (:"Is Not Valid"))
+  (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
+    (:then
+      (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Sit.A_GT_Sit" :bLooping true))
+    (:CastFailed))
+  (Variables|Default|SetPhase 2))
