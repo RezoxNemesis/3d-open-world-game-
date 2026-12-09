@@ -77,7 +77,17 @@ def lanes(radius=900.0, trim=5.0):
         LS.append(len(LP)); LC.append(len(P)); LP.extend(P); LV.append(v)
         nxt = [j for j in starts.get(b, []) if out[j][4] != ri] or [j for j in starts.get(b, []) if j != i]
         NS.append(len(NL)); NC.append(len(nxt)); NL.extend(nxt)
-    print("LANES", len(out), "POINTS", len(LP), "LINKS", len(NL), "deadends", NC.count(0))
+    # put every point on the real road surface (the road graph's heights don't match the built city exactly)
+    w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    miss = 0
+    for i, p in enumerate(LP):
+        hit = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(p.x, p.y, p.z + 3000), unreal.Vector(p.x, p.y, p.z - 3000),
+                                                     unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
+        if hit:
+            LP[i] = unreal.Vector(p.x, p.y, hit.to_tuple()[4].z + 2.0)
+        else:
+            miss += 1
+    print("LANES", len(out), "POINTS", len(LP), "LINKS", len(NL), "deadends", NC.count(0), "no ground", miss)
     return LP, LS, LC, LV, NS, NC, NL
 
 
