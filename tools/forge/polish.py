@@ -101,6 +101,8 @@ def deoil(px, valid, strength):
     lab = lab.reshape(rgb.shape[:2])
     out = px.copy()
     regions = {}
+    rough = np.full(rgb.shape[:2], 0.5, np.float32)
+    metal = np.zeros(rgb.shape[:2], np.float32)
     # local detail: difference from a 9x9 box blur (text, grille holes, lamp edges have a lot)
     g = rgb.mean(-1)
     k = 4
@@ -124,7 +126,9 @@ def deoil(px, valid, strength):
         kind = "paint" if sat > 0.18 and bright > 0.25 else ("metal" if sat < 0.06 and bright > 0.45 else
                                                             ("rubber" if bright < 0.12 else "plastic"))
         regions[j] = {"share": round(float(frac), 3), "kind": kind, "colour": [round(float(c), 3) for c in med]}
-    return out, regions
+        rough[m] = {"paint": 0.26, "metal": 0.22, "plastic": 0.55, "rubber": 0.85}[kind]
+        metal[m] = 0.85 if kind == "metal" else 0.0
+    return out, regions, rough, metal
 
 
 done = set()
@@ -143,28 +147,37 @@ for o in objs:
         img = link.from_node.image
         px = img_array(img)
         valid = (px[..., 3] > 0.5) & (px[..., :3].sum(-1) > 0.02)
-        regions = {}
+        regions, rmap, mmap = {}, None, None
         if a.flatten > 0:
-            px, regions = deoil(px, valid, a.flatten)
+            px, regions, rmap, mmap = deoil(px, valid, a.flatten)
         px = bleed(px, valid)
         px[..., 3] = 1.0
         img.pixels[:] = px.ravel()
         img.pack()
         # real shine chosen by what most of the surface is
         if regions and a.paint == "auto":
-            top = max(regions.values(), key=lambda r: r["share"])
-            rough = {"paint": 0.28, "metal": 0.22, "plastic": 0.55, "rubber": 0.85}[top["kind"]]
-            metal = 0.85 if top["kind"] == "metal" else 0.0
-            # drop the AI's own roughness/metal maps: they carry the oily blotches
+            # replace the AI's own roughness/metal maps (they carry the oily blotches) with clean maps:
+            # every colour region gets the shine of what it is - paint, metal, plastic or rubber
             for l in list(m.node_tree.links):
                 if l.to_node == b and l.to_socket.name in ("Roughness", "Metallic"):
                     m.node_tree.links.remove(l)
-            b.inputs["Roughness"].default_value = rough
-            b.inputs["Metallic"].default_value = metal
-            if top["kind"] == "paint" and "Coat Weight" in b.inputs:
-                b.inputs["Coat Weight"].default_value = 0.8
-                b.inputs["Coat Roughness"].default_value = 0.04
-            report[m.name] = top
+            H, W = rmap.shape
+            rmap = bleed(np.dstack([rmap, rmap, rmap, np.ones_like(rmap)]), valid)[..., 0]
+            mmap = bleed(np.dstack([mmap, mmap, mmap, np.ones_like(mmap)]), valid)[..., 0]
+            for nm, arr, sock in (("rough", rmap, "Roughness"), ("metal", mmap, "Metallic")):
+                im = bpy.data.images.new(m.name + "_" + nm, W, H, alpha=False)
+                im.colorspace_settings.name = "Non-Color"
+                im.pixels[:] = np.dstack([arr, arr, arr, np.ones_like(arr)]).ravel()
+                im.pack()
+                tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = im
+                uvsrc = link.from_node.inputs["Vector"].links[0].from_socket if link.from_node.inputs["Vector"].links else None
+                if uvsrc:
+                    m.node_tree.links.new(uvsrc, tn.inputs["Vector"])
+                m.node_tree.links.new(tn.outputs["Color"], b.inputs[sock])
+            if any(r["kind"] == "paint" for r in regions.values()) and "Coat Weight" in b.inputs:
+                b.inputs["Coat Weight"].default_value = 0.6
+                b.inputs["Coat Roughness"].default_value = 0.05
+            report[m.name] = sorted(regions.values(), key=lambda r: -r["share"])[:4]
 
 for o in bpy.context.scene.objects:
     o.select_set(o.type == "MESH")
