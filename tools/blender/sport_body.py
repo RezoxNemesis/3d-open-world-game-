@@ -388,7 +388,12 @@ def details(body, pieces):
     parts.append(place("gt_splitter", (xs_ - 0.02, 0, -0.235), (0.16, 1.50, 0.02), "trim", bevel=0.008))
     # rear: full-width light bar inside a dark lens band, lower diffuser band
     add(surf_patch("gt_tail_lens", bvh, False, -0.62, 0.62, lambda y: 0.485, lambda y: 0.545, 31, 4, "lens", 0.002, 0.008))
-    add(surf_patch("gt_tail", bvh, False, -0.60, 0.60, lambda y: 0.508, lambda y: 0.522, 31, 2, "tail", 0.004, 0.004))
+    add(surf_patch("gt_tail_l", bvh, False, 0.075, 0.60, lambda y: 0.508, lambda y: 0.522, 16, 2, "tail", 0.004, 0.004))
+    add(surf_patch("gt_tail_r", bvh, False, -0.60, -0.075, lambda y: 0.508, lambda y: 0.522, 16, 2, "tail", 0.004, 0.004))
+    # LUMEN signature light line across the nose (gap in the middle for the lit emblem)
+    for s_, (ya, yb) in ((1, (0.085, 0.47)), (-1, (-0.47, -0.085))):
+        add(surf_patch("gt_lightline_%d" % s_, bvh, True, ya, yb, lambda y: 0.356, lambda y: 0.364, 12, 2, "drl", 0.004, 0.004))
+    parts.extend(brand_bits(bvh))
     for s in (1, -1):
         add(surf_patch("gt_tail_end_%d" % s, bvh, False, min(s * 0.52, s * 0.62), max(s * 0.52, s * 0.62),
                        lambda y: 0.44, lambda y: 0.55, 4, 4, "tail", 0.004, 0.004))
@@ -430,21 +435,142 @@ def door_bits(pieces):
             o = place("gt_shut_%s_%d" % (nm, int(xe * 1000)), (xe, s * 0.875, 0.17), (0.008, 0.15, 0.88), "paint", bevel=0.002)
             o["bone"] = bone; parts.append(o)
         if nm.startswith("front"):
-            mx, mz = 0.92, 0.74
-            stalk = place("gt_mirror_stalk_" + nm, (mx, s * (hw + 0.04), mz - 0.02), (0.06, 0.09, 0.025), "trim", bevel=0.008)
-            stalk["bone"] = bone; parts.append(stalk)
-            bm = bmesh.new()
-            bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
-            for v in bm.verts:
-                v.co.x *= 0.075 if v.co.x > 0 else 0.04
-                v.co.y *= 0.115; v.co.z *= 0.06
-            o = ib.obj("gt_mirror_" + nm, bm, "paint")
-            o.location = (mx - 0.02, s * (hw + 0.13), mz); o.rotation_euler = (0, 0, -s * math.radians(6))
-            for cc in list(o.users_collection):
-                cc.objects.unlink(o)
-            coll().objects.link(o); o["bone"] = bone; parts.append(o)
-            g = place("gt_mirror_glass_" + nm, (mx - 0.062, s * (hw + 0.13), mz), (0.004, 0.19, 0.09), "tip", bevel=0.01)
-            g["bone"] = bone; parts.append(g)
+            parts += door_mirror(nm, s, bone)
+    return parts
+
+
+def door_mirror(nm, s, bone):
+    """outside mirror: a sail base sitting on the shoulder at the window corner, a swept arm, an aero housing with
+    a flat back carrying the glass, and an amber repeater - all on the door's bone."""
+    import chassis_build as cb
+    parts = []
+    xb = 0.905
+    sec = section(xb)
+    p6, p7 = Vector((xb, s * sec[6][0], sec[6][1])), Vector((xb, s * sec[7][0], sec[7][1]))
+    base_c = (p6 + p7) / 2 + Vector((0, 0, 0.012))
+    # sail base: a wedge that fills the corner between the shoulder and the glass
+    def bf(u, v):            # u along x (-1 rear .. 1 front), v from the glass (0) to the shoulder edge (1)
+        x = xb + 0.055 * u - 0.02 * v
+        y = s * (sec[7][0] + (sec[6][0] + 0.012 - sec[7][0]) * v)
+        z = sec[7][1] + (sec[6][1] - sec[7][1]) * v + 0.045 * (1 - v) * (1 - u * u) ** 0.5 + 0.004
+        return Vector((x, y, z))
+    o = ib.shell("gt_mirror_base_" + nm, 9, 6, bf, lambda u, v: Vector((0, 0, -0.03)), "blackgloss", 1)
+    parts.append(link_body(o, bone))
+    # housing (aero: round nose, flat back, slightly narrower at the outer end)
+    hc = Vector((xb - 0.02, s * (sec[6][0] + 0.155), base_c.z + 0.055))
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
+    for v in bm.verts:
+        out = (s * v.co.y + 1) / 2
+        v.co.x *= 0.07 if v.co.x > 0 else 0.018
+        v.co.z *= 0.058 * (1 - 0.12 * out)
+        v.co.y *= 0.112
+    o = ib.obj("gt_mirror_" + nm, bm, "paint", 1)
+    o.location = hc; o.rotation_euler = (0, 0, -s * math.radians(5))
+    parts.append(link_body(o, bone))
+    g = place("gt_mirror_glass_" + nm, hc + Vector((-0.019, 0, 0)), (0.003, 0.196, 0.088), "tip",
+              rot=(0, 0, -s * math.radians(5)), bevel=0.012)
+    g["bone"] = bone; parts.append(g)
+    rep = place("gt_mirror_repeater_" + nm, hc + Vector((0.02, s * 0.05, -0.042)), (0.05, 0.10, 0.006), "amber",
+                rot=(0, math.radians(-15), -s * math.radians(5)), bevel=0.002)
+    rep["bone"] = bone; parts.append(rep)
+    # arm from the base up and out into the housing
+    a0 = base_c + Vector((0.0, s * 0.012, 0.012)); a1 = hc + Vector((0.01, -s * 0.085, -0.02))
+    arm = cb.bar("gt_mirror_arm_" + nm, a0, a1, (0.045, 0.022), "blackgloss", bevel=0.009)
+    parts.append(link_body(arm, bone))
+    return parts
+
+
+def link_body(o, bone):
+    for cc in list(o.users_collection):
+        cc.objects.unlink(o)
+    coll().objects.link(o); o["bone"] = bone
+    return o
+
+
+def cabin_bits():
+    """inside rear-view mirror on the windscreen, sun visors and a headliner that follows the roof."""
+    import chassis_build as cb
+    parts = []
+    zt = cr(ZR, 0.40) - 0.012
+    parts.append(link_body(place("gt_rvm_mount", (0.40, 0, zt - 0.012), (0.07, 0.06, 0.025), "trim", bevel=0.008), "body"))
+    parts.append(link_body(place("gt_rvm_sensor", (0.43, 0, zt - 0.008), (0.06, 0.10, 0.02), "trim", bevel=0.006), "body"))
+    stem = cb.tube("gt_rvm_stem", [Vector((0.39, 0, zt - 0.02)), Vector((0.36, 0, zt - 0.06)), Vector((0.335, 0, zt - 0.085))], 0.008, "trim", 10)
+    parts.append(link_body(stem, "body"))
+    rc = Vector((0.315, 0.0, zt - 0.105)); yaw = math.radians(-9)      # turned a little toward the driver (+Y)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= 0.03; v.co.y *= 0.27; v.co.z *= 0.072 * (1 - 0.25 * abs(v.co.y) * 2 * (v.co.z < 0))
+    o = ib.obj("gt_rvm_body", bm, "trim", 2); o.location = rc; o.rotation_euler = (0, math.radians(-6), yaw)
+    parts.append(link_body(o, "body"))
+    g = place("gt_rvm_glass", rc + Vector((-0.016, 0, 0)), (0.003, 0.245, 0.058), "tip", rot=(0, math.radians(-6), yaw), bevel=0.01)
+    parts.append(link_body(g, "body"))
+    for s in (1, -1):
+        v = place("gt_visor_%d" % s, (0.25, s * 0.37, cr(ZR, 0.25) - 0.035), (0.17, 0.36, 0.022), "soft",
+                  rot=(0, math.radians(8), 0), bevel=0.01)
+        parts.append(link_body(v, "body"))
+        parts.append(link_body(place("gt_visor_clip_%d" % s, (0.30, s * 0.17, cr(ZR, 0.30) - 0.03), (0.02, 0.02, 0.02), "trim",
+                                     bevel=0.004), "body"))
+    def hf(u, v):
+        x = 0.26 - 1.33 * v
+        return Vector((x, u * (cr(GWR, x) - 0.03), cr(ZR, x) - 0.022 - 0.01 * (1 - u * u)))
+    o = ib.shell("gt_headliner", 15, 21, hf, lambda u, v: Vector((0, 0, 0.008)), "fabric", 1)
+    parts.append(link_body(o, "body"))
+    return parts
+
+
+def brand_bits(bvh):
+    """LUMEN emblem on the nose (lit star) and in the tail bar, LUMEN + GT on the tail, emblems on the wheel caps and
+    the steering wheel hub, lit sill plates, cyan calipers and a cyan ambient strip on the dash."""
+    import brand, chassis_build as cb
+    brand.mats()
+    parts = []
+    def on_end(name, y, z, front, dia, up=(0, 0, 1), kind="emblem", text=None, h=0.03):
+        d = Vector((-1, 0, 0)) if front else Vector((1, 0, 0))
+        hit = bvh.ray_cast(Vector((4.0 if front else -4.0, y, z)), d)
+        if hit[0] is None:
+            return None
+        n = hit[1].normalized()
+        if n.dot(-d) < 0:
+            n = -n
+        if kind == "emblem":
+            o = brand.emblem(name, dia)
+        else:
+            o = brand.text_mesh(name, text, h, "logo", 0.003, 1.5)
+        link_body(o, "body")
+        brand.orient(o, hit[0] + n * 0.004, n, up)
+        o["bone"] = "body"; parts.append(o)
+        return o
+    on_end("lumen_emblem_front", 0.0, 0.36, True, 0.11)
+    on_end("lumen_emblem_rear", 0.0, 0.515, False, 0.085)
+    on_end("lumen_wordmark_rear", 0.0, 0.445, False, 0, kind="text", text="LUMEN", h=0.034)
+    on_end("lumen_gt_badge", -0.50, 0.445, False, 0, kind="text", text="GT", h=0.03)
+    # wheel caps (face outward, logo upright), steering wheel hub
+    for tag, x, y in (("FL", WX, WY), ("FR", WX, -WY), ("RL", -WX, WY), ("RR", -WX, -WY)):
+        sd = 1 if y > 0 else -1
+        o = link_body(brand.emblem("lumen_cap_" + tag, 0.05), "wheel_" + tag)
+        brand.orient(o, Vector((x, y + sd * 0.105, WZ)), Vector((0, sd, 0)), (0, 0, 1))
+        o["bone"] = "wheel_" + tag; parts.append(o)
+    c = Vector((ib.SX(370), ib.SEAT_Y, ib.SZ(128))); n = Vector((-0.914, 0, 0.405)).normalized()
+    o = link_body(brand.emblem("lumen_wheel_hub", 0.055), "steering_wheel")
+    brand.orient(o, c + n * 0.05, n, (0.405, 0, 0.914)); o["bone"] = "steering_wheel"; parts.append(o)
+    # lit sill plates at both door openings, both sides
+    for s in (1, -1):
+        for x in (0.55, -0.45):
+            p = place("lumen_sill_%d_%d" % (s, int(x * 100)), (x, s * 0.80, 0.064), (0.30, 0.05, 0.006), "sill", bevel=0.003)
+            p["bone"] = "body"; parts.append(p)
+            t = brand.text_mesh("lumen_sill_txt_%d_%d" % (s, int(x * 100)), "LUMEN", 0.022, "cyan_lit", 0.002, 1.6)
+            link_body(t, "body")
+            brand.orient(t, Vector((x, s * 0.80, 0.0685)), (0, 0, 1), (0, s, 0))
+            t["bone"] = "body"; parts.append(t)
+    # cyan ambient strip under the dash top edge
+    strip = cb.tube("lumen_ambient_dash", [Vector((0.80, y, 0.655)) for y in [0.70 - 1.40 * i / 20 for i in range(21)]], 0.0035, "cyan_lit", 8)
+    parts.append(link_body(strip, "body"))
+    # brand colour on the calipers (shared platform material)
+    cm = bpy.data.materials.get("Caliper")
+    if cm:
+        b = cm.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = (*brand.CYAN, 1); b.inputs["Roughness"].default_value = 0.3
+        cm.diffuse_color = (*brand.CYAN, 1)
     return parts
 
 
@@ -489,6 +615,7 @@ def build():
     parts += details(pieces["body"], pieces)
     parts += door_bits(pieces)
     parts += window_line()
+    parts += cabin_bits()
     for o in parts:
         if "bone" not in o.keys():
             o["bone"] = "body"
