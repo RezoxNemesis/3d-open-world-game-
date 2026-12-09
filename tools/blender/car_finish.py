@@ -185,7 +185,7 @@ def export(arm, mesh, path):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
                              bake_anim=False, use_armature_deform_only=False, mesh_smooth_type="FACE",
-                             apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", primary_bone_axis="Y",
+                             apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE", primary_bone_axis="Y",
                              secondary_bone_axis="X", path_mode="COPY", embed_textures=True)
     mesh.hide_set(hidden)
 

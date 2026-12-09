@@ -10,6 +10,21 @@ mesh = bpy.data.objects["LumenGT"]
 lods = sorted([o for o in bpy.data.objects if o.name.startswith("LumenGT_LOD")], key=lambda o: o.name)
 if not lods:
     lods = car_finish.make_lods(mesh)
+# centimetre scene: unit scale 0.01, everything x100 and applied, so the FBX carries cm and every bone is scale 1
+sc = bpy.context.scene
+sc.unit_settings.system = "METRIC"
+sc.unit_settings.scale_length = 0.01
+for o in bpy.context.view_layer.objects:
+    o.select_set(False)
+kids = [o for o in bpy.data.objects if o.parent == arm]
+for o in [arm] + kids:
+    o.hide_set(False)
+    o.select_set(True)
+arm.scale = (100, 100, 100)
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True, properties=True)
+info["arm_scale"] = list(arm.scale)
+info["mesh_dim"] = list(mesh.dimensions)
 car_finish.export(arm, mesh, os.path.join(out, "LumenGT.fbx"))
 for k, o in enumerate(lods, 1):
     car_finish.export(arm, o, os.path.join(out, "LumenGT_LOD%d.fbx" % k))
