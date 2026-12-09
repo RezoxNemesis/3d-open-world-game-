@@ -113,6 +113,82 @@ def cyl(name, c, r, depth, axis, base, seg=32):
     return finish(obj(name, bm), base)
 
 
+# ------------------------------------------------------------------ shaped surfaces (measured from the picture)
+def shell(name, nu, nv, front, depth, base, sub=1, bevel=0.0):
+    """closed solid from a front surface front(u, v) -> Vector (u in -1..1 across, v in 0..1 along) and a
+    depth(u, v) -> Vector offset to the back surface. Used for seat backs, cushions and the dashboard."""
+    bm = bmesh.new()
+    F = [[bm.verts.new(front(-1 + 2 * i / (nu - 1), j / (nv - 1))) for j in range(nv)] for i in range(nu)]
+    B = [[bm.verts.new(front(-1 + 2 * i / (nu - 1), j / (nv - 1)) + depth(-1 + 2 * i / (nu - 1), j / (nv - 1)))
+          for j in range(nv)] for i in range(nu)]
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            bm.faces.new((F[i][j], F[i + 1][j], F[i + 1][j + 1], F[i][j + 1]))
+            bm.faces.new((B[i][j], B[i][j + 1], B[i + 1][j + 1], B[i + 1][j]))
+    for j in range(nv - 1):
+        bm.faces.new((F[0][j], F[0][j + 1], B[0][j + 1], B[0][j]))
+        bm.faces.new((F[-1][j], B[-1][j], B[-1][j + 1], F[-1][j + 1]))
+    for i in range(nu - 1):
+        bm.faces.new((F[i][0], B[i][0], B[i + 1][0], F[i + 1][0]))
+        bm.faces.new((F[i][-1], F[i + 1][-1], B[i + 1][-1], B[i][-1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(name, bm)
+    bpy.context.view_layer.update()
+    return finish(o, base, bevel, sub)
+
+
+def seat_back(name, base_x, yc, w, h, recline, base_z, bolster=0.075):
+    """bucket backrest: side bolsters stand 7.5 cm proud, lumbar bulge 2.5 cm, shoulders taper, round top."""
+    r = math.radians(recline)
+    up = Vector((-math.sin(r), 0, math.cos(r))); fwd = Vector((math.cos(r), 0, math.sin(r)))
+    o0 = Vector((base_x, yc, base_z))
+    def front(u, v):
+        half = w / 2 * (1 - 0.14 * v ** 2.5)
+        x = bolster * abs(u) ** 4 * (1 - v ** 6) + 0.025 * math.sin(math.pi * min(1, v * 1.6)) * (1 - abs(u) ** 2)
+        z = h * v - 0.05 * abs(u) ** 6 * v ** 8
+        return o0 + up * z + fwd * x + Vector((0, u * half, 0))
+    def depth(u, v):
+        return -fwd * (0.11 + 0.03 * (1 - v))
+    return shell(name, 13, 15, front, depth, "fabric", 1)
+
+
+def seat_cushion(name, xb, xf, yc, w, z0=0.30, ztop=0.44, bolster=0.06):
+    """cushion: thigh bolsters rise 6 cm at the sides, front edge rolls down 3 cm, slight dip in the middle."""
+    def front(u, v):
+        x = xb + (xf - xb) * v
+        z = ztop + bolster * abs(u) ** 4 - 0.03 * max(0, (v - 0.85) / 0.15) ** 2 - 0.012 * (1 - abs(u) ** 2) * math.sin(math.pi * v)
+        return Vector((x, yc + u * w / 2, z))
+    def depth(u, v):
+        return Vector((0, 0, -(ztop - z0)))
+    return shell(name, 13, 11, front, depth, "fabric", 1)
+
+
+def dash_body():
+    """dashboard lofted across the car. Driver-facing edge measured from the picture: behind the steering wheel
+    at py 335, centre stack bulges back to py 395 between px 470-620, passenger side py 330 (chrome trim).
+    Top: 0.83 at the windscreen, 0.97 at the edge, gauge hood 1.04 over px 300-450 (driver)."""
+    xf = P(0, 95)[0]
+    def edge_py(px):
+        if 470 <= px <= 620:
+            t = min(px - 470, 620 - px) / 25.0
+            return 335 + 60 * min(1, t)
+        return 335 if px < 470 else 330
+    def top_z(px):
+        if 300 <= px <= 450:
+            t = min(px - 300, 450 - px) / 20.0
+            return 0.97 + 0.07 * min(1, t)
+        return 0.97
+    def front(u, v):            # u across (driver -> passenger), v from the windscreen (0) to the edge (1)
+        px = 200 + (u + 1) / 2 * (888 - 200)
+        xe = P(0, edge_py(px))[0]
+        x = xf + (xe - xf) * v
+        z = 0.83 + (top_z(px) - 0.83) * math.sin(min(1, v * 1.15) * math.pi / 2)
+        return Vector((x, P(px, 0)[1], z))
+    def depth(u, v):
+        return Vector((0, 0, -(0.42 if v > 0.5 else 0.30)))
+    return shell("dash_main", 41, 12, front, depth, "plastic", 1)
+
+
 # ------------------------------------------------------------------ parts
 def backrest(name, base_x, yc, width, height, recline, base_z, thick=0.14, sub=1):
     """upright back built at the origin, tilted back around its bottom edge, then placed with that edge at base_x."""
