@@ -39,7 +39,7 @@
     (bind car (Utilities|Array|Get(acopy) (Variables|Default|GetCars) i))
     (bind pos (Transformation|GetActorLocation :self car))
     (if (> (Math|Vector|VectorLength (- pos ploc)) 18000.0)
-      (CallFunction|DropCar i)
+      (CallFunction|DropCar :I i)
       (else
         (bind l (Utilities|Array|Get(acopy) (Variables|Default|GetCL) i))
         (bind k (Utilities|Array|Get(acopy) (Variables|Default|GetCK) i))
@@ -86,6 +86,6 @@
                     :Item (Utilities|Array|Get(acopy) (Variables|Default|GetNL) (+ (Utilities|Array|Get(acopy) (Variables|Default|GetNS) l) (Math|Random|RandomIntegerinRange 0 (- nc 1)))))
                   (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCK) :Index i :Item -1)
                   (else
-                    (CallFunction|DropCar i))))))
+                    (CallFunction|DropCar :I i))))))
           (else
             (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCS) :Index i :Item s2)))))))
