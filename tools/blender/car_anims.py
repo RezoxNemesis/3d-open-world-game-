@@ -63,6 +63,7 @@ def reset():
 
 
 reset()
+REST_FOOT = {s: (MW @ pb["foot_" + s].matrix).to_3x3() for s in ("l", "r")}
 REST_PELVIS = MW @ pb["pelvis"].matrix                     # world rest matrix of the pelvis
 PH = REST_PELVIS.to_translation().z                        # standing pelvis height above the feet
 ANK = wpos("foot_l").z                                     # ankle height when standing
@@ -296,12 +297,16 @@ def pose_at(t, extra=None):
     for s in ("l", "r"):
         ft = C(foot_target(s, t)) if not (extra and "feet" in extra) else C(extra["feet"][s])
         two_bone("foot_" + s, ft, fwd * 1.0 + V((0, 0, 0.4)) + side_axis(H) * (0.15 if s == "l" else -0.15))
-        # foot: point along the character's heading (or towards the pedal), sole flat-ish
-        toe_dir = (wpos("ball_" + s) - wpos("foot_" + s))
-        want = fwd + V((0, 0, -0.35 if seated else -0.25))
-        if foot_target(s, t).z > ZG + ANK + 0.05 and not seated:
-            want = fwd + V((0, 0, -0.6))
-        turn_bone("foot_" + s, toe_dir, want)
+        # foot: its rest (flat) orientation turned to the heading; toes up on the pedals, a little down in the air
+        M = MW @ pb["foot_" + s].matrix
+        rot = Matrix.Rotation(math.radians(H), 3, "Z") @ REST_FOOT[s]
+        pb["foot_" + s].matrix = MWI @ (Matrix.Translation(M.to_translation()) @ rot.to_4x4())
+        bpy.context.view_layer.update()
+        fz = (C(foot_target(s, t)) if not (extra and "feet" in extra) else C(extra["feet"][s])).z
+        if seated and fz > C((0, 0, 0)).z - 0.02:
+            rot_about("foot_" + s, side_axis(H), -22.0 if s == "r" else -12.0)
+        elif fz > C((0, 0, ZG + ANK + 0.04)).z:
+            rot_about("foot_" + s, side_axis(H), 12.0)
     # arms
     hts = hand_targets(t) if not extra else extra.get("hands", hand_targets(t))
     for s in ("l", "r"):
