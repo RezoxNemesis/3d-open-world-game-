@@ -1,0 +1,61 @@
+"""Blender CLI: build realistic city people with MPFB (MakeHuman for Blender) and export each as a glb with the
+MPFB "game engine" rig (Unreal mannequin bone names), ready for forge_to_manny.py and Unreal.
+
+blender -b -P mpfb_people.py -- <people.json> <out_dir> [name ...]
+people.json: list of {"name", "gender", "age", "muscle", "weight", "height", "race": {asian, caucasian, african},
+                      "skin", "hair", "eyebrows", "clothes": [...]}
+Runs one person per Blender process when names are given (keeps memory low)."""
+import bpy, json, os, sys
+
+a = sys.argv[sys.argv.index("--") + 1:]
+spec_file, out_dir, only = a[0], a[1], set(a[2:])
+from mpfb.services.humanservice import HumanService
+from mpfb.services.assetservice import AssetService
+
+people = json.load(open(spec_file))
+os.makedirs(out_dir, exist_ok=True)
+
+
+def build(p):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    info = HumanService._create_default_human_info_dict()
+    info["name"] = p["name"]
+    info["phenotype"].update({k: p[k] for k in ("gender", "age", "muscle", "weight", "height", "proportions") if k in p})
+    if "race" in p:
+        info["phenotype"]["race"] = p["race"]
+    info["rig"] = "game_engine"
+    info["eyes"] = "low-poly/low-poly.mhclo"
+    info["eyebrows"] = f'{p.get("eyebrows", "eyebrow001")}/{p.get("eyebrows", "eyebrow001")}.mhclo'
+    info["eyelashes"] = "eyelashes01/eyelashes01.mhclo"
+    info["teeth"] = "teeth_base/teeth_base.mhclo"
+    if p.get("hair"):
+        info["hair"] = f'{p["hair"]}/{p["hair"]}.mhclo'
+    info["clothes"] = [f"{c}/{c}.mhclo" for c in p.get("clothes", [])]
+    info["skin_mhmat"] = f'{p["skin"]}/{p["skin"]}.mhmat'
+    info["skin_material_type"] = "GAMEENGINE"
+    info["eyes_material_type"] = "GAMEENGINE"
+    info["clothes_material_type"] = "GAMEENGINE"
+    st = HumanService.get_default_deserialization_settings()
+    st["subdiv_levels"] = 0
+    st["scale"] = 0.1
+    st["detailed_helpers"] = False
+    base = HumanService.deserialize_from_dict(info, st)
+    # bake shape keys so the export keeps the final body shape
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and o.data.shape_keys:
+            bpy.context.view_layer.objects.active = o
+            o.shape_key_add(name="baked", from_mix=True)
+            keys = o.data.shape_keys.key_blocks
+            for k in list(keys)[:-1]:
+                o.shape_key_remove(k)
+            o.shape_key_remove(o.data.shape_keys.key_blocks[0])
+    out = os.path.join(out_dir, p["name"] + ".glb")
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True,
+                              export_animations=False, export_skins=True, export_morph=False)
+    print("MPFB_OK", out, len([o for o in bpy.data.objects if o.type == "MESH"]))
+
+
+for p in people:
+    if not only or p["name"] in only:
+        build(p)

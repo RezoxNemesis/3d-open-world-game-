@@ -54,6 +54,9 @@ for o in [o for o in new if o.type == "MESH" and len(o.vertex_groups) == 0]:
     bpy.data.objects.remove(o)
 bpy.context.view_layer.update()
 
+# rigs that already use Unreal mannequin bone names (MPFB "game engine" rig) map onto themselves
+for b in manny.data.bones:
+    MAP.setdefault(b.name, b.name)
 mw_m = manny.matrix_world
 # Manny world-space bone heads/tails (rest)
 mh = {b.name: mw_m @ b.head_local for b in manny.data.bones}
