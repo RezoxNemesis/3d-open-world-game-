@@ -42,12 +42,12 @@ def new_obj(name, bm):
 
 MATS = {
     # name: (base rgba, metallic, roughness, extra)
-    "Paint": ((0.78, 0.36, 0.005, 1), 0.0, 0.18, {"coat": 1.0}),
+    "Paint": ((0.86, 0.40, 0.0, 1), 0.0, 0.16, {"coat": 1.0}),
     "Glass": ((0.08, 0.10, 0.11, 0.25), 0.0, 0.03, {"alpha": 0.25}),
     "Trim": ((0.025, 0.025, 0.028, 1), 0.0, 0.55, {}),
     "Chrome": ((0.9, 0.9, 0.92, 1), 1.0, 0.08, {}),
     "Rubber": ((0.02, 0.02, 0.02, 1), 0.0, 0.85, {}),
-    "Rim": ((0.6, 0.61, 0.63, 1), 1.0, 0.3, {}),
+    "Rim": ((0.80, 0.81, 0.83, 1), 1.0, 0.22, {}),
     "Headliner": ((0.55, 0.53, 0.5, 1), 0.0, 0.9, {}),
     "Dash": ((0.05, 0.05, 0.055, 1), 0.0, 0.6, {}),
     "Seat": ((0.09, 0.085, 0.08, 1), 0.0, 0.5, {}),
@@ -533,7 +533,7 @@ def build_details(body):
         p.append(rbox("tx_mirrorglass%d" % s, (0.775, s * 1.00, 1.06), (0.005, 0.15, 0.085), matname="Mirror", bevel=0.0))
     # roof sign
     p.append(rbox("tx_signbase", (-0.25, 0, 1.475), (0.40, 0.18, 0.03), matname="Trim", bevel=0.01))
-    p.append(rbox("tx_sign", (-0.25, 0, 1.56), (0.36, 0.14, 0.14), matname="SignLight", bevel=0.025, seg=3))
+    p.append(rbox("tx_sign", (-0.25, 0, 1.56), (0.36, 0.14, 0.14), matname="Trim", bevel=0.025, seg=3))
     p.append(rbox("tx_signcap", (-0.25, 0, 1.64), (0.38, 0.155, 0.025), matname="Trim", bevel=0.01))
     p.append(rbox("tx_signfoot", (-0.25, 0, 1.495), (0.38, 0.155, 0.03), matname="Trim", bevel=0.01))
     for sx in (1, -1):
@@ -557,7 +557,7 @@ def build_details(body):
         to.select_set(True)
         bpy.ops.object.convert(target="MESH")
         to = bpy.context.view_layer.objects.active
-        set_mats(to, ["Trim"])
+        set_mats(to, ["SignLight"])
         p.append(to)
     return p
 
@@ -569,9 +569,13 @@ def bumper(body, front):
         return None
     sx = 1 if front else -1
     x = loc.x + sx * 0.035
-    b = rbox("tx_bump%s" % ("F" if front else "R"), (x, 0, 0.40), (0.14, 1.80, 0.15), matname="Trim", bevel=0.05, seg=3)
-    c = rbox("tx_bumpc%s" % ("F" if front else "R"), (x + sx * 0.06, 0, 0.47), (0.03, 1.60, 0.018), matname="Chrome", bevel=0.008)
-    return join([b, c], "tx_bumper%s" % ("F" if front else "R"))
+    x = loc.x + sx * 0.012
+    b = rbox("tx_bump%s" % ("F" if front else "R"), (x, 0, 0.41), (0.10, 1.84, 0.17), matname="Paint", bevel=0.045, seg=4)
+    lip = rbox("tx_bumpl%s" % ("F" if front else "R"), (x + sx * 0.02, 0, 0.325), (0.08, 1.60, 0.03), matname="Trim", bevel=0.012)
+    parts = [b, lip]
+    if front:
+        parts.append(rbox("tx_intakeF", (x + 0.045, 0, 0.375), (0.02, 1.20, 0.06), matname="Trim", bevel=0.01))
+    return join(parts, "tx_bumper%s" % ("F" if front else "R"))
 
 
 def door_text(doors, name, text, z=0.64, size=0.075):
@@ -782,6 +786,10 @@ if __name__ == "__main__" or True:
             doors[dn] = join([doors[dn], tx], dn)
     # checker stripe: on every door (moves with it) and on the fixed fenders/quarters
     for dn, (x0, x1, sd) in DOORS.items():
+        loc, nor = hit(doors[dn], ((x0 + x1) / 2, sd * 2.0, 0.55), (0, -sd, 0))
+        if loc is not None:
+            rs = rbox(dn + "_rub", ((x0 + x1) / 2, loc.y + sd * 0.006, 0.55), (x1 - x0 - 0.03, 0.02, 0.035), matname="Trim", bevel=0.01)
+            doors[dn] = join([doors[dn], rs], dn)
         ck = checker_on(doors[dn], x0 + 0.01, x1 - 0.01, sd, dn + "_chk")
         if ck:
             doors[dn] = join([doors[dn], ck], dn)
