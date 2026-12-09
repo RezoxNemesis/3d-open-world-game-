@@ -186,9 +186,10 @@ else:
 def section(x):
     W, b, t, cr = lerp_keys(HW, x), lerp_keys(BOT, x), lerp_keys(TOP, x), lerp_keys(CROWN, x)
     h = t - b
-    half = [(0.0, b), (0.55 * W, b), (0.88 * W, b + 0.015), (0.975 * W, b + 0.10 * h), (W, b + 0.34 * h),
-            (W, b + 0.60 * h), (0.99 * W, b + 0.80 * h), (0.955 * W, b + 0.93 * h), (0.84 * W, t),
-            (0.45 * W, t + 0.8 * cr), (0.0, t + cr)]
+    # tight loops at the shoulder and the sill keep crisp character lines after smoothing
+    half = [(0.0, b), (0.55 * W, b), (0.90 * W, b + 0.01), (0.985 * W, b + 0.07 * h), (W, b + 0.30 * h),
+            (W, b + 0.66 * h), (0.997 * W, b + 0.84 * h), (0.985 * W, b + 0.905 * h), (0.93 * W, b + 0.965 * h),
+            (0.80 * W, t), (0.42 * W, t + 0.8 * cr), (0.0, t + cr)]
     ring = [(y, z) for (y, z) in half]                       # right side is -y? we go +y side first
     ring += [(-y, z) for (y, z) in reversed(half[1:-1])]     # other side
     return ring                                              # closed loop, len 20
