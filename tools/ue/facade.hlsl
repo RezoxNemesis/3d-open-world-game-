@@ -23,8 +23,14 @@ struct LCF {
 			c = d.y > 0.0 ? float3(0.85, 0.84, 0.8) : lerp(float3(0.32, 0.22, 0.15), float3(0.4, 0.38, 0.36), step(0.5, seed));
 		} else c = wallc * 0.65;
 		float fall = 1.0 - clamp(p.z / (depth * 1.3), 0.0, 0.75);
-		float3 lamp = lerp(float3(1.0, 0.78, 0.52), float3(0.85, 0.92, 1.0), step(0.72, frac(seed * 13.1)));
-		return c * fall * lerp(float3(0.16, 0.16, 0.16), lamp * 1.25, lit);
+		// warm tungsten, soft LED, the odd cool office / TV-blue room; brightness varies per room
+		float k = frac(seed * 13.1);
+		float3 lamp = k < 0.55 ? float3(1.0, 0.66, 0.36) : (k < 0.82 ? float3(1.0, 0.82, 0.6) : (k < 0.94 ? float3(0.8, 0.9, 1.0) : float3(0.45, 0.6, 1.0)));
+		lamp *= 0.35 + 0.65 * frac(seed * 5.7);
+		// curtains/blinds cover part of many windows
+		float blind = step(0.45, frac(seed * 3.3)) * step(1.0 - frac(seed * 9.1) * 0.7, f.y);
+		float3 lr = c * fall * lerp(float3(0.16, 0.16, 0.16), lamp * 1.1, lit);
+		return lerp(lr, lamp * lit * float3(0.55, 0.42, 0.3) + c * 0.05, blind);
 	}
 };
 LCF L;
@@ -96,7 +102,7 @@ if (win > 0.5 && frame < 0.5) {
 	float facing = clamp(-dot(viewW, n), 0.0, 1.0);
 	float see = style == 0 ? lerp(0.08, 0.35, facing) : 0.35;
 	alb = lerp(glass_t, inside, see + 0.4 * lit);
-	em = max(em, inside * lit * 1.4 + inside * 0.25 * (1.0 - Night) * (ground_floor ? 1.0 : 0.0));
+	em = max(em, inside * lit * 0.9 + inside * 0.25 * (1.0 - Night) * (ground_floor ? 1.0 : 0.0));
 	rough = style == 0 ? 0.03 : 0.06; metal = style == 0 ? 0.85 : 0.2; spec = 0.75;
 	alb = lerp(alb, lerp(tint * 0.3, float3(0.6, 0.5, 0.35), lit * 0.5), clamp(px * 0.6 - 0.2, 0.0, 0.8));
 } else if (frame > 0.5) {
