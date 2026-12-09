@@ -80,6 +80,27 @@ def build(p):
             alpha_in.default_value = 1.0
             m.surface_render_method = "DITHERED"
         bsdf.inputs["Roughness"].default_value = 0.55 if "body" in m.name else 0.75
+    # one skinned mesh per person (body, clothes, hair, eyes...) so Unreal gets a single skeletal mesh
+    arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in meshes:
+        for md in list(o.modifiers):
+            if md.type != "ARMATURE":
+                bpy.context.view_layer.objects.active = o
+                try:
+                    bpy.ops.object.modifier_apply(modifier=md.name)
+                except Exception:
+                    o.modifiers.remove(md)
+        am = next((md for md in o.modifiers if md.type == "ARMATURE"), None)
+        if am:
+            am.object = arm
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    body = next((o for o in meshes if o.name.endswith(".body")), meshes[0])
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    body.name = p["name"]
     out = os.path.join(out_dir, p["name"] + ".glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True,
