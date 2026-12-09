@@ -145,16 +145,11 @@ def seat(prefix, pcx, py_front, py_back, width_px):
     xtop = P(0, py_back)[0]
     h = 0.62
     recline = math.degrees(math.asin(min(0.6, (xbase - xtop) / h)))
-    parts = [box(prefix + "_cushion", xbase - 0.02, xf, yc - w / 2, yc + w / 2, 0.30, 0.44, "fabric", 0.04, 1)]
-    for s_ in (-1, 1):    # side bolsters of the cushion
-        yb = yc + s_ * (w / 2 - 0.045)
-        parts.append(box(prefix + "_bolster%d" % s_, xbase, xf - 0.03, yb - 0.045, yb + 0.045, 0.40, 0.50, "fabric", 0.03, 1))
-    back = backrest(prefix + "_back", xbase, yc, w * 0.96, h, recline, 0.42)
+    parts = [seat_cushion(prefix + "_cushion", xbase - 0.02, xf, yc, w)]
+    back = seat_back(prefix + "_back", xbase, yc, w * 0.96, h, recline, 0.42)
     parts.append(back)
-    for s_ in (-1, 1):    # back bolsters
-        bb = backrest(prefix + "_backbolster%d" % s_, xbase + 0.03, yc + s_ * (w / 2 - 0.04), 0.08, h * 0.8, recline, 0.44, thick=0.18)
-        parts.append(bb)
-    t = top_of(back, h)
+    r_ = math.radians(recline)
+    t = Vector((xbase - h * math.sin(r_), yc, 0.42 + h * math.cos(r_)))
     parts.append(box(prefix + "_headrest", t.x - 0.06, t.x + 0.05, yc - 0.13, yc + 0.13, t.z + 0.07, t.z + 0.26, "fabric", 0.04, 1))
     for s_ in (-1, 1):
         parts.append(cyl(prefix + "_hrpost%d" % s_, (t.x - 0.005, yc + s_ * 0.07, t.z + 0.03), 0.007, 0.09, (0, 0, 1), "chrome", 12))
@@ -170,13 +165,14 @@ def bench():
     xf = P(0, 885)[0]; xbase = P(0, 1070)[0]; xtop = P(0, 1215)[0]
     h = 0.60
     recline = math.degrees(math.asin(min(0.6, (xbase - xtop) / h)))
-    parts = [box("bench_cushion", xbase - 0.02, xf, yr, yl, 0.28, 0.44, "fabric", 0.04, 1)]
+    parts = [seat_cushion("bench_cushion", xbase - 0.02, xf, (yl + yr) / 2, (yl - yr), bolster=0.03)]
     for i, (pa, pb) in enumerate(((222, 435), (435, 650), (650, 862))):
         ya, yb = P(pa, 0)[1], P(pb, 0)[1]
         yc = (ya + yb) / 2
-        b = backrest("bench_back%d" % i, xbase, yc, (ya - yb) - 0.01, h, recline, 0.42)
+        b = seat_back("bench_back%d" % i, xbase, yc, (ya - yb) - 0.01, h, recline, 0.42, bolster=0.025)
         parts.append(b)
-        t = top_of(b, h)
+        r_ = math.radians(recline)
+        t = Vector((xbase - h * math.sin(r_), yc, 0.42 + h * math.cos(r_)))
         parts.append(box("bench_headrest%d" % i, t.x - 0.06, t.x + 0.05, yc - 0.12, yc + 0.12, t.z + 0.05, t.z + 0.20, "fabric", 0.04, 1))
     for i, pc in enumerate((470, 615)):     # red buckles in the picture
         y = P(pc, 0)[1]
@@ -190,16 +186,10 @@ def bench():
 def dash():
     xf, xb = P(0, 120)[0], P(0, 330)[0]
     yl, yr = P(200, 0)[1], P(888, 0)[1]
-    dm = box("dash_main", xb, xf, yr, yl, 0.42, 0.98, "plastic", 0.06, 1)
-    for v in dm.data.vertices:                      # top slopes down toward the windscreen
-        if v.co.z > 0 and v.co.x > 0:
-            v.co.z -= 0.16
-        if v.co.z < 0 and v.co.x < 0:              # knee area set back under the driver-facing edge
-            v.co.x += 0.10
-    parts = [dm]
+    parts = [dash_body()]
     # instrument cluster hood + gauges (driver side)
     gx, gy = P(370, 262)
-    parts.append(box("cluster_hood", gx - 0.06, gx + 0.08, gy - 0.20, gy + 0.20, 0.96, 1.03, "plastic", 0.02, 1))
+
     for k, pc in enumerate((330, 410)):
         y = P(pc, 0)[1]
         parts.append(cyl("gauge%d" % k, (gx - 0.055, y, 0.92), 0.055, 0.01, (1, 0, 0.35), "screen", 40))
