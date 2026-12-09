@@ -37,4 +37,9 @@
     (Rendering|Components|Light|SetIntensity :self f :NewIntensity (+ 3.0 (* 30.0 night))))
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
     :ParameterName "Night" :ParameterValue night)
-  (Variables|Default|SetNightNow night))
+  (Variables|Default|SetNightNow night)
+  ; night exposure: PPV_Night (tag NightPP, higher priority) keeps the camera from brightening the night into day
+  (for pp (Actor|GetAllActorswithTag :Tag "NightPP")
+    (bind ppv (Utilities|Casting|CastToPostProcessVolume :Object pp)
+      (:then (Class|PostProcessVolume|SetBlendWeight :self ppv :NewBlendWeight night))
+      (:CastFailed))))
