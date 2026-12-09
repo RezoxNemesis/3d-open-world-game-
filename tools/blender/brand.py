@@ -112,8 +112,15 @@ def logo_render(path, light=False):
     sc = bpy.data.scenes.new("LumenLogo"); win = bpy.context.window
     old = win.scene; win.scene = sc
     try:
-        e = emblem("logo_preview", 1.0); sc.collection.objects.link(e)
-        t = text_mesh("logo_word", "LUMEN", 0.22, "logo", 0.01, 1.6); sc.collection.objects.link(t)
+        ink = (0.04, 0.05, 0.07) if light else (0.95, 0.96, 0.98)
+        flat = mat("LumenLogoFlat", ink, 0.5, emit=ink, estr=1.0)
+        star = mat("LumenLogoStar", CYAN, 0.5, emit=CYAN, estr=1.0)
+        e = emblem("logo_preview", 1.0); e.data.materials[0] = flat; e.data.materials[1] = star
+        for c in list(e.users_collection):
+            c.objects.unlink(e)
+        sc.collection.objects.link(e)
+        t = text_mesh("logo_word", "LUMEN", 0.22, "logo", 0.01, 1.6); t.data.materials[0] = flat
+        sc.collection.objects.link(t)
         t.location = (0, -0.82, 0)
         cam = bpy.data.objects.new("lc", bpy.data.cameras.new("lc")); sc.collection.objects.link(cam); sc.camera = cam
         cam.data.type = "ORTHO"; cam.data.ortho_scale = 2.2; cam.location = (0, -0.18, 3)
@@ -123,7 +130,7 @@ def logo_render(path, light=False):
         sc.world = bpy.data.worlds.new("lw"); sc.world.use_nodes = True
         bg = (0.92, 0.93, 0.95, 1) if light else (0.012, 0.014, 0.02, 1)
         sc.world.node_tree.nodes["Background"].inputs[0].default_value = bg
-        sc.view_settings.view_transform = "Standard"
+        sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = 0.0
         for loc, en in (((-2, -2, 4), 900), ((2, 1, 3), 500)):
             l = bpy.data.objects.new("ll", bpy.data.lights.new("ll", "AREA")); l.data.energy = en; l.data.size = 2; l.location = loc
             l.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(l)

@@ -152,9 +152,9 @@ def wheel(tag, x, y):
             r0, r1 = 0.055, RIM_R - 0.012
             p0 = Vector((r0 * math.cos(a - s * 0.10), hub_y + 0.006, r0 * math.sin(a - s * 0.10)))
             p1 = Vector((r1 * math.cos(a), hub_y - 0.012, r1 * math.sin(a)))
-            o = bar("spoke_%s_%d_%d" % (tag, k, s), p0, p1, (0.036, 0.03), "rim", bevel=0.009)
+            o = bar("spoke_%s_%d_%d" % (tag, k, s), p0, p1, (0.03, 0.05), "rim", bevel=0.008)
             parts.append(o)
-            o2 = bar("spokeface_%s_%d_%d" % (tag, k, s), p0 + Vector((0, 0.014, 0)), p1 + Vector((0, 0.002, 0)), (0.022, 0.004), "rimface", bevel=0.0015)
+            o2 = bar("spokeface_%s_%d_%d" % (tag, k, s), p0 + Vector((0, 0.016, 0)), p1 + Vector((0, 0.004, 0)), (0.004, 0.036), "rimface", bevel=0.0015)
             parts.append(o2)
     parts.append(cyl("rim_centre_" + tag, (0, hub_y, 0), 0.07, 0.03, (0, 1, 0), "rim", 40, 0.06))
     parts.append(cyl("rim_cap_" + tag, (0, hub_y + 0.017, 0), 0.03, 0.006, (0, 1, 0), "rimface", 32))

@@ -467,11 +467,18 @@ def door_mirror(nm, s, bone):
     o = ib.obj("gt_mirror_" + nm, bm, "paint", 1)
     o.location = hc; o.rotation_euler = (0, 0, -s * math.radians(5))
     parts.append(link_body(o, bone))
-    g = place("gt_mirror_glass_" + nm, hc + Vector((-0.019, 0, 0)), (0.003, 0.196, 0.088), "tip",
-              rot=(0, 0, -s * math.radians(5)), bevel=0.012)
-    g["bone"] = bone; parts.append(g)
-    rep = place("gt_mirror_repeater_" + nm, hc + Vector((0.02, s * 0.05, -0.042)), (0.05, 0.10, 0.006), "amber",
-                rot=(0, math.radians(-15), -s * math.radians(5)), bevel=0.002)
+    # elliptical glass set just inside the flat back of the housing
+    bmg = bmesh.new(); ring_ = []
+    for i in range(40):
+        a = 2 * math.pi * i / 40
+        ring_.append(bmg.verts.new((0, 0.100 * math.cos(a), 0.049 * math.sin(a))))
+    bmg.faces.new(ring_)
+    bmesh.ops.solidify(bmg, geom=bmg.faces[:], thickness=0.002)
+    g = ib.obj("gt_mirror_glass_" + nm, bmg, "tip", 0, smooth_=False)
+    g.location = hc + Vector((-0.0185, 0, 0)); g.rotation_euler = (0, 0, -s * math.radians(5))
+    parts.append(link_body(g, bone))
+    rep = place("gt_mirror_repeater_" + nm, hc + Vector((0.012, s * 0.05, -0.052)), (0.035, 0.09, 0.004), "amber",
+                rot=(0, 0, -s * math.radians(5)), bevel=0.0015)
     rep["bone"] = bone; parts.append(rep)
     # arm from the base up and out into the housing
     a0 = base_c + Vector((0.0, s * 0.012, 0.012)); a1 = hc + Vector((0.01, -s * 0.085, -0.02))
@@ -494,9 +501,10 @@ def cabin_bits():
     zt = cr(ZR, 0.40) - 0.012
     parts.append(link_body(place("gt_rvm_mount", (0.40, 0, zt - 0.012), (0.07, 0.06, 0.025), "trim", bevel=0.008), "body"))
     parts.append(link_body(place("gt_rvm_sensor", (0.43, 0, zt - 0.008), (0.06, 0.10, 0.02), "trim", bevel=0.006), "body"))
-    stem = cb.tube("gt_rvm_stem", [Vector((0.39, 0, zt - 0.02)), Vector((0.36, 0, zt - 0.06)), Vector((0.335, 0, zt - 0.085))], 0.008, "trim", 10)
-    parts.append(link_body(stem, "body"))
     rc = Vector((0.315, 0.0, zt - 0.105)); yaw = math.radians(-9)      # turned a little toward the driver (+Y)
+    stem = cb.tube("gt_rvm_stem", [Vector((0.39, 0, zt - 0.02)), Vector((0.36, 0, zt - 0.055)), rc + Vector((0.018, 0, 0.012))], 0.008, "trim", 10)
+    parts.append(link_body(stem, "body"))
+    parts.append(link_body(cb.cyl("gt_rvm_ball", rc + Vector((0.018, 0, 0.012)), 0.012, 0.02, (1, 0, 0), "trim", 16), "body"))
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
         v.co.x *= 0.03; v.co.y *= 0.27; v.co.z *= 0.072 * (1 - 0.25 * abs(v.co.y) * 2 * (v.co.z < 0))
@@ -563,7 +571,7 @@ def brand_bits(bvh):
             brand.orient(t, Vector((x, s * 0.80, 0.0685)), (0, 0, 1), (0, s, 0))
             t["bone"] = "body"; parts.append(t)
     # cyan ambient strip under the dash top edge
-    strip = cb.tube("lumen_ambient_dash", [Vector((0.80, y, 0.655)) for y in [0.70 - 1.40 * i / 20 for i in range(21)]], 0.0035, "cyan_lit", 8)
+    strip = cb.tube("lumen_ambient_dash", [Vector((0.812, y, 0.652)) for y in [0.12 - 0.80 * i / 20 for i in range(21)]], 0.0035, "cyan_lit", 8)
     parts.append(link_body(strip, "body"))
     # brand colour on the calipers (shared platform material)
     cm = bpy.data.materials.get("Caliper")
