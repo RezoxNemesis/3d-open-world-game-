@@ -10,7 +10,23 @@ sc.render.resolution_x, sc.render.resolution_y = 1536, 1024
 if not sc.world:
     sc.world = bpy.data.worlds.new("w")
 sc.world.use_nodes = True
-sc.world.node_tree.nodes["Background"].inputs[1].default_value = 1.0
+bgn = sc.world.node_tree.nodes["Background"]
+bgn.inputs[0].default_value = (0.62, 0.63, 0.65, 1)      # bright photo studio, like the reference sheet
+bgn.inputs[1].default_value = 1.0
+try:
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = -0.3
+except Exception:
+    pass
+import bmesh
+gm = bpy.data.meshes.new("floor"); bm = bmesh.new()
+bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=30); bm.to_mesh(gm); bm.free()
+fl = bpy.data.objects.new("floor", gm); sc.collection.objects.link(fl)
+fm = bpy.data.materials.new("floor"); fm.use_nodes = True
+fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.55, 0.56, 0.58, 1)
+fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
+gm.materials.append(fm)
 for loc, en in (((4, -4, 5), 1500), ((-4, 3, 4), 800), ((0, 0, 6), 600)):
     l = bpy.data.objects.new("key", bpy.data.lights.new("key", "AREA"))
     l.data.energy = en; l.data.size = 4; l.location = loc

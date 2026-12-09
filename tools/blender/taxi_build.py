@@ -658,8 +658,9 @@ def build_handles(doors):
 # ------------------------------------------------------------------ wheel (centred at origin, axle along Y, outer face -Y)
 def build_wheel(name="tx_wheel"):
     bm = bmesh.new()
-    prof = [(0.255, 0.105), (0.30, 0.112), (0.355, 0.108), (0.383, 0.095), (0.393, 0.06), (0.393, -0.06),
-            (0.383, -0.095), (0.355, -0.108), (0.30, -0.112), (0.255, -0.105)]
+    # low-profile tyre on a big rim (18"), square shoulders like a real 235/55
+    prof = [(0.300, 0.106), (0.318, 0.114), (0.360, 0.116), (0.384, 0.110), (0.392, 0.094), (0.393, 0.07),
+            (0.393, -0.07), (0.392, -0.094), (0.384, -0.110), (0.360, -0.116), (0.318, -0.114), (0.300, -0.106)]
     seg = 48
     rings = []
     for i in range(seg):
@@ -675,8 +676,8 @@ def build_wheel(name="tx_wheel"):
         p_.use_smooth = True
     # rim: barrel + face with five spokes + hub
     parts = [tire]
-    barrel = cyl(name + "_barrel", (0, -0.10, 0), (0, 0.10, 0), 0.258, "Rim", seg=48)
-    inner = cyl(name + "_inner", (0, -0.105, 0), (0, 0.105, 0), 0.24, "Well", seg=48)
+    barrel = cyl(name + "_barrel", (0, -0.10, 0), (0, 0.10, 0), 0.303, "Rim", seg=48)
+    inner = cyl(name + "_inner", (0, -0.105, 0), (0, 0.105, 0), 0.285, "Well", seg=48)
     boolean(barrel, inner)
     delete(inner)
     parts.append(barrel)
@@ -685,9 +686,10 @@ def build_wheel(name="tx_wheel"):
     for k in range(10):                       # five split (double) spokes like the reference alloy
         a = 2 * math.pi * (k // 2) / 5 + (0.13 if k % 2 else -0.13)
         d = Vector((math.cos(a), 0, math.sin(a)))
-        parts.append(rbox(name + "_spoke%d" % k, d * 0.165 + Vector((0, -0.075, 0)), (0.19, 0.03, 0.038),
+        parts.append(rbox(name + "_spoke%d" % k, d * 0.19 + Vector((0, -0.08, 0)), (0.215, 0.03, 0.042),
                           rot=(0, -math.degrees(a), 0), matname="Rim", bevel=0.012))
-    parts.append(cyl(name + "_disc", (0, 0.02, 0), (0, 0.04, 0), 0.245, "Well", seg=48))
+    parts.append(cyl(name + "_disc", (0, 0.02, 0), (0, 0.04, 0), 0.29, "Well", seg=48))
+    parts.append(torus(name + "_lip", Vector((0, -0.103, 0)), 0.296, 0.008, Vector((0, 1, 0)), "Rim", seg=48, rseg=8))
     return parts
 
 
