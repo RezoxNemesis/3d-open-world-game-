@@ -522,7 +522,7 @@ def build_details(body):
         p.append(on_surface("tx_slat%d" % k, body, 0.0, 0.64 + dz, 0.010, 0.05, 0.78, 0.010, "Chrome", bevel=0.003))
     p.append(on_surface("tx_plateF", body, 0.0, 0.40, -0.112, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
     p.append(on_surface("tx_platerecR", body, 0.0, 0.66, 0.018, 0.05, 0.58, 0.17, "Trim", front=False))
-    p.append(on_surface("tx_plateR", body, 0.0, 0.66, 0.002, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
+    p.append(on_surface("tx_plateR", body, 0.0, 0.66, -0.006, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
     p.append(on_surface("tx_trunklip", body, 0.0, 0.93, 0.010, 0.05, 1.10, 0.018, "Chrome", front=False, bevel=0.005))
     p.append(bumper(body, False))
     p.append(bumper(body, True))
