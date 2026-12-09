@@ -1,0 +1,48 @@
+"""blender -b interior_v3.blend -P interior_render3.py -- out_dir
+Renders the interior from the same three viewpoints as the owner's reference pictures (side / top / front)
+plus a 3/4 view, framed with the same metres-per-pixel the measurements used."""
+import bpy, sys, os, math
+from mathutils import Vector
+out = sys.argv[sys.argv.index("--") + 1]; os.makedirs(out, exist_ok=True)
+sc = bpy.context.scene
+names = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in names else "BLENDER_EEVEE"
+sc.render.film_transparent = False
+if not sc.world: sc.world = bpy.data.worlds.new("w")
+sc.world.use_nodes = True; sc.world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+sc.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+sc.view_settings.exposure = 0.3
+for o in list(sc.objects):
+    if o.type == "LIGHT" or (o.type == "CAMERA"):
+        bpy.data.objects.remove(o, do_unlink=True)
+for loc, en, sz in (((2.5, 2.5, 3.5), 900, 3), ((-2.0, -2.5, 3.0), 500, 3), ((0, 0, 4), 700, 4), ((3.5, -1.5, 1.2), 300, 2)):
+    l = bpy.data.objects.new("k", bpy.data.lights.new("k", "AREA")); l.data.energy = en; l.data.size = sz; l.location = loc
+    l.rotation_euler = (Vector((0, 0, 0.4)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(l)
+cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam
+cam.data.clip_end = 50
+
+
+def render(name, rx, ry):
+    sc.render.resolution_x, sc.render.resolution_y = rx, ry
+    sc.render.filepath = os.path.join(out, name); bpy.ops.render.render(write_still=True)
+
+
+# side: reference crop 1104 x 440 px at 3.3 mm/px, centre X 0.020 Z 0.281, looking from the driver side
+cam.data.type = "ORTHO"; cam.data.ortho_scale = 1104 * 0.0033
+cam.location = (0.0204, 6.0, 0.281); cam.rotation_euler = (math.pi / 2, 0, math.pi)
+render("side.png", 1104, 440)
+# top: 580 px wide at 3.69 mm/px across; along the car 3.33 mm/px (picture is stretched, fixed in the sheet)
+cam.data.ortho_scale = 580 * 0.00369
+cam.location = (0.028, 0.0074, 6.0); cam.rotation_euler = (0, 0, -math.pi / 2)
+render("top.png", 580, int(887 * 0.00333 / 0.00369))
+# front, elevated like the reference
+cam.data.type = "PERSP"; cam.data.lens = 32
+cam.location = (3.05, 0.0, 2.05)
+cam.rotation_euler = (Vector((0.05, 0, 0.42)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+render("front.png", 1536, 1024)
+cam.location = (2.2, 2.3, 1.75)
+cam.rotation_euler = (Vector((-0.2, 0, 0.35)) - Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
+cam.data.lens = 26
+render("three_quarter.png", 1536, 1024)
+print("RENDER_OK")
