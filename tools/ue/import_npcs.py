@@ -10,7 +10,7 @@ NAMES = ['businessman', 'construction_worker', 'delivery_worker', 'elderly_woman
          'tourist', 'vendor', 'woman_pedestrian']
 
 
-def import_one(n):
+def import_one(n, src=SRC, dst=DST):
     ui = unreal.FbxImportUI()
     ui.set_editor_property('import_mesh', True)
     ui.set_editor_property('import_as_skeletal', True)
@@ -24,8 +24,8 @@ def import_one(n):
     sk.set_editor_property('import_morph_targets', False)
     sk.set_editor_property('update_skeleton_reference_pose', False)
     t = unreal.AssetImportTask()
-    t.set_editor_property('filename', f'{SRC}/SKM_{n}.fbx')
-    t.set_editor_property('destination_path', f'{DST}/{n}')
+    t.set_editor_property('filename', f'{src}/SKM_{n}.fbx')
+    t.set_editor_property('destination_path', f'{dst}/{n}')
     t.set_editor_property('destination_name', f'SKM_{n}')
     t.set_editor_property('automated', True)
     t.set_editor_property('replace_existing', True)
@@ -60,3 +60,38 @@ def textures(n):
         sk.set_editor_property('materials', ms)
         unreal.EditorAssetLibrary.save_loaded_asset(sk, False)
     return [p for p in paths]
+
+
+MPFB_SRC = os.path.expanduser('~/Games/LumenNYC/work/mpfb_manny')
+MPFB_GLB = os.path.expanduser('~/Games/LumenNYC/work/mpfb')
+MPFB_DST = '/Game/NYC/People/City'
+
+
+def mpfb_one(n):
+    """MPFB person: skeletal mesh from the Manny fbx, materials (with textures) from the original glb, matched by name."""
+    paths = import_one(n, MPFB_SRC, MPFB_DST)
+    t = unreal.AssetImportTask()
+    t.set_editor_property('filename', f'{MPFB_GLB}/{n}.glb')
+    t.set_editor_property('destination_path', f'{MPFB_DST}/{n}/src')
+    t.set_editor_property('automated', True)
+    t.set_editor_property('replace_existing', True)
+    t.set_editor_property('save', True)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    mats = {}
+    for p in t.get_editor_property('imported_object_paths'):
+        a = unreal.load_asset(p)
+        if isinstance(a, unreal.MaterialInterface):
+            mats[a.get_name().lower()] = a
+    sk = unreal.load_asset(f'{MPFB_DST}/{n}/SKM_{n}')
+    ms = sk.get_editor_property('materials')
+    hit = 0
+    for m in ms:
+        slot = str(m.get_editor_property('material_slot_name')).lower()
+        best = next((v for k, v in mats.items() if k == slot or k.replace('.', '_') == slot.replace('.', '_')), None)
+        if best is None:
+            best = next((v for k, v in mats.items() if slot.split('_')[-1] in k), None)
+        if best:
+            m.set_editor_property('material_interface', best); hit += 1
+    sk.set_editor_property('materials', ms)
+    unreal.EditorAssetLibrary.save_loaded_asset(sk, False)
+    return hit, len(ms), sorted(mats)
