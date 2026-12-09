@@ -75,6 +75,9 @@ def build():
         "  " + between(26, 29.9, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % TCAR),
         "  " + at(27.0, shot()), "  " + at(28.6, shot()), "  " + at(29.7, shot()),
         "  " + at(12, shot()),
+        # walk cycle burst: 24 frames, 0.08 s apart, straight walk from behind (inspected as a clip)
+        "  " + between(3.0, 5.2, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (.yaw (Transformation|GetActorRotation pawn))))'),
+        ] + ["  " + at(round(3.2 + 0.08 * i, 2), '(Development|ExecuteConsoleCommand :Command "HighResShot 960x540")') for i in range(24)] + [
         "  " + at(20, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         "  " + at(95, '(Development|ExecuteConsoleCommand :Command "ProfileGPU")'),
         # motorbike
