@@ -23,6 +23,13 @@ MAP = {
     "LeftUpLeg": "thigh_l", "LeftLeg": "calf_l", "LeftFoot": "foot_l", "LeftToeBase": "ball_l",
     "RightUpLeg": "thigh_r", "RightLeg": "calf_r", "RightFoot": "foot_r", "RightToeBase": "ball_r",
 }
+# MakeHuman "game engine" rig (the Forge NPCs)
+MAP.update({"root": "pelvis", "spine05": "spine_01", "spine03": "spine_03", "spine02": "spine_05",
+            "neck01": "neck_01", "head": "head"})
+for s_, s in ((".L", "l"), (".R", "r")):
+    MAP.update({"clavicle" + s_: "clavicle_" + s, "upperarm01" + s_: "upperarm_" + s, "lowerarm01" + s_: "lowerarm_" + s,
+                "wrist" + s_: "hand_" + s, "upperleg01" + s_: "thigh_" + s, "lowerleg01" + s_: "calf_" + s,
+                "foot" + s_: "foot_" + s, "toe1-1" + s_: "ball_" + s})
 for side, s in (("Left", "l"), ("Right", "r")):
     for f, m in (("Thumb", "thumb"), ("Index", "index"), ("Middle", "middle"), ("Ring", "ring"), ("Pinky", "pinky")):
         for i in (1, 2, 3):
@@ -42,7 +49,9 @@ before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=forge_glb)
 new = [o for o in bpy.data.objects if o not in before]
 farm = next(o for o in new if o.type == "ARMATURE")
-fmesh = [o for o in new if o.type == "MESH"]
+fmesh = [o for o in new if o.type == "MESH" and len(o.vertex_groups) > 0]
+for o in [o for o in new if o.type == "MESH" and len(o.vertex_groups) == 0]:
+    bpy.data.objects.remove(o)
 bpy.context.view_layer.update()
 
 mw_m = manny.matrix_world
