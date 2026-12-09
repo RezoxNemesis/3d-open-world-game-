@@ -31,20 +31,20 @@
       (Utilities|IsValid (Variables|Default|GetTarget)
         (:"Is Valid"
           (Variables|Default|SetDriver pawn)
-          (Collision|SetActorEnableCollision pawn false)
+          (Collision|SetActorEnableCollision (Variables|Default|GetDriver) false)
           (Pawn|Possess pc (Variables|Default|GetTarget))
           (Input|AddMappingContext sub "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" 1 "(bIgnoreAllPressedKeysUntilRelease=True,bForceImmediately=False,bNotifyUserSettings=False)")
           (Input|AddMappingContext sub "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" 1 "(bIgnoreAllPressedKeysUntilRelease=True,bForceImmediately=False,bNotifyUserSettings=False)")
           (bind bike (Utilities|Casting|CastToBP_Motorbike :Object (Variables|Default|GetTarget))
             (:then
-              (Transformation|AttachActorToComponent :self pawn :Parent (Class|BPMotorbike|GetLean bike) :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
-              (Transformation|SetActorRelativeLocation :self pawn :NewRelativeLocation (Math|Vector|MakeVector -31.3 0.0 94.3))
-              (Transformation|SetActorRelativeRotation :self pawn :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
-              (bind hc (Utilities|Casting|CastToCharacter :Object pawn)
+              (Transformation|AttachActorToComponent :self (Variables|Default|GetDriver) :Parent (Class|BPMotorbike|GetLean bike) :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
+              (Transformation|SetActorRelativeLocation :self (Variables|Default|GetDriver) :NewRelativeLocation (Math|Vector|MakeVector -31.3 0.0 94.3))
+              (Transformation|SetActorRelativeRotation :self (Variables|Default|GetDriver) :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+              (bind hc (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
                 (:then
                   (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement hc))
                   (Components|Animation|PlayAnimation :self (Class|Character|GetMesh hc) :NewAnimToPlay "/Game/Lumen/Anims/A_Ride.A_Ride" :bLooping true))
                 (:CastFailed)))
             (:CastFailed
-              (Rendering|SetActorHiddenInGame :self pawn :bNewHidden true))))
+              (Rendering|SetActorHiddenInGame :self (Variables|Default|GetDriver) :bNewHidden true))))
         (:"Is Not Valid")))))
