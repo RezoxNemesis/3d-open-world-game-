@@ -146,3 +146,42 @@ def entry_cam():
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     EAL.save_loaded_asset(bp)
     return {"yaw": yaw, "pitch": pitch}
+
+
+CAMS_EXTRA = {
+    # name: (eye, look, fov, tag)  car-space UE cm
+    "HoodCam": ((95, 0, 92), (900, 0, 60), 80.0, "HoodCam"),
+    "RearCam": ((-215, 0, 95), (-1200, 0, 40), 75.0, "RearCam"),
+}
+
+
+def view_cams():
+    """hood camera and a look-behind camera; tag the template's FrontCamera as the cockpit camera."""
+    import math
+    bp = unreal.load_asset(f"{DIR}/BP_LumenGT")
+    hs = _handles(bp)
+    root = [h for n, (h, o) in hs.items() if n.startswith("Default__")][0]
+    for name, (eye, look, fov, tag) in CAMS_EXTRA.items():
+        if name in hs:
+            SDS.delete_subobject(root, hs[name][0], bp)
+        p = unreal.AddNewSubobjectParams()
+        p.set_editor_property("parent_handle", hs["VehicleMesh"][0])
+        p.set_editor_property("new_class", unreal.CameraComponent)
+        p.set_editor_property("blueprint_context", bp)
+        h, _ = SDS.add_new_subobject(p)
+        SDS.rename_subobject(h, unreal.Text(name))
+        o = LIB.get_object(LIB.get_data(h))
+        e, l = unreal.Vector(*eye), unreal.Vector(*look)
+        d = l - e
+        o.set_editor_property("relative_location", e)
+        o.set_editor_property("relative_rotation", unreal.Rotator(0, math.degrees(math.atan2(d.z, (d.x ** 2 + d.y ** 2) ** 0.5)), math.degrees(math.atan2(d.y, d.x))))
+        o.set_editor_property("field_of_view", fov)
+        o.set_editor_property("auto_activate", False)
+        o.set_editor_property("component_tags", [tag])
+        hs = _handles(bp)
+    if "FrontCamera" in hs:
+        hs["FrontCamera"][1].set_editor_property("component_tags", ["CockpitCam"])
+        hs["FrontCamera"][1].set_editor_property("field_of_view", 78.0)
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    EAL.save_loaded_asset(bp)
+    return sorted(hs.keys())
