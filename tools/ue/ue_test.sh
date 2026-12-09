@@ -29,7 +29,7 @@ echo "game done $(date +%T) after $(( $(date +%s) - $(cat $OUT/start) )) s"
 L="$P/Saved/Logs/LumenCityUE.log"
 cp "$L" "$OUT/game.log"
 cp -r "$P/Saved/Profiling/FPSChartStats" "$OUT/" 2>/dev/null
-cp "$P"/Saved/Screenshots/Linux/*.png "$OUT/" 2>/dev/null
+find "$P/Saved/Screenshots" -name "*.png" -newer "$OUT/start" -exec cp {} "$OUT/" ;
 {
   echo "== AUTOTEST"; grep "AUTOTEST" "$L" | sed 's/.*AUTOTEST/AUTOTEST/' | awk 'NR%5==1'
   echo "== FPS"; grep -hE "FPS average|GPU frametime|GameThread frametime|RenderThread frametime|syncs missed|Avg. hitch" "$OUT"/FPSChartStats/*/*.log 2>/dev/null
