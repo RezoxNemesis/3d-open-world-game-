@@ -12,9 +12,20 @@ SRC, OUT, PREV = argv[0], argv[1], argv[2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=SRC)
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
-body = max([o for o in bpy.data.objects if o.type == "MESH"], key=lambda o: len(o.data.vertices))
-for o in [o for o in bpy.data.objects if o.type == "MESH" and o != body]:
-    bpy.data.objects.remove(o)
+meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+print("MESHES", [(o.name, len(o.data.vertices)) for o in meshes])
+# the MetaHuman body comes in as several parts (torso, arms, legs...); keep LOD0 parts only and join them
+meshes = [o for o in meshes if "LOD" not in o.name.upper() or "LOD0" in o.name.upper()]
+bpy.ops.object.select_all(action="DESELECT")
+for o in meshes:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = meshes[0]
+bpy.ops.object.join()
+body = bpy.context.view_layer.objects.active
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.remove_doubles(threshold=0.0001)
+bpy.ops.object.mode_set(mode="OBJECT")
 print("BODY", body.name, len(body.data.vertices), "dims", tuple(round(d, 3) for d in body.dimensions))
 
 GROUPS = {g.index: g.name for g in body.vertex_groups}
