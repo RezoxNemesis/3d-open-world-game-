@@ -61,8 +61,9 @@ MATS = {
     "SignLight": ((0.95, 0.92, 0.8, 1), 0.0, 0.2, {"emit": (1, 0.95, 0.75)}),
     "Plate": ((0.92, 0.88, 0.6, 1), 0.0, 0.5, {}),
     "Gauge": ((0.02, 0.02, 0.03, 1), 0.0, 0.2, {"emit": (0.2, 0.5, 1.0)}),
-    "Partition": ((0.8, 0.85, 0.9, 0.15), 0.0, 0.05, {"alpha": 0.15}),
+    "Partition": ((0.12, 0.14, 0.15, 0.10), 0.0, 0.03, {"alpha": 0.10}),
     "Lens": ((0.95, 0.95, 0.97, 0.12), 0.0, 0.02, {"alpha": 0.12}),
+    "TailDark": ((0.25, 0.01, 0.01, 1), 0.0, 0.08, {}),
     "Checker": ((0.012, 0.012, 0.012, 1), 0.0, 0.35, {}),
     "MeterRed": ((0.9, 0.02, 0.01, 1), 0.0, 0.2, {"emit": (1, 0.05, 0.02)}),
     "Leather": ((0.03, 0.028, 0.026, 1), 0.0, 0.42, {}),
@@ -252,7 +253,7 @@ def build_greenhouse():
         s = rz - base
         half = []
         for k, f in enumerate(fr):
-            y = 0.875 - (0.875 - 0.70) * f ** 1.3
+            y = 0.812 - (0.812 - 0.665) * f ** 1.3
             half.append((y, base + s * f))
         half += [(0.36, rz + 0.012), (0.0, rz + 0.016)]
         ring = half + [(-y, z) for (y, z) in reversed(half[:-1])]
@@ -509,16 +510,22 @@ def build_details(body):
             p.append(on_surface("tx_bulb%d%d" % (s, k), body, s * yy, 0.705, 0.010, 0.05, 0.085, 0.07, "HeadLight", bevel=0.02))
         p.append(on_surface("tx_head%d" % s, body, s * 0.64, 0.705, 0.006, 0.05, 0.33, 0.105, "Lens"))
         p.append(on_surface("tx_ind%d" % s, body, s * 0.76, 0.56, 0.010, 0.04, 0.12, 0.05, "Indicator"))
-        p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.014, 0.05, 0.30, 0.14, "TailLight", front=False))
-        p.append(on_surface("tx_rev%d" % s, body, s * 0.50, 0.86, 0.010, 0.04, 0.10, 0.06, "HeadLight", front=False))
+        p.append(on_surface("tx_tailbez%d" % s, body, s * 0.64, 0.86, 0.020, 0.05, 0.40, 0.17, "Chrome", front=False))
+        p.append(on_surface("tx_tail%d" % s, body, s * 0.68, 0.86, 0.012, 0.05, 0.30, 0.15, "TailDark", front=False))
+        p.append(on_surface("tx_tailin%d" % s, body, s * 0.70, 0.875, 0.008, 0.05, 0.20, 0.07, "TailLight", front=False, bevel=0.01))
+        p.append(on_surface("tx_tailamb%d" % s, body, s * 0.70, 0.815, 0.008, 0.05, 0.20, 0.03, "Indicator", front=False, bevel=0.005))
+        p.append(on_surface("tx_rev%d" % s, body, s * 0.485, 0.86, 0.012, 0.05, 0.08, 0.15, "Lens", front=False))
+        p.append(on_surface("tx_revin%d" % s, body, s * 0.485, 0.86, 0.016, 0.05, 0.06, 0.12, "HeadLight", front=False))
     p.append(on_surface("tx_grilleframe", body, 0.0, 0.64, 0.022, 0.05, 0.86, 0.16, "Chrome", bevel=0.012))
     p.append(on_surface("tx_grille", body, 0.0, 0.64, 0.015, 0.05, 0.80, 0.13, "Trim"))
     for k, dz in enumerate((-0.045, -0.015, 0.015, 0.045)):
         p.append(on_surface("tx_slat%d" % k, body, 0.0, 0.64 + dz, 0.010, 0.05, 0.78, 0.010, "Chrome", bevel=0.003))
-    p.append(on_surface("tx_intake", body, 0.0, 0.42, 0.015, 0.05, 1.10, 0.12, "Trim"))
-    p.append(on_surface("tx_plateF", body, 0.0, 0.50, 0.035, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
-    p.append(on_surface("tx_plateR", body, 0.0, 0.70, 0.02, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
-    p.append(on_surface("tx_bumpR", body, 0.0, 0.48, 0.015, 0.05, 1.40, 0.06, "Trim", front=False))
+    p.append(on_surface("tx_plateF", body, 0.0, 0.40, -0.112, 0.012, 0.52, 0.12, "Plate", bevel=0.004))
+    p.append(on_surface("tx_platerecR", body, 0.0, 0.66, 0.018, 0.05, 0.58, 0.17, "Trim", front=False))
+    p.append(on_surface("tx_plateR", body, 0.0, 0.66, 0.002, 0.012, 0.52, 0.12, "Plate", front=False, bevel=0.004))
+    p.append(on_surface("tx_trunklip", body, 0.0, 0.93, 0.010, 0.05, 1.10, 0.018, "Chrome", front=False, bevel=0.005))
+    p.append(bumper(body, False))
+    p.append(bumper(body, True))
     # side mirrors: housing + mirror glass on the back face
     for s in (1, -1):
         p.append(rbox("tx_mirror%d" % s, (0.84, s * 1.00, 1.06), (0.12, 0.17, 0.10), matname="Paint", bevel=0.03, seg=3))
@@ -527,10 +534,16 @@ def build_details(body):
     # roof sign
     p.append(rbox("tx_signbase", (-0.25, 0, 1.475), (0.40, 0.18, 0.03), matname="Trim", bevel=0.01))
     p.append(rbox("tx_sign", (-0.25, 0, 1.56), (0.36, 0.14, 0.14), matname="SignLight", bevel=0.025, seg=3))
+    p.append(rbox("tx_signcap", (-0.25, 0, 1.64), (0.38, 0.155, 0.025), matname="Trim", bevel=0.01))
+    p.append(rbox("tx_signfoot", (-0.25, 0, 1.495), (0.38, 0.155, 0.03), matname="Trim", bevel=0.01))
     for sx in (1, -1):
         t = bpy.data.curves.new("tx_txt", "FONT")
         t.body = "TAXI"
-        t.size = 0.085
+        t.size = 0.10
+        try:
+            t.font = bpy.data.fonts.load('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', check_existing=True)
+        except Exception:
+            pass
         t.extrude = 0.002
         t.align_x = "CENTER"
         t.align_y = "CENTER"
@@ -547,6 +560,18 @@ def build_details(body):
         set_mats(to, ["Trim"])
         p.append(to)
     return p
+
+
+def bumper(body, front):
+    """Wrap-around bumper bar: black lower bar with a chrome top strip, standing proud of the body."""
+    loc, nor = hit(body, (3.5 if front else -3.5, 0, 0.42), (-1 if front else 1, 0, 0))
+    if loc is None:
+        return None
+    sx = 1 if front else -1
+    x = loc.x + sx * 0.035
+    b = rbox("tx_bump%s" % ("F" if front else "R"), (x, 0, 0.40), (0.14, 1.80, 0.15), matname="Trim", bevel=0.05, seg=3)
+    c = rbox("tx_bumpc%s" % ("F" if front else "R"), (x + sx * 0.06, 0, 0.47), (0.03, 1.60, 0.018), matname="Chrome", bevel=0.008)
+    return join([b, c], "tx_bumper%s" % ("F" if front else "R"))
 
 
 def door_text(doors, name, text, z=0.64, size=0.075):
@@ -587,7 +612,9 @@ def build_handles(doors):
         loc, nor = hit(d, (x, sd * 2.0, 0.88), (0, -sd, 0))
         if loc is None:
             continue
-        h = rbox(name + "_handle", (x, loc.y + sd * 0.008, 0.88), (0.16, 0.02, 0.03), matname="Chrome", bevel=0.009)
+        rec = rbox(name + "_hrec", (x, loc.y + sd * 0.0005, 0.88), (0.18, 0.006, 0.05), matname="Trim", bevel=0.012)
+        bar = rbox(name + "_hbar", (x, loc.y + sd * 0.009, 0.88), (0.14, 0.012, 0.016), matname="Chrome", bevel=0.006)
+        h = join([rec, bar], name + "_handle")
         p.append((name, h))
     return p
 
@@ -687,7 +714,7 @@ def build_cockpit_extras():
 
 # ------------------------------------------------------------------ hood + trunk as hinged parts, door cards
 PANELS = {  # name: (x0, x1, z0, hinge pivot)
-    "hood": (0.985, 2.30, 0.835, (0.985, 0.0, 0.975)),
+    "hood": (0.985, 2.45, 0.80, (0.985, 0.0, 0.975)),
     "trunk": (-2.46, -1.665, 0.95, (-1.665, 0.0, 1.035)),
 }
 
@@ -702,7 +729,7 @@ def cut_panels(lower):
         k = box("tx_cut", x0, x1, -0.80, 0.80, z0, 1.40, "Well")
         boolean(dup, k, "INTERSECT")
         delete(k)
-        k = box("tx_cut", x0 - GAP, x1 + GAP, -0.80 - GAP, 0.80 + GAP, z0 - 0.06, 1.45, "Well")
+        k = box("tx_cut", x0 - GAP, x1 + GAP, -0.80 - GAP, 0.80 + GAP, z0 - GAP, 1.45, "Well")
         boolean(lower, k)
         delete(k)
         out[name] = dup
