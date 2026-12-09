@@ -255,6 +255,12 @@ def _loft_mesh(name, path, pts, off, seg=36, slab=0.025, cap_ratio=None, flare=N
     for i in range(len(rows) - 1):
         for k in range(seg):
             bm.faces.new((rows[i][k], rows[i][(k + 1) % seg], rows[i + 1][(k + 1) % seg], rows[i + 1][k]))
+    # outward normals whichever way the path ran (solidify then thickens inwards, never through the skin side)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        i = min(range(len(path)), key=lambda j: (path[j] - c).length)
+        if f.normal.dot(c - path[i]) < 0:
+            f.normal_flip()
     m = bpy.data.meshes.new(name)
     bm.to_mesh(m)
     bm.free()
@@ -337,13 +343,13 @@ def top2(body, arm, L, color, kind="tee"):
               "blouse": L["pelvis"], "jacket": L["pelvis"] - 0.07}[kind]
     armpit = L["shoulder"] - 0.09
     torso_pts = _body_pts(body)
-    path = _centres(torso_pts, bottom, armpit, 14)
+    path = _centres(torso_pts, bottom, armpit + 0.035, 15)     # overlaps the shoulder shell
     off = 0.016 if kind == "jacket" else 0.008
     parts = [_skin_like(body, arm, bpy.data.objects.new("torso", _loft_mesh("torso", path, torso_pts, off)), mat)]
     neck = L["neck"] - (0.07 if kind in ("tank", "crop") else 0.035)
 
     def keep(p, w):
-        if p.z < armpit - 0.03 or p.z > neck:
+        if p.z < armpit - 0.06 or p.z > neck:
             return False
         a = _wsum_d(w, ARMS)
         if kind in ("tank", "crop"):
@@ -367,12 +373,12 @@ def bottoms2(body, arm, L, color, kind="jeans"):
     crotch = _bone_head(arm, "thigh_l").z - 0.07
     top_z = L["waist"] + (0.03 if kind == "leggings" else 0.0)
     hip_pts = _body_pts(body)
-    parts = [_skin_like(body, arm, bpy.data.objects.new("hips", _loft_mesh("hips", _centres(hip_pts, crotch, top_z, 8), hip_pts, off)), mat)]
+    parts = [_skin_like(body, arm, bpy.data.objects.new("hips", _loft_mesh("hips", _centres(hip_pts, crotch - 0.05, top_z, 9), hip_pts, off + 0.002)), mat)]
     frac = {"shorts": 0.45, "jeans": 0.97, "trousers": 0.99, "leggings": 0.95}[kind]
     for sd in ("l", "r"):
         pts = _body_pts(body, groups=("thigh_" + sd, "calf_" + sd), exclude=ARMS, minw=0.4)
         path = _chain(arm, ["thigh_" + sd, "calf_" + sd, "foot_" + sd], frac)
-        path = [p for p in path if p.z < crotch + 0.03]
+        path = [p for p in path if p.z < crotch + 0.06]
         flare = (lambda u: 0.012 * u) if kind == "trousers" else None
         mm = _loft_mesh("leg", path, pts, off + 0.003, seg=24, slab=0.035, flare=flare)
         parts.append(_skin_like(body, arm, bpy.data.objects.new("leg_" + sd, mm), mat))
