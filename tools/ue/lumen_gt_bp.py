@@ -1,0 +1,83 @@
+"""Build BP_LumenGT: the drivable Lumen GT (Chaos wheeled vehicle) from BP_Taxi's setup.
+
+Our SKM_LumenGT is the vehicle mesh itself: physics body on 'body', wheels on wheel_FL/FR/RL/RR,
+ABP_LumenGT drives wheels + doors/hood/trunk/seats/steering wheel from R*/T* variables.
+"""
+import unreal
+
+DIR = "/Game/Lumen/Vehicles/LumenGT"
+EAL = unreal.EditorAssetLibrary
+SDS = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+LIB = unreal.SubobjectDataBlueprintFunctionLibrary
+
+WHEEL = dict(wheel_radius=39.3, wheel_width=23.5)
+
+
+def _dup(src, dst):
+    if EAL.does_asset_exist(dst):
+        EAL.delete_asset(dst)
+    return EAL.duplicate_asset(src, dst)
+
+
+def wheels():
+    out = {}
+    for tag, src in (("Front", "/Game/NYC/Vehicles/Taxi/Taxi_WheelFront"), ("Rear", "/Game/NYC/Vehicles/Taxi/Taxi_WheelRear")):
+        bp = _dup(src, f"{DIR}/BP_LumenGT_Wheel{tag}")
+        unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+        cdo = unreal.get_default_object(bp.generated_class())
+        for k, v in WHEEL.items():
+            cdo.set_editor_property(k, v)
+        if tag == "Front":
+            cdo.set_editor_property("max_steer_angle", 36.0)
+        else:
+            cdo.set_editor_property("affected_by_handbrake", True)
+        cdo.set_editor_property("suspension_max_raise", 8.0)
+        cdo.set_editor_property("suspension_max_drop", 10.0)
+        unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+        EAL.save_loaded_asset(bp)
+        out[tag] = bp
+    return out
+
+
+def _handles(bp):
+    res = {}
+    for h in SDS.k2_gather_subobject_data_for_blueprint(bp):
+        o = LIB.get_object(LIB.get_data(h))
+        if o:
+            res.setdefault(o.get_name().replace("_GEN_VARIABLE", ""), (h, o))
+    return res
+
+
+def build():
+    w = wheels()
+    bp = _dup("/Game/NYC/Vehicles/Taxi/BP_Taxi", f"{DIR}/BP_LumenGT")
+    hs = _handles(bp)
+    root = hs["Default__BP_LumenGT_C"][0] if "Default__BP_LumenGT_C" in hs else list(hs.values())[0][0]
+    removed = []
+    for name, (h, o) in list(hs.items()):
+        if isinstance(o, unreal.StaticMeshComponent):
+            SDS.delete_subobject(root, h, bp)
+            removed.append(name)
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+
+    cdo = unreal.get_default_object(bp.generated_class())
+    mesh = cdo.get_component_by_class(unreal.SkeletalMeshComponent)
+    skm = unreal.load_asset(f"{DIR}/SKM_LumenGT")
+    mesh.set_editor_property("skeletal_mesh_asset", skm)
+    abp = unreal.load_asset(f"{DIR}/ABP_LumenGT")
+    mesh.set_editor_property("anim_class", abp.generated_class())
+    mesh.set_editor_property("visible", True)
+    mesh.set_editor_property("hidden_in_game", False)
+
+    mv = cdo.get_component_by_class(unreal.ChaosWheeledVehicleMovementComponent)
+    setups = []
+    for bone, tag in (("wheel_FL", "Front"), ("wheel_FR", "Front"), ("wheel_RL", "Rear"), ("wheel_RR", "Rear")):
+        s = unreal.ChaosWheelSetup()
+        s.set_editor_property("wheel_class", w[tag].generated_class())
+        s.set_editor_property("bone_name", bone)
+        setups.append(s)
+    mv.set_editor_property("wheel_setups", setups)
+    mv.set_editor_property("mass", 1450.0)
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    EAL.save_loaded_asset(bp)
+    return {"removed": removed, "bp": bp.get_path_name()}
