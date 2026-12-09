@@ -35,14 +35,8 @@ for o in objs:
     if me.has_custom_normals:
         # Forge's own smooth normals are better than anything recomputed: only close real holes
         # (small boundary loops that are not UV seams), shading untouched
-        bm = bmesh.new(); bm.from_mesh(me)
-        loops = [e for e in bm.edges if e.is_boundary]
-        if loops:
-            r = bmesh.ops.holes_fill(bm, edges=loops, sides=6)
-            report["holes_filled"] = report.get("holes_filled", 0) + len(r.get("faces", []))
-            bm.to_mesh(me)
-        bm.free()
-        me.update()
+        # its open edges are UV seams, not holes: filling them would add slivers. Seam gaps in a game
+        # come from texture bleeding, which the texture step below fixes
         continue
     bm = bmesh.new(); bm.from_mesh(me)
     size = max(o.dimensions) or 1.0
