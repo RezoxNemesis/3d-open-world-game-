@@ -42,7 +42,7 @@ def new_obj(name, bm):
 
 MATS = {
     # name: (base rgba, metallic, roughness, extra)
-    "Paint": ((0.93, 0.47, 0.0, 1), 0.0, 0.22, {"coat": 1.0}),
+    "Paint": ((0.78, 0.36, 0.005, 1), 0.0, 0.18, {"coat": 1.0}),
     "Glass": ((0.08, 0.10, 0.11, 0.25), 0.0, 0.03, {"alpha": 0.25}),
     "Trim": ((0.025, 0.025, 0.028, 1), 0.0, 0.55, {}),
     "Chrome": ((0.9, 0.9, 0.92, 1), 1.0, 0.08, {}),
@@ -62,6 +62,11 @@ MATS = {
     "Plate": ((0.92, 0.88, 0.6, 1), 0.0, 0.5, {}),
     "Gauge": ((0.02, 0.02, 0.03, 1), 0.0, 0.2, {"emit": (0.2, 0.5, 1.0)}),
     "Partition": ((0.8, 0.85, 0.9, 0.15), 0.0, 0.05, {"alpha": 0.15}),
+    "Checker": ((0.012, 0.012, 0.012, 1), 0.0, 0.35, {}),
+    "MeterRed": ((0.9, 0.02, 0.01, 1), 0.0, 0.2, {"emit": (1, 0.05, 0.02)}),
+    "Leather": ((0.03, 0.028, 0.026, 1), 0.0, 0.42, {}),
+    "Dial": ((0.01, 0.01, 0.012, 1), 0.0, 0.25, {}),
+    "Needle": ((1.0, 0.25, 0.02, 1), 0.0, 0.3, {"emit": (1, 0.3, 0.05)}),
 }
 
 
@@ -617,6 +622,63 @@ def build_wheel(name="tx_wheel"):
     return parts
 
 
+# ------------------------------------------------------------------ checker stripe + richer cockpit (ChatGPT sheet, Dec 2026)
+CHK = 0.036          # checker square size (m)
+CHK_Z = 0.80         # stripe centre height
+
+
+def checker_on(target, x0, x1, sd, name, z=CHK_Z):
+    """Two rows of black squares laid on the side surface of `target` (ray cast), as one mesh."""
+    bm = bmesh.new()
+    n = int((x1 - x0) / CHK)
+    for i in range(n):
+        x = x0 + (i + 0.5) * CHK
+        for row in (0, 1):
+            if (i + row) % 2:
+                continue
+            zc = z + (row - 0.5) * CHK
+            loc, nor = hit(target, (x, sd * 2.0, zc), (0, -sd, 0))
+            if loc is None or abs(nor.y) < 0.6:
+                continue
+            y = loc.y + sd * 0.0018
+            h = CHK / 2
+            vs = [bm.verts.new((x - h, y, zc - h)), bm.verts.new((x + h, y, zc - h)),
+                  bm.verts.new((x + h, y, zc + h)), bm.verts.new((x - h, y, zc + h))]
+            bm.faces.new(vs if sd > 0 else list(reversed(vs)))
+    if not bm.faces:
+        bm.free()
+        return None
+    o = new_obj(name, bm)
+    set_mats(o, ["Checker"])
+    return o
+
+
+def build_cockpit_extras():
+    p = []
+    n = Vector((-1.0, 0.0, 0.18)).normalized()       # gauge faces look back at the driver
+    for k, dy in enumerate((0.085, -0.085)):
+        c = Vector((0.578, DRV_Y + dy, 0.985))
+        p.append(torus("tx_gring%d" % k, c, 0.058, 0.006, n, "Chrome", seg=32, rseg=8))
+        p.append(cyl("tx_gface%d" % k, c + n * 0.002, c - n * 0.004, 0.055, "Dial", seg=32))
+        p.append(rbox("tx_gneedle%d" % k, c + n * 0.004 + Vector((0, 0.012, 0.012)), (0.003, 0.004, 0.04),
+                      rot=(45, 0, 0), matname="Needle", bevel=0.0))
+    # taxi meter on the dash top, red fare display facing the driver/passenger
+    p.append(rbox("tx_meter", (0.66, -0.08, 1.03), (0.10, 0.20, 0.06), matname="Trim", bevel=0.008))
+    p.append(rbox("tx_meterled", (0.609, -0.08, 1.035), (0.004, 0.16, 0.03), matname="MeterRed", bevel=0.0))
+    # radio + climate stack in the centre
+    p.append(rbox("tx_radio", (0.62, 0.0, 0.80), (0.03, 0.20, 0.07), rot=(0, -12, 0), matname="Trim", bevel=0.006))
+    p.append(rbox("tx_radiolcd", (0.604, 0.0, 0.805), (0.004, 0.09, 0.025), rot=(0, -12, 0), matname="Indicator", bevel=0.0))
+    for k, dy in enumerate((-0.06, 0.0, 0.06)):
+        p.append(cyl("tx_knob%d" % k, (0.62, dy, 0.70), (0.595, dy, 0.70), 0.018, "Chrome", seg=16))
+    # round outer vents
+    for k, y in enumerate((DRV_Y + 0.30, -DRV_Y - 0.30)):
+        p.append(torus("tx_vent%d" % k, Vector((0.64, y, 0.93)), 0.04, 0.008, Vector((-1, 0, 0)), "Chrome", seg=24, rseg=8))
+        p.append(cyl("tx_ventin%d" % k, (0.645, y, 0.93), (0.625, y, 0.93), 0.036, "Dial", seg=20))
+    # partition payment tray
+    p.append(rbox("tx_paytray", (-0.40, -0.10, 0.88), (0.06, 0.26, 0.10), matname="Chrome", bevel=0.01))
+    return p
+
+
 def join(objs, name):
     objs = [o for o in objs if o]
     for s in bpy.context.selected_objects:
@@ -637,7 +699,7 @@ if __name__ == "__main__" or True:
     green = build_greenhouse()
     doors = cut_doors(lower, green)
     details = build_details(lower)
-    interior = build_interior()
+    interior = build_interior() + build_cockpit_extras()
     part_glass = build_partition_glass()
     steering = join(build_steering(), "tx_steering")
     for name, h in build_handles(doors):
@@ -646,6 +708,16 @@ if __name__ == "__main__" or True:
         tx = door_text(doors, dn, "NYC TAXI", size=0.12)
         if tx:
             doors[dn] = join([doors[dn], tx], dn)
+    # checker stripe: on every door (moves with it) and on the fixed fenders/quarters
+    for dn, (x0, x1, sd) in DOORS.items():
+        ck = checker_on(doors[dn], x0 + 0.01, x1 - 0.01, sd, dn + "_chk")
+        if ck:
+            doors[dn] = join([doors[dn], ck], dn)
+    for sd in (1, -1):
+        for nm, (a, b) in (("F", (1.00, 2.05)), ("R", (-2.25, -1.24))):
+            ck = checker_on(lower, a, b, sd, "tx_chk%s%d" % (nm, sd))
+            if ck:
+                details.append(ck)
     # black rocker strip along each side below the doors
     for sd in (1, -1):
         loc, nor = hit(lower, (0.0, sd * 2.0, 0.27), (0, -sd, 0))
