@@ -9,7 +9,7 @@
   (bind now (Utilities|Time|GetGameTimeinSeconds))
   (if (> now (Variables|Default|GetNext))
     (Variables|Default|SetNext (+ now 0.5))
-    (bind night (Rendering|Material|GetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City" :ParameterName "Night"))
+    (bind night (Class|BPTimeOfDay|GetNightNow (Actor|GetActorOfClass "/Game/NYC/BP_TimeOfDay.BP_TimeOfDay_C")))
     (bind ploc (Transformation|GetActorLocation :self (Game|GetPlayerPawn 0)))
     (bind idx (Components|InstancedStaticMesh|GetInstancesOverlappingSphere :self (Variables|Default|GetLamps)
       :Center ploc :Radius 4000.0 :bSphereInWorldSpace true))

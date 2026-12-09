@@ -26,4 +26,5 @@
   (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp)
     :NewIntensity (+ 0.15 (* 0.95 day)))
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
-    :ParameterName "Night" :ParameterValue (- 1.0 day)))
+    :ParameterName "Night" :ParameterValue (- 1.0 day))
+  (Variables|Default|SetNightNow (- 1.0 day)))
