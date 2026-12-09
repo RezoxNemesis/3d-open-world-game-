@@ -343,8 +343,8 @@ def top2(body, arm, L, color, kind="tee"):
               "blouse": L["pelvis"], "jacket": L["pelvis"] - 0.07}[kind]
     armpit = L["shoulder"] - 0.09
     torso_pts = _body_pts(body)
-    path = _centres(torso_pts, bottom, armpit + 0.035, 15)     # overlaps the shoulder shell
-    off = 0.016 if kind == "jacket" else 0.008
+    path = _centres(torso_pts, bottom, armpit, 14)
+    off = 0.024 if kind == "jacket" else 0.009
     parts = [_skin_like(body, arm, bpy.data.objects.new("torso", _loft_mesh("torso", path, torso_pts, off)), mat)]
     neck = L["neck"] - (0.07 if kind in ("tank", "crop") else 0.035)
 
