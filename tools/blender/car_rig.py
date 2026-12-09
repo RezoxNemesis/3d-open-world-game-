@@ -57,7 +57,7 @@ def bone_table():
     g = Vector((0.565, -0.012, 0.31)); B["gear_lever"] = (g, g + Vector((0, 0, 0.1)), "body")
     pb = Vector((1.00, 0.33, 0.37)); B["pedal_brake"] = (pb, pb + Vector((0, -0.08, 0)), "body")
     pa = Vector((1.03, 0.47, 0.33)); B["pedal_accel"] = (pa, pa + Vector((0, -0.08, 0)), "body")
-    B["hood"] = (Vector((1.42, 0, 0.60)), Vector((1.42, 0.12, 0.60)), "body")        # hinge at the cowl, opens about car Y
+    B["hood"] = (Vector((1.45, 0, 0.60)), Vector((1.45, 0.12, 0.60)), "body")        # hinge at the cowl, opens about car Y
     B["trunk"] = (Vector((-2.07, 0, 0.772)), Vector((-2.07, 0.12, 0.772)), "body")   # hinge at the rear glass
     for nm, x, s in (("door_front_l", 0.98, 1), ("door_front_r", 0.98, -1), ("door_rear_l", 0.01, 1), ("door_rear_r", 0.01, -1)):
         h = Vector((x, s * 0.80, 0.06)); B[nm] = (h, h + Vector((0, 0, 0.6)), "body")

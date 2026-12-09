@@ -327,7 +327,7 @@ def door(tag, x0, x1, s):
     y = s * 0.795
     def f(u, v):
         x = x0 + (x1 - x0) * (u + 1) / 2
-        z = 0.06 + 0.64 * v
+        z = 0.06 + 0.57 * v
         # belt-line roll at the top, armrest bulge at 0.30-0.40, map pocket shelf at the bottom
         inw = 0.025 * smooth(0.88, 1.0, v) + 0.045 * math.exp(-((v - 0.48) / 0.06) ** 2) + 0.03 * math.exp(-((v - 0.16) / 0.05) ** 2)
         inw *= 1 - smooth(0.85, 1.0, abs(u))
@@ -335,11 +335,11 @@ def door(tag, x0, x1, s):
     p.append(into(ib.shell("door_panel_" + tag, 19, 21, f, lambda u, v: Vector((0, s * 0.03, 0)), "doorvinyl", 2)))
     mid = (x0 + x1) / 2
     # inset fabric band (like the reference) above the armrest
-    p.append(box("door_insert_" + tag, (mid - 0.03, y - s * 0.012, 0.47), ((x1 - x0) * 0.70, 0.012, 0.10), "insert", bevel=0.01))
+    p.append(box("door_insert_" + tag, (mid - 0.03, y - s * 0.012, 0.43), ((x1 - x0) * 0.70, 0.012, 0.09), "insert", bevel=0.01))
     # chrome lever + recess near the front of the panel at belt height
     hx = x1 - 0.20 if tag.startswith("f") else x1 - 0.17
-    p.append(box("door_handle_recess_" + tag, (hx, y - s * 0.006, 0.585), (0.12, 0.012, 0.035), "gloss", bevel=0.008))
-    p.append(box("door_handle_" + tag, (hx, y - s * 0.014, 0.585), (0.09, 0.012, 0.014), "chrome", bevel=0.005))
+    p.append(box("door_handle_recess_" + tag, (hx, y - s * 0.006, 0.535), (0.12, 0.012, 0.035), "gloss", bevel=0.008))
+    p.append(box("door_handle_" + tag, (hx, y - s * 0.014, 0.535), (0.09, 0.012, 0.014), "chrome", bevel=0.005))
     # window switch pod on the armrest
     p.append(box("door_switches_" + tag, (x1 - 0.30, y - s * 0.06, 0.375), (0.12 if tag.startswith("f") else 0.06, 0.05, 0.02),
                  "gloss", bevel=0.006))

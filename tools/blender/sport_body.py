@@ -22,18 +22,18 @@ XF, XR = 2.42, -2.42
 
 HW = [(-2.42, 0.78), (-2.34, 0.88), (-2.20, 0.935), (-1.95, 0.97), (-1.45, 0.995), (-1.0, 0.972), (-0.5, 0.955), (0.3, 0.950),
       (0.95, 0.958), (1.42, 0.985), (1.90, 0.968), (2.18, 0.925), (2.34, 0.85), (2.42, 0.74)]
-ZB = [(-2.42, -0.06), (-2.33, -0.20), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.23), (2.42, -0.10)]
+ZB = [(-2.42, -0.17), (-2.33, -0.245), (-2.10, -0.28), (-1.0, -0.30), (1.0, -0.30), (2.05, -0.285), (2.30, -0.25), (2.42, -0.17)]
 ZSH = [(-2.42, 0.575), (-2.25, 0.635), (-1.75, 0.66), (-1.40, 0.648), (-0.6, 0.605), (0.4, 0.578), (1.35, 0.565), (1.90, 0.515),
        (2.22, 0.445), (2.42, 0.30)]
 ZR = [(-2.42, 0.62), (-2.375, 0.715), (-2.32, 0.752), (-2.20, 0.745), (-2.05, 0.772), (-1.85, 0.842), (-1.60, 0.928), (-1.30, 0.998),
       (-1.0, 1.035), (-0.5, 1.055), (0.0, 1.06), (0.30, 1.045), (0.50, 1.012), (0.75, 0.945), (1.0, 0.838), (1.20, 0.735),
       (1.36, 0.648), (1.50, 0.605), (1.90, 0.535), (2.25, 0.472), (2.36, 0.425), (2.42, 0.33)]
-BELT = [(-2.05, 0.772), (-1.85, 0.805), (-1.60, 0.792), (-1.2, 0.752), (-0.5, 0.722), (0.5, 0.705), (1.10, 0.70), (1.36, 0.648)]
-GWR = [(-2.05, 0.66), (-1.6, 0.56), (-1.0, 0.575), (0.3, 0.60), (1.0, 0.68), (1.36, 0.74)]
-GH0, GH1 = -2.05, 1.36            # greenhouse from the deck to the cowl
+BELT = [(-2.05, 0.772), (-1.85, 0.80), (-1.60, 0.775), (-1.2, 0.725), (-0.5, 0.68), (0.5, 0.665), (1.10, 0.668), (1.40, 0.632)]
+GWR = [(-2.05, 0.66), (-1.6, 0.56), (-1.0, 0.575), (0.3, 0.60), (1.0, 0.68), (1.40, 0.75)]
+GH0, GH1 = -2.05, 1.40            # greenhouse from the deck to the cowl
 
 DOORS = {"front_l": (0.12, 0.98, 1), "front_r": (0.12, 0.98, -1), "rear_l": (-0.95, 0.06, 1), "rear_r": (-0.95, 0.06, -1)}
-HOOD = (1.42, 2.30)
+HOOD = (1.45, 2.30)
 TRUNK = (-2.335, -2.07)
 GAP = 0.0025
 
@@ -64,11 +64,12 @@ def section(x):
     gwb = hw - 0.085 * g - 0.10 * (1 - g)
     zsh = min(zsh, belt - 0.02)
     gm = (gwb + gwr) / 2 + 0.02 * g
-    return [
+    sc = smooth(-1.30, -0.95, x) * (1 - smooth(0.95, 1.30, x))      # sculpted (concave) lower door between the arches
+    pts = [
         (hw - 0.13, zb),
         (hw - 0.035, zb + 0.022),
         (hw - 0.004, zb + 0.12),
-        (hw + 0.006, zb + 0.46 * (zsh - zb)),
+        (hw + 0.006 - 0.024 * sc, zb + 0.46 * (zsh - zb)),
         (hw, zsh - 0.05),
         (hw - 0.010, zsh),
         (hw - 0.042, zsh + 0.026),
@@ -79,6 +80,15 @@ def section(x):
         (gwr * 0.5, zr + 0.004),
         (0.0, zr + 0.006),
     ]
+    # round off the nose and the tail so the ends are not flat walls
+    for xe, sg in ((XF, 1), (XR, -1)):
+        d = (x - xe) * sg + 0.14
+        if d > 0:
+            t = min(1.0, d / 0.14)
+            zc = (zb + zr) / 2
+            fy = 1 - 0.22 * t ** 2; fz = 1 - 0.20 * t ** 2.5
+            pts = [(py * fy, zc + (pz - zc) * fz) for py, pz in pts]
+    return pts
 
 
 def stations():
@@ -162,6 +172,7 @@ def mats():
     M["lens"] = mat("GTLens", (0.05, 0.05, 0.06), 0.05, 0.6, coat=1.0)
     M["tip"] = mat("GTTip", (0.6, 0.6, 0.62), 0.25, 1.0)
     M["inner"] = mat("GTInner", (0.01, 0.01, 0.011), 0.8)
+    M["mesh"] = mat("GTMesh", (0.01, 0.01, 0.011), 0.45, 0.3, bump=("voronoi", 90.0, 0.9))
 
 
 PIECE_MAT = {"body": "paint", "hood": "paint", "trunk": "paint", "roof": "blackgloss", "glass_front": "glass",
@@ -306,66 +317,83 @@ def surf_x(bvh, y, z, front=True):
     return h[0].x if h[0] else None
 
 
+def surf_patch(name, bvh, front, y0, y1, zf0, zf1, nu, nv, base, off=0.003, depth=0.006):
+    """thin shell that hugs the body: grid over y0..y1, z = zf0(y)..zf1(y), ray-cast from the front (+X) or rear."""
+    bm = bmesh.new(); F = []; B = []
+    d = Vector((-1, 0, 0)) if front else Vector((1, 0, 0))
+    for i in range(nu):
+        y = y0 + (y1 - y0) * i / (nu - 1)
+        rf, rb = [], []
+        for j in range(nv):
+            z = zf0(y) + (zf1(y) - zf0(y)) * j / (nv - 1)
+            h = bvh.ray_cast(Vector((4.0 if front else -4.0, y, z)), d)
+            if h[0] is None:
+                return None
+            n = h[1].normalized()
+            if n.dot(-d) < 0:
+                n = -n
+            rf.append(bm.verts.new(h[0] + n * off)); rb.append(bm.verts.new(h[0] + n * (off - depth)))
+        F.append(rf); B.append(rb)
+    ib.grid_solid(bm, F, B)
+    o = ib.obj(name, bm, base, 1)
+    for cc in list(o.users_collection):
+        cc.objects.unlink(o)
+    coll().objects.link(o)
+    return o
+
+
 def details(body, pieces):
     parts = []
     bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(body.matrix_world)
+    hp = pieces["hood"]; bm2 = bmesh.new(); bm2.from_mesh(hp.data)
+    me_tmp = bpy.data.meshes.new("tmp"); bm2.to_mesh(me_tmp); bm2.free()
+    bm.from_mesh(me_tmp); bpy.data.meshes.remove(me_tmp)
     bvh = BVHTree.FromBMesh(bm); bm.free()
-    # --- front: slim LED headlights (dark lens + DRL blade), lower intake with honeycomb, splitter
+    add = lambda o: o is not None and parts.append(o)
     for s in (1, -1):
-        for j in range(9):
-            y = s * (0.50 + 0.045 * j)
-            z = 0.36 + 0.012 * j
-            x = surf_x(bvh, y, z)
-            if x is None:
-                continue
-            parts.append(place("gt_head_lens_%d_%d" % (s, j), (x - 0.004, y, z), (0.03, 0.05, 0.065), "lens",
-                               rot=(0, math.radians(-25), -s * math.radians(4 + 5 * j)), bevel=0.006))
-            parts.append(place("gt_drl_%d_%d" % (s, j), (x + 0.008, y, z + 0.035), (0.012, 0.05, 0.010), "drl",
-                               rot=(0, math.radians(-25), -s * math.radians(4 + 5 * j)), bevel=0.003))
-        # DRL drop down the outer corner
-        for j in range(4):
-            y = s * 0.86; z = 0.34 - 0.03 * j
-            x = surf_x(bvh, y, z)
-            if x is not None:
-                parts.append(place("gt_drl_drop_%d_%d" % (s, j), (x + 0.004, y, z), (0.01, 0.012, 0.03), "drl", bevel=0.003))
-    for j in range(11):
-        y = -0.55 + 0.11 * j
-        for zz in (0.02, 0.12):
-            x = surf_x(bvh, y, zz)
-            if x is not None:
-                parts.append(place("gt_intake_%d_%d" % (j, int(zz * 100)), (x - 0.015, y, zz), (0.05, 0.10, 0.09), "trim", bevel=0.01))
-    x = surf_x(bvh, 0, -0.19) or 2.30
-    parts.append(place("gt_splitter", (x + 0.01, 0, -0.22), (0.10, 1.55, 0.02), "trim", bevel=0.006))
+        ya, yb = (0.46, 0.90) if s > 0 else (-0.90, -0.46)
+        rise = lambda y: (abs(y) - 0.46) / 0.44
+        # slim swept headlight: dark lens, LED blade along its top edge, a drop at the outer corner
+        add(surf_patch("gt_head_lens_%d" % s, bvh, True, ya, yb, lambda y: 0.315 + 0.085 * rise(y),
+                       lambda y: 0.365 + 0.085 * rise(y), 14, 4, "lens", 0.002, 0.008))
+        add(surf_patch("gt_drl_%d" % s, bvh, True, ya, yb, lambda y: 0.356 + 0.085 * rise(y),
+                       lambda y: 0.364 + 0.085 * rise(y), 14, 2, "drl", 0.004, 0.004))
+        yc = s * 0.87
+        add(surf_patch("gt_drl_drop_%d" % s, bvh, True, min(yc, yc - s * 0.02), max(yc, yc - s * 0.02),
+                       lambda y: 0.20, lambda y: 0.39, 3, 6, "drl", 0.004, 0.004))
+        # side air curtains
+        add(surf_patch("gt_curtain_%d" % s, bvh, True, min(s * 0.66, s * 0.80), max(s * 0.66, s * 0.80),
+                       lambda y: -0.08, lambda y: 0.16, 5, 6, "mesh", 0.003, 0.01))
+    # lower intake (honeycomb) with a gloss-black frame, splitter
+    add(surf_patch("gt_intake_frame", bvh, True, -0.64, 0.64, lambda y: -0.19 + 0.04 * (y / 0.64) ** 2,
+                   lambda y: 0.13 - 0.03 * (y / 0.64) ** 2, 21, 6, "blackgloss", 0.002, 0.01))
+    add(surf_patch("gt_intake", bvh, True, -0.60, 0.60, lambda y: -0.165 + 0.04 * (y / 0.6) ** 2,
+                   lambda y: 0.105 - 0.03 * (y / 0.6) ** 2, 21, 6, "mesh", 0.004, 0.006))
+    add(surf_patch("gt_splitter", bvh, True, -0.80, 0.80, lambda y: -0.245, lambda y: -0.215, 21, 2, "trim", 0.012, 0.02))
+    # rear: full-width light bar inside a dark lens band, lower diffuser band
+    add(surf_patch("gt_tail_lens", bvh, False, -0.90, 0.90, lambda y: 0.625, lambda y: 0.695, 31, 4, "lens", 0.002, 0.008))
+    add(surf_patch("gt_tail", bvh, False, -0.88, 0.88, lambda y: 0.652, lambda y: 0.668, 31, 2, "tail", 0.004, 0.004))
     for s in (1, -1):
-        x = surf_x(bvh, s * 0.74, 0.05)
-        if x:
-            parts.append(place("gt_curtain_%d" % s, (x - 0.01, s * 0.74, 0.05), (0.04, 0.10, 0.16), "trim", bevel=0.01))
-    # --- rear: full-width light bar, diffuser with fins, four exhaust tips
-    for j in range(31):
-        y = -0.88 + 1.76 * j / 30
-        x = surf_x(bvh, y, 0.665, front=False)
-        if x is None:
-            continue
-        parts.append(place("gt_tail_%d" % j, (x - 0.004, y, 0.665), (0.02, 0.062, 0.024), "tail", bevel=0.003))
-        parts.append(place("gt_tail_lens_%d" % j, (x + 0.002, y, 0.665), (0.02, 0.062, 0.05), "lens", bevel=0.006))
+        add(surf_patch("gt_tail_end_%d" % s, bvh, False, min(s * 0.80, s * 0.88), max(s * 0.80, s * 0.88),
+                       lambda y: 0.60, lambda y: 0.70, 4, 4, "tail", 0.004, 0.004))
+    add(surf_patch("gt_diffuser_band", bvh, False, -0.75, 0.75, lambda y: -0.23, lambda y: -0.05, 21, 5, "trim", 0.003, 0.01))
+    import chassis_build as cb
     xr = surf_x(bvh, 0, -0.16, front=False) or -2.33
-    parts.append(place("gt_diffuser", (xr + 0.12, 0, -0.25), (0.34, 1.30, 0.04), "trim", rot=(0, math.radians(-8), 0), bevel=0.008))
     for k in range(5):
-        parts.append(place("gt_diffuser_fin_%d" % k, (xr + 0.10, -0.30 + 0.15 * k, -0.21), (0.28, 0.008, 0.07), "trim",
-                           rot=(0, math.radians(-8), 0), bevel=0.003))
-    for y in (-0.42, -0.30, 0.30, 0.42):
-        import chassis_build as cb
-        o = cb.cyl("gt_tip_%d" % int(y * 100), (xr - 0.02, y, -0.17), 0.04, 0.08, (1, 0, 0), "tip", 28)
+        parts.append(place("gt_diffuser_fin_%d" % k, (xr - 0.04, -0.30 + 0.15 * k, -0.22), (0.20, 0.008, 0.06), "trim",
+                           rot=(0, math.radians(-10), 0), bevel=0.003))
+    for y in (-0.44, -0.31, 0.31, 0.44):
+        o = cb.cyl("gt_tip_%d" % int(y * 100), (xr - 0.02, y, -0.14), 0.042, 0.09, (1, 0, 0), "tip", 28)
         for cc in list(o.users_collection):
             cc.objects.unlink(o)
         coll().objects.link(o); parts.append(o)
-        o = cb.cyl("gt_tip_in_%d" % int(y * 100), (xr - 0.06, y, -0.17), 0.033, 0.004, (1, 0, 0), "inner", 28)
+        o = cb.cyl("gt_tip_in_%d" % int(y * 100), (xr - 0.064, y, -0.14), 0.035, 0.004, (1, 0, 0), "inner", 28)
         for cc in list(o.users_collection):
             cc.objects.unlink(o)
         coll().objects.link(o); parts.append(o)
-    # side skirts
+    # black side skirts (make the body look lower)
     for s in (1, -1):
-        parts.append(place("gt_skirt_%d" % s, (0.0, s * (cr(HW, 0) - 0.03), -0.27), (1.95, 0.05, 0.05), "trim", bevel=0.012))
+        parts.append(place("gt_skirt_%d" % s, (0.0, s * (cr(HW, 0) - 0.035), -0.255), (2.0, 0.06, 0.10), "trim", bevel=0.02))
     return parts
 
 
@@ -383,7 +411,7 @@ def door_bits(pieces):
         o = place("gt_beltcap_" + nm, (xm, s * 0.84, cr(BELT, xm) - 0.012), (x1 - x0 - 0.02, 0.10, 0.012), "trim", bevel=0.003)
         o["bone"] = bone; parts.append(o)
         for xe in (x0 + 0.006, x1 - 0.006):
-            o = place("gt_shut_%s_%d" % (nm, int(xe * 1000)), (xe, s * 0.875, 0.20), (0.008, 0.15, 0.94), "inner", bevel=0.002)
+            o = place("gt_shut_%s_%d" % (nm, int(xe * 1000)), (xe, s * 0.875, 0.17), (0.008, 0.15, 0.88), "paint", bevel=0.002)
             o["bone"] = bone; parts.append(o)
         if nm.startswith("front"):
             mx, mz = 0.92, 0.74
