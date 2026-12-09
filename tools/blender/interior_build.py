@@ -316,12 +316,12 @@ def front_seat(prefix, yc):
     parts.append(shell(prefix + "_back", 17, 19, bf, bd, "fabric", 2,
                        insert=lambda u, v: abs(u) < 0.58 and 0.10 < v < 0.80))
     # headrest: 0.25 wide x 0.19 tall x 0.11 deep, tilted 14 deg, 4 cm above the backrest
-    h0, hup, hfwd = frame(o0 + up * (F_BACK_H + 0.045) - fwd * 0.035, 14.0)
+    h0, hup, hfwd = frame(o0 + up * (F_BACK_H + 0.02) - fwd * 0.03, 12.0)
     def hf(u, v):
-        half = 0.125 * (1 - 0.10 * v * v)
-        z = 0.19 * v - 0.03 * abs(u) ** 4 * (v ** 4 + (1 - v) ** 6 * 0.4)
+        half = 0.13 * (1 - 0.10 * v * v)
+        z = 0.21 * v - 0.03 * abs(u) ** 4 * (v ** 4 + (1 - v) ** 6 * 0.4)
         return h0 + hup * z + hfwd * (-0.012 * (1 - u * u) * math.sin(math.pi * v)) + Vector((0, u * half, 0))
-    hd = lambda u, v: -hfwd * (0.10 - 0.02 * v)
+    hd = lambda u, v: -hfwd * (0.13 - 0.03 * v)
     parts.append(shell(prefix + "_headrest", 11, 9, hf, hd, "fabric", 2))
     for s in (-1, 1):
         p0 = o0 + up * (F_BACK_H - 0.03) - fwd * 0.07 + Vector((0, s * 0.075, 0))
@@ -402,12 +402,12 @@ def bench():
     parts.append(shell("bench_back", 45, 17, bf, bd, "fabric", 2, insert=ins_b))
     # headrests (front view: three, same height), top view centres at +0.40 / 0 / -0.42
     for i, yh in enumerate((0.41, 0.0, -0.41)):
-        h0, hup, hfwd = frame(o0 + up * (B_BACK_H + 0.04) - fwd * 0.04 + Vector((0, yh, 0)), 12.0)
+        h0, hup, hfwd = frame(o0 + up * (B_BACK_H + 0.02) - fwd * 0.04 + Vector((0, yh, 0)), 12.0)
         def hf(u, v, h0=h0, hup=hup, hfwd=hfwd):
             half = 0.115 * (1 - 0.10 * v * v)
-            z = 0.16 * v - 0.03 * abs(u) ** 4 * (v ** 4 + (1 - v) ** 6 * 0.4)
+            z = 0.18 * v - 0.03 * abs(u) ** 4 * (v ** 4 + (1 - v) ** 6 * 0.4)
             return h0 + hup * z + hfwd * (-0.01 * (1 - u * u) * math.sin(math.pi * v)) + Vector((0, u * half, 0))
-        parts.append(shell("bench_headrest%d" % i, 11, 9, hf, lambda u, v, hfwd=hfwd: -hfwd * (0.09 - 0.015 * v), "fabric", 2))
+        parts.append(shell("bench_headrest%d" % i, 11, 9, hf, lambda u, v, hfwd=hfwd: -hfwd * (0.11 - 0.02 * v), "fabric", 2))
         for s in (-1, 1):
             p0 = o0 + up * (B_BACK_H - 0.03) - fwd * 0.07 + Vector((0, yh + s * 0.07, 0))
             parts.append(cyl("bench_hrpost%d_%d" % (i, s), p0 + up * 0.045, 0.0065, 0.11, up, "chrome", 12))
@@ -440,6 +440,7 @@ def dash_profile(y):
     stack = 1 - smooth(STACK_Y - 0.02, STACK_Y + 0.04, ay)
     end = smooth(DASH_Y - 0.08, DASH_Y, ay)            # ends tuck in towards the doors
     top = 0.705 + 0.008 * (1 - (y / DASH_Y) ** 2)      # slight crown across the car
+    lift = 0.17 * smooth(0.50, DASH_Y, ay) * (1 - stack)   # lower edge curves up toward the doors
     pts = [
         (1.19, 0.555),                                  # front face bottom (vents face, front view)
         (1.225, 0.62),
@@ -450,9 +451,9 @@ def dash_profile(y):
         (0.815 - 0.03 * hood + 0.03 * end, top - 0.03 + 0.05 * hood),   # rounded rear edge / hood visor
         (0.805 + 0.06 * hood - 0.02 * stack + 0.03 * end, 0.62 + 0.02 * hood),   # upper face (gauge recess)
         (0.82 + 0.04 * hood - 0.07 * stack + 0.03 * end, 0.52),
-        (0.86 - 0.04 * hood - 0.15 * stack + 0.03 * end, 0.42 - 0.03 * hood - 0.06 * stack),   # knee panel / stack
-        (0.92 - 0.02 * hood - 0.17 * stack + 0.02 * end, 0.36 - 0.03 * hood - 0.10 * stack),
-        (1.05 - 0.10 * stack, 0.36 - 0.10 * stack),     # underside
+        (0.86 - 0.04 * hood - 0.15 * stack + 0.03 * end, 0.42 - 0.03 * hood - 0.06 * stack + lift),   # knee panel / stack
+        (0.92 - 0.02 * hood - 0.17 * stack + 0.02 * end, 0.36 - 0.03 * hood - 0.10 * stack + lift),
+        (1.05 - 0.10 * stack, 0.36 - 0.10 * stack + lift * 0.9),     # underside
     ]
     return _crisp(pts, 0.018)
 

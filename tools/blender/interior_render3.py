@@ -14,12 +14,12 @@ wn = sc.world.node_tree; bg = wn.nodes["Background"]
 bg.inputs[0].default_value = (0.35, 0.35, 0.36, 1); bg.inputs[1].default_value = 1.0
 # the camera sees a white backdrop like the references, the lighting comes from a grey sky + softboxes
 lp = wn.nodes.new("ShaderNodeLightPath"); wb = wn.nodes.new("ShaderNodeBackground")
-wb.inputs[0].default_value = (1, 1, 1, 1); wb.inputs[1].default_value = 1.0
+wb.inputs[0].default_value = (1, 1, 1, 1); wb.inputs[1].default_value = 1.7
 mx = wn.nodes.new("ShaderNodeMixShader"); wo = wn.nodes["World Output"]
 wn.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); wn.links.new(bg.outputs[0], mx.inputs[1])
 wn.links.new(wb.outputs[0], mx.inputs[2]); wn.links.new(mx.outputs[0], wo.inputs["Surface"])
 sc.view_settings.view_transform = "Standard"
-sc.view_settings.exposure = 0.0
+sc.view_settings.exposure = -0.7
 for o in list(sc.objects):
     if o.type == "LIGHT" or (o.type == "CAMERA"):
         bpy.data.objects.remove(o, do_unlink=True)
