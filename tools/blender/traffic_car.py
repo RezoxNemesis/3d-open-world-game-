@@ -86,6 +86,11 @@ bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.mesh.remove_doubles(threshold=0.01)
 bpy.ops.object.mode_set(mode="OBJECT")
+# traffic cars are seen from outside and mostly far away: a third of the triangles is plenty
+dec = car.modifiers.new("dec", "DECIMATE")
+dec.ratio, dec.use_collapse_triangulate = 0.3, True
+bpy.context.view_layer.objects.active = car
+bpy.ops.object.modifier_apply(modifier="dec")
 car.name = "SM_TrafficCar"
 print("VERTS", len(car.data.vertices), "TRIS~", sum(len(p.vertices) - 2 for p in car.data.polygons))
 sc = bpy.context.scene
