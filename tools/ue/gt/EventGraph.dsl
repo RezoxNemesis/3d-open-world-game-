@@ -35,7 +35,19 @@
     (Pawn|SetControlRotation :self _returnvalue :NewRotation (Math|Rotator|MakeRotator 0.0 (.pitch cr) (.yaw cr))))
   (bind _ascharacter (Utilities|Casting|CastToCharacter _returnvalue_1)
     (:then
-      (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 760.0 400.0 (Game|Player|IsInputKeyDown _returnvalue "LeftShift")) (Class|Character|GetCharacterMovement _ascharacter)))
+      (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 760.0 400.0 (Game|Player|IsInputKeyDown _returnvalue "LeftShift")) (Class|Character|GetCharacterMovement _ascharacter))
+      ; standing still for a while: the hero shifts his weight and glances around; any key brings the normal anims back
+      (bind hm (Class|Character|GetMesh _ascharacter))
+      (if (or (> (Math|Vector|VectorLength (Actor|GetVelocity _ascharacter)) 5.0) (Game|Player|WasInputKeyJustPressed _returnvalue "AnyKey"))
+        (Variables|Default|SetIdleT 0.0)
+        (if (Variables|Default|GetHeroIdle)
+          (Variables|Default|SetHeroIdle false)
+          (Components|Animation|SetAnimationMode :self hm :InAnimationMode "AnimationBlueprint"))
+        (else
+          (Variables|Default|SetIdleT (+ (Variables|Default|GetIdleT) DeltaSeconds))
+          (if (and (> (Variables|Default|GetIdleT) 8.0) (not (Variables|Default|GetHeroIdle)))
+            (Variables|Default|SetHeroIdle true)
+            (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Idle.A_NPC_Idle" :bLooping true)))))
     (:CastFailed
       (Utilities|IsValid _returnvalue_2
         (:"Is Valid"
