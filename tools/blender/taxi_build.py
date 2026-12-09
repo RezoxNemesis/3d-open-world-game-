@@ -538,6 +538,36 @@ def build_details(body):
     return p
 
 
+def door_text(doors, name, text, z=0.64, size=0.075):
+    x0, x1, sd = DOORS[name]
+    xc = (x0 + x1) / 2 - 0.05
+    loc, nor = hit(doors[name], (xc, sd * 2.0, z), (0, -sd, 0))
+    if loc is None:
+        return None
+    t = bpy.data.curves.new("tx_dtxt", "FONT")
+    t.body = text
+    t.size = size
+    t.extrude = 0.0012
+    t.align_x = "CENTER"
+    t.align_y = "CENTER"
+    try:
+        t.font = bpy.data.fonts.load("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", check_existing=True)
+    except Exception:
+        pass
+    to = bpy.data.objects.new(name + "_text", t)
+    coll().objects.link(to)
+    to.location = (xc, loc.y + sd * 0.0022, z)
+    to.rotation_euler = (math.radians(90), 0, 0 if sd < 0 else math.pi)
+    for s_ in bpy.context.selected_objects:
+        s_.select_set(False)
+    bpy.context.view_layer.objects.active = to
+    to.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    to = bpy.context.view_layer.objects.active
+    set_mats(to, ["Trim"])
+    return to
+
+
 def build_handles(doors):
     p = []
     for name, (x0, x1, sd) in DOORS.items():
@@ -612,6 +642,15 @@ if __name__ == "__main__" or True:
     steering = join(build_steering(), "tx_steering")
     for name, h in build_handles(doors):
         doors[name] = join([doors[name], h], name)
+    for dn in ("door_FL", "door_FR"):
+        tx = door_text(doors, dn, "NYC TAXI")
+        if tx:
+            doors[dn] = join([doors[dn], tx], dn)
+    # black rocker strip along each side below the doors
+    for sd in (1, -1):
+        loc, nor = hit(lower, (0.0, sd * 2.0, 0.27), (0, -sd, 0))
+        if loc is not None:
+            details.append(rbox("tx_rocker%d" % sd, (-0.12, loc.y, 0.265), (1.95, 0.05, 0.06), matname="Trim", bevel=0.015))
     wheel = join(build_wheel(), "tx_wheel_FL")
     # preview copies of the wheel at the four corners
     wheel.location = (WX, -WY, WZ)
