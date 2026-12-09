@@ -643,7 +643,7 @@ if __name__ == "__main__" or True:
     for name, h in build_handles(doors):
         doors[name] = join([doors[name], h], name)
     for dn in ("door_FL", "door_FR"):
-        tx = door_text(doors, dn, "NYC TAXI")
+        tx = door_text(doors, dn, "NYC TAXI", size=0.12)
         if tx:
             doors[dn] = join([doors[dn], tx], dn)
     # black rocker strip along each side below the doors
