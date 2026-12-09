@@ -170,6 +170,13 @@ def build(p):
         bpy.ops.pose.select_all(action="SELECT")
         bpy.ops.pose.armature_apply(selected=False)
         bpy.ops.object.mode_set(mode="OBJECT")
+    if p.get("garments"):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import mpfb_garments
+        arm_g = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+        body_g = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(".body"))
+        made = mpfb_garments.garments(body_g, arm_g, p["garments"])
+        print("GARMENTS", [o.name for o in made])
     # one skinned mesh per person (body, clothes, hair, eyes...) so Unreal gets a single skeletal mesh
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
