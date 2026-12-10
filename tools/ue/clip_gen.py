@@ -33,7 +33,7 @@ def build():
         "  " + between(13.8, 15.6, inj(MOVE, 0.0, -1.0)),
         # no traffic around the parked car (a passing car can knock it over and spoil the take)
         "  " + at(15.75, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 0)'),
-        "  " + at(15.8, '(for tc (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") (Development|DestroyActor :self tc))'),
+        "  " + at(15.8, '(for tc (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") (Actor|DestroyActor :self tc))'),
         # D: the car is parked on the road, the hero stands by the driver's side and gets in
         "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
         "  " + at(16.05, '(Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass (Actor|GetActorOfClass "%s") "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake true)' % TAXI),
