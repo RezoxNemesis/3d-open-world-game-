@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CELL = 4000.0
 
 
-def run(max_cars=24):
+def run(max_cars=30):
     bp = unreal.load_asset("/Game/Lumen/Traffic/BP_Traffic")
     ARR = importlib.import_module("editor_toolset.toolsets.blueprint").ContainerType.ARRAY
     have = [str(v) for v in BT.list_variables(bp)]

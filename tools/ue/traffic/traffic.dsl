@@ -89,6 +89,7 @@
   ; spawn: one try every 0.2 s
   (if (and (> now (Variables|Default|GetNextSpawn)) (and (< (Utilities|Array|Length (Variables|Default|GetCars)) (Variables|Default|GetMaxCars)) (> nl 0)))
     (Variables|Default|SetNextSpawn (+ now 0.2))
+    (bind cfwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation (Game|GetPlayerCameraManager 0))))
     (for tryi (range 12)
       ; a random 40 m grid cell around the player (tools/ue/traffic_grid.py indexes every lane segment by cell), then a
       ; random lane segment inside it - cars appear on the streets near the player instead of anywhere in the city.
@@ -108,7 +109,8 @@
         (bind p (Utilities|Array|Get(acopy) (Variables|Default|GetLP) i0))
         (bind p2 (Utilities|Array|Get(acopy) (Variables|Default|GetLP) (+ i0 1)))
         (bind d (Math|Vector|VectorLength (- p ploc)))
-        (if (and (> d 5000.0) (< d 14000.0))
+        ; 50-140 m anywhere, or as close as 25 m where the camera is not looking (cars appear just out of view)
+        (if (and (< d 14000.0) (or (> d 5000.0) (and (> d 2500.0) (< (Math|Vector|DotProduct (Math|Vector|Normalize (- p ploc)) cfwd) 0.2))))
          (bind (oh2 busy) (Collision|SphereTraceByChannel :Start (+ p (Math|Vector|MakeVector 0.0 0.0 420.0)) :End (+ p (Math|Vector|MakeVector 0.0 0.0 320.0)) :Radius 260.0 :TraceChannel "TraceTypeQuery1"))
          (if (not busy)
           (bind car (Game|SpawnActorfromClass :Class "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"
