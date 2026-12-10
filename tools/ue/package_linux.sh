@@ -5,6 +5,8 @@
 P="$HOME/Documents/Unreal Projects/LumenCityUE"
 OUT="$HOME/Games/LumenCity/Build"
 mkdir -p "$OUT"
+# an open editor locks the asset registry cache and the cook fails (exit 25, seen 11 Dec 2026)
+if pgrep -x UnrealEditor >/dev/null; then pkill -x UnrealEditor; for i in $(seq 1 30); do sleep 2; pgrep -x UnrealEditor >/dev/null || break; done; fi
 . "$(dirname "$0")/memcap.sh"
 $MEMCAP "$HOME/UnrealEngine/5.8.4/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$P/LumenCityUE.uproject" \
   -platform=Linux -clientconfig=Development -build -cook -iterate -stage -pak -archive -archivedirectory="$OUT" \
