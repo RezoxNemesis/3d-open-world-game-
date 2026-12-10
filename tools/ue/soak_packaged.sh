@@ -17,6 +17,8 @@ done
 alive=$(pgrep -x LumenCityUE >/dev/null && echo yes || echo no)
 pkill -x LumenCityUE
 sleep 3
+# the game opens a file manager on its FPS chart folder when it quits; close it (they piled up on the desktop)
+for p in $(ps -eo pid,args | grep "Profiling/FPSChartStats" | grep -v grep | awk '{print $1}'); do kill $p 2>/dev/null; done
 after=$(ls "$CR" 2>/dev/null | wc -l)
 if [ "$after" -gt "$before" ]; then
   echo "SOAK CRASH after ${i}s"
