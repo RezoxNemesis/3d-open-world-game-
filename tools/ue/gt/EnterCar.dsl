@@ -12,6 +12,8 @@
   (bind ch (Utilities|Casting|CastToCharacter :Object pawn)
     (:then
       (Variables|Default|SetDriver pawn)
+      ; the hero's camera boom must not collide with the car he is climbing into (it collapsed into the cabin)
+      (Class|SpringArmComponent|SetDoCollisionTest :self (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent") :bDoCollisionTest false)
       (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self ch))
       (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
       (Transformation|AttachActorToComponent :self pawn :Parent (Actor|GetComponentByClass car "/Script/Engine.SkeletalMeshComponent") :SocketName "None" :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)

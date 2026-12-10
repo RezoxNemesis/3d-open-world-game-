@@ -10,6 +10,7 @@
       (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -5.0 -162.0 48.0)))
       (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (- (.yaw (Transformation|GetActorRotation car)) 160.0)))
       (Collision|SetActorEnableCollision :self ch :bNewActorEnableCollision true)
+      (Class|SpringArmComponent|SetDoCollisionTest :self (Actor|GetComponentByClass ch "/Script/Engine.SpringArmComponent") :bDoCollisionTest true)
       (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
       (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
       (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C")

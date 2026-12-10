@@ -9,6 +9,13 @@ END = 38.0
 REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0))
 
 
+DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
+        '(Utilities|String|Append " v=" (Utilities|String|Append (Utilities|String|ToString(Float) (Game|Components|ChaosVehicleMovement|GetForwardSpeed :self ' + MVC + ')) '
+        '(Utilities|String|Append " gear=" (Utilities|String|Append (Utilities|String|ToString(Integer) (Game|Components|ChaosVehicleMovement|GetCurrentGear :self ' + MVC + ')) '
+        '(Utilities|String|Append " thr=" (Utilities|String|Append (Utilities|String|ToString(Float) (Game|Components|ChaosVehicleMovement|GetThrottleInput :self ' + MVC + ')) '
+        '(Utilities|String|Append " pawn=" (Utilities|GetDisplayName pawn)))))))))) :bPrintToScreen false :bPrintToLog true)')
+
+
 def build():
     look = "(* (Math|Trig|Sin(Radians) (* t 0.9)) 0.5)"
     steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.35)"
@@ -47,6 +54,8 @@ def build():
         "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(31.0, "(CallFunction|ToggleDrive)"),
+        # driving diagnostics every 0.25 s
+        "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG,
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
         "  " + at(END, '(Development|ExecuteConsoleCommand :Command "quit")'),
         "  (Variables|Default|SetAutoPrev t))",
