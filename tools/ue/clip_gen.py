@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 41.0
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 40.5))
+END = 45.6
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -72,9 +72,17 @@ def build():
         "  " + "(if (and (== (Variables|Default|GetPhase) 2) (!= (Math|Float|Floor (* t 2.0)) (Math|Float|Floor (* prev 2.0))))\n      " + HANDS + ")",
         # what does the car run into?  trace ahead of it while driving
         "  " + between(25.0, 27.0, '(bind (doh dhit) (Collision|SphereTraceByChannel :Start (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 260.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :End (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 600.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :Radius 60.0 :TraceChannel "TraceTypeQuery1"))\n      (bind (db dio dtm dds dlo dip dnm dinm dpm dact dcomp) (Collision|BreakHitResult doh))\n      (if dhit (Development|PrintString :InString (Utilities|String|Append "CLIPHIT " (Utilities|String|Append (Utilities|GetDisplayName dact) (Utilities|String|Append " / " (Utilities|String|Append (Utilities|GetDisplayName dcomp) (Utilities|String|Append " at " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))))))) :bPrintToScreen false :bPrintToLog true))'),
-        # G: a close look at the people
-        "  " + at(37.1, teleport_near(CIV, 160.0)),
-        "  " + between(37.1, 40.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (- (Transformation|GetActorLocation (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector 0.0 0.0 30.0))))' % CIV),
+        # G: a close look at five different people (1.6 s each), camera at face height a step away
+        "  " + at(37.1, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 0)) (Math|Vector|MakeVector 150.0 90.0 110.0)))' % CIV),
+        "  " + between(37.1, 38.7, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 0)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
+        "  " + at(38.7, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 5)) (Math|Vector|MakeVector 150.0 90.0 110.0)))' % CIV),
+        "  " + between(38.7, 40.3, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 5)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
+        "  " + at(40.3, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 10)) (Math|Vector|MakeVector 150.0 90.0 110.0)))' % CIV),
+        "  " + between(40.3, 41.9, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 10)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
+        "  " + at(41.9, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 15)) (Math|Vector|MakeVector 150.0 90.0 110.0)))' % CIV),
+        "  " + between(41.9, 43.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 15)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
+        "  " + at(43.5, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 20)) (Math|Vector|MakeVector 150.0 90.0 110.0)))' % CIV),
+        "  " + between(43.5, 45.1, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 20)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
