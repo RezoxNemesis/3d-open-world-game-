@@ -114,6 +114,7 @@
     (CallFunction|ClipStep))
   (if (Variables|Default|GetPerf)
     (Pawn|Input|AddControllerYawInput _returnvalue_1 0.35))
+  (CallFunction|QualityKeys)
   (if (Game|Player|WasInputKeyJustPressed _returnvalue "F")
     (CallFunction|ToggleDrive))
   (CallFunction|CarPhases :DeltaSeconds DeltaSeconds)
