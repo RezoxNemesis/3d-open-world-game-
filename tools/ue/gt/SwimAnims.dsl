@@ -11,6 +11,7 @@
       (bind want (select sw (select diving 3.0 (select (> spd 60.0) 2.0 1.0)) 0.0))
       (if (!= want (Variables|Default|GetSwimState))
         (Variables|Default|SetSwimState want)
+        (Development|PrintString :InString (Utilities|String|Append "SWIMSTATE " (Utilities|String|ToString(Float) want)) :bPrintToScreen false :bPrintToLog true)
         (if (== want 0.0)
           (Animation|Montage|StopSlotAnimation :self ai :InBlendOutTime 0.3 :SlotNodeName "DefaultSlot"))
         (if (== want 1.0)

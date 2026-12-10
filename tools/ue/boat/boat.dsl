@@ -49,4 +49,6 @@
   (Rendering|Material|SetScalarParameterValueonMaterials :self (Variables|Default|GetWake) :ParameterName "Amount"
     :ParameterValue (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) (Variables|Default|GetSpd)) 1100.0) 0.0 0.85))
   ; engine note follows the speed
-  (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEng) :NewPitchMultiplier (+ 0.55 (* (/ (Math|Float|Absolute(Float) v) 1500.0) 0.9))))
+  (Utilities|IsValid (Variables|Default|GetEng)
+    (:"Is Valid" (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEng) :NewPitchMultiplier (+ 0.55 (* (/ (Math|Float|Absolute(Float) v) 1500.0) 0.9))))
+    (:"Is Not Valid")))
