@@ -35,6 +35,13 @@
               (bind vp (Utilities|Casting|CastToPawn :Object car)
                 (:then (Variables|Default|SetTarget vp))
                 (:CastFailed))))
+          ; boats too: the nearest moored boat within 6 m (stepping aboard from the quay or swimming up to it)
+          (for boat (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/Boats/BP_Boat.BP_Boat_C")
+            (if (< (Transformation|GetDistanceTo :self pawn :OtherActor boat) (Variables|Default|GetBest))
+              (Variables|Default|SetBest (Transformation|GetDistanceTo :self pawn :OtherActor boat))
+              (bind bp2 (Utilities|Casting|CastToPawn :Object boat)
+                (:then (Variables|Default|SetTarget bp2))
+                (:CastFailed))))
           (Utilities|IsValid (Variables|Default|GetTarget)
             (:"Is Valid"
               (bind gt (Utilities|Casting|CastToBP_LumenGT :Object (Variables|Default|GetTarget))
