@@ -156,7 +156,8 @@ for holes, axis, cout, cin, a0, a1 in ((front, "x", L - 0.1, L - T, 0, W), (back
     S.wall(axis, cout, a0, a1, 0.0, top, holes, EXT)
     S.wall(axis, cin, a0 + (0 if axis == "y" else T), a1 - (0 if axis == "y" else T), 0.0, top, holes, INT)
 # plinth band + floor band outside
-S.box(L, L + 0.03, -0.03, W + 0.03, -0.3, 0.45, EXT2)
+S.box(L, L + 0.03, -0.03, DOOR[0], -0.3, 0.45, EXT2)        # front band stops at the door (it blocked the doorway)
+S.box(L, L + 0.03, DOOR[1], W + 0.03, -0.3, 0.45, EXT2)
 S.box(-0.03, 0.0, -0.03, W + 0.03, -0.3, 0.45, EXT2)
 S.box(0.0, L, -0.03, 0.0, -0.3, 0.45, EXT2)
 S.box(0.0, L, W, W + 0.03, -0.3, 0.45, EXT2)
