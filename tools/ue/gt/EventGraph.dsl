@@ -113,4 +113,4 @@
                 (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
               (bind gr2 (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
               (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
-                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2)))))))))
+                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2))))))))))
