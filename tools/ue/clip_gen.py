@@ -93,6 +93,7 @@ def build():
         "  " + at(46.6, "(CallFunction|ToggleDrive)"),
         "  " + between(47.5, 53.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.55)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering (* (Math|Trig|Sin(Radians) (* t 1.3)) 0.35))' % MVC),
+        "  " + between(50.5, 53.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (+ (.yaw (Transformation|GetActorRotation pawn)) 105.0)))'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
