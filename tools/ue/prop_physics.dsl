@@ -22,7 +22,7 @@
           (Transformation|SetMobility :self smc :NewMobility "Movable")
           (Components|StaticMesh|SetStaticMesh :self smc :NewMesh (Class|StaticMeshComponent|GetStaticMesh ism))
           (Collision|SetCollisionProfileName :self smc :InCollisionProfileName "PhysicsActor" :bUpdateOverlaps false)
-          (Physics|SetMassOverrideInKg :self smc :BoneName "None" :MassInKg (select light 14.0 70.0) :bOverrideMass true)
+          (Physics|SetMassOverrideinKg :self smc :BoneName "None" :MassInKg (select light 14.0 70.0) :bOverrideMass true)
           (Physics|SetSimulatePhysics :self smc :bSimulate true))
         (Components|InstancedStaticMesh|RemoveInstances :self ism :InstancesToRemove ids))))
   ; tidy: live copies far behind the player are removed
@@ -45,5 +45,5 @@
             (Collision|SetCollisionProfileName :self m :InCollisionProfileName "Ragdoll" :bUpdateOverlaps false)
             (Physics|SetSimulatePhysics :self m :bSimulate true)
             (Physics|AddImpulse :self m :Impulse (+ (* vel 55.0) (Math|Vector|MakeVector 0.0 0.0 25000.0)) :BoneName "pelvis" :bVelChange false)
-            (Utilities|SetLifeSpan :self ch :InLifespan 25.0))
+            (Actor|SetLifeSpan :self ch :InLifespan 25.0))
           (:CastFailed))))))
