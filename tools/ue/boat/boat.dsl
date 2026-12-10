@@ -41,5 +41,8 @@
           (+ (* (/ v 2400.0) 4.5) (* (Math|Trig|Sin(Radians) (* now 1.3)) 1.1))
           yaw)
         :bSweep false :bTeleport false)))
+  ; wake foam grows with speed
+  (Rendering|Material|SetScalarParameterValueonMaterials :self (Variables|Default|GetWake) :ParameterName "Amount"
+    :ParameterValue (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) (Variables|Default|GetSpd)) 1600.0) 0.0 0.9))
   ; engine note follows the speed
   (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEng) :NewPitchMultiplier (+ 0.55 (* (/ (Math|Float|Absolute(Float) v) 2400.0) 0.9))))
