@@ -107,7 +107,7 @@
               (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
                 :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr)) (* 0.95 (- (/ kmh 45.0) gr)))))
             (:"Is Not Valid"
-              (Variables|Default|SetEngineAC (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_GT_Idle.S_Engine_GT_Idle" :AttachToComponent (Variables|Transformation|GetRootComponent :self _returnvalue_1)
+              (Variables|Default|SetEngineAC (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_GT_Idle.S_Engine_GT_Idle" :AttachToComponent (Actor|GetComponentByClass _returnvalue_1 "/Script/Engine.SkeletalMeshComponent")
                 :VolumeMultiplier 0.8 :AttenuationSettings "/Game/Lumen/Audio/SA_Engine.SA_Engine" :bAutoDestroy false))
               (if (not (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)))
                 (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
