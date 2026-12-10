@@ -1,0 +1,67 @@
+"""Gameplay clip recorder: with -cliptest -benchmark -fps=30 the game runs on a fixed 1/30 s step and screenshots every
+frame of a few short scripted segments (walk, sprint, strafe/turn, get into the car, drive).  ue_clip.sh turns the
+frames into an mp4 so motion problems are judged as video, not stills.
+import clip_gen; clip_gen.install()"""
+import unreal
+from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC
+
+END = 33.0
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.5))
+
+
+def build():
+    look = "(* (Math|Trig|Sin(Radians) (* t 0.9)) 0.5)"
+    steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.35)"
+    rec = " ".join("(and (>= t %s) (< t %s))" % ab for ab in REC)
+    lines = [
+        "(fn ClipStep ()",
+        "  (bind pc (Game|GetPlayerController 0))",
+        "  (bind pawn (Pawn|GetControlledPawn pc))",
+        "  (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))",
+        "  (bind t (- (Utilities|Time|GetGameTimeinSeconds) (Variables|Default|GetAutoStart)))",
+        "  (bind prev (Variables|Default|GetAutoPrev))",
+        # A: walk forward while the camera swings left and right
+        "  " + between(2.5, 7.5, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
+        # B: sprint with turns
+        "  " + at(7.5, "(Variables|Default|SetAutoRun true)"),
+        "  " + between(7.5, 12.0, inj(MOVE, 0.0, 1.0), inj(LOOK, look, 0.0)),
+        "  " + at(12.0, "(Variables|Default|SetAutoRun false)"),
+        # C: walk right, then back towards the camera, camera still
+        "  " + between(12.0, 13.8, inj(MOVE, 1.0, 0.0)),
+        "  " + between(13.8, 15.6, inj(MOVE, 0.0, -1.0)),
+        # D: the car is parked on the road, the hero stands by the driver's side and gets in
+        "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
+        "  " + at(16.3, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
+        "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
+        "  " + at(17.5, "(CallFunction|ToggleDrive)"),
+        # E: drive in the chase camera
+        "  " + between(24.5, 31.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
+                       '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
+        "  (if (or %s)\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
+        "  " + at(END, '(Development|ExecuteConsoleCommand :Command "quit")'),
+        "  (Variables|Default|SetAutoPrev t))",
+    ]
+    return "\n".join(lines)
+
+
+def install():
+    from editor_toolset.toolsets.blueprint import BlueprintTools as B
+    bp = unreal.load_asset("/Game/Lumen/BP_DriveManager")
+    have = [str(v) for v in B.list_variables(bp)]
+    for name, typ in (("ClipT", "bool"), ("AutoRun", "bool")):
+        if name not in have:
+            B.add_variable(bp, name, typ)
+    graphs = {g.get_name(): g for g in B.list_graphs(bp)}
+    if "ClipStep" not in graphs:
+        B.add_function_graph(bp, "ClipStep")
+        graphs = {g.get_name(): g for g in B.list_graphs(bp)}
+    g = graphs["ClipStep"]
+    ns = B.find_nodes(g, "", None, False)
+    for n, i in zip(ns, B.get_node_infos(ns)):
+        if "FunctionEntry" in str(i.get_editor_property("node")) or "FunctionResult" in str(i.get_editor_property("node")):
+            continue
+        B.delete_node(n)
+    B.write_graph_dsl(g, build())
+    B.compile_blueprint(bp)
+    unreal.EditorAssetLibrary.save_loaded_asset(bp)
+    return str(bp.get_editor_property("status"))
