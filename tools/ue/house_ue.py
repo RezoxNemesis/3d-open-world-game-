@@ -99,7 +99,7 @@ def probe(sites, margin=2.0):
     return out
 
 
-QUAY = (120850.0, 122600.0, 36200.0, 39700.0, 1090.0)   # x0, x1, y0, y1, top z (cm): Koliwada quay south of the jetty
+QUAY = (120850.0, 122600.0, 33600.0, 39700.0, 1090.0)   # x0, x1, y0, y1, top z (cm): Koliwada quay south of the jetty
 ORIGIN = (121150.0, 37000.0, 1120.0)                     # house on the quay, door facing the sea
 
 

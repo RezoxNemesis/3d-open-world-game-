@@ -172,3 +172,33 @@ for n in range(31):
 x, y = 40 + ((start + 10) % 7) * cw, 420 + ((start + 10) // 7) * 100
 d.ellipse((x - 4, y - 4, x + cw + 2, y + 100), outline=(30, 50, 160), width=3)
 finish(im, "T_LH_Poster")
+
+
+# ---------------- shop signboards (painted tin boards, 4:0.75 ratio -> 1024 x 192)
+def board(name, bg, fg, title, sub, accent):
+    w, h = 1024, 192
+    a = np.ones((h, w, 3)) * np.array(bg) / 255.0
+    n = rng.standard_normal((h // 16, w // 16))
+    n = np.array(Image.fromarray(((n - n.min()) / (n.max() - n.min()) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)) / 255.0
+    a *= (0.88 + 0.14 * n)[..., None]
+    im = Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    d.rectangle((8, 8, w - 8, h - 8), outline=accent, width=6)
+    ft = font(64, False, True)
+    tw = d.textlength(title, font=ft)
+    d.text(((w - tw) / 2 + 3, 30 + 3), title, fill=(30, 20, 20), font=ft)
+    d.text(((w - tw) / 2, 30), title, fill=fg, font=ft)
+    fs2 = font(26, False, True)
+    sw = d.textlength(sub, font=fs2)
+    d.text(((w - sw) / 2, 120), sub, fill=accent, font=fs2)
+    # rust streaks from the two nail holes
+    for x in (60, w - 60):
+        d.ellipse((x - 5, 20, x + 5, 30), fill=(60, 40, 30))
+        for k in range(30):
+            d.line((x - 2 + k % 5, 30, x - 2 + k % 5, 30 + rng.integers(20, 90)), fill=(140, 80, 40), width=1)
+    im.filter(ImageFilter.GaussianBlur(0.5)).save(os.path.join(OUT, name + ".png"))
+    print(name)
+
+
+board("T_KW_SignKirana", (238, 200, 40), (170, 20, 20), "RANE KIRANA STORES", "GROCERY  -  RICE  -  OIL  -  MOBILE RECHARGE", (20, 70, 140))
+board("T_KW_SignFish", (30, 100, 170), (250, 250, 245), "SALIM FRESH FISH", "POMFRET  -  SURMAI  -  BOMBIL  -  PRAWNS  -  DAILY CATCH", (250, 210, 60))

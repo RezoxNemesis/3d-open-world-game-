@@ -32,6 +32,9 @@
           (for dr (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/House/BP_Door.BP_Door_C")
             (if (< (Transformation|GetDistanceTo :self pawn :OtherActor dr) 230.0)
               (Variables|Default|SetBest 0.0)))
+          (for sh (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/Koliwada/BP_Shutter.BP_Shutter_C")
+            (if (< (Transformation|GetDistanceTo :self pawn :OtherActor sh) 330.0)
+              (Variables|Default|SetBest 0.0)))
           (bind cars (Actor|GetAllActorsOfClass :ActorClass "/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPawnBase.BP_VehicleAdvPawnBase_C"))
           (for car cars
             (if (< (Transformation|GetDistanceTo :self pawn :OtherActor car) (Variables|Default|GetBest))

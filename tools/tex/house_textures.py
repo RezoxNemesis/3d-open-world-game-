@@ -101,3 +101,26 @@ paint = 0.9 + 0.08 * (noise(80) - 0.5)
 v = paint * (1 - chips) + 0.18 * chips
 v = v * (1 - 0.35 * scr)
 save("T_LH_Paint", np.stack([v, v, v], -1))
+
+# ---- Mangalore roof tiles: overlapping rows (V runs down the slope), 1 x 1 m, 4 rows x 4 tiles
+yy, xx = np.mgrid[0:N, 0:N]
+R = N // 4
+ry, rx = (yy % R) / R, (xx % (N // 4)) / (N // 4)
+ridge = 0.5 + 0.5 * np.cos((rx - 0.5) * 2 * np.pi)              # each tile has two rounded channels
+ridge = 0.65 + 0.35 * np.abs(np.sin(rx * 2 * np.pi))
+shade = 0.55 + 0.45 * sstep(0.0, 0.25, ry)                         # dark under the overlap of the row above
+grime = sstep(0.55, 0.9, fbm([200, 50], [1, 0.5])) * 0.35
+tv = rng.uniform(-0.06, 0.06, (5, 5))[(yy // R) % 5, (xx // (N // 4)) % 5]
+v = ridge * shade
+rgb = np.stack([0.62 + tv, 0.30 + tv * 0.5, 0.17 + tv * 0.3], -1) * v[..., None]
+rgb = rgb * (1 - grime[..., None]) + grime[..., None] * np.array([0.14, 0.13, 0.11]) * v[..., None]
+save("T_LH_RoofTile", rgb)
+
+# ---- rolling shutter: horizontal ribs every 8 cm (texture covers 1 m), dust, rust at the bottom edge
+rib = 0.75 + 0.25 * np.sin((yy / N) * 12.5 * 2 * np.pi) ** 2
+dust = 0.9 + 0.1 * noise(120)
+rust = sstep(0.75, 0.95, noise(30)) * sstep(0.6, 1.0, yy / N) * 0.5
+v = rib * dust
+rgb = np.stack([v, v, v * 1.02], -1) * 0.92
+rgb = rgb * (1 - rust[..., None]) + rust[..., None] * np.array([0.45, 0.22, 0.1])
+save("T_LH_Shutter", rgb)

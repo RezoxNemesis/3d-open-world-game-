@@ -12,7 +12,8 @@ MDIR = DIR + "/Materials"
 EAL = unreal.EditorAssetLibrary
 M = unreal.MaterialEditingLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
-TEX = ["T_LH_Plaster", "T_LH_Tile", "T_LH_Wood", "T_LH_Concrete", "T_LH_Paint", "T_LH_Blueprint1", "T_LH_Blueprint2", "T_LH_Poster"]
+TEX = ["T_LH_Plaster", "T_LH_Tile", "T_LH_Wood", "T_LH_Concrete", "T_LH_Paint", "T_LH_Blueprint1", "T_LH_Blueprint2", "T_LH_Poster",
+       "T_LH_RoofTile", "T_LH_Shutter", "T_KW_SignKirana", "T_KW_SignFish"]
 PC_TEX = [os.path.expanduser("~/Games/LumenCity/house/T_LH_BabaPhoto.png")]   # ChatGPT portrait, kept on the PC
 # slot -> texture, tint, uv scale (1 / metres covered), roughness, metallic
 SLOTS = {
@@ -30,6 +31,13 @@ SLOTS = {
     "LH_Blueprint1": ("T_LH_Blueprint1", (1.0, 1.0, 1.0), 1.0, 0.85, 0.0),
     "LH_Blueprint2": ("T_LH_Blueprint2", (1.0, 1.0, 1.0), 1.0, 0.85, 0.0),
     "LH_Poster": ("T_LH_Poster", (1.0, 1.0, 1.0), 1.0, 0.8, 0.0),
+    "KW_RoofTile": ("T_LH_RoofTile", (1.0, 1.0, 1.0), 1.0, 0.75, 0.0),
+    "KW_Shutter": ("T_LH_Shutter", (0.70, 0.72, 0.75), 1.0, 0.45, 0.6),
+    "KW_ShutterBox": ("T_LH_Paint", (0.40, 0.41, 0.43), 1.0, 0.5, 0.5),
+    "KW_BluePlastic": ("T_LH_Paint", (0.08, 0.26, 0.70), 1.0, 0.4, 0.0),
+    "KW_IceBox": ("T_LH_Paint", (0.88, 0.90, 0.92), 1.0, 0.4, 0.0),
+    "KW_SignKirana": ("T_KW_SignKirana", (1.0, 1.0, 1.0), 1.0, 0.6, 0.0),
+    "KW_SignFish": ("T_KW_SignFish", (1.0, 1.0, 1.0), 1.0, 0.6, 0.0),
 }
 
 
@@ -87,9 +95,9 @@ def master():
     return mat
 
 
-def instances(mat):
+def instances(mat, slots=None):
     out = {}
-    for slot, (tex, tint, scale, rough, metal) in SLOTS.items():
+    for slot, (tex, tint, scale, rough, metal) in (slots or SLOTS).items():
         name = "MI_" + slot
         path = MDIR + "/" + name
         mi = unreal.load_asset(path) if EAL.does_asset_exist(path) else AT.create_asset(
@@ -105,10 +113,10 @@ def instances(mat):
     return out
 
 
-def assign(mis):
+def assign(mis, paths=None):
     done = {}
-    for n in ("SM_LabHouse_Shell", "SM_LabHouse_Props", "SM_LabDoor"):
-        sm = unreal.load_asset(DIR + "/" + n)
+    for n in (paths or [DIR + "/" + k for k in ("SM_LabHouse_Shell", "SM_LabHouse_Props", "SM_LabDoor")]):
+        sm = unreal.load_asset(n)
         k = 0
         for i, sl in enumerate(sm.get_editor_property("static_materials")):
             nm = str(sl.get_editor_property("material_slot_name"))
