@@ -103,6 +103,51 @@ QUAY = (120850.0, 122600.0, 33600.0, 39700.0, 1090.0)   # x0, x1, y0, y1, top z 
 ORIGIN = (121150.0, 37000.0, 1120.0)                     # house on the quay, door facing the sea
 
 
+def quay_material():
+    """world-aligned concrete for the quay slab (the cube's 0..1 UVs would stretch one tile over 60 m) with 2 m
+    expansion joints and darker damp near the sea edge"""
+    M = unreal.MaterialEditingLibrary
+    path = DIR + "/Materials/M_KW_Quay"
+    if EAL.does_asset_exist(path):
+        mat = unreal.load_asset(path)
+        M.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_KW_Quay", DIR + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    E = lambda c, x, y: M.create_material_expression(mat, c, x, y)
+    wp = E(unreal.MaterialExpressionWorldPosition, -1200, 0)
+    xy = E(unreal.MaterialExpressionComponentMask, -1000, 0); xy.set_editor_property("r", True); xy.set_editor_property("g", True)
+    M.connect_material_expressions(wp, "", xy, "")
+    sc = E(unreal.MaterialExpressionDivide, -850, 0); sc.set_editor_property("const_b", 200.0)
+    M.connect_material_expressions(xy, "", sc, "A")
+    tx = E(unreal.MaterialExpressionTextureSample, -650, 0)
+    tx.set_editor_property("texture", unreal.load_asset(DIR + "/Materials/T_LH_Concrete"))
+    M.connect_material_expressions(sc, "", tx, "UVs")
+    # joints: frac(xy / 2 m) close to 0 -> dark line
+    fr = E(unreal.MaterialExpressionFrac, -650, 250)
+    M.connect_material_expressions(sc, "", fr, "")
+    jx = E(unreal.MaterialExpressionComponentMask, -500, 220); jx.set_editor_property("r", True)
+    jy = E(unreal.MaterialExpressionComponentMask, -500, 300); jy.set_editor_property("g", True)
+    M.connect_material_expressions(fr, "", jx, ""); M.connect_material_expressions(fr, "", jy, "")
+    mn = E(unreal.MaterialExpressionMin, -380, 260)
+    M.connect_material_expressions(jx, "", mn, "A"); M.connect_material_expressions(jy, "", mn, "B")
+    st = E(unreal.MaterialExpressionSmoothStep, -250, 260)
+    st.set_editor_property("const_min", 0.0); st.set_editor_property("const_max", 0.012)
+    M.connect_material_expressions(mn, "", st, "Value")
+    lr = E(unreal.MaterialExpressionLinearInterpolate, -100, 100)
+    dk = E(unreal.MaterialExpressionMultiply, -380, 80); dk.set_editor_property("const_b", 0.45)
+    M.connect_material_expressions(tx, "RGB", dk, "A")
+    M.connect_material_expressions(dk, "", lr, "A"); M.connect_material_expressions(tx, "RGB", lr, "B")
+    M.connect_material_expressions(st, "", lr, "Alpha")
+    tint = E(unreal.MaterialExpressionMultiply, 60, 100); tint.set_editor_property("const_b", 0.82)
+    M.connect_material_expressions(lr, "", tint, "A")
+    M.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = E(unreal.MaterialExpressionConstant, 60, 250); r.set_editor_property("r", 0.88)
+    M.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    M.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
 def quay():
     """concrete quay slab (3 m thick) from the city edge out over the shore, with pilings under its sea edge"""
     es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -116,7 +161,7 @@ def quay():
     a = es.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector((x0 + x1) / 2, (y0 + y1) / 2, zt - 150.0), unreal.Rotator(0, 0, 0))
     a.static_mesh_component.set_static_mesh(cube)
     a.set_actor_scale3d(unreal.Vector((x1 - x0) / 100.0, (y1 - y0) / 100.0, 3.0))
-    a.static_mesh_component.set_material(0, con)
+    a.static_mesh_component.set_material(0, quay_material())
     a.set_actor_label("Koliwada_Quay")
     k = 0
     y = y0 + 150.0
