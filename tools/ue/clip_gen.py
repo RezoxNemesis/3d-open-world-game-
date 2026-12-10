@@ -47,6 +47,8 @@ def build():
         "  " + at(16.3, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
         "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
         "  " + at(17.5, "(CallFunction|ToggleDrive)"),
+        # seated: a look through the driver's eyes (hands on the wheel?)
+        "  " + at(22.4, "(Variables|Default|SetCamMode 1)"), "  " + at(24.3, "(Variables|Default|SetCamMode 0)"),
         # E: drive in the chase camera
         "  " + between(24.5, 30.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
@@ -54,6 +56,8 @@ def build():
         "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(31.0, "(CallFunction|ToggleDrive)"),
+        # what does the car run into?  trace ahead of it while driving
+        "  " + between(25.0, 27.0, '(bind (doh dhit) (Collision|SphereTraceByChannel :Start (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 260.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :End (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 600.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :Radius 60.0 :TraceChannel "TraceTypeQuery1"))\n      (bind (db dio dtm dds dlo dip dnm dinm dpm dact dcomp) (Collision|BreakHitResult doh))\n      (if dhit (Development|PrintString :InString (Utilities|String|Append "CLIPHIT " (Utilities|String|Append (Utilities|GetDisplayName dact) (Utilities|String|Append " / " (Utilities|String|Append (Utilities|GetDisplayName dcomp) (Utilities|String|Append " at " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))))))) :bPrintToScreen false :bPrintToLog true))'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
