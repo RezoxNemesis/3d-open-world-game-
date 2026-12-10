@@ -122,10 +122,11 @@ def build():
         "  " + between(102.0, 114.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ -60.0 (* (- t 102.0) 10.0))))'),
         "  " + between(104.0, 112.0, inj(MOVE, 0.0, 1.0)),
         # M: Vikas's lab-home - the hero stands outside the front door, the door swings open, he walks into the lab
-        #    and the camera turns round the room (the door opens itself under -cliphouse, house/door.dsl)
+        #    and the camera turns round the room (the house faces +X: looking in = yaw 180, not the door's yaw, which swings;
+        #    the door opens itself under -cliphouse, house/door.dsl)
         "  " + at(114.8, '(bind dr0 (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation dr0) (+ (* (Transformation|GetActorForwardVector dr0) 320.0) (+ (* (Transformation|GetActorRightVector dr0) 55.0) (Math|Vector|MakeVector 0.0 0.0 110.0)))))'),
         "  " + at(114.9, '(bind arm5 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm5 :TargetArmLength 260.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm5 :SocketOffset (Math|Vector|MakeVector 0.0 40.0 60.0))'),
-        "  " + between(114.8, 121.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -6.0 (+ 180.0 (.yaw (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))))))'),
+        "  " + between(114.8, 121.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -6.0 180.0))'),
         "  " + between(118.0, 121.3, inj(MOVE, 0.0, 1.0)),
         "  " + between(121.5, 128.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (+ 180.0 (* (- t 121.5) 40.0))))'),
         "  " + at(117.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE dooryaw=" (Utilities|String|ToString(Float) (.yaw (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))))) :bPrintToScreen false :bPrintToLog true)'),
