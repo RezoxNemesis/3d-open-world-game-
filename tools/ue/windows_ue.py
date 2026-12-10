@@ -47,7 +47,7 @@ def dsl():
     (bind v (Transformation|GetVelocity OtherActor))
     (if (> (Math|Vector|VectorLength v) 900.0)
       (Variables|Default|SetBroken true)
-      (bind dir (Math|Vector|Normal v))
+      (bind dir (Math|Vector|Normalize v))
       (Rendering|SetVisibility :self (Variables|Default|GetPane) :bNewVisibility false)
       (Collision|SetCollisionEnabled :self (Variables|Default|GetPane) :NewType "NoCollision")
       (Audio|PlaySoundatLocation :Sound "/Game/Lumen/Audio/S_GlassBreak.S_GlassBreak" :Location (Transformation|GetActorLocation))
