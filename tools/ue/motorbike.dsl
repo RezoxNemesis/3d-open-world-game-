@@ -12,4 +12,7 @@
   (bind spin (Variables|Default|GetSpin))
   (Transformation|SetRelativeRotation :self (Variables|Default|GetLean) :NewRotation (Math|Rotator|MakeRotator :Roll (Variables|Default|GetLeanAngle) :Pitch 0.0 :Yaw 0.0))
   (Transformation|SetRelativeRotation :self (Variables|Default|GetWheelR) :NewRotation (Math|Rotator|MakeRotator :Roll 0.0 :Pitch (- spin) :Yaw 0.0))
-  (Transformation|SetRelativeRotation :self (Variables|Default|GetWheelF) :NewRotation (Math|Rotator|MakeRotator :Roll 0.0 :Pitch (- spin) :Yaw (* st 22.0))))
+  ; steering turns the whole front (fork, bars, light, wheel) about the raked steering axis (SteerPivot is pitched
+  ; 25 degrees, SteerYaw turns about its own up = the head tube); the front wheel spins about its axle in that frame
+  (Transformation|SetRelativeRotation :self (Variables|Default|GetSteerYaw) :NewRotation (Math|Rotator|MakeRotator :Roll 0.0 :Pitch 0.0 :Yaw (* st 26.0)))
+  (Transformation|SetRelativeRotation :self (Variables|Default|GetWheelF) :NewRotation (Math|Rotator|MakeRotator :Roll 0.0 :Pitch (- -25.0 spin) :Yaw 0.0)))

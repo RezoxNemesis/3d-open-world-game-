@@ -56,7 +56,9 @@
                       (bind hc (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
                         (:then
                           (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self hc))
-                          (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self hc) :NewAnimToPlay "/Game/Lumen/Anims/A_Ride.A_Ride" :bLooping true))
+                          ; the riding pose plays in the anim graph's slot, so the hand IK at the end of the graph puts the
+                          ; hands on the grips (set every tick in EventTick)
+                          (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self hc)) :Asset "/Game/Lumen/Anims/A_Ride.A_Ride" :SlotNodeName "DefaultSlot" :BlendInTime 0.2 :BlendOutTime 0.0 :LoopCount 100000))
                         (:CastFailed)))
                     (:CastFailed
                       (Rendering|SetActorHiddenInGame :self (Variables|Default|GetDriver) :bNewHidden true))))))
