@@ -49,8 +49,8 @@
           (bind ct (Transformation|GetActorTransform :self car))
           ; rim points at 10 and 2 in car space (car_anims.py wheel_point; UE = Blender * 100 with Y flipped, no
           ; height offset - the +90 belongs to the capsule, not the car: that error held his hands up by the roof)
-          (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -55.3 67.8)))
-          (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -22.7 67.8)))
+          (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 57.0 -54.0 66.0)))
+          (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 57.0 -24.0 66.0)))
           (Class|ABPHeroCombatMH|SetHandIK :self ai :HandIK (select back 0.0 1.0))
           ; cockpit: the camera sits inside his head, so his face and hair are hidden from it
           (for gc (Actor|GetComponentsByClass dc "/Script/HairStrandsCore.GroomComponent")

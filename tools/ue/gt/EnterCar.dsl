@@ -17,7 +17,7 @@
       (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self ch))
       (Collision|SetActorEnableCollision :self pawn :bNewActorEnableCollision false)
       (Transformation|AttachActorToComponent :self pawn :Parent (Actor|GetComponentByClass car "/Script/Engine.SkeletalMeshComponent") :SocketName "None" :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
-      (Transformation|SetActorRelativeLocation :self pawn :NewRelativeLocation (Math|Vector|MakeVector 17.0 -39.0 44.1))
+      (Transformation|SetActorRelativeLocation :self pawn :NewRelativeLocation (Math|Vector|MakeVector 25.0 -39.0 44.1))
       (Transformation|SetActorRelativeRotation :self pawn :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
       (Components|Animation|PlayAnimation :self (Class|Character|GetMesh :self ch) :NewAnimToPlay "/Game/Lumen/Anims/A_GT_Enter.A_GT_Enter" :bLooping false)
       (Variables|Default|SetPhaseT 0.0)
