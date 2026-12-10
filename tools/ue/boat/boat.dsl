@@ -13,8 +13,10 @@
   (bind pc (Game|GetPlayerController 0))
   (bind drive (Pawn|IsPlayerControlled))
   (bind now (Utilities|Time|GetGameTimeinSeconds))
-  (bind thr (select drive (- (select (Game|Player|IsInputKeyDown pc "W") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "S") 1.0 0.0)) 0.0))
-  (bind st (select drive (- (select (Game|Player|IsInputKeyDown pc "D") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "A") 1.0 0.0)) 0.0))
+  ; (-clipboat test shots: full throttle with slow weaving)
+  (bind auto (Utilities|HasLaunchOption "clipboat"))
+  (bind thr (select drive (select auto 1.0 (- (select (Game|Player|IsInputKeyDown pc "W") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "S") 1.0 0.0))) 0.0))
+  (bind st (select drive (select auto (* (Math|Trig|Sin(Radians) (* now 0.6)) 0.7) (- (select (Game|Player|IsInputKeyDown pc "D") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "A") 1.0 0.0))) 0.0))
   ; speed: up to 24 m/s ahead, 7 m/s astern; water drag when coasting
   (bind spd (Variables|Default|GetSpd))
   (bind want (select (> thr 0.0) (* thr 2400.0) (* thr 700.0)))

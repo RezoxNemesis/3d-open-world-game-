@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 86.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0))
+END = 101.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -112,6 +112,10 @@ def build():
         "  " + at(70.0, '(if (not (Utilities|HasLaunchOption "wanted"))\n      (bind tcs2 (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))\n      (bind tc0 (Utilities|Array|Get(acopy) tcs2 0))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation tc0) (+ (* (Transformation|GetActorRightVector tc0) 700.0) (* (Transformation|GetActorForwardVector tc0) 1500.0)))))'),
         "  " + between(70.1, 86.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (.yaw (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (select (Utilities|HasLaunchOption "wanted") (Transformation|GetActorLocation (Actor|GetActorOfClass "/Game/Lumen/BP_Police.BP_Police_C")) (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") 0)))))))'),
         "  (if (and (and (> t 64.0) (< t 86.0)) (!= (Math|Float|Floor (* t 0.5)) (Math|Float|Floor (* prev 0.5))))\n    (bind tcs (Actor|GetAllActorsOfClass \"/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C\"))\n    (bind npl (Utilities|String|ToString(Integer) (Class|BPTraffic|GetNPol :self (Actor|GetActorOfClass \"/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C\"))))\n    (bind wnt (Utilities|String|ToString(Integer) (Class|BPStreetLife|GetWanted :self (Actor|GetActorOfClass \"/Game/Lumen/BP_StreetLife.BP_StreetLife_C\"))))\n    (Development|PrintString :InString (Utilities|String|Append \"CLIPTRAFFIC n=\" (Utilities|String|Append (Utilities|String|ToString(Integer) (Utilities|Array|Length tcs)) (Utilities|String|Append \" npol=\" (Utilities|String|Append npl (Utilities|String|Append \" wanted=\" (Utilities|String|Append wnt (Utilities|String|Append \" hero=\" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))))))))) :bPrintToScreen false :bPrintToLog true))",
+        # K: the boat - the hero is put on the Koliwada pier beside a moored boat, boards it (F) and takes it out
+        "  " + at(87.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Actor|GetActorOfClass "/Game/Lumen/Boats/BP_Boat.BP_Boat_C")) (Math|Vector|MakeVector 0.0 -380.0 170.0)))'),
+        "  " + between(87.0, 88.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 60.0))'),
+        "  " + at(88.5, "(CallFunction|ToggleDrive)"),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
