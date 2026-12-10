@@ -65,11 +65,14 @@ def _shell(body, name, keep, offset, thick, mat):
     for v in bm.verts:
         v.co += v.normal * offset
     # cloth, not skin: smooth away the anatomy and the stair-stepped cut edges
-    for _ in range(4):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    inner = [v for v in bm.verts if not v.is_boundary]
+    for _ in range(8):
+        bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(2):            # cut edges: only a light touch so hems stay where they are
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
     for v in bm.verts:            # smoothing shrinks a shell: put it back over the skin
-        v.co += v.normal * 0.006
+        v.co += v.normal * 0.008
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * 0.002
@@ -117,7 +120,7 @@ def top(body, arm, L, color, kind="tee"):
                 _wsum_d(w, ("lowerarm",)) < 0.6
         return _wsum_d(w, ("hand", "thumb", "index", "middle", "ring", "pinky")) < 0.05
     rough = 0.55 if kind == "jacket" else 0.85
-    return _shell(body, "top_" + kind, keep, 0.009 if kind != "jacket" else 0.016, 0.003,
+    return _shell(body, "top_" + kind, keep, 0.014 if kind != "jacket" else 0.022, 0.003,
                   _mat("cloth_top_" + kind, color, rough))
 
 
@@ -337,28 +340,31 @@ def _chain(arm, bones, t_end):
 
 
 def top2(body, arm, L, color, kind="tee"):
-    """torso as one loft from the hem up to the collar (fabric bridges the chest and drapes over the shoulders,
-    no separate shoulder piece, so no crease or gap where pieces meet); sleeves lofted along the arms and started
-    inside the shoulder so the sleeve always meets the body of the top. tank/crop end as a clean tube top."""
+    """torso as a loft (fabric bridges the chest), shoulders/straps as a shell, sleeves lofted along the arms"""
     mat = _mat("cloth_top_" + kind, color, 0.55 if kind == "jacket" else 0.85)
     bottom = {"tee": L["pelvis"] + 0.02, "tank": L["pelvis"] + 0.03, "crop": L["spine2"] + 0.04,
               "blouse": L["pelvis"], "jacket": L["pelvis"] - 0.07}[kind]
-    top_z = L["shoulder"] - 0.05 if kind in ("tank", "crop") else L["neck"] - 0.035
+    armpit = L["shoulder"] - 0.09
     torso_pts = _body_pts(body)
-    path = _centres(torso_pts, bottom, top_z, 18)
-    # a top sits outside the waistband of any bottoms (bottoms use about 9 mm), never at the same distance
-    off = 0.03 if kind == "jacket" else 0.016
+    path = _centres(torso_pts, bottom, armpit, 14)
+    off = 0.024 if kind == "jacket" else 0.009
     parts = [_skin_like(body, arm, bpy.data.objects.new("torso", _loft_mesh("torso", path, torso_pts, off)), mat)]
+    neck = L["neck"] - (0.07 if kind in ("tank", "crop") else 0.035)
+
+    def keep(p, w):
+        if p.z < armpit - 0.06 or p.z > neck:
+            return False
+        a = _wsum_d(w, ARMS)
+        if kind in ("tank", "crop"):
+            return a < 0.35
+        return a < 0.6
+    parts.append(_shell(body, "shoulders", keep, off + 0.002, 0.003, mat))
     sleeve = {"tee": 0.32, "blouse": 0.72, "jacket": 0.97}.get(kind)
     if sleeve:
         for sd in ("l", "r"):
             pts = _body_pts(body, groups=("upperarm_" + sd, "lowerarm_" + sd), exclude=None, minw=0.4)
             path = _chain(arm, ["upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd], sleeve)
-            # start 7 cm inside the shoulder, back towards the clavicle
-            sh = _bone_head(arm, "upperarm_" + sd)
-            d = (path[1] - path[0]).normalized() if len(path) > 1 else Vector((0, 0, -1))
-            path = [sh - d * 0.07, sh - d * 0.035] + path
-            mm = _loft_mesh("sleeve", path, pts, off + 0.002, seg=20, slab=0.035)
+            mm = _loft_mesh("sleeve", path, pts, off + 0.003, seg=20, slab=0.035)
             parts.append(_skin_like(body, arm, bpy.data.objects.new("sleeve_" + sd, mm), mat))
     return _join(parts, "top_" + kind)
 
@@ -407,7 +413,7 @@ def garments(body, arm, specs):
     for s in specs:
         t, col = s["type"], s.get("color", (0.2, 0.2, 0.25))
         if t in ("tee", "tank", "crop", "blouse", "jacket"):
-            made.append(top2(body, arm, L, col, t))
+            made.append(top(body, arm, L, col, t))
         elif t in ("jeans", "trousers", "shorts", "leggings"):
             made.append(bottoms2(body, arm, L, col, t))
         elif t == "skirt":
@@ -415,7 +421,7 @@ def garments(body, arm, specs):
         elif t == "miniskirt":
             made.append(skirt(body, arm, L, col, hem=L["thigh_mid"] - 0.02, flare=0.05, name="miniskirt", rings=6))
         elif t == "dress":
-            made.append(top2(body, arm, L, col, s.get("top", "tank")))
+            made.append(top(body, arm, L, col, s.get("top", "tank")))
             made.append(skirt(body, arm, L, col, hem=L["knee"] + s.get("above_knee", 0.05), flare=s.get("flare", 0.12),
                               name="dress_skirt"))
     # skin that is always covered goes: torso under any top, hips under any bottom (margins keep the edges)
