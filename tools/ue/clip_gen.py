@@ -55,7 +55,7 @@ def build():
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(31.0, "(CallFunction|ToggleDrive)"),
         # driving diagnostics every 0.25 s
-        "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG,
+        "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
         "  " + at(END, '(Development|ExecuteConsoleCommand :Command "quit")'),
         "  (Variables|Default|SetAutoPrev t))",
