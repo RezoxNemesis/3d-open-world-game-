@@ -149,7 +149,36 @@ def tread(u):
         two_bone("foot_" + s, ft, FWD + SIDE[s] * 0.4)
 
 
-acts = {"A_Swim": make("A_Swim", 1.2, crawl), "A_SwimIdle": make("A_SwimIdle", 2.0, tread)}
+def dive(u):
+    """diving down: body pitched head-down (~35 deg below horizontal), breaststroke arms and a frog kick, 1.4 s"""
+    move("pelvis", (0, 0, 0.30))
+    rot_about("pelvis", LAT, 78.0 + 35.0)
+    ahead = (wpos("head") - wpos("pelvis")).normalized()
+    # arms: glide ahead (0..0.25), sweep out and back to the chest (0.25..0.6), shoot forward again (0.6..1)
+    for s in ("l", "r"):
+        S = wpos("upperarm_" + s)
+        if u < 0.25:
+            tgt = S + ahead * (ARM * 0.95)
+        elif u < 0.6:
+            k = (u - 0.25) / 0.35
+            tgt = S + ahead * (ARM * (0.95 - 0.75 * k)) + SIDE[s] * (ARM * 0.55 * math.sin(math.pi * min(1.0, k * 1.4)))
+        else:
+            k = (u - 0.6) / 0.4
+            tgt = S + ahead * (ARM * (0.2 + 0.75 * k)) + SIDE[s] * 0.05
+        two_bone("hand_" + s, tgt, -ahead + SIDE[s] * 0.5)
+    # legs: frog kick - knees draw up (0.3..0.6), feet sweep out and snap together (0.6..0.85), glide straight
+    for s in ("l", "r"):
+        if 0.3 < u < 0.6:
+            k = math.sin(math.pi * (u - 0.3) / 0.3)
+            rot_about("thigh_" + s, LAT, 35.0 * k)
+            rot_about("calf_" + s, LAT, -70.0 * k)
+        elif 0.6 <= u < 0.85:
+            k = math.sin(math.pi * (u - 0.6) / 0.25)
+            rot_about("thigh_" + s, FWD, (12.0 if s == "l" else -12.0) * k)
+    rot_about("neck_01", LAT, -18.0)
+
+
+acts = {"A_Swim": make("A_Swim", 1.2, crawl), "A_SwimIdle": make("A_SwimIdle", 2.0, tread), "A_SwimDive": make("A_SwimDive", 1.4, dive)}
 
 # previews
 sc.render.engine = "BLENDER_WORKBENCH"
