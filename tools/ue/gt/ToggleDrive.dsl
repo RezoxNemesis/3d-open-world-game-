@@ -68,5 +68,15 @@
                           (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self hc)) :Asset "/Game/Lumen/Anims/A_Ride.A_Ride" :SlotNodeName "DefaultSlot" :BlendInTime 0.2 :BlendOutTime 0.0 :LoopCount 100000))
                         (:CastFailed)))
                     (:CastFailed
-                      (Rendering|SetActorHiddenInGame :self (Variables|Default|GetDriver) :bNewHidden true))))))
+                      (bind boat2 (Utilities|Casting|CastToBP_Boat :Object (Variables|Default|GetTarget))
+                        (:then
+                          ; on a boat the skipper stands on deck just ahead of the wheelhouse
+                          (Transformation|AttachActorToComponent :self (Variables|Default|GetDriver) :Parent (Class|BPBoat|GetBody :self boat2) :SocketName "None" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
+                          (Transformation|SetActorRelativeLocation :self (Variables|Default|GetDriver) :NewRelativeLocation (Math|Vector|MakeVector -170.0 0.0 168.0))
+                          (Transformation|SetActorRelativeRotation :self (Variables|Default|GetDriver) :NewRelativeRotation (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+                          (bind hc2 (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
+                            (:then (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self hc2)))
+                            (:CastFailed)))
+                        (:CastFailed
+                          (Rendering|SetActorHiddenInGame :self (Variables|Default|GetDriver) :bNewHidden true))))))))
             (:"Is Not Valid")))))))
