@@ -41,8 +41,8 @@
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
     :ParameterName "Night" :ParameterValue night)
   (Variables|Default|SetNightNow night)
-  (Class|AudioComponent|SetVolumeMultiplier :self (Variables|Default|GetAmbDay) :NewVolumeMultiplier (+ 0.08 (* 0.5 day)))
-  (Class|AudioComponent|SetVolumeMultiplier :self (Variables|Default|GetAmbNight) :NewVolumeMultiplier (+ 0.01 (* 0.55 night)))
+  (Audio|Components|Audio|SetVolumeMultiplier :self (Variables|Default|GetAmbDay) :NewVolumeMultiplier (+ 0.08 (* 0.5 day)))
+  (Audio|Components|Audio|SetVolumeMultiplier :self (Variables|Default|GetAmbNight) :NewVolumeMultiplier (+ 0.01 (* 0.55 night)))
   ; night exposure: PPV_Night (tag NightPP, higher priority) keeps the camera from brightening the night into day
   (for pp (Actor|GetAllActorswithTag :Tag "NightPP")
     (bind ppv (Utilities|Casting|CastToPostProcessVolume :Object pp)

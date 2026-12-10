@@ -39,7 +39,7 @@
               :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform :self car) (Math|Vector|MakeVector 14.0 -39.0 189.0))
               :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -7.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)
-            (Class|CameraComponent|SetFieldOfView :self cam2 :InFieldOfView 88.0)))
+            (Camera|SetFieldOfView :self cam2 :InFieldOfView 88.0)))
         (else
           (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01")))
       ; hands on the steering wheel rim at 10 and 2 (car-space points from tools/blender/car_anims.py wheel_point)
