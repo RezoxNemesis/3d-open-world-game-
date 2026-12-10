@@ -9,13 +9,13 @@ import unreal
 BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-WORK = os.path.join(REPO, "work", "audio")
+WORK = os.path.expanduser("~/Games/LumenCity/audio")   # synth.py output (needs numpy; made in the cloud workspace)
 DST = "/Game/Lumen/Audio"
 LOOPS = ("S_Engine", "S_Amb")
 EAL = unreal.EditorAssetLibrary
 
 
-def sounds(regen=True):
+def sounds(regen=False):
     if regen or not os.path.isdir(WORK):
         r = subprocess.run(["python3", os.path.join(REPO, "tools", "audio", "synth.py"), WORK], capture_output=True, text=True)
         if r.returncode:
