@@ -170,32 +170,33 @@ FLEET = {
                      extras=[lambda: box((-0.95, 0, 1.75), (4.4, 2.3, 2.5), "TC_Metal", MATS)]),            # cargo box
 }
 
-rendered = []
-for name, d in FLEET.items():
-    MATS = reset()
-    L, W = d["L"], d["W"]
-    o = vehicle(name, L, W, d["body"](L, W), d["cabin"](L, W), d["wheels"], d["extras"], MATS)
-    export(o, os.path.join(OUT, "SM_TC_%s.fbx" % name))
-    rendered.append(name)
+if __name__ == "__main__" and os.path.basename(sys.argv[sys.argv.index("-P") + 1] if "-P" in sys.argv else "") == "traffic_fleet.py":
+    rendered = []
+    for name, d in FLEET.items():
+        MATS = reset()
+        L, W = d["L"], d["W"]
+        o = vehicle(name, L, W, d["body"](L, W), d["cabin"](L, W), d["wheels"], d["extras"], MATS)
+        export(o, os.path.join(OUT, "SM_TC_%s.fbx" % name))
+        rendered.append(name)
 
-# line-up preview of the last-built scene is not enough; rebuild all side by side for a picture
-MATS = reset()
-for k, (name, d) in enumerate(FLEET.items()):
-    L, W = d["L"], d["W"]
-    o = vehicle(name, L, W, d["body"](L, W), d["cabin"](L, W), d["wheels"], d["extras"], MATS)
-    o.location.y = k * 3.0
-    o.location.x = -k * 1.5
-scn = bpy.context.scene
-scn.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
-scn.render.resolution_x, scn.render.resolution_y = 1600, 800
-w = bpy.data.worlds.new("w"); w.use_nodes = True; scn.world = w
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.65, 0.7, 1)
-bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), 0, math.radians(30)))
-cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scn.collection.objects.link(cam)
-cam.location = (14, -9, 5.5)
-cam.data.lens = 32
-cam.rotation_euler = (Vector((0, 6, 1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-scn.camera = cam
-scn.render.filepath = os.path.join(OUT, "fleet.png")
-bpy.ops.render.render(write_still=True)
-print("FLEET OK", rendered)
+    # line-up preview of the last-built scene is not enough; rebuild all side by side for a picture
+    MATS = reset()
+    for k, (name, d) in enumerate(FLEET.items()):
+        L, W = d["L"], d["W"]
+        o = vehicle(name, L, W, d["body"](L, W), d["cabin"](L, W), d["wheels"], d["extras"], MATS)
+        o.location.y = k * 3.0
+        o.location.x = -k * 1.5
+    scn = bpy.context.scene
+    scn.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
+    scn.render.resolution_x, scn.render.resolution_y = 1600, 800
+    w = bpy.data.worlds.new("w"); w.use_nodes = True; scn.world = w
+    w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.65, 0.7, 1)
+    bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), 0, math.radians(30)))
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scn.collection.objects.link(cam)
+    cam.location = (14, -9, 5.5)
+    cam.data.lens = 32
+    cam.rotation_euler = (Vector((0, 6, 1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scn.camera = cam
+    scn.render.filepath = os.path.join(OUT, "fleet.png")
+    bpy.ops.render.render(write_still=True)
+    print("FLEET OK", rendered)
