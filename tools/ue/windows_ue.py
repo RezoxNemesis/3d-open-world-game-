@@ -168,7 +168,10 @@ def make_bp():
     head, fn = dsl()
     open(os.path.join(HERE, "house", "window.dsl"), "w").write(head)
     open(os.path.join(HERE, "house", "window_shatter.dsl"), "w").write(fn)
-    pane.set_editor_property("notify_rigid_body_collision", True)
+    try:
+        pane.set_notify_rigid_body_collision(True)       # (blocking sweeps call Event Hit anyway; this adds physics hits)
+    except Exception:
+        pass
     import traffic_ue
     traffic_ue._put(bp, "Shatter", "house/window_shatter.dsl")
     return traffic_ue._put(bp, "EventGraph", "house/window.dsl")
