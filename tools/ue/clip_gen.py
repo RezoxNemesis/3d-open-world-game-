@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 101.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0))
+END = 114.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -116,6 +116,11 @@ def build():
         "  " + at(87.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Actor|GetActorOfClass "/Game/Lumen/Boats/BP_Boat.BP_Boat_C")) (Math|Vector|MakeVector 0.0 -380.0 170.0)))'),
         "  " + between(87.0, 88.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 60.0))'),
         "  " + at(88.5, "(CallFunction|ToggleDrive)"),
+        # L: Marine Drive beach - the hero walks down the sand towards the sea, the camera sweeps along the beach
+        "  " + at(102.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 122400.0 54000.0 1500.0))'),
+        "  " + at(102.1, '(bind arm4 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm4 :TargetArmLength 650.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm4 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 120.0))'),
+        "  " + between(102.0, 114.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ -60.0 (* (- t 102.0) 10.0))))'),
+        "  " + between(104.0, 112.0, inj(MOVE, 0.0, 1.0)),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
