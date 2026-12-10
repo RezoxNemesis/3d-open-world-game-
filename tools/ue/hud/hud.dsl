@@ -43,9 +43,9 @@
   ; speed when the pawn is not on foot
   (Variables|Default|SetVSpd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))
   ; boats move themselves (no movement component, so no velocity): read their own speed
-  (bind btc (Utilities|Casting|CastToBP_Boat :Object pawn
+  (bind btc (Utilities|Casting|CastToBP_Boat :Object pawn)
     (:then (Variables|Default|SetVSpd (* (Math|Float|Absolute(Float) (Class|BPBoat|GetSpd :self btc)) 0.036)))
-    (:CastFailed)))
+    (:CastFailed))
   (bind spd (Variables|Default|GetVSpd))
   (if (not (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
     (HUD|DrawText :self self :Text (Utilities|String|Append (Utilities|String|ToString(Integer) (Math|Float|Round spd)) " km/h")
