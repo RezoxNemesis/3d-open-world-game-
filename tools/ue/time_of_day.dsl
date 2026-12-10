@@ -9,7 +9,10 @@
   (bind sky (Actor|GetActorOfClass "/Script/Engine.SkyLight"))
   (Variables|Default|SetSunComp (Actor|GetComponentbyClass :self (Utilities|Array|Get(acopy) suns 0) :ComponentClass "/Script/Engine.DirectionalLightComponent"))
   (Variables|Default|SetMoonComp (Actor|GetComponentbyClass :self (Utilities|Array|Get(acopy) moons 0) :ComponentClass "/Script/Engine.DirectionalLightComponent"))
-  (Variables|Default|SetSkyComp (Class|SkyLight|GetLightComponent sky)))
+  (Variables|Default|SetSkyComp (Class|SkyLight|GetLightComponent sky))
+  ; city ambience beds (2D, looping): the day bed with horns, crows and the sea; the night bed with crickets
+  (Variables|Default|SetAmbDay (Audio|SpawnSound2D :Sound "/Game/Lumen/Audio/S_Amb_City_Day.S_Amb_City_Day" :VolumeMultiplier 0.5 :bAutoDestroy false))
+  (Variables|Default|SetAmbNight (Audio|SpawnSound2D :Sound "/Game/Lumen/Audio/S_Amb_City_Night.S_Amb_City_Night" :VolumeMultiplier 0.01 :bAutoDestroy false)))
 
 (event EventTick (DeltaSeconds)
   (bind h0 (+ (Variables|Default|GetHours) (* DeltaSeconds (Variables|Default|GetDaySpeed))))
@@ -38,6 +41,8 @@
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City"
     :ParameterName "Night" :ParameterValue night)
   (Variables|Default|SetNightNow night)
+  (Class|AudioComponent|SetVolumeMultiplier :self (Variables|Default|GetAmbDay) :NewVolumeMultiplier (+ 0.08 (* 0.5 day)))
+  (Class|AudioComponent|SetVolumeMultiplier :self (Variables|Default|GetAmbNight) :NewVolumeMultiplier (+ 0.01 (* 0.55 night)))
   ; night exposure: PPV_Night (tag NightPP, higher priority) keeps the camera from brightening the night into day
   (for pp (Actor|GetAllActorswithTag :Tag "NightPP")
     (bind ppv (Utilities|Casting|CastToPostProcessVolume :Object pp)

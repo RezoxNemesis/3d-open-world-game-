@@ -1,4 +1,4 @@
-; BP_TrafficCar: a random paint colour per car (realistic palette: mostly white/silver/grey/black, some colours)
+; BP_TrafficCar: an engine loop (3D, own pitch per car) and a random paint colour per car (realistic palette: mostly white/silver/grey/black, some colours)
 (event EventBeginPlay
   (Utilities|Array|Add :TargetArray (Variables|Actor|GetTags) :NewItem "TrafficCar")
   (bind r (Math|Random|RandomIntegerinRange 0 11))
@@ -9,4 +9,7 @@
           (select (< r 9) (Math|Vector|MakeVector 0.02 0.06 0.25)
           (select (< r 10) (Math|Vector|MakeVector 0.45 0.32 0.12)
           (Math|Vector|MakeVector 0.06 0.12 0.08))))))))
-  (Rendering|Material|SetVectorParameterValueonMaterials :self (Variables|Default|GetBody) :ParameterName "Color" :ParameterValue c))
+  (Rendering|Material|SetVectorParameterValueonMaterials :self (Variables|Default|GetBody) :ParameterName "Color" :ParameterValue c)
+  (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_Traffic.S_Engine_Traffic" :AttachToComponent (Variables|Default|GetBody)
+    :VolumeMultiplier 0.55 :PitchMultiplier (Math|Random|RandomFloatinRange 0.85 1.2)
+    :StartTime (Math|Random|RandomFloatinRange 0.0 4.0) :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic" :bAutoDestroy false))

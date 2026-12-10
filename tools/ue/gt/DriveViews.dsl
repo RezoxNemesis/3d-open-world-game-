@@ -31,13 +31,15 @@
       (if (== mode 1)
         (Components|SkinnedMesh|HideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01" :PhysBodyOption "PBO_None")
         ; the eyes follow the driver's real neck (the hidden head bone collapses onto it) (the MetaHuman sits taller than the mannequin the seat was built for)
+        ; eyes at a fixed seated-driver point in car space (behind the wheel at 64/-39/158), so the wheel,
+        ; the hands and the A-pillars frame the road
         (if (not back)
-          (bind hp (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "neck_01"))
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
-              :NewLocation (+ hp (+ (* (Transformation|GetActorForwardVector :self car) 16.0) (* (Transformation|GetActorUpVector :self car) 19.0)))
-              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -6.0 0.0) (Transformation|GetActorRotation :self car))
-              :bSweep false :bTeleport true)))
+              :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform :self car) (Math|Vector|MakeVector 14.0 -39.0 189.0))
+              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -7.0 0.0) (Transformation|GetActorRotation :self car))
+              :bSweep false :bTeleport true)
+            (Class|CameraComponent|SetFieldOfView :self cam2 :InFieldOfView 88.0)))
         (else
           (Components|SkinnedMesh|UnHideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01")))
       ; hands on the steering wheel rim at 10 and 2 (car-space points from tools/blender/car_anims.py wheel_point)
