@@ -42,7 +42,7 @@ for o in [x for x in bpy.data.objects if x.type == 'MESH']:
         n = v.normal
         if n.length < 0.5: continue
         hit = tree.ray_cast(v.co - n * 0.002, n, MAXD['tight'])
-        if hit[0] is not None and hit[1].dot(n) > 0.3:
+        if hit[0] is not None and abs(hit[1].dot(n)) > 0.3:
             covered.add(v)
     # shrink twice: a vertex next to uncovered skin is kept
     for _ in range(2):
