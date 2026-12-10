@@ -58,6 +58,11 @@
     (bind (dist nearest) (Actor|FindNearestActor :Origin ploc :ActorsToCheck (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C")))
     (if (< dist 450.0)
       (HUD|DrawText :self self :Text "F   get in" :TextColor (Math|Color|MakeColor 1.0 1.0 1.0 0.95) :ScreenX (- (/ SizeX 2.0) (* 60.0 ui)) :ScreenY (- SizeY (* 140.0 ui)) :Scale (* 2.0 ui))))
+  ; breath under water: a blue bar under the clock while air is short
+  (bind air (Class|BPDriveManager|GetBreathLeft :self (Actor|GetActorOfClass "/Game/Lumen/BP_DriveManager.BP_DriveManager_C")))
+  (if (< air 29.5)
+    (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.5) :ScreenX (- SizeX (* 230.0 ui)) :ScreenY (* 70.0 ui) :ScreenW (* 200.0 ui) :ScreenH (* 10.0 ui))
+    (HUD|DrawRect :self self :RectColor (select (< air 8.0) (Math|Color|MakeColor 1.0 0.25 0.2 0.95) (Math|Color|MakeColor 0.35 0.75 1.0 0.95)) :ScreenX (- SizeX (* 230.0 ui)) :ScreenY (* 70.0 ui) :ScreenW (* (* air (/ 200.0 30.0)) ui) :ScreenH (* 10.0 ui)))
   ; speed when the pawn is not on foot (last: the boat cast below ends the flow). Boats move themselves (no
   ; movement component, so no velocity): their own speed is read instead
   (Variables|Default|SetVSpd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))

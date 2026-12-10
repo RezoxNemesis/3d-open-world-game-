@@ -132,6 +132,7 @@
   (CallFunction|QualityKeys)
   (CallFunction|SwimAnims)
   (CallFunction|FallSafe)
+  (CallFunction|Dive)
   (if (Game|Player|WasInputKeyJustPressed _returnvalue "F")
     (CallFunction|ToggleDrive))
   (CallFunction|CarPhases :DeltaSeconds DeltaSeconds)

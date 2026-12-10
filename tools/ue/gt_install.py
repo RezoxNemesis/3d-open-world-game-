@@ -8,7 +8,7 @@ BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
 HERE = os.path.dirname(os.path.abspath(__file__))
 DM = "/Game/Lumen/BP_DriveManager"
 ABP = "/Game/Lumen/Vehicles/LumenGT/ABP_LumenGT"
-FUNCS = ["EnterCar", "SeatDriver", "ExitCar", "LeaveCar", "DriveViews", "CarPhases", "BikeHands", "QualityKeys", "SwimAnims", "FallSafe"]
+FUNCS = ["EnterCar", "SeatDriver", "ExitCar", "LeaveCar", "DriveViews", "CarPhases", "BikeHands", "QualityKeys", "SwimAnims", "FallSafe", "Dive"]
 
 
 def _clear(graph):
@@ -39,7 +39,7 @@ def install():
     have = " ".join(str(v) for v in BT.list_variables(dm))
     for v, t in (("Phase", "int"), ("PhaseT", "float"), ("CamMode", "int"), ("WasBack", "bool"), ("AutoBack", "bool"),
                  ("IdleT", "float"), ("HeroIdle", "bool"), ("SafeX", "float"), ("SafeY", "float"),
-                 ("SafeZ", "float"), ("NextSafe", "float")):
+                 ("SafeZ", "float"), ("NextSafe", "float"), ("BreathLeft", "float"), ("NextGasp", "float")):
         if v not in have.split():
             try:
                 BT.add_variable(dm, v, t)
