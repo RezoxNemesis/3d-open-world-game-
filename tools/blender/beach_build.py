@@ -237,13 +237,15 @@ print("BEACH OK")
 
 # preview: the beach with a few props, seen from the sea
 reset()
+objs = {}
 for f in ("SM_Beach", "SM_ShoreFoam", "SM_Palm", "SM_Umbrella", "SM_ChaiStall"):
+    before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(OUT, f + ".fbx"))
-objs = {o.name: o for o in bpy.data.objects}
+    objs[f] = next(iter(set(bpy.data.objects) - before))
 bpy.ops.mesh.primitive_plane_add(size=600, location=(150, 90, 0))
 bpy.context.object.data.materials.append(mat("sea", (0.03, 0.15, 0.25), 0.1))
 for n, loc in (("SM_Palm", (6, 40)), ("SM_Umbrella", (40, 60)), ("SM_ChaiStall", (22, 80))):
-    o = next(o for k, o in objs.items() if k.startswith(n))
+    o = objs[n]
     o.location = (loc[0], loc[1], ground(loc[0], loc[1]))
 scn = bpy.context.scene
 scn.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
