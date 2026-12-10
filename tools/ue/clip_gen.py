@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 80.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 80.0))
+END = 86.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -108,8 +108,9 @@ def build():
         "  " + at(64.0, '(bind arm3 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm3 :TargetArmLength 500.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm3 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 150.0))'),
         "  " + between(64.0, 70.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -18.0 (+ 105.0 (* (- t 64.0) 6.0))))'),
         # then stand 6 m from the nearest traffic car on the pavement side and watch it pass
-        "  " + at(70.0, '(bind tcs2 (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))\n      (bind tc0 (Utilities|Array|Get(acopy) tcs2 0))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation tc0) (+ (* (Transformation|GetActorRightVector tc0) 700.0) (* (Transformation|GetActorForwardVector tc0) 1500.0))))'),
-        "  " + between(70.1, 80.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") 0))))'),
+        "  " + at(63.85, '(if (Utilities|HasLaunchOption "wanted")\n        (Class|BPStreetLife|SetWanted :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :Wanted 3)\n        (Class|BPStreetLife|SetWantedTime :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :WantedTime (Utilities|Time|GetGameTimeinSeconds))\n        (Class|BPStreetLife|SetLastHurt :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :LastHurt 999))'),
+        "  " + at(70.0, '(if (not (Utilities|HasLaunchOption "wanted"))\n      (bind tcs2 (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))\n      (bind tc0 (Utilities|Array|Get(acopy) tcs2 0))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation tc0) (+ (* (Transformation|GetActorRightVector tc0) 700.0) (* (Transformation|GetActorForwardVector tc0) 1500.0)))))'),
+        "  " + between(70.1, 86.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (select (Utilities|HasLaunchOption "wanted") (Transformation|GetActorLocation (Actor|GetActorOfClass "/Game/Lumen/BP_Police.BP_Police_C")) (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") 0)))))'),
         "  (if (and (and (> t 64.0) (< t 80.0)) (!= (Math|Float|Floor (* t 0.5)) (Math|Float|Floor (* prev 0.5))))\n    (bind tcs (Actor|GetAllActorsOfClass \"/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C\"))\n    (Development|PrintString :InString (Utilities|String|Append \"CLIPTRAFFIC n=\" (Utilities|String|Append (Utilities|String|ToString(Integer) (Utilities|Array|Length tcs)) (Utilities|String|Append \" hero=\" (Utilities|String|Append (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn)) (Utilities|String|Append \" first=\" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Utilities|Array|Get(acopy) tcs 0)))))))) :bPrintToScreen false :bPrintToLog true))",
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
