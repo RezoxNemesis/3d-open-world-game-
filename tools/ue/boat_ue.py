@@ -173,8 +173,10 @@ def wake():
     M = unreal.MaterialEditingLibrary
     path = DIR + "/M_Wake"
     if EAL.does_asset_exist(path):
-        EAL.delete_asset(path)
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Wake", DIR, unreal.Material, unreal.MaterialFactoryNew())
+        mat = unreal.load_asset(path)
+        M.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Wake", DIR, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
