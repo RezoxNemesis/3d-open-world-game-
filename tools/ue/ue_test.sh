@@ -3,6 +3,7 @@
 # collects log lines, FPS chart, GPU memory, screenshots, then reopens the editor.
 # Results: ~/Games/LumenCity/tests/<stamp>/  (summary.txt + shots)
 P="$HOME/Documents/Unreal Projects/LumenCityUE"
+. "$(dirname "$0")/memcap.sh"
 UE="$HOME/UnrealEngine/5.8.4/Engine/Binaries/Linux/UnrealEditor"
 STAMP=$(date +%Y%m%d_%H%M)
 OUT="$HOME/Games/LumenCity/tests/$STAMP"
@@ -20,7 +21,7 @@ for p in $(pgrep -f "Binaries/Linux/UnrealEditor $P"); do kill -9 "$p"; done
 echo "editor closed $(date +%T)"
 rm -rf "$P/Saved/Profiling/FPSChartStats" "$P/Saved/Screenshots/Linux"
 date +%s > "$OUT/start"
-"$UE" "$P/LumenCityUE.uproject" -game -ResX=1920 -ResY=1080 -windowed -autotest -ExecCmds="t.MaxFPS 0,r.ScreenPercentage 70,sg.ShadowQuality 2,sg.GlobalIlluminationQuality 2,sg.ReflectionQuality 2,r.Streaming.PoolSize 1500" > "$OUT/game_stdout.log" 2>&1 &
+$MEMCAP "$UE" "$P/LumenCityUE.uproject" -game -ResX=1920 -ResY=1080 -windowed -autotest -ExecCmds="t.MaxFPS 0,r.ScreenPercentage 70,sg.ShadowQuality 2,sg.GlobalIlluminationQuality 2,sg.ReflectionQuality 2,r.Streaming.PoolSize 1500" > "$OUT/game_stdout.log" 2>&1 &
 GP=$!
 ( while kill -0 $GP 2>/dev/null; do echo "$(date +%T) $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader)"; sleep 5; done ) > "$OUT/gpu.log" &
 for i in $(seq 1 420); do kill -0 $GP 2>/dev/null || break; sleep 1; done

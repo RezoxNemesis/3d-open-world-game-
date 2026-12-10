@@ -3,6 +3,7 @@
 # scripted segments is screenshotted), encodes ~/Games/LumenCity/clips/<stamp>/clip.mp4, reopens the editor.
 #   ue_clip.sh [label]
 P="$HOME/Documents/Unreal Projects/LumenCityUE"
+. "$(dirname "$0")/memcap.sh"
 UE="$HOME/UnrealEngine/5.8.4/Engine/Binaries/Linux/UnrealEditor"
 STAMP=$(date +%Y%m%d_%H%M)${1:+_$1}
 OUT="$HOME/Games/LumenCity/clips/$STAMP"
@@ -15,7 +16,7 @@ for p in $(pgrep -f "Binaries/Linux/UnrealEditor $P"); do kill -9 "$p"; done
 echo "editor closed $(date +%T)"
 rm -rf "$P/Saved/Screenshots/Linux" "$P/Saved/Screenshots/LinuxEditor"
 date +%s > "$OUT/start"
-"$UE" "$P/LumenCityUE.uproject" -game -ResX=1280 -ResY=720 -windowed ${CLIPMODE:--cliptest} -benchmark -fps=30 -ExecCmds="t.MaxFPS 0,r.ScreenPercentage 85,sg.ShadowQuality 2,sg.GlobalIlluminationQuality 2,sg.ReflectionQuality 2,r.Streaming.PoolSize 1500" > "$OUT/game_stdout.log" 2>&1 &
+$MEMCAP "$UE" "$P/LumenCityUE.uproject" -game -ResX=1280 -ResY=720 -windowed ${CLIPMODE:--cliptest} -benchmark -fps=30 -ExecCmds="t.MaxFPS 0,r.ScreenPercentage 85,sg.ShadowQuality 2,sg.GlobalIlluminationQuality 2,sg.ReflectionQuality 2,r.Streaming.PoolSize 1500" > "$OUT/game_stdout.log" 2>&1 &
 GP=$!
 for i in $(seq 1 600); do kill -0 $GP 2>/dev/null || break; sleep 1; done
 kill $GP 2>/dev/null; sleep 2; kill -9 $GP 2>/dev/null

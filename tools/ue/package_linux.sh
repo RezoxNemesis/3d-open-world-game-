@@ -5,7 +5,8 @@
 P="$HOME/Documents/Unreal Projects/LumenCityUE"
 OUT="$HOME/Games/LumenCity/Build"
 mkdir -p "$OUT"
-"$HOME/UnrealEngine/5.8.4/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$P/LumenCityUE.uproject" \
+. "$(dirname "$0")/memcap.sh"
+$MEMCAP "$HOME/UnrealEngine/5.8.4/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$P/LumenCityUE.uproject" \
   -platform=Linux -clientconfig=Development -build -cook -iterate -stage -pak -archive -archivedirectory="$OUT" \
   -noP4 -utf8output -unattended > "$OUT/package.log" 2>&1
 tail -3 "$OUT/package.log"
