@@ -135,8 +135,7 @@ def _visible_tree_hisms():
             sm = c.get_editor_property("static_mesh")
             if sm is None or "tree" not in sm.get_name().lower() or "Lumen/Trees" in sm.get_path_name():
                 continue
-            hid = c.get_editor_property("hidden_in_game") or not c.get_editor_property("visible") or a.get_editor_property("hidden")
-            if not hid:
+            if not c.get_editor_property("hidden_in_game"):
                 res.append((a, c))
     return res
 
