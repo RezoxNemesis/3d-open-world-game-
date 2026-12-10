@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 114.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0))
+END = 128.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -121,6 +121,16 @@ def build():
         "  " + at(102.1, '(bind arm4 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm4 :TargetArmLength 650.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm4 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 120.0))'),
         "  " + between(102.0, 114.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ -60.0 (* (- t 102.0) 10.0))))'),
         "  " + between(104.0, 112.0, inj(MOVE, 0.0, 1.0)),
+        # M: Vikas's lab-home - the hero stands outside the front door, the door swings open, he walks into the lab
+        #    and the camera turns round the room
+        "  " + at(114.8, '(bind dr0 (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation dr0) (+ (* (Transformation|GetActorForwardVector dr0) 320.0) (+ (* (Transformation|GetActorRightVector dr0) 55.0) (Math|Vector|MakeVector 0.0 0.0 110.0)))))'),
+        "  " + at(114.9, '(bind arm5 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm5 :TargetArmLength 260.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm5 :SocketOffset (Math|Vector|MakeVector 0.0 40.0 60.0))'),
+        "  " + between(114.8, 121.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -6.0 (+ 180.0 (.yaw (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))))))'),
+        "  " + at(116.6, '(Class|BPDoor|SetOpen :self (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C") :Open true)'),
+        "  " + between(118.0, 121.3, inj(MOVE, 0.0, 1.0)),
+        "  " + between(121.5, 128.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (+ 180.0 (* (- t 121.5) 40.0))))'),
+        "  " + at(117.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE door=" (Utilities|String|ToString(Rotator) (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C")))) :bPrintToScreen false :bPrintToLog true)'),
+        "  " + at(121.4, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
