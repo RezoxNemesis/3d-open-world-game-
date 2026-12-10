@@ -183,8 +183,11 @@ V = Vector
 # walk up beside the rear of the door facing forward, take the handle with the right hand, pull the door open while
 # stepping forward with it, turn into the opening, right leg in, lower in head first, slide across, left leg in, sit
 # square, reach out with the left hand and pull the door shut, both hands to the wheel.  Heading never turns outward.
-PELVIS = [(0.0, V((-0.32, 1.40, STAND))), (0.45, V((-0.10, 1.38, STAND - 0.02))), (1.05, V((0.22, 1.50, STAND - 0.02))),
-          (1.45, V((0.24, 1.24, STAND - 0.03))), (1.95, V((0.22, 0.80, SEATZ + 0.12))), (2.45, V((0.18, 0.44, SEATZ + 0.01))),
+# He stays OUTSIDE the door's swing (radius 0.98 m about the hinge) while it opens: the right hand pulls the handle
+# to ~30 deg and lets go, the door swings on to 65, he leans back a little, then steps radially into the opening
+# between the door and the body (well clear of the open door at 65 deg) and turns to sit.
+PELVIS = [(0.0, V((-0.32, 1.40, STAND))), (0.45, V((-0.30, 1.40, STAND - 0.02))), (1.05, V((-0.36, 1.46, STAND - 0.02))),
+          (1.50, V((0.20, 1.22, STAND - 0.03))), (1.95, V((0.22, 0.80, SEATZ + 0.12))), (2.45, V((0.18, 0.44, SEATZ + 0.01))),
           (2.7, V((0.17, 0.39, SEATZ))), (3.8, V((0.17, 0.39, SEATZ)))]
 HEAD = [(0.0, -12.0), (0.45, -22.0), (1.05, -18.0), (1.45, -50.0), (1.95, -48.0), (2.45, -14.0), (2.7, 0.0), (3.8, 0.0)]
 LEAN = [(0.0, 2.0), (0.45, 7.0), (1.05, 5.0), (1.45, 10.0), (1.95, 30.0), (2.45, 8.0), (2.7, -8.0), (3.0, -4.0),
@@ -210,7 +213,8 @@ R_IN = V((0.60, 0.58, 0.07))            # right foot planted in the footwell whi
 L_SILL = V((0.30, 1.14, ZG + 0.083))    # left foot beside the sill before it comes in
 # steps: (t0, t1, foot, target, sill_arc)   target = key time to stand at, or a point
 STEPS = [(0.30, 0.62, "r", 1.05, False), (0.50, 0.88, "l", 1.05, False),
-         (1.28, 1.80, "r", R_IN, True), (1.50, 1.85, "l", L_SILL, False),
+         (1.05, 1.35, "r", V((0.12, 1.10, ZG + ANK)), False), (1.20, 1.52, "l", V((0.04, 1.36, ZG + ANK)), False),
+         (1.52, 1.88, "r", R_IN, True), (1.62, 1.92, "l", L_SILL, False),
          (2.05, 2.60, "l", PEDAL["l"], True), (2.20, 2.62, "r", PEDAL["r"], False)]
 
 
@@ -243,14 +247,15 @@ def hand_targets(t):
     """{side: (kind, car point, weight, _, grip)}; (None, 0) = relaxed hanging arm"""
     out = {"l": (None, 0.0), "r": (None, 0.0)}
     # right hand: the outside handle, held while the door swings open, let go; then the wheel at 2 o'clock
-    if t < 1.05:
+    if t < 0.75:
         handle = door_point(door_angle(t), HANDLE_D, HANDLE_Z)
         if t < 0.45:
             out["r"] = ("reach", handle, ease((t - 0.05) / 0.40), 0.0, (t - 0.32) / 0.13)
         else:
             out["r"] = ("hold", handle, 1.0, 0.0, 1.0)
-    elif t < 1.35:
-        out["r"] = ("release", door_point(65, HANDLE_D, HANDLE_Z), 1 - ease((t - 1.05) / 0.3), 0.0, 0.0)
+    elif t < 1.05:
+        # lets go at ~30 deg, the door swings on by itself
+        out["r"] = ("release", door_point(door_angle(0.75), HANDLE_D, HANDLE_Z), 1 - ease((t - 0.75) / 0.3), 0.0, 0.0)
     elif 1.75 <= t < 2.3:
         # steadies himself on the seat cushion edge while lowering in
         out["r"] = ("reach", V((0.30, 0.20, 0.30)), ease((t - 1.75) / 0.25) * (1 - ease((t - 2.15) / 0.15)), 0.0, 0.0)
