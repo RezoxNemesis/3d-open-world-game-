@@ -232,3 +232,49 @@ def wake():
     BT.compile_blueprint(bp)
     EAL.save_loaded_asset(bp)
     return str(bp.get_editor_property("status"))
+
+
+def pier_wood():
+    """M_PierWood: the plank texture (assets/textures/T_PierWood.png) mapped in world space so the planks run across
+    the pier and keep their size on every piece; put on all Jetty_ actors."""
+    repo = os.path.dirname(os.path.dirname(HERE))
+    t = unreal.AssetImportTask()
+    t.set_editor_property("filename", os.path.join(repo, "assets", "textures", "T_PierWood.png"))
+    t.set_editor_property("destination_path", DIR)
+    t.set_editor_property("automated", True)
+    t.set_editor_property("replace_existing", True)
+    t.set_editor_property("save", True)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    tex = unreal.load_asset(DIR + "/T_PierWood")
+    M = unreal.MaterialEditingLibrary
+    path = DIR + "/M_PierWood"
+    if EAL.does_asset_exist(path):
+        mat = unreal.load_asset(path)
+        M.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_PierWood", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    E = lambda cls, x, y: M.create_material_expression(mat, cls, x, y)
+    wp = E(unreal.MaterialExpressionWorldPosition, -1000, 0)
+    gx = E(unreal.MaterialExpressionComponentMask, -800, -60); gx.set_editor_property("r", True); gx.set_editor_property("g", False)
+    gy = E(unreal.MaterialExpressionComponentMask, -800, 60); gy.set_editor_property("g", True); gy.set_editor_property("r", False)
+    M.connect_material_expressions(wp, "", gx, ""); M.connect_material_expressions(wp, "", gy, "")
+    ap = E(unreal.MaterialExpressionAppendVector, -600, 0)
+    M.connect_material_expressions(gy, "", ap, "A"); M.connect_material_expressions(gx, "", ap, "B")
+    sc = E(unreal.MaterialExpressionDivide, -450, 0); sc.set_editor_property("const_b", 380.0)
+    M.connect_material_expressions(ap, "", sc, "A")
+    ts = E(unreal.MaterialExpressionTextureSample, -250, 0)
+    ts.set_editor_property("texture", tex)
+    M.connect_material_expressions(sc, "", ts, "UVs")
+    M.connect_material_property(ts, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = E(unreal.MaterialExpressionConstant, -250, 250); r.set_editor_property("r", 0.82)
+    M.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    M.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    n = 0
+    for a in es.get_all_level_actors():
+        if a.get_actor_label().startswith("Jetty_"):
+            a.static_mesh_component.set_material(0, mat)
+            n += 1
+    unreal.EditorLevelLibrary.save_current_level()
+    return n
