@@ -110,9 +110,16 @@ def shore_foam():
 
 
 def _ground(world, x, y):
-    h = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, 6000), unreal.Vector(x, y, -2000),
-                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
-    return h.to_tuple()[4].z if h else None
+    """beach height (cm) from the same profile beach_build.py used (traces miss right after the mesh is placed)"""
+    import importlib.util, sys
+    spec = importlib.util.spec_from_file_location("bprof", os.path.join(REPO, "tools", "blender", "beach_profile.py"))
+    bp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bp)
+    d = (x - ORIGIN.x) / 100.0
+    yy = (y - ORIGIN.y) / 100.0
+    if d < 0 or yy < 0 or yy > bp.LENGTH:
+        return None
+    return bp.ground(d, yy) * 100.0
 
 
 def run(seed=11):
