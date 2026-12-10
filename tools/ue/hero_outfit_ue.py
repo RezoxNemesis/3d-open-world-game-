@@ -60,8 +60,11 @@ def shoe_material():
         f = [x for x in glob.glob(os.path.join(SHOE_TEX, "shoes01_" + key + "*"))]
         if not f:
             continue
+        import shutil
+        png = "/tmp/T_Shoes01_%s.png" % key          # the .fbm files have no extension
+        shutil.copy(f[0], png)
         t = unreal.AssetImportTask()
-        t.filename, t.destination_path, t.destination_name = f[0], DIR + "/Shoes", "T_Shoes01_" + key
+        t.filename, t.destination_path, t.destination_name = png, DIR + "/Shoes", "T_Shoes01_" + key
         t.automated, t.replace_existing, t.save = True, True, True
         tasks.append(t); names.append(key)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
