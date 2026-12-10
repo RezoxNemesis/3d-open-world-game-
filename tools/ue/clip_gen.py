@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 63.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0))
+END = 80.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 80.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -101,6 +101,12 @@ def build():
         "  " + between(55.0, 63.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 (* t 6.0)))'),
         "  " + between(58.0, 63.0, inj(MOVE, 0.0, 1.0)),
         "  (if (and (and (> t 55.0) (< t 63.0)) (!= (Math|Float|Floor (* t 1.0)) (Math|Float|Floor (* prev 1.0))))\n    (Development|PrintString :InString (Utilities|String|Append \"CLIPSWIM \" (Utilities|String|Append (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0))) (Utilities|String|ToString(Boolean) (Movement|IsSwimming (Class|Character|GetCharacterMovement (Game|GetPlayerCharacter 0))))))))",
+        # J: street traffic - the hero stands at the roadside of the car spot, a high chase view looks down the road
+        #    while traffic fills up (autos, kaali-peeli, tempos and the rest of the fleet)
+        "  " + at(63.8, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 26)'),
+        "  " + at(63.9, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 377.8 -830.5 1620.0))'),
+        "  " + at(64.0, '(bind arm3 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm3 :TargetArmLength 900.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm3 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 150.0))'),
+        "  " + between(64.0, 80.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -18.0 (+ 105.0 (* (- t 64.0) 6.0))))'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
