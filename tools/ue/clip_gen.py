@@ -98,6 +98,7 @@ def build():
         "  " + at(55.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 165000.0 8000.0 -80.0))'),
         "  " + between(55.0, 63.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 (* t 6.0)))'),
         "  " + between(58.0, 63.0, inj(MOVE, 0.0, 1.0)),
+        "  (if (and (and (> t 55.0) (< t 63.0)) (!= (Math|Float|Floor (* t 1.0)) (Math|Float|Floor (* prev 1.0))))\n    (Development|PrintString :InString (Utilities|String|Concatenate \"CLIPSWIM \" (Utilities|String|Concatenate (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0))) (Utilities|String|ToString(Boolean) (Movement|IsSwimming (Class|Character|GetCharacterMovement (Game|GetPlayerCharacter 0))))))))",
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
