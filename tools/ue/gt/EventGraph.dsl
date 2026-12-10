@@ -76,9 +76,6 @@
               :VolumeMultiplier (Math|Float|Clamp(Float) (/ spd 650.0) 0.3 1.0) :PitchMultiplier (Math|Random|RandomFloatinRange 0.92 1.08)
               :AttenuationSettings "/Game/Lumen/Audio/SA_Step.SA_Step")))
         (Variables|Default|SetDPrev (Variables|Default|GetFD)))
-      ; on foot: the car engine falls silent
-      (Utilities|IsValid (Variables|Default|GetEngineAC)
-        (:"Is Valid" (if (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)) (Audio|Components|Audio|Stop :self (Variables|Default|GetEngineAC)))))
       ; standing still for a while: the hero shifts his weight and glances around; any key brings the normal anims back
       (bind hm (Class|Character|GetMesh _ascharacter))
       (if (or (> (Math|Vector|VectorLength (Transformation|GetVelocity _ascharacter)) 5.0) (Game|Player|WasInputKeyJustPressed _returnvalue "AnyKey"))
@@ -90,21 +87,30 @@
           (Variables|Default|SetIdleT (+ (Variables|Default|GetIdleT) DeltaSeconds))
           (if (and (> (Variables|Default|GetIdleT) 8.0) (not (Variables|Default|GetHeroIdle)))
             (Variables|Default|SetHeroIdle true)
-            (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Hero/MH/A_NPC_Idle_MH.A_NPC_Idle_MH" :bLooping true)))))
+            (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Hero/MH/A_NPC_Idle_MH.A_NPC_Idle_MH" :bLooping true))))
+      ; on foot: the car engine falls silent
+      (Utilities|IsValid (Variables|Default|GetEngineAC)
+        (:"Is Valid" (if (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)) (Audio|Components|Audio|Stop :self (Variables|Default|GetEngineAC))))))
     (:CastFailed
       (Utilities|IsValid _returnvalue_2
         (:"Is Valid"
+          (bind _returnvalue_3 (Game|Components|ChaosVehicleMovement|GetSteeringInput _returnvalue_2))
+          (for _array_element (Actor|GetComponentsByTag _returnvalue_1 "/Script/Engine.SceneComponent" "SteerWheel")
+            (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387))))))
           ; engine: a loop on the car whose pitch climbs through each gear (45 km/h per gear) and drops on the shift
           (bind kmh (* (Math|Vector|VectorLength (Transformation|GetVelocity _returnvalue_1)) 0.036))
           (Utilities|IsValid (Variables|Default|GetEngineAC)
+            (:"Is Valid"
+              (if (not (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)))
+                (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
+              (bind gr (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
+              (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
+                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr)) (* 0.95 (- (/ kmh 45.0) gr)))))
             (:"Is Not Valid"
-              (Variables|Default|SetEngineAC (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_GT_Idle.S_Engine_GT_Idle" :AttachToComponent (Actor|GetRootComponent _returnvalue_1)
-                :VolumeMultiplier 0.8 :AttenuationSettings "/Game/Lumen/Audio/SA_Engine.SA_Engine" :bAutoDestroy false))))
-          (if (not (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)))
-            (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
-          (bind gr (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
-          (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
-            :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr)) (* 0.95 (- (/ kmh 45.0) gr))))
-          (bind _returnvalue_3 (Game|Components|ChaosVehicleMovement|GetSteeringInput _returnvalue_2))
-          (for _array_element (Actor|GetComponentsByTag _returnvalue_1 "/Script/Engine.SceneComponent" "SteerWheel")
-            (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387))))))))))
+              (Variables|Default|SetEngineAC (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_GT_Idle.S_Engine_GT_Idle" :AttachToComponent (Variables|Transformation|GetRootComponent _returnvalue_1)
+                :VolumeMultiplier 0.8 :AttenuationSettings "/Game/Lumen/Audio/SA_Engine.SA_Engine" :bAutoDestroy false))
+              (if (not (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)))
+                (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
+              (bind gr2 (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
+              (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
+                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2)))))))))
