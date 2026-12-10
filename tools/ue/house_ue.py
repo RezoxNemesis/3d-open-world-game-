@@ -99,7 +99,40 @@ def probe(sites, margin=2.0):
     return out
 
 
-def run(origin, yaw=0.0, meshes=True):
+QUAY = (120850.0, 122600.0, 36200.0, 39700.0, 1090.0)   # x0, x1, y0, y1, top z (cm): Koliwada quay south of the jetty
+ORIGIN = (121150.0, 37000.0, 1120.0)                     # house on the quay, door facing the sea
+
+
+def quay():
+    """concrete quay slab (3 m thick) from the city edge out over the shore, with pilings under its sea edge"""
+    es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in es.get_all_level_actors():
+        if a.get_actor_label().startswith("Koliwada_Quay"):
+            es.destroy_actor(a)
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    cyl = unreal.load_asset("/Engine/BasicShapes/Cylinder")
+    con = unreal.load_asset(DIR + "/LH_Concrete")
+    x0, x1, y0, y1, zt = QUAY
+    a = es.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector((x0 + x1) / 2, (y0 + y1) / 2, zt - 150.0), unreal.Rotator(0, 0, 0))
+    a.static_mesh_component.set_static_mesh(cube)
+    a.set_actor_scale3d(unreal.Vector((x1 - x0) / 100.0, (y1 - y0) / 100.0, 3.0))
+    a.static_mesh_component.set_material(0, con)
+    a.set_actor_label("Koliwada_Quay")
+    k = 0
+    y = y0 + 150.0
+    while y < y1:
+        for x in (x1 - 120.0, x1 - 700.0):
+            p = es.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, (zt - 300.0) / 2 - 100.0), unreal.Rotator(0, 0, 0))
+            p.static_mesh_component.set_static_mesh(cyl)
+            p.set_actor_scale3d(unreal.Vector(0.9, 0.9, (zt - 300.0 + 200.0) / 100.0))
+            p.static_mesh_component.set_material(0, con)
+            p.set_actor_label("Koliwada_Quay_Pile%d" % k)
+            k += 1
+        y += 600.0
+    return k
+
+
+def run(origin=ORIGIN, yaw=0.0, meshes=True):
     """origin = world cm of the house's back-left outside corner at ground-floor tile level (z 0 in house space)"""
     sms = import_all() if meshes else {n: unreal.load_asset(DIR + "/" + n) for n in ("SM_LabHouse_Shell", "SM_LabHouse_Props", "SM_LabDoor")}
     bp, st = make_door_bp(sms["SM_LabDoor"])
@@ -107,6 +140,7 @@ def run(origin, yaw=0.0, meshes=True):
     for a in es.get_all_level_actors():
         if a.get_actor_label().startswith("LabHouse_") or a.get_class() == bp.generated_class():
             es.destroy_actor(a)
+    piles = quay()
     ox, oy, oz = origin
     rot = unreal.Rotator(0, 0, yaw)
     import math
@@ -133,4 +167,4 @@ def run(origin, yaw=0.0, meshes=True):
         lc.set_editor_property("source_length", 110.0)
         lc.set_editor_property("cast_shadows", sh)
     unreal.EditorLevelLibrary.save_current_level()
-    return {"door_bp": st, "door": [round(v) for v in (d.get_actor_location().x, d.get_actor_location().y, d.get_actor_location().z)]}
+    return {"piles": piles, "door_bp": st, "door": [round(v) for v in (d.get_actor_location().x, d.get_actor_location().y, d.get_actor_location().z)]}
