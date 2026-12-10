@@ -18,7 +18,7 @@ def run():
                 for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
                     c.set_editor_property("instance_start_cull_distance", int(d * 0.85))
                     c.set_editor_property("instance_end_cull_distance", d)
-                    c.set_editor_property("cached_max_draw_distance", float(d))
+                    c.set_editor_property("ld_max_draw_distance", float(d))
                     rep[pre] = rep.get(pre, 0) + c.get_instance_count()
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return rep
