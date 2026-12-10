@@ -33,6 +33,7 @@ def build():
         "  " + between(13.8, 15.6, inj(MOVE, 0.0, -1.0)),
         # D: the car is parked on the road, the hero stands by the driver's side and gets in
         "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
+        "  " + at(16.05, '(Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass (Actor|GetActorOfClass "%s") "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake true)' % TAXI),
         "  " + at(16.3, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
         "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
         "  " + at(17.5, "(CallFunction|ToggleDrive)"),
