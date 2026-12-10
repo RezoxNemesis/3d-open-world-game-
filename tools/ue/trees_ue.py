@@ -147,6 +147,10 @@ def replace(seed=7):
     for sp in SPECIES:
         variants[sp] = [unreal.load_asset(DST + "/" + n) for n in
                         [a.split("/")[-1].split(".")[0] for a in EAL.list_assets(DST, False, False)] if n.startswith("SM_Tree_" + sp)]
+    # the existing detailed street tree stays in the mix as a London plane (it reads well up close)
+    old_sm = unreal.load_asset("/Game/NYC/Trees/SM_StreetTree_A")
+    if old_sm:
+        variants["LondonPlane"] = variants["LondonPlane"] + [old_sm] * 3
     old = _visible_tree_hisms()
     xfs = []
     for a, c in old:
