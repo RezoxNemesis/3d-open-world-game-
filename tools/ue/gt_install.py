@@ -8,7 +8,7 @@ BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
 HERE = os.path.dirname(os.path.abspath(__file__))
 DM = "/Game/Lumen/BP_DriveManager"
 ABP = "/Game/Lumen/Vehicles/LumenGT/ABP_LumenGT"
-FUNCS = ["EnterCar", "SeatDriver", "ExitCar", "LeaveCar", "DriveViews", "CarPhases", "BikeHands", "QualityKeys"]
+FUNCS = ["EnterCar", "SeatDriver", "ExitCar", "LeaveCar", "DriveViews", "CarPhases", "BikeHands", "QualityKeys", "SwimAnims"]
 
 
 def _clear(graph):

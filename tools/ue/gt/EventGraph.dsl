@@ -115,6 +115,7 @@
   (if (Variables|Default|GetPerf)
     (Pawn|Input|AddControllerYawInput _returnvalue_1 0.35))
   (CallFunction|QualityKeys)
+  (CallFunction|SwimAnims)
   (if (Game|Player|WasInputKeyJustPressed _returnvalue "F")
     (CallFunction|ToggleDrive))
   (CallFunction|CarPhases :DeltaSeconds DeltaSeconds)
