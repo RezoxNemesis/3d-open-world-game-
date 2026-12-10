@@ -122,7 +122,53 @@ def tempo(mats):
     return join(o, "Tempo")
 
 
-BUILD = {"Auto": auto, "KaaliPeeli": kaali_peeli, "Tempo": tempo}
+def police(mats):
+    """boxy police SUV, 4.4 m: paint (white in game), black lower band and bumpers, red/white light bar on the roof"""
+    L, W = 4.4, 1.82
+    sh = lambda secs: [(x - L / 2, hw, zb, zt) for x, hw, zb, zt in secs]
+    o = []
+    o.append(tf.loft(sh([(0.0, W * 0.47, 0.45, 1.12), (0.12, W * 0.5, 0.42, 1.18), (L - 0.95, W * 0.5, 0.42, 1.18),
+                          (L - 0.25, W * 0.49, 0.44, 1.12), (L, W * 0.46, 0.48, 0.98)]), "body", "TC_Paint", mats, sq=0.18))
+    o.append(tf.loft(sh([(0.1, W * 0.46, 1.15, 1.2), (0.2, W * 0.47, 1.15, 1.9), (L - 1.6, W * 0.47, 1.15, 1.92),
+                          (L - 1.05, W * 0.45, 1.15, 1.22)]), "glass", "TC_Glass", mats, sq=0.18))
+    o.append(tf.loft(sh([(0.18, W * 0.47, 1.86, 1.94), (L - 1.6, W * 0.47, 1.88, 1.96)]), "roof", "TC_Paint", mats, sq=0.2))
+    for s_ in (1, -1):
+        o.append(tf.box((L / 2 - 1.9, s_ * (W / 2 + 0.005), 0.78), (3.6, 0.02, 0.16), "TC_Black", mats))   # side band
+        o.append(tf.box((-0.35, s_ * 0.3, 2.04), (0.28, 0.55, 0.12), "TC_Tail" if s_ > 0 else "TC_Head", mats))  # light bar
+        o.append(tf.box((L / 2 + 0.02, s_ * 0.62, 0.92), (0.04, 0.26, 0.12), "TC_Head", mats))
+        o.append(tf.box((-L / 2 - 0.02, s_ * 0.7, 0.98), (0.04, 0.14, 0.2), "TC_Tail", mats))
+    o.append(tf.box((L / 2 + 0.06, 0, 0.55), (0.14, W * 0.98, 0.2), "TC_Black", mats))
+    o.append(tf.box((-L / 2 - 0.06, 0, 0.58), (0.14, W * 0.98, 0.2), "TC_Black", mats))
+    o.append(tf.box((-L / 2 - 0.04, 0, 1.25), (0.1, 0.45, 0.45), "TC_Black", mats))               # spare wheel
+    for x in (0.85, L - 0.95):
+        for s_ in (1, -1):
+            o += tyre(x - L / 2, s_ * (W / 2 - 0.12), 0.36, 0.24, mats)
+    return join(o, "Police")
+
+
+def bus(mats):
+    """single-deck city bus, 10.5 m: paint body (red in game), long window band, doors on the left side"""
+    L, W = 10.5, 2.5
+    sh = lambda secs: [(x - L / 2, hw, zb, zt) for x, hw, zb, zt in secs]
+    o = []
+    o.append(tf.loft(sh([(0.0, W * 0.48, 0.35, 2.95), (0.1, W * 0.5, 0.32, 3.05), (L - 0.12, W * 0.5, 0.32, 3.05),
+                          (L, W * 0.48, 0.38, 2.9)]), "body", "TC_Paint", mats, sq=0.12))
+    for s_ in (1, -1):
+        o.append(tf.box((0.0, s_ * (W / 2 + 0.005), 1.95), (L - 1.0, 0.02, 1.0), "TC_Glass", mats))
+        o.append(tf.box((-L / 2 + 0.02, s_ * 0.85, 0.9), (0.04, 0.16, 0.25), "TC_Tail", mats))
+        o.append(tf.box((L / 2 + 0.02, s_ * 0.9, 0.75), (0.04, 0.3, 0.16), "TC_Head", mats))
+    o.append(tf.box((L / 2 + 0.01, 0, 1.9), (0.03, W * 0.92, 1.35), "TC_Glass", mats))          # windscreen
+    o.append(tf.box((L / 2 + 0.02, 0, 2.78), (0.03, 1.6, 0.25), "TC_Head", mats))               # route board
+    for x in (L - 1.6, L / 2 - 0.4):
+        o.append(tf.box((x - L / 2, W / 2 + 0.01, 1.45), (1.1, 0.03, 2.1), "TC_Black", mats))   # doors (left)
+    o.append(tf.box((0, 0, 0.36), (L - 0.4, W * 0.96, 0.12), "TC_Black", mats))
+    for x in (2.2, L - 2.0):
+        for s_ in (1, -1):
+            o += tyre(x - L / 2, s_ * (W / 2 - 0.16), 0.5, 0.3, mats)
+    return join(o, "Bus")
+
+
+BUILD = {"Auto": auto, "KaaliPeeli": kaali_peeli, "Tempo": tempo, "Police": police, "Bus": bus}
 for name, fn in BUILD.items():
     mats = tf.reset()
     o = fn(mats)
@@ -131,7 +177,8 @@ for name, fn in BUILD.items():
 
 # line-up render, the paint slot coloured as in the game (auto green-yellow, taxi yellow roof, tempo blue)
 mats = tf.reset()
-paint = {"Auto": (0.25, 0.45, 0.05), "KaaliPeeli": (0.95, 0.62, 0.02), "Tempo": (0.05, 0.2, 0.55)}
+paint = {"Auto": (0.25, 0.45, 0.05), "KaaliPeeli": (0.95, 0.62, 0.02), "Tempo": (0.05, 0.2, 0.55), "Police": (0.85, 0.85, 0.85),
+         "Bus": (0.6, 0.05, 0.04)}
 for k, (name, fn) in enumerate(BUILD.items()):
     o = fn(mats)
     m = mats["TC_Paint"].copy()
@@ -139,7 +186,7 @@ for k, (name, fn) in enumerate(BUILD.items()):
     for i, s in enumerate(o.material_slots):
         if s.material and s.material.name.startswith("TC_Paint"):
             o.material_slots[i].material = m
-    o.location = (-k * 1.0, k * 3.0, 0)
+    o.location = (-k * 1.0 - (4 if name == "Bus" else 0), k * 3.4, 0)
 scn = bpy.context.scene
 scn.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
 scn.render.resolution_x, scn.render.resolution_y = 1600, 800
@@ -149,9 +196,9 @@ bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 3, 0))
 bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), 0, math.radians(30)))
 bpy.context.object.data.energy = 3
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scn.collection.objects.link(cam)
-cam.location = (9, -6, 3.5)
+cam.location = (14, -9, 6.0)
 cam.data.lens = 32
-cam.rotation_euler = (Vector((-1, 3, 0.8)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+cam.rotation_euler = (Vector((-3, 6, 1.0)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 scn.camera = cam
 scn.render.filepath = os.path.join(OUT, "india.png")
 bpy.ops.render.render(write_still=True)
