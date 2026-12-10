@@ -55,7 +55,8 @@ for o in [x for x in bpy.data.objects if x.type == 'MESH']:
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context='VERTS')
     bm.to_mesh(me); bm.free(); cl.free()
-for o in bpy.data.objects: o.select_set(o.type in ('MESH', 'ARMATURE'))
+# only the skinned person goes out (stray helper meshes such as an Icosphere stay behind)
+for o in bpy.data.objects: o.select_set(o.type == 'ARMATURE' or (o.type == 'MESH' and any(m.type == 'ARMATURE' for m in o.modifiers)))
 bpy.ops.export_scene.gltf(filepath=DST, export_format='GLB', use_selection=True, export_apply=False, export_animations=False,
                           export_skins=True, export_morph=False, export_yup=True, export_image_format='AUTO', export_def_bones=False)
 print('HIDE_OK', total)
