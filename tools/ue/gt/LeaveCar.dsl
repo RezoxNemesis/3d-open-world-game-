@@ -3,13 +3,16 @@
   (bind car (Variables|Default|GetTarget))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
-  (Game|Player|SetViewTargetwithBlend :self (Game|GetPlayerController 0) :NewViewTarget (Variables|Default|GetDriver) :BlendTime 0.6)
+
   (bind ch (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
     (:then
       (Transformation|DetachFromActor :self ch :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld")
       (Transformation|SetActorLocation :self ch :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform car) (Math|Vector|MakeVector -5.0 -162.0 48.0)))
       (Transformation|SetActorRotation :self ch :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (- (.yaw (Transformation|GetActorRotation car)) 160.0)))
       (Collision|SetActorEnableCollision :self ch :bNewActorEnableCollision true)
+      ; his camera starts behind him (looking the way he faces), then the view eases over from the chase camera
+      (Pawn|SetControlRotation :self (Game|GetPlayerController 0) :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (.yaw (Transformation|GetActorRotation ch))))
+      (Game|Player|SetViewTargetwithBlend :self (Game|GetPlayerController 0) :NewViewTarget ch :BlendTime 1.0 :BlendFunc "VTBlend_EaseInOut" :BlendExp 2.0)
       (Class|SpringArmComponent|SetDoCollisionTest :self (Actor|GetComponentByClass ch "/Script/Engine.SpringArmComponent") :bDoCollisionTest true)
       (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
       (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
