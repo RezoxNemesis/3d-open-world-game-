@@ -337,31 +337,28 @@ def _chain(arm, bones, t_end):
 
 
 def top2(body, arm, L, color, kind="tee"):
-    """torso as a loft (fabric bridges the chest), shoulders/straps as a shell, sleeves lofted along the arms"""
+    """torso as one loft from the hem up to the collar (fabric bridges the chest and drapes over the shoulders,
+    no separate shoulder piece, so no crease or gap where pieces meet); sleeves lofted along the arms and started
+    inside the shoulder so the sleeve always meets the body of the top. tank/crop end as a clean tube top."""
     mat = _mat("cloth_top_" + kind, color, 0.55 if kind == "jacket" else 0.85)
     bottom = {"tee": L["pelvis"] + 0.02, "tank": L["pelvis"] + 0.03, "crop": L["spine2"] + 0.04,
               "blouse": L["pelvis"], "jacket": L["pelvis"] - 0.07}[kind]
-    armpit = L["shoulder"] - 0.09
+    top_z = L["shoulder"] - 0.05 if kind in ("tank", "crop") else L["neck"] - 0.035
     torso_pts = _body_pts(body)
-    path = _centres(torso_pts, bottom, armpit, 14)
-    off = 0.024 if kind == "jacket" else 0.009
+    path = _centres(torso_pts, bottom, top_z, 18)
+    # a top sits outside the waistband of any bottoms (bottoms use about 9 mm), never at the same distance
+    off = 0.03 if kind == "jacket" else 0.016
     parts = [_skin_like(body, arm, bpy.data.objects.new("torso", _loft_mesh("torso", path, torso_pts, off)), mat)]
-    neck = L["neck"] - (0.07 if kind in ("tank", "crop") else 0.035)
-
-    def keep(p, w):
-        if p.z < armpit - 0.06 or p.z > neck:
-            return False
-        a = _wsum_d(w, ARMS)
-        if kind in ("tank", "crop"):
-            return a < 0.35
-        return a < 0.6
-    parts.append(_shell(body, "shoulders", keep, off + 0.002, 0.003, mat))
     sleeve = {"tee": 0.32, "blouse": 0.72, "jacket": 0.97}.get(kind)
     if sleeve:
         for sd in ("l", "r"):
             pts = _body_pts(body, groups=("upperarm_" + sd, "lowerarm_" + sd), exclude=None, minw=0.4)
             path = _chain(arm, ["upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd], sleeve)
-            mm = _loft_mesh("sleeve", path, pts, off + 0.003, seg=20, slab=0.035)
+            # start 7 cm inside the shoulder, back towards the clavicle
+            sh = _bone_head(arm, "upperarm_" + sd)
+            d = (path[1] - path[0]).normalized() if len(path) > 1 else Vector((0, 0, -1))
+            path = [sh - d * 0.07, sh - d * 0.035] + path
+            mm = _loft_mesh("sleeve", path, pts, off + 0.002, seg=20, slab=0.035)
             parts.append(_skin_like(body, arm, bpy.data.objects.new("sleeve_" + sd, mm), mat))
     return _join(parts, "top_" + kind)
 
