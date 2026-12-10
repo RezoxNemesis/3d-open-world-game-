@@ -96,7 +96,7 @@
         (:"Is Valid"
           (bind _returnvalue_3 (Game|Components|ChaosVehicleMovement|GetSteeringInput _returnvalue_2))
           (for _array_element (Actor|GetComponentsByTag _returnvalue_1 "/Script/Engine.SceneComponent" "SteerWheel")
-            (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387))))))
+            (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)))))
           ; engine: a loop on the car whose pitch climbs through each gear (45 km/h per gear) and drops on the shift
           (bind kmh (* (Math|Vector|VectorLength (Transformation|GetVelocity _returnvalue_1)) 0.036))
           (Utilities|IsValid (Variables|Default|GetEngineAC)
@@ -113,4 +113,4 @@
                 (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
               (bind gr2 (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
               (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
-                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2))))))))))
+                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2)))))))))))
