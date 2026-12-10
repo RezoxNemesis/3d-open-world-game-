@@ -15,11 +15,11 @@ def run(max_cars=30):
     bp = unreal.load_asset("/Game/Lumen/Traffic/BP_Traffic")
     ARR = importlib.import_module("editor_toolset.toolsets.blueprint").ContainerType.ARRAY
     have = [str(v) for v in BT.list_variables(bp)]
-    for n in ("GS", "GC", "GL", "GK"):
+    for n in ("GS", "GC", "GL", "GK", "CF"):
         if n not in have:
             BT.add_variable(bp, n, "int", None, ARR)
     for n, t in (("GX0", "float"), ("GY0", "float"), ("GW", "int"), ("GH", "int"), ("GXc", "int"), ("GYc", "int"), ("GPick", "int"),
-                 ("RoadQ", "bool")):
+                 ("RoadQ", "bool"), ("Wanted", "int"), ("NPol", "int"), ("TCF", "int"), ("BestL", "int"), ("BestD", "float")):
         if n not in have:
             BT.add_variable(bp, n, t)
     if not [x for x in BT.list_graphs(bp) if x.get_name() == "OnRoad"]:
@@ -54,6 +54,7 @@ def run(max_cars=30):
         cdo.set_editor_property(n, v)
     import traffic_ue
     traffic_ue._put(bp, "OnRoad", "traffic/OnRoad.dsl")
+    traffic_ue._put(bp, "DropCar", "traffic/DropCar.dsl")
     traffic_ue._put(bp, "EventGraph", "traffic/traffic.dsl")
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     return {"cells": gw * gh, "grid": [gw, gh], "segments": len(GL), "filled": sum(1 for c in GC if c),

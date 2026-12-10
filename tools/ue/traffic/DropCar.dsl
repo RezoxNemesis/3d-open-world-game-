@@ -6,4 +6,5 @@
   (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCK) :IndexToRemove I)
   (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCS) :IndexToRemove I)
   (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCV) :IndexToRemove I)
-  (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCB) :IndexToRemove I))
+  (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCB) :IndexToRemove I)
+  (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCF) :IndexToRemove I))
