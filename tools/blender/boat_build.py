@@ -77,7 +77,8 @@ def hull():
         z = sum((o.data.vertices[v].co.z for v in p.vertices)) / len(p.vertices)
         p.material_index = 1 if z > 0.62 else (2 if z < -0.05 else 0)
         p.use_smooth = True
-    o["ribs"] = [list(r) for r in ribs]
+    global RIBS
+    RIBS = ribs
     return o
 
 
@@ -115,7 +116,7 @@ def cyl(c, r, d, m, rot=(0, 0, 0), v=12):
 
 
 objs = [hull()]
-objs.append(deck(objs[0]["ribs"]))
+objs.append(deck(RIBS))
 objs.append(box((L / 2 - 0.45, 0, 1.55), (0.12, 0.1, 0.8), "Deck", rot=(0, -0.35, 0)))  # bow post
 # wheelhouse aft: yellow walls, windows, tin roof
 objs.append(box((-3.0, 0, 1.45), (1.6, 1.9, 1.45), "Cabin"))
