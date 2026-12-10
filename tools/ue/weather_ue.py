@@ -84,8 +84,10 @@ def wet_surface(mpc):
 def rain_material(mpc, tex):
     path = DST + "/M_RainStreaks"
     if EAL.does_asset_exist(path):
-        EAL.delete_asset(path)
-    mat = AT.create_asset("M_RainStreaks", DST, unreal.Material, unreal.MaterialFactoryNew())
+        mat = unreal.load_asset(path)
+        M.delete_all_material_expressions(mat)
+    else:
+        mat = AT.create_asset("M_RainStreaks", DST, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
