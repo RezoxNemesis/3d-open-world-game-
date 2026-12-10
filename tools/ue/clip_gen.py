@@ -128,7 +128,12 @@ def build():
         "  " + at(114.9, '(bind arm5 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm5 :TargetArmLength 260.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm5 :SocketOffset (Math|Vector|MakeVector 0.0 40.0 60.0))'),
         "  " + between(114.8, 121.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -6.0 180.0))'),
         "  " + between(118.0, 121.3, inj(MOVE, 0.0, 1.0)),
-        "  " + between(121.5, 128.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (+ 180.0 (* (- t 121.5) 40.0))))'),
+        "  " + between(121.5, 123.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (+ 180.0 (* (- t 121.5) 60.0))))'),
+        # then up the stairs (foot of the stairs, house (5.7, 5.3) with the house origin at 121150, 37000, 1120)
+        "  " + at(123.5, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 121720.0 37530.0 1215.0))'),
+        "  " + between(123.5, 128.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -14.0 (select (< t 126.8) 180.0 (+ 180.0 (* (- t 126.8) -70.0)))))'),
+        "  " + between(123.8, 126.8, inj(MOVE, 0.0, 1.0)),
+        "  " + at(127.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE stairs=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         "  " + at(117.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE dooryaw=" (Utilities|String|ToString(Float) (.yaw (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))))) :bPrintToScreen false :bPrintToLog true)'),
         "  " + at(121.4, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         # driving diagnostics every 0.25 s
