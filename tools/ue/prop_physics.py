@@ -23,7 +23,7 @@ def run():
         if lab.startswith(LIGHT) or lab.startswith(HEAVY):
             tg = "PhysLight" if lab.startswith(LIGHT) else "PhysHeavy"
             if tg not in tags:
-                a.tags = list(a.tags) + [tg]
+                a.tags = list(a.tags) + [tg, "PhysProp"]
             n["light" if tg == "PhysLight" else "heavy"] += 1
         if a.get_class().get_name() == "BP_PropPhysics_C":
             have = True
