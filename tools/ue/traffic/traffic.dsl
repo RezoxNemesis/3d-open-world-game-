@@ -88,13 +88,20 @@
   (if (and (> now (Variables|Default|GetNextSpawn)) (and (< (Utilities|Array|Length (Variables|Default|GetCars)) (Variables|Default|GetMaxCars)) (> nl 0)))
     (Variables|Default|SetNextSpawn (+ now 0.2))
     (for tryi (range 12)
-      ; random picks are pure nodes (re-rolled on every use): freeze them in TL/TK first
-      (Variables|Default|SetTL (Math|Random|RandomIntegerinRange 0 (- nl 1)))
-      (bind l (Variables|Default|GetTL))
-      (bind cnt (Utilities|Array|Get(acopy) (Variables|Default|GetLC) l))
-      (if (> cnt 1)
-        (Variables|Default|SetTK (Math|Random|RandomIntegerinRange 0 (- cnt 2)))
-        (bind k (Variables|Default|GetTK))
+      ; a random 40 m grid cell around the player (tools/ue/traffic_grid.py indexes every lane segment by cell), then a
+      ; random lane segment inside it - cars appear on the streets near the player instead of anywhere in the city.
+      ; Random picks are pure nodes (re-rolled on every use): freeze them in variables first.
+      (Variables|Default|SetGXc (+ (Math|Float|Floor (/ (- (.x ploc) (Variables|Default|GetGX0)) 4000.0)) (Math|Random|RandomIntegerinRange -3 3)))
+      (Variables|Default|SetGYc (+ (Math|Float|Floor (/ (- (.y ploc) (Variables|Default|GetGY0)) 4000.0)) (Math|Random|RandomIntegerinRange -3 3)))
+      (bind cx (Variables|Default|GetGXc))
+      (bind cy (Variables|Default|GetGYc))
+      (if (and (and (>= cx 0) (< cx (Variables|Default|GetGW))) (and (>= cy 0) (< cy (Variables|Default|GetGH))))
+       (bind cell (+ (* cy (Variables|Default|GetGW)) cx))
+       (bind gcn (Utilities|Array|Get(acopy) (Variables|Default|GetGC) cell))
+       (if (> gcn 0)
+        (Variables|Default|SetGPick (+ (Utilities|Array|Get(acopy) (Variables|Default|GetGS) cell) (Math|Random|RandomIntegerinRange 0 (- gcn 1))))
+        (bind l (Utilities|Array|Get(acopy) (Variables|Default|GetGL) (Variables|Default|GetGPick)))
+        (bind k (Utilities|Array|Get(acopy) (Variables|Default|GetGK) (Variables|Default|GetGPick)))
         (bind i0 (+ (Utilities|Array|Get(acopy) (Variables|Default|GetLS) l) k))
         (bind p (Utilities|Array|Get(acopy) (Variables|Default|GetLP) i0))
         (bind p2 (Utilities|Array|Get(acopy) (Variables|Default|GetLP) (+ i0 1)))
@@ -111,4 +118,4 @@
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCK) :NewItem k)
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCS) :NewItem 0.0)
           (Utilities|Array|Add :TargetArray (Variables|Default|GetCV) :NewItem 600.0)
-          (Utilities|Array|Add :TargetArray (Variables|Default|GetCB) :NewItem 0.0)))))))
+          (Utilities|Array|Add :TargetArray (Variables|Default|GetCB) :NewItem 0.0))))))))
