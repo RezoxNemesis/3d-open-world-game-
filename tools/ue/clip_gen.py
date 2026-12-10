@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 151.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0), (141.0, 151.0))
+END = 158.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0), (141.0, 151.0), (152.2, 158.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -149,6 +149,13 @@ def build():
         "  " + between(141.4, 144.9, inj(MOVE, 0.0, 1.0)),
         "  " + between(146.0, 150.5, inj(MOVE, 0.0, 1.0)),
         "  " + at(150.6, '(Development|PrintString :InString (Utilities|String|Append "CLIPCHAWL hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
+        # P: glass - the hero stands on the quay facing the lab-home; a bullet is fired into its front ground-floor
+        #    window (house x 8, y 4.25, z 1.6), then one into Aai's front window; the panes must shatter
+        "  " + at(151.9, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 122500.0 37050.0 1210.0))'),
+        "  " + at(152.0, '(bind arm8 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm8 :TargetArmLength 420.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm8 :SocketOffset (Math|Vector|MakeVector 0.0 60.0 80.0))'),
+        "  " + between(151.9, 158.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -4.0 (select (< t 155.0) 165.0 205.0)))'),
+        "  " + at(153.5, '(Game|SpawnActorfromClass :Class "/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.BP_ShooterProjectileBase_C" :SpawnTransform (Math|Transform|MakeTransform (Math|Vector|MakeVector 122350.0 37425.0 1280.0) (Math|Rotator|MakeRotator 0.0 0.0 180.0) (Math|Vector|MakeVector 1.0 1.0 1.0)) :CollisionHandlingOverride "AlwaysSpawn")'),
+        "  " + at(156.0, '(Game|SpawnActorfromClass :Class "/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.BP_ShooterProjectileBase_C" :SpawnTransform (Math|Transform|MakeTransform (Math|Vector|MakeVector 122300.0 35985.0 1275.0) (Math|Rotator|MakeRotator 0.0 0.0 180.0) (Math|Vector|MakeVector 1.0 1.0 1.0)) :CollisionHandlingOverride "AlwaysSpawn")'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
