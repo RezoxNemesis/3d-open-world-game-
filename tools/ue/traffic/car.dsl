@@ -11,7 +11,8 @@
           (Math|Vector|MakeVector 0.06 0.12 0.08))))))))
   ; body: GT-style sedan (0-3), taxi (4, 9, yellow), SUV, van, pickup, box truck, auto-rickshaws (10, 11, green and
   ; yellow), the black-and-yellow kaali-peeli taxi (12) and the three-wheel cargo tempo (13)
-  (bind kind (Math|Random|RandomIntegerinRange 0 13))
+  ; (launch option -fleetonly: test shots of only the Indian street vehicles)
+  (bind kind (select (Utilities|HasLaunchOption "fleetonly") (Math|Random|RandomIntegerinRange 10 13) (Math|Random|RandomIntegerinRange 0 13)))
   (if (or (== kind 4) (== kind 9))
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Taxi.SM_TC_Taxi"))
   (if (== kind 5)
