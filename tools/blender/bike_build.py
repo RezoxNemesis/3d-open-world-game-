@@ -305,6 +305,8 @@ def join(objs, name):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.join()
     o = bpy.context.object
+    # bake the object transform into the mesh: the part's origin is the bike origin (glTF node = identity)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     o.name = name
     o.data.name = name
     return o
