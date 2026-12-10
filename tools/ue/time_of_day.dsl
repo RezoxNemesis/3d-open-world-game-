@@ -16,7 +16,13 @@
   ; weather: rain loop (2D), first change of weather 1-3 minutes in
   (Variables|Default|SetRainAC (Audio|SpawnSound2D :Sound "/Game/Lumen/Weather/S_Rain_Loop.S_Rain_Loop" :VolumeMultiplier 0.9 :bAutoDestroy false))
   (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC))
-  (Variables|Default|SetNextWeather (+ (Utilities|Time|GetGameTimeInSeconds) (Math|Random|RandomFloatinRange 60.0 180.0))))
+  (Variables|Default|SetNextWeather (+ (Utilities|Time|GetGameTimeInSeconds) (Math|Random|RandomFloatinRange 60.0 180.0)))
+  ; -rain on the command line: start in heavy rain on wet streets (tests)
+  (if (Utilities|HasLaunchOption "rain")
+    (Variables|Default|SetRainTarget 1.0)
+    (Variables|Default|SetRainNow 1.0)
+    (Variables|Default|SetWetNow 1.0)
+    (Variables|Default|SetNextWeather 100000.0)))
 
 (event EventTick (DeltaSeconds)
   (bind h0 (+ (Variables|Default|GetHours) (* DeltaSeconds (Variables|Default|GetDaySpeed))))
