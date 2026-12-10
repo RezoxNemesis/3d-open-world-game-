@@ -245,26 +245,49 @@ def real_shoes(path):
         side = "l" if sum(w for n, w in wts.items() if n.endswith("_l")) >= sum(w for n, w in wts.items() if n.endswith("_r")) else "r"
         out_v.append((side, sw @ v.co))
         out_w.append(wts)
+    # fit by geometry (that rig's bones do not sit where its meshes are): per side, the shoe's own long axis
+    # (PCA in plan) and length are mapped onto the hero's foot (its skin verts near the ground), sole on the ground
+    def pca_axis(pts):
+        cx = sum(p.x for p in pts) / len(pts); cy = sum(p.y for p in pts) / len(pts)
+        sxx = sum((p.x - cx) ** 2 for p in pts); syy = sum((p.y - cy) ** 2 for p in pts)
+        sxy = sum((p.x - cx) * (p.y - cy) for p in pts)
+        ang = 0.5 * math.atan2(2 * sxy, sxx - syy)
+        d = Vector((math.cos(ang), math.sin(ang)))
+        return Vector((cx, cy)), d
+
+    mw = body.matrix_world
+    wv = [mw @ v.co for v in body.data.vertices]
+    ground = min(v.z for v in wv)
     xf = {}
     for side in ("l", "r"):
-        a1, b1 = sb("foot_" + side), sb("ball_" + side)
-        a2, b2 = _bone_head("foot_" + side), _bone_head("ball_" + side)
-        d1, d2 = (b1 - a1).xy, (b2 - a2).xy
-        sc = d2.length / d1.length
-        ang = math.atan2(d2.y, d2.x) - math.atan2(d1.y, d1.x)
-        sole1 = min(p.z for sd, p in out_v if sd == side)
-        xf[side] = (a1, a2, sc, ang, sole1)
+        sgn = 1 if _bone_head("foot_" + side).x > 0 else -1
+        foot = [v for v in wv if v.z < ground + 0.06 and v.x * sgn > 0.03 and abs(v.x - _bone_head("foot_" + side).x) < 0.12]
+        fc, fd = pca_axis(foot)
+        fwd2 = (_bone_head("ball_" + side) - _bone_head("foot_" + side)).xy
+        if fd.dot(fwd2) < 0:
+            fd = -fd
+        fu = [(v.xy - fc).dot(fd) for v in foot]
+        flen = max(fu) - min(fu); fmid = fc + fd * ((max(fu) + min(fu)) / 2)
+        sp = [p for sd, p in out_v if (p.x > 0) == (sgn > 0)]
+        sc_, sd_ = pca_axis(sp)
+        if sd_.y > 0:                        # that rig faces -Y like the MetaHuman
+            sd_ = -sd_
+        su = [(p.xy - sc_).dot(sd_) for p in sp]
+        slen = max(su) - min(su); smid = sc_ + sd_ * ((max(su) + min(su)) / 2)
+        sole1 = min(p.z for p in sp)
+        sc = (flen + 0.03) / slen
+        ang = math.atan2(fd.y, fd.x) - math.atan2(sd_.y, sd_.x)
+        xf[side] = (smid, fmid, sc, ang, sole1, sgn)
     me = bpy.data.meshes.new("Hero_Shoes")
     co = []
-    for side, p in out_v:
-        a1, a2, sc, ang, sole1 = xf[side]
-        q = p - a1
+    for side_w, p in out_v:
+        side = "l" if (p.x > 0) == (xf["l"][5] > 0) else "r"
+        smid, fmid, sc, ang, sole1, _ = xf[side]
+        q = p.xy - smid
         x = q.x * math.cos(ang) - q.y * math.sin(ang)
         y = q.x * math.sin(ang) + q.y * math.cos(ang)
-        np_ = Vector((a2.x + x * sc, a2.y + y * sc, ground - 0.004 + (p.z - sole1) * sc))
-        co.append(np_)
+        co.append(Vector((fmid.x + x * sc, fmid.y + y * sc, ground - 0.004 + (p.z - sole1) * sc)))
     me.from_pydata([tuple(c) for c in co], [], [tuple(f.vertices) for f in shoe.data.polygons])
-    # uvs + material
     uvl = me.uv_layers.new(name="UVMap")
     if shoe.data.uv_layers:
         src_uv = shoe.data.uv_layers.active.data
