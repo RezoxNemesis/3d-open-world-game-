@@ -138,9 +138,9 @@ def build():
         "  " + at(121.4, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         # N: the Koliwada street front - the hero walks along the quay past the two shops (shutters up), Aai's house
         #    and towards the chawl, the camera looking at the facades (control yaw 180, strafing right = +Y)
-        "  " + at(128.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 122250.0 34200.0 1210.0))'),
+        "  " + at(128.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 122080.0 34200.0 1210.0))'),
         "  " + at(128.7, '(bind arm6 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm6 :TargetArmLength 520.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm6 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 140.0))'),
-        "  " + between(128.6, 140.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ 165.0 (* (Math|Trig|Sin(Radians) (* t 0.5)) 12.0))))'),
+        "  " + between(128.6, 140.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ 178.0 (* (Math|Trig|Sin(Radians) (* t 0.5)) 5.0))))'),
         "  " + between(129.5, 139.5, inj(MOVE, 1.0, 0.0)),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
