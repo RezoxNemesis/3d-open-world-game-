@@ -1,4 +1,6 @@
 (fn DropCar (I)
+  (for la (Actor|GetAttachedActors :self (Utilities|Array|Get(acopy) (Variables|Default|GetCars) I) :bResetArray true :bRecursivelyIncludeAttachedActors false)
+    (Actor|DestroyActor :self la))
   (Actor|DestroyActor :self (Utilities|Array|Get(acopy) (Variables|Default|GetCars) I))
   (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCars) :IndexToRemove I)
   (Utilities|Array|RemoveIndex :TargetArray (Variables|Default|GetCL) :IndexToRemove I)

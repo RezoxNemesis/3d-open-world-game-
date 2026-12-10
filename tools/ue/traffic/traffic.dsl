@@ -35,9 +35,16 @@
         (Variables|Default|SetTCF (Utilities|Array|Get(acopy) (Variables|Default|GetCF) i))
         (bind cf (Variables|Default|GetTCF))
         (bind dpl (Math|Vector|VectorLength (- pos ploc)))
-        ; the chase is over: police cars go back to being traffic
+        ; the chase is over: police cars go back to being traffic (light bar and siren off)
         (if (and (> cf 0) (== wanted 0))
-          (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCF) :Index i :Item 0))
+          (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCF) :Index i :Item 0)
+          (for la (Actor|GetAttachedActors :self car :bResetArray true :bRecursivelyIncludeAttachedActors false)
+            (Actor|DestroyActor :self la)))
+        ; light bar flash, red/blue about 4 times a second
+        (if (> cf 0)
+          (for la2 (Actor|GetAttachedActors :self car :bResetArray true :bRecursivelyIncludeAttachedActors false)
+            (Rendering|Components|Light|SetLightColor :self (Actor|GetComponentbyClass :self la2 :ComponentClass "/Script/Engine.PointLightComponent")
+              :NewLightColor (select (> (Math|Trig|Sin(Radians) (* now 13.0)) 0.0) (Utilities|Struct|MakeLinearColor 1.0 0.05 0.03 1.0) (Utilities|Struct|MakeLinearColor 0.05 0.15 1.0 1.0)) :bSRGB true)))
         (bind l (Variables|Default|GetTCL))
         (bind k (Variables|Default|GetTCK))
         (bind cp (Variables|Default|GetTCP))
@@ -160,4 +167,17 @@
             (Variables|Default|SetNPol (+ (Variables|Default|GetNPol) 1))
             (bind body (Actor|GetComponentbyClass :self car :ComponentClass "/Script/Engine.StaticMeshComponent"))
             (Components|StaticMesh|SetStaticMesh :self body :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Police.SM_TC_Police")
-            (Rendering|Material|SetVectorParameterValueonMaterials :self body :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 0.85 0.85 0.85))))))))))
+            (Rendering|Material|SetVectorParameterValueonMaterials :self body :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 0.85 0.85 0.85))
+            ; light bar: a moving point light on the roof (red/blue flash in the tick) carrying the siren sound;
+            ; both go with it when the chase ends or the car is removed
+            (bind lt (Game|SpawnActorfromClass :Class "/Script/Engine.PointLight"
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ p (Math|Vector|MakeVector 0.0 0.0 230.0)))
+              :CollisionHandlingOverride "AlwaysSpawn"))
+            (bind lc (Actor|GetComponentbyClass :self lt :ComponentClass "/Script/Engine.PointLightComponent"))
+            (Transformation|SetMobility :self lc :NewMobility "Movable")
+            (Rendering|Components|Light|SetCastShadows :self lc :bNewValue false)
+            (Rendering|Components|Light|SetIntensity :self lc :NewIntensity 60000.0)
+            (Rendering|Lighting|SetAttenuationRadius :self lc :NewRadius 1400.0)
+            (Transformation|AttachActorToActor :self lt :ParentActor car :SocketName "None" :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
+            (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Siren_Loop.S_Siren_Loop" :AttachToComponent lc :VolumeMultiplier 0.8
+              :AttenuationSettings "/Game/Lumen/Audio/SA_Siren.SA_Siren" :bStopWhenAttachedToDestroyed true :bAutoDestroy false)))))))))
