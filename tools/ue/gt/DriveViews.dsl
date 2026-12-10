@@ -37,7 +37,7 @@
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
               :NewLocation (+ (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "neck_01")
-                              (+ (* (Transformation|GetActorForwardVector :self car) -2.0) (* (Transformation|GetActorUpVector :self car) 13.0)))
+                              (+ (* (Transformation|GetActorForwardVector :self car) 7.0) (* (Transformation|GetActorUpVector :self car) 16.0)))
               :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -11.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)
             (Camera|SetFieldOfView :self cam2 :InFieldOfView 88.0)))
