@@ -16,7 +16,8 @@ DIR = "/Game/Lumen/Koliwada"
 EAL = unreal.EditorAssetLibrary
 # building -> world cm of its back-left outside corner (ground floor at z 0 -> 1120, like the lab-home), yaw
 LAYOUT = {"KW_ShopB": (121150.0, 34400.0, 1120.0), "KW_ShopA": (121150.0, 34900.0, 1120.0),
-          "KW_AaiHouse": (121150.0, 35900.0, 1120.0), "KW_Chawl": (121150.0, 37900.0, 1120.0)}
+          "KW_AaiHouse": (121150.0, 35900.0, 1120.0), "KW_Chawl": (121150.0, 37900.0, 1120.0),
+          "KW_QuayProps": (121150.0, 33600.0, 1120.0)}
 
 
 def _import(name, complex_collision=True):

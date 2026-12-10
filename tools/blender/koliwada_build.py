@@ -307,8 +307,49 @@ def shop(name, sign, ext_rgb, kind):
     add("KW_" + name, L, W, S, P, [], [[L + 0.02, 0.32, 2.6, W - 0.64]], [[2.4, 2.0, H - 0.2, 160.0]])
 
 
+# ===================================================== quay dressing (origin = quay corner 121150, 33600; top at z -0.3)
+def quay_props():
+    NETM = mat("LH_Net", (0.18, 0.42, 0.30), 0.95)
+    BAMBOO = mat("KW_Bamboo", (0.62, 0.52, 0.30), 0.7)
+    PLAS = mat("KW_RedPlastic", (0.70, 0.08, 0.06), 0.45)
+    S, P = Builder("KW_QuayProps_Shell"), Builder("KW_QuayProps_Props")
+    Q = -0.3
+    XE = 14.5                                                                  # sea edge of the quay
+    S.box(XE - 0.25, XE, 0.0, 61.0, Q, Q + 0.18, CON)                            # edge kerb
+    for k in range(13):                                                         # mooring bollards every 5 m
+        y = 1.0 + k * 5.0
+        S.cyl(XE - 0.45, y, Q, Q + 0.55, 0.16, IRON, 14)
+        S.cyl(XE - 0.45, y, Q + 0.55, Q + 0.62, 0.22, IRON, 14)
+    # handcart (thela) by the shops
+    cx, cy = 7.6, 9.4
+    S.box(cx - 0.6, cx + 0.6, cy - 1.0, cy + 1.0, Q + 0.55, Q + 0.62, WOOD)
+    for dy in (-0.9, 0.9):
+        S.cyl(cx, cy + dy, Q + 0.05, Q + 0.55, 0.03, IRON, 6)
+    for dx in (-0.62, 0.62):
+        S.box(cx + dx - 0.03, cx + dx + 0.03, cy - 0.35, cy + 0.35, Q, Q + 0.6, IRON)    # wheels (flat discs)
+    S.box(cx - 0.05, cx + 0.05, cy + 1.0, cy + 1.7, Q + 0.55, Q + 0.6, WOOD)             # handles
+    for k in range(6):
+        P.cyl(cx - 0.3 + (k % 3) * 0.3, cy - 0.5 + (k // 3) * 0.6, Q + 0.62, Q + 0.8, 0.12, (RED, DRUM, BRASS)[k % 3], 12)
+    # red plastic chairs outside the kirana
+    for k, (x, y) in enumerate(((6.3, 13.6), (6.4, 14.6), (7.0, 15.4))):
+        P.box(x - 0.22, x + 0.22, y - 0.22, y + 0.22, Q + 0.42, Q + 0.46, PLAS)
+        P.box(x - 0.24, x - 0.2, y - 0.22, y + 0.22, Q + 0.46, Q + 0.88, PLAS)
+        for dx in (-0.18, 0.18):
+            for dy in (-0.18, 0.18):
+                P.box(x + dx - 0.02, x + dx + 0.02, y + dy - 0.02, y + dy + 0.02, Q, Q + 0.42, PLAS)
+    # fishing nets drying over bamboo frames between Aai's house and the lab-home
+    for y0 in (29.0, 31.5):
+        for y in (y0, y0 + 2.0):
+            S.cyl(10.0, y, Q, Q + 1.8, 0.04, BAMBOO, 8)
+            S.cyl(12.0, y, Q, Q + 1.8, 0.04, BAMBOO, 8)
+        S.box(9.96, 12.04, y0 - 0.02, y0 + 2.02, Q + 1.78, Q + 1.82, BAMBOO)
+        P.box(10.98, 11.02, y0 + 0.05, y0 + 1.95, Q + 0.45, Q + 1.8, NETM)          # net hung over the top bar
+    add("KW_QuayProps", 14.5, 61.0, S, P, [], [], [])
+
+
 aai()
 chawl()
+quay_props()
 shop("ShopA", SIGN_A, (0.20, 0.42, 0.72), "kirana")
 shop("ShopB", SIGN_B, (0.92, 0.90, 0.84), "fish")
 

@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 140.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0))
+END = 151.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0), (141.0, 151.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -142,6 +142,13 @@ def build():
         "  " + at(128.7, '(bind arm6 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm6 :TargetArmLength 520.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm6 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 140.0))'),
         "  " + between(128.6, 140.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ 178.0 (* (Math|Trig|Sin(Radians) (* t 0.5)) 5.0))))'),
         "  " + between(129.5, 139.5, inj(MOVE, -1.0, 0.0)),
+        # O: the chawl - from the foot of its outside stair (south end) up to the first-floor gallery and along it
+        "  " + at(140.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 121200.0 37835.0 1210.0))'),
+        "  " + at(140.7, '(bind arm7 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm7 :TargetArmLength 380.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm7 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 90.0))'),
+        "  " + between(140.6, 151.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (select (< t 145.8) 0.0 90.0)))'),
+        "  " + between(141.4, 145.6, inj(MOVE, 0.0, 1.0)),
+        "  " + between(146.0, 150.5, inj(MOVE, 0.0, 1.0)),
+        "  " + at(150.6, '(Development|PrintString :InString (Utilities|String|Append "CLIPCHAWL hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
