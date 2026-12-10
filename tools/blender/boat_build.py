@@ -39,7 +39,15 @@ def hull():
     """rib sections from stern (x=0) to bow (x=L): half beam w, keel depth d (below waterline), sheer height h"""
     ribs = [(0.0, 1.05, -0.55, 0.95), (0.6, 1.25, -0.75, 0.9), (2.0, 1.4, -0.85, 0.85), (4.2, 1.42, -0.88, 0.85),
             (6.2, 1.25, -0.82, 0.92), (7.6, 0.85, -0.7, 1.1), (8.6, 0.38, -0.5, 1.35), (9.2, 0.04, -0.2, 1.65)]
-    n = 14
+    # interpolate the ribs (smooth catmull-like blend of neighbours) so the paint bands follow clean lines
+    fine = []
+    for (a, b) in zip(ribs, ribs[1:]):
+        for k in range(6):
+            t = k / 6
+            fine.append(tuple(a[j] + (b[j] - a[j]) * t for j in range(4)))
+    fine.append(ribs[-1])
+    ribs = fine
+    n = 28
     bm = bmesh.new()
     rings = []
     for x, w, d, h in ribs:
@@ -69,7 +77,28 @@ def hull():
         z = sum((o.data.vertices[v].co.z for v in p.vertices)) / len(p.vertices)
         p.material_index = 1 if z > 0.62 else (2 if z < -0.05 else 0)
         p.use_smooth = True
+    o["ribs"] = [list(r) for r in ribs]
     return o
+
+
+def deck(ribs):
+    """deck plank surface following the inside of the sheer, from the transom to just short of the bow"""
+    bm = bmesh.new()
+    rows = []
+    for x, w, d, h in ribs:
+        if x > L - 0.35:
+            break
+        rows.append((bm.verts.new((x - L / 2, -w * 0.93, 0.74)), bm.verts.new((x - L / 2, w * 0.93, 0.74))))
+    for (a0, b0), (a1, b1) in zip(rows, rows[1:]):
+        bm.faces.new((a0, b0, b1, a1))
+    me = bpy.data.meshes.new("deck")
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("deck", me)
+    bpy.context.scene.collection.objects.link(o)
+    mod = o.modifiers.new("s", "SOLIDIFY"); mod.thickness = 0.06
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="s")
+    return add(o, "Deck")
 
 
 def box(c, s, m, rot=(0, 0, 0)):
@@ -86,7 +115,7 @@ def cyl(c, r, d, m, rot=(0, 0, 0), v=12):
 
 
 objs = [hull()]
-objs.append(box((-0.2, 0, 0.72), (7.4, 2.55, 0.06), "Deck"))                       # deck
+objs.append(deck(objs[0]["ribs"]))
 objs.append(box((L / 2 - 0.45, 0, 1.55), (0.12, 0.1, 0.8), "Deck", rot=(0, -0.35, 0)))  # bow post
 # wheelhouse aft: yellow walls, windows, tin roof
 objs.append(box((-3.0, 0, 1.45), (1.6, 1.9, 1.45), "Cabin"))
@@ -104,7 +133,7 @@ objs.append(cyl((1.9, 0.5, 0.95), 0.42, 0.5, "Net", v=16))
 objs.append(box((2.6, -0.55, 0.95), (0.6, 0.45, 0.4), "Deck"))
 objs.append(box((3.2, -0.5, 0.92), (0.5, 0.4, 0.35), "Bottom"))
 for s in (1, -1):
-    objs.append(box((-0.3, s * 1.38, 1.0), (7.0, 0.07, 0.07), "Black"))
+    objs.append(box((-1.0, s * 1.36, 1.0), (5.6, 0.07, 0.07), "Black"))
 # outboard motor at the transom
 objs.append(box((-L / 2 - 0.15, 0, 0.55), (0.35, 0.35, 0.6), "Black"))
 objs.append(cyl((-L / 2 - 0.2, 0, 0.0), 0.06, 0.8, "Tin"))
