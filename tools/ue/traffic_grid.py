@@ -18,9 +18,13 @@ def run(max_cars=24):
     for n in ("GS", "GC", "GL", "GK"):
         if n not in have:
             BT.add_variable(bp, n, "int", None, ARR)
-    for n, t in (("GX0", "float"), ("GY0", "float"), ("GW", "int"), ("GH", "int"), ("GXc", "int"), ("GYc", "int"), ("GPick", "int")):
+    for n, t in (("GX0", "float"), ("GY0", "float"), ("GW", "int"), ("GH", "int"), ("GXc", "int"), ("GYc", "int"), ("GPick", "int"),
+                 ("RoadQ", "bool")):
         if n not in have:
             BT.add_variable(bp, n, t)
+    if not [x for x in BT.list_graphs(bp) if x.get_name() == "OnRoad"]:
+        g = BT.add_function_graph(bp, "OnRoad")
+        BT.add_function_param(g, "P", "Vector", True)
     BT.compile_blueprint(bp)
     cdo = unreal.get_default_object(bp.generated_class())
     LP = list(cdo.get_editor_property("LP"))
@@ -49,6 +53,7 @@ def run(max_cars=24):
                  ("MaxCars", max_cars)):
         cdo.set_editor_property(n, v)
     import traffic_ue
+    traffic_ue._put(bp, "OnRoad", "traffic/OnRoad.dsl")
     traffic_ue._put(bp, "EventGraph", "traffic/traffic.dsl")
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     return {"cells": gw * gh, "grid": [gw, gh], "segments": len(GL), "filled": sum(1 for c in GC if c),

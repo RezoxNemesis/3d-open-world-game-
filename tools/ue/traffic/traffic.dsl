@@ -55,9 +55,11 @@
           :End (+ pos (+ (* fwd (+ 700.0 (* v 0.6))) (Math|Vector|MakeVector 0.0 0.0 130.0)))
           :Radius 85.0 :TraceChannel "TraceTypeQuery1"))
         (bind (hb hio htm hds hlo hip hnm hinm hpm hact hcomp) (Collision|BreakHitResult oh))
-        (Variables|Default|SetTHit (and hit0 (or (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Script/Engine.Pawn") (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))))
+        (bind blockr (and hit0 (or (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Script/Engine.Pawn") (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))))
+        ; blocked for 6 s: drive on for 2 s (creep past a parked or stuck obstacle) before obeying it again
+        (Variables|Default|SetTHit (and blockr (< cb 6.0)))
         (bind hit (Variables|Default|GetTHit))
-        (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select hit (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
+        (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select blockr (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
         (Variables|Default|SetTV2 (+ v (Math|Float|Clamp(Float) (- (select hit 0.0 (select conn 650.0 (Utilities|Array|Get(acopy) (Variables|Default|GetLV) l))) v) (* -1100.0 dt) (* 320.0 dt))))
         (bind v2 (Variables|Default|GetTV2))
         (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCV) :Index i :Item v2)
