@@ -22,7 +22,8 @@ kill $GP 2>/dev/null; sleep 2; kill -9 $GP 2>/dev/null
 echo "game done $(date +%T) after $(( $(date +%s) - $(cat $OUT/start) )) s"
 cp "$P/Saved/Logs/LumenCityUE.log" "$OUT/game.log"
 mkdir -p "$OUT/f"
-i=0; for f in $(find "$P/Saved/Screenshots" -name "ScreenShot*.png" -newer "$OUT/start" | sort); do mv "$f" "$OUT/f/$(printf %05d $i).png"; i=$((i+1)); done
+find "$P/Saved/Screenshots" -name "ScreenShot*.png" -newer "$OUT/start" | sort > "$OUT/list.txt"
+i=0; while IFS= read -r f; do mv "$f" "$OUT/f/$(printf %05d $i).png"; i=$((i+1)); done < "$OUT/list.txt"
 echo "frames $i"
 ffmpeg -loglevel error -y -framerate 30 -i "$OUT/f/%05d.png" -c:v libx264 -crf 18 -pix_fmt yuv420p "$OUT/clip.mp4"
 ls -la "$OUT/clip.mp4"
