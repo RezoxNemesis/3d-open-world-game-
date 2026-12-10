@@ -41,6 +41,10 @@
           (+ (* (/ v 2400.0) 4.5) (* (Math|Trig|Sin(Radians) (* now 1.3)) 1.1))
           yaw)
         :bSweep false :bTeleport false)))
+  ; the wake lies flat on the sea (not tilted with the hull, whose bow lift would sink its far end), just behind the stern
+  (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetWake)
+    :NewLocation (Math|Vector|MakeVector (- (.x np) (* (.x fwd) 470.0)) (- (.y np) (* (.y fwd) 470.0)) 14.0)
+    :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 yaw) :bSweep false :bTeleport true)
   ; wake foam grows with speed
   (Rendering|Material|SetScalarParameterValueonMaterials :self (Variables|Default|GetWake) :ParameterName "Amount"
     :ParameterValue (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) (Variables|Default|GetSpd)) 1600.0) 0.0 0.9))
