@@ -22,6 +22,10 @@
     (bind u1 (Math|Float|Clamp(Float) (/ (- t (select (== ph 1) 0.45 0.3)) (select (== ph 1) 0.6 0.55)) 0.0 1.0))
     (bind u2 (Math|Float|Clamp(Float) (/ (- t (select (== ph 1) 2.9 2.5)) (select (== ph 1) 0.4 0.55)) 0.0 1.0))
     (bind ang (* (* 65.0 (* (* u1 u1) (- 3.0 (* 2.0 u1)))) (select (== ph 1) (- 1.0 (* u2 u2)) (- 1.0 (* (* u2 u2) (- 3.0 (* 2.0 u2)))))))
+    ; the MetaHuman is taller than the mannequin the seat was made for: he sinks 9 cm into the cushion as he sits
+    ; (getting in 1.9-2.6 s) and rises again as he stands up (getting out 0.9-1.6 s)
+    (bind su (Math|Float|Clamp(Float) (select (== ph 1) (/ (- t 1.9) 0.7) (- 1.0 (/ (- t 0.9) 0.7))) 0.0 1.0))
+    (Transformation|SetActorRelativeLocation :self (Variables|Default|GetDriver) :NewRelativeLocation (Math|Vector|MakeVector 17.0 -39.0 (- 44.1 (* 9.1 (* (* su su) (- 3.0 (* 2.0 su)))))))
     (if (>= (Variables|Default|GetPhaseT) (select (== ph 1) 3.8 3.6))
       (if (== ph 1)
         (CallFunction|SeatDriver)
