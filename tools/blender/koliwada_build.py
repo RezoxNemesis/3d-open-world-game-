@@ -232,11 +232,11 @@ def chawl():
     for x, y in ((1.5, 3.0), (1.5, 9.0)):
         S.cyl(x, y, top + 0.2, top + 1.6, 0.55, TANK, 20)
     # outside stair on the south end: from the back (x 1.0) rising towards the front, landing x 5.2..7.0 at Z1
-    N, RUN = 15, 0.27
-    rise = Z1 / N
+    N, RUN, Z0 = 16, 0.26, -0.3                  # starts at quay level (-0.3): a first step from 0 was 51 cm, unclimbable
+    rise = (Z1 - Z0) / N
     for k in range(N):
         xa = 1.0 + k * RUN
-        S.box(xa, xa + RUN, -1.2, -0.1, 0.0, (k + 1) * rise, CON)
+        S.box(xa, xa + RUN, -1.2, -0.1, Z0, Z0 + (k + 1) * rise, CON)
     S.box(1.0 + N * RUN, L, -1.2, T, Z1 - 0.2, Z1, CON)                          # landing joins the gallery
     S.box(1.0, L, -1.25, -1.2, 0.0, Z1 + 1.0, IRON)                              # stair handrail (solid sheet)
     # room furniture: alternate layouts
