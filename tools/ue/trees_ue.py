@@ -178,8 +178,19 @@ def replace(seed=7):
         groups.setdefault(sm.get_name(), (sm, []))[1].append(
             unreal.Transform(p, unreal.Rotator(0, 0, rnd.uniform(0, 360)), unreal.Vector(sc, sc, sc * rnd.uniform(0.92, 1.08))))
     import ue_props
+    trunks = []
     for n, (sm, ts) in groups.items():
-        ue_props.hism_actor("Trees_" + n, "Trees", sm, ts, cull=18000.0, shadow=True)
+        act = ue_props.hism_actor("Trees_" + n, "Trees", sm, ts, cull=18000.0, shadow=True)
+        for c in act.get_components_by_class(unreal.HierarchicalInstancedStaticMeshComponent):
+            c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)   # crowns never block anything
+        trunks += [unreal.Transform(t.translation + unreal.Vector(0, 0, 150), unreal.Rotator(0, 0, 0), unreal.Vector(0.45, 0.45, 3.0)) for t in ts]
+    # what blocks a car or a person is the trunk only: hidden 45 cm x 3 m cylinders at every tree
+    cyl = unreal.load_asset("/Engine/BasicShapes/Cylinder")
+    ta = ue_props.hism_actor("Trees_TrunkCollision", "Trees", cyl, trunks, cull=0.0, shadow=False)
+    for c in ta.get_components_by_class(unreal.HierarchicalInstancedStaticMeshComponent):
+        c.set_editor_property("hidden_in_game", True)
+        c.set_visibility(False)
+        c.set_collision_profile_name("BlockAll")
     for a, c in old:
         c.set_editor_property("hidden_in_game", True)
         c.set_visibility(False)
