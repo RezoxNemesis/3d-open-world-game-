@@ -6,6 +6,9 @@
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
   (Pawn|Possess :self pc :InPawn car)
+  ; possessing cuts the view to the car: hold the hero's camera and blend over to the chase camera instead
+  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget (Variables|Default|GetDriver) :BlendTime 0.0)
+  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.9 :BlendFunc "VTBlend_EaseInOut" :BlendExp 2.0)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default" :Priority 1)
   (Input|AddMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook" :Priority 1)
   (Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass car "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake false)

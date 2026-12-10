@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC
 
-END = 33.0
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.5))
+END = 38.0
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0))
 
 
 def build():
@@ -31,6 +31,9 @@ def build():
         # C: walk right, then back towards the camera, camera still
         "  " + between(12.0, 13.8, inj(MOVE, 1.0, 0.0)),
         "  " + between(13.8, 15.6, inj(MOVE, 0.0, -1.0)),
+        # no traffic around the parked car (a passing car can knock it over and spoil the take)
+        "  " + at(15.75, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 0)'),
+        "  " + at(15.8, '(for tc (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") (Development|DestroyActor :self tc))'),
         # D: the car is parked on the road, the hero stands by the driver's side and gets in
         "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
         "  " + at(16.05, '(Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass (Actor|GetActorOfClass "%s") "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake true)' % TAXI),
@@ -38,8 +41,12 @@ def build():
         "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
         "  " + at(17.5, "(CallFunction|ToggleDrive)"),
         # E: drive in the chase camera
-        "  " + between(24.5, 31.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
+        "  " + between(24.5, 30.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
+        # F: stop and get out
+        "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
+                       '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
+        "  " + at(31.0, "(CallFunction|ToggleDrive)"),
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
         "  " + at(END, '(Development|ExecuteConsoleCommand :Command "quit")'),
         "  (Variables|Default|SetAutoPrev t))",

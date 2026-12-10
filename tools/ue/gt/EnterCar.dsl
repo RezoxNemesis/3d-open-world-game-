@@ -7,9 +7,8 @@
   (bind pc (Game|GetPlayerController 0))
   (bind pawn (Variables|Default|GetDriver))
   (bind car (Variables|Default|GetTarget))
-  (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
-    (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "EntryCam") :bReset false))
-  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.6)
+  ; the player's own third-person camera stays on the hero while he gets in (no cut to a fixed car camera,
+  ; which could end up inside a building or a parked car)
   (bind ch (Utilities|Casting|CastToCharacter :Object pawn)
     (:then
       (Variables|Default|SetDriver pawn)

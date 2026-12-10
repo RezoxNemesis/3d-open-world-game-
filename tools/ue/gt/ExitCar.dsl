@@ -10,8 +10,10 @@
   (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook")
   (Pawn|Possess :self pc :InPawn (Variables|Default|GetDriver))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
-    (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "EntryCam") :bReset false))
-  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.6)
+    (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag "ChaseCam") :bReset false))
+  ; stay on the chase camera for a moment, then ease over to the hero's own camera as he climbs out
+  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget car :BlendTime 0.0)
+  (Game|Player|SetViewTargetwithBlend :self pc :NewViewTarget (Variables|Default|GetDriver) :BlendTime 1.4 :BlendFunc "VTBlend_EaseInOut" :BlendExp 2.0)
   (Variables|Default|SetPhaseT 0.0)
   (Variables|Default|SetPhase 3)
   (for cap (Actor|GetComponentsbyTag car "/Script/Engine.SceneCaptureComponent2D" "MirrorCap")
