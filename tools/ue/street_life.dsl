@@ -28,13 +28,16 @@
         (Actor|DestroyActor :self cop)))
     (if (< (Utilities|Array|Length cops) (* (Variables|Default|GetWanted) 2))
       (bind (cpt cok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ploc :Radius 4500.0))
-      (if (and cok (> (Math|Vector|VectorLength (- cpt ploc)) 2500.0))
+      (bind (cpx cpy cpz) (Math|Vector|BreakVector cpt))
+      (if (and (and cok (> (Math|Vector|VectorLength (- cpt ploc)) 2500.0)) (> cpz 60.0))
         (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Police.BP_Police_C"
           :SpawnTransform (Math|Transform|MakeTransform :Location (+ cpt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
           :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
     (if (< (Utilities|Array|Length peds) (Variables|Default|GetMaxPeds))
       (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ploc :Radius 4500.0))
-      (if (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0))
+      ; never on the sea floor (the navmesh also covers it): only points above sea level (z 0)
+      (bind (ptx pty ptz) (Math|Vector|BreakVector pt))
+      (if (and (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0)) (> ptz 60.0))
         (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
           :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
           :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
