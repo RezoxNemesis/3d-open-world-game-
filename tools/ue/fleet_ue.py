@@ -6,7 +6,7 @@ import unreal
 
 SRC = os.path.expanduser("~/Games/LumenCity/fleet")
 DST = "/Game/Lumen/Traffic/Fleet"
-NAMES = ("Taxi", "SUV", "Van", "Pickup", "BoxTruck")
+NAMES = ("Taxi", "SUV", "Van", "Pickup", "BoxTruck", "Auto", "KaaliPeeli", "Tempo")
 
 
 def run():

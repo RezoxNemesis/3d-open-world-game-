@@ -9,8 +9,9 @@
           (select (< r 9) (Math|Vector|MakeVector 0.02 0.06 0.25)
           (select (< r 10) (Math|Vector|MakeVector 0.45 0.32 0.12)
           (Math|Vector|MakeVector 0.06 0.12 0.08))))))))
-  ; body: 40% the GT-style sedan, then taxi (yellow), SUV, van, pickup, box truck
-  (bind kind (Math|Random|RandomIntegerinRange 0 9))
+  ; body: GT-style sedan (0-3), taxi (4, 9, yellow), SUV, van, pickup, box truck, auto-rickshaws (10, 11, green and
+  ; yellow), the black-and-yellow kaali-peeli taxi (12) and the three-wheel cargo tempo (13)
+  (bind kind (Math|Random|RandomIntegerinRange 0 13))
   (if (or (== kind 4) (== kind 9))
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Taxi.SM_TC_Taxi"))
   (if (== kind 5)
@@ -21,8 +22,15 @@
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Pickup.SM_TC_Pickup"))
   (if (== kind 8)
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_BoxTruck.SM_TC_BoxTruck"))
+  (if (or (== kind 10) (== kind 11))
+    (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Auto.SM_TC_Auto"))
+  (if (== kind 12)
+    (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_KaaliPeeli.SM_TC_KaaliPeeli"))
+  (if (== kind 13)
+    (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Tempo.SM_TC_Tempo"))
   (Rendering|Material|SetVectorParameterValueonMaterials :self (Variables|Default|GetBody) :ParameterName "Color"
-    :ParameterValue (select (or (== kind 4) (== kind 9)) (Math|Vector|MakeVector 0.95 0.62 0.02) c))
+    :ParameterValue (select (or (or (== kind 4) (== kind 9)) (== kind 12)) (Math|Vector|MakeVector 0.95 0.62 0.02)
+                    (select (or (== kind 10) (== kind 11)) (Math|Vector|MakeVector 0.18 0.36 0.04) c)))
   (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_Traffic.S_Engine_Traffic" :AttachToComponent (Variables|Default|GetBody)
     :VolumeMultiplier 0.55 :PitchMultiplier (Math|Random|RandomFloatinRange 0.85 1.2)
     :StartTime (Math|Random|RandomFloatinRange 0.0 4.0) :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic" :bAutoDestroy false))
