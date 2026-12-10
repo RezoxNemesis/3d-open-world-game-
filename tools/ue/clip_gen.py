@@ -18,9 +18,9 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
 
 HM = '(Actor|GetComponentByClass (Variables|Default|GetDriver) "/Script/Engine.SkeletalMeshComponent")'
 CT = '(Transformation|GetActorTransform (Actor|GetActorOfClass "%s"))' % TAXI
-HANDS = ('(Development|PrintString :InString (Utilities|String|Append "CLIPHAND r=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -22.7 157.8))))) '
-         '(Utilities|String|Append " l=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_l") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -55.3 157.8))))) '
-         '(Utilities|String|Append " anim=" (Utilities|GetDisplayName (Components|SkeletalMesh|GetAnimInstance ' + HM + '))))))) :bPrintToScreen false :bPrintToLog true)')
+SWC = '(Transformation|GetWorldLocation :self (Utilities|Array|Get(acopy) (Actor|GetComponentsByTag (Actor|GetActorOfClass "%s") "/Script/Engine.SceneComponent" "SteerWheel") 0))' % TAXI
+HANDS = ('(Development|PrintString :InString (Utilities|String|Append "CLIPHAND handR_car=" (Utilities|String|Append (Utilities|String|ToString(Vector) (Math|Transform|InverseTransformLocation ' + CT + ' (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r"))) '
+         '(Utilities|String|Append " wheel_car=" (Utilities|String|ToString(Vector) (Math|Transform|InverseTransformLocation ' + CT + ' ' + SWC + '))))) :bPrintToScreen false :bPrintToLog true)')
 
 
 def build():

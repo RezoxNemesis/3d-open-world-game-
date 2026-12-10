@@ -47,8 +47,13 @@
       (bind ai (Utilities|Casting|CastToABP_Hero_Combat_MH :Object (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self dc)))
         (:then
           (bind ct (Transformation|GetActorTransform :self car))
-          (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -55.3 157.8)))
-          (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (Math|Transform|TransformLocation ct (Math|Vector|MakeVector 64.1 -22.7 157.8)))
+          ; rim points at 10 and 2 taken from the steering wheel itself (they turn with it when steering)
+          (bind sw (Utilities|Array|Get(acopy) (Actor|GetComponentsByTag car "/Script/Engine.SceneComponent" "SteerWheel") 0))
+          (bind wc (Transformation|GetWorldLocation :self sw))
+          (bind wr (Transformation|GetRightVector :self sw))
+          (bind wu (Transformation|GetUpVector :self sw))
+          (Class|ABPHeroCombatMH|SetWheelL :self ai :WheelL (+ wc (+ (* wr -16.3) (* wu 9.4))))
+          (Class|ABPHeroCombatMH|SetWheelR :self ai :WheelR (+ wc (+ (* wr 16.3) (* wu 9.4))))
           (Class|ABPHeroCombatMH|SetHandIK :self ai :HandIK (select back 0.0 1.0))
           ; cockpit: the camera sits inside his head, so his face and hair are hidden from it
           (for gc (Actor|GetComponentsByClass dc "/Script/HairStrandsCore.GroomComponent")
