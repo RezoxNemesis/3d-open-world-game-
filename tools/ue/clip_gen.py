@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 54.0
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8))
+END = 63.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -94,6 +94,11 @@ def build():
         "  " + between(47.5, 53.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.55)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering (* (Math|Trig|Sin(Radians) (* t 1.3)) 0.35))' % MVC),
         "  " + between(50.5, 53.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (+ (.yaw (Transformation|GetActorRotation pawn)) 105.0)))'),
+        # I: swimming - the hero is put in the open sea east of the city, treads water, then swims forward
+        "  " + at(54.6, '(CallFunction|ToggleDrive)'),
+        "  " + at(55.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 165000.0 8000.0 -80.0))'),
+        "  " + between(55.0, 63.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 (* t 6.0)))'),
+        "  " + between(58.0, 63.0, inj(MOVE, 0.0, 1.0)),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
