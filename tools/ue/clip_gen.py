@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 128.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0))
+END = 140.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -136,6 +136,12 @@ def build():
         "  " + at(127.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE stairs=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         "  " + at(117.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE dooryaw=" (Utilities|String|ToString(Float) (.yaw (Transformation|GetActorRotation (Actor|GetActorOfClass "/Game/Lumen/House/BP_Door.BP_Door_C"))))) :bPrintToScreen false :bPrintToLog true)'),
         "  " + at(121.4, '(Development|PrintString :InString (Utilities|String|Append "CLIPHOUSE hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
+        # N: the Koliwada street front - the hero walks along the quay past the two shops (shutters up), Aai's house
+        #    and towards the chawl, the camera looking at the facades (control yaw 180, strafing left = +Y)
+        "  " + at(128.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 122250.0 34200.0 1210.0))'),
+        "  " + at(128.7, '(bind arm6 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm6 :TargetArmLength 520.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm6 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 140.0))'),
+        "  " + between(128.6, 140.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 (+ 165.0 (* (Math|Trig|Sin(Radians) (* t 0.5)) 12.0))))'),
+        "  " + between(129.5, 139.5, inj(MOVE, -1.0, 0.0)),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
