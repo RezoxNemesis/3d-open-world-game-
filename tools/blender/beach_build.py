@@ -37,7 +37,7 @@ def mirror_y(o):
     bm.from_mesh(o.data)
     for v in bm.verts:
         v.co.y = -v.co.y
-    bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    # (no face reversal: the importer's own mirror restores the winding; reversing here left the faces facing down)
     bm.to_mesh(o.data)
     bm.free()
 
