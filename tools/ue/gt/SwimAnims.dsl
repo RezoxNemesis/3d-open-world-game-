@@ -3,7 +3,7 @@
 (fn SwimAnims ()
   (bind hc (Game|GetPlayerCharacter 0))
   (Utilities|IsValid hc
-    (:Is Valid
+    (:"Is Valid"
       (bind ai (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self hc)))
       (bind sw (Movement|IsSwimming (Class|Character|GetCharacterMovement hc)))
       (bind spd (Math|Vector|VectorLength (Transformation|GetVelocity hc)))
@@ -16,4 +16,4 @@
           (Animation|Montage|PlaySlotAnimationasDynamicMontage :self ai :Asset "/Game/Lumen/Anims/A_SwimIdle.A_SwimIdle" :SlotNodeName "DefaultSlot" :BlendInTime 0.35 :BlendOutTime 0.3 :LoopCount 100000))
         (if (== want 2.0)
           (Animation|Montage|PlaySlotAnimationasDynamicMontage :self ai :Asset "/Game/Lumen/Anims/A_Swim.A_Swim" :SlotNodeName "DefaultSlot" :BlendInTime 0.35 :BlendOutTime 0.3 :LoopCount 100000))))
-    (:Is Not Valid)))
+    (:"Is Not Valid")))
