@@ -84,6 +84,19 @@ class Builder:
             for lo in f.loops:
                 lo[self.uv].uv = (lo.vert.co.x, lo.vert.co.y)
 
+    def picture(self, p0, right, up, w, h, m):
+        """flat picture (both sides) with 0..1 UVs: p0 = bottom-left as seen from the room, right/up = unit vectors in
+        Unreal's view of the room (the importer keeps house +Y = world +Y), so U runs to the viewer's right."""
+        i = self.mi(m)
+        c = [[p0[k] + right[k] * a * w + up[k] * b * h for k in range(3)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        vs = [self.bm.verts.new(q) for q in c]
+        uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        for order in ((0, 1, 2, 3), (3, 2, 1, 0)):
+            f = self.bm.faces.new([vs[k] for k in order])
+            f.material_index = i
+            for lo, k in zip(f.loops, order):
+                lo[self.uv].uv = uvs[k]
+
     def wall(self, axis, c, a0, a1, z0, z1, holes, m, t=0.1):
         """wall slab at axis-coordinate c..c+t running a0..a1 (along the other axis), z0..z1, minus rectangular
         holes [(u0, u1, h0, h1)]: split into vertical strips at the hole edges, each strip filled outside its holes."""
@@ -142,13 +155,17 @@ LIGHT = mat("LH_TubeLight", (1.0, 1.0, 0.95), 0.3)
 SCREEN = mat("LH_Screen", (0.02, 0.03, 0.05), 0.2)
 BRASS = mat("LH_Brass", (0.75, 0.55, 0.20), 0.35, 1.0)
 GLOW = mat("LH_ShooterGlow", (0.10, 0.70, 0.90), 0.3)
+PH = mat("LH_Photo", (0.7, 0.6, 0.5), 0.6)
+BP1 = mat("LH_Blueprint1", (0.1, 0.25, 0.5), 0.8)
+BP2 = mat("LH_Blueprint2", (0.9, 0.88, 0.8), 0.8)
+CAL = mat("LH_Poster", (0.9, 0.9, 0.85), 0.8)
 
 # ------------------------------------------------------------------ shell
 S = Builder("SM_LabHouse_Shell")
 # window / door holes per wall: (u0, u1, z0, z1), u along the wall
 front = [DOOR, (3.5, 5.0, 1.0, 2.2), (1.2, 3.2, Z1 + 0.9, Z1 + 2.3), (4.2, 5.4, Z1 + 0.9, Z1 + 2.3)]  # x = 8, u = y
 back = [(2.2, 3.2, 1.2, 2.2), (1.5, 3.0, Z1 + 0.9, Z1 + 2.2)]                                      # x = 0, u = y
-south = [(2.0, 4.0, 1.0, 2.2), (1.5, 3.0, Z1 + 0.9, Z1 + 2.2), (5.0, 6.5, Z1 + 0.9, Z1 + 2.2)]       # y = 0, u = x
+south = [(4.6, 6.2, 1.0, 2.2), (1.5, 3.0, Z1 + 0.9, Z1 + 2.2), (5.0, 6.5, Z1 + 0.9, Z1 + 2.2)]       # y = 0, u = x
 north = [(6.0, 7.0, 1.2, 2.2), (6.2, 7.2, Z1 + 0.9, Z1 + 2.2)]                                      # y = 6, u = x
 top = ZR + SLAB
 for holes, axis, cout, cin, a0, a1 in ((front, "x", L - 0.1, L - T, 0, W), (back, "x", 0.0, 0.1, 0, W),
@@ -295,6 +312,11 @@ P.cyl(6.35, 5.38, 0.18, 0.32, 0.32, NET, 16)
 P.cyl(6.3, 5.4, 0.32, 0.4, 0.16, NET, 12)
 P.box(7.0, 7.06, 5.65, 5.75, 0.0, 2.3, WOOD)                   # oar shaft
 P.box(6.94, 7.12, 5.62, 5.78, 0.0, 0.55, WOOD)                 # blade
+# pinned sheets: blueprint 1 on the south wall left of the bench (viewer looks -Y, right = +X), blueprint 2 on the
+# front wall between door and window (viewer looks +X, right = +Y), the co-op calendar on the back wall
+P.picture((0.45, 0.203, 1.15), (1, 0, 0), (0, 0, 1), 0.75, 1.0, BP1)
+P.picture((7.797, 2.35, 1.15), (0, 1, 0), (0, 0, 1), 0.75, 1.0, BP2)
+P.picture((0.203, 4.3, 1.05), (0, -1, 0), (0, 0, 1), 0.66, 0.88, CAL)
 # tube lights + fan, ground floor
 P.box(3.0, 4.2, 2.9, 3.0, 2.92, 2.97, LIGHT)
 P.cyl(4.0, 2.5, 2.7, 3.0, 0.02, STEEL, 6)
@@ -317,7 +339,8 @@ P.box(3.75, 3.82, 1.5, 2.3, Z + 0.6, Z + 1.05, SCREEN)
 P.box(0.5, 2.8, 2.6, 4.4, Z, Z + 0.01, FAB)                    # floor mat
 # Baba's photo on the back wall (beside the window, y 3.4..4.0) with a marigold garland
 P.box(0.2, 0.24, 3.4, 4.0, Z + 1.5, Z + 2.2, WOOD)
-P.box(0.24, 0.25, 3.46, 3.94, Z + 1.56, Z + 2.14, SCREEN)
+# (wall at x 0.2 faces +X: the viewer looks -X, their right is -Y)
+P.picture((0.252, 3.92, Z + 1.57), (0, -1, 0), (0, 0, 1), 0.44, 0.58, PH)
 for k in range(9):
     yy = 3.45 + 0.0625 * k
     zz = Z + 1.5 - 0.12 * math.sin(math.pi * k / 8)

@@ -12,7 +12,8 @@ MDIR = DIR + "/Materials"
 EAL = unreal.EditorAssetLibrary
 M = unreal.MaterialEditingLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
-TEX = ["T_LH_Plaster", "T_LH_Tile", "T_LH_Wood", "T_LH_Concrete", "T_LH_Paint"]
+TEX = ["T_LH_Plaster", "T_LH_Tile", "T_LH_Wood", "T_LH_Concrete", "T_LH_Paint", "T_LH_Blueprint1", "T_LH_Blueprint2", "T_LH_Poster"]
+PC_TEX = [os.path.expanduser("~/Games/LumenCity/house/T_LH_BabaPhoto.png")]   # ChatGPT portrait, kept on the PC
 # slot -> texture, tint, uv scale (1 / metres covered), roughness, metallic
 SLOTS = {
     "LH_ExtPlaster": ("T_LH_Plaster", (0.20, 0.56, 0.58), 0.5, 0.9, 0.0),
@@ -25,13 +26,17 @@ SLOTS = {
     "LH_Steel": ("T_LH_Paint", (0.60, 0.62, 0.66), 1.0, 0.4, 0.7),
     "LH_Iron": ("T_LH_Paint", (0.10, 0.11, 0.12), 1.0, 0.55, 0.3),
     "LH_RedPaint": ("T_LH_Paint", (0.62, 0.07, 0.05), 1.0, 0.45, 0.0),
+    "LH_Photo": ("T_LH_BabaPhoto", (1.0, 1.0, 1.0), 1.0, 0.35, 0.0),
+    "LH_Blueprint1": ("T_LH_Blueprint1", (1.0, 1.0, 1.0), 1.0, 0.85, 0.0),
+    "LH_Blueprint2": ("T_LH_Blueprint2", (1.0, 1.0, 1.0), 1.0, 0.85, 0.0),
+    "LH_Poster": ("T_LH_Poster", (1.0, 1.0, 1.0), 1.0, 0.8, 0.0),
 }
 
 
 def textures():
-    for n in TEX:
+    for f in [os.path.join(REPO, "assets", "textures", n + ".png") for n in TEX] + [p for p in PC_TEX if os.path.exists(p)]:
         t = unreal.AssetImportTask()
-        t.set_editor_property("filename", os.path.join(REPO, "assets", "textures", n + ".png"))
+        t.set_editor_property("filename", f)
         t.set_editor_property("destination_path", MDIR)
         t.set_editor_property("automated", True)
         t.set_editor_property("replace_existing", True)
