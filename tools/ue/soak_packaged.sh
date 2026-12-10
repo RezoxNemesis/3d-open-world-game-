@@ -3,6 +3,8 @@
 # whether it crashed.  Uses the desktop session's display.  Prints SOAK OK / SOAK CRASH and the crash stack head.
 . "$HOME/Games/LumenNYC/envsess.sh"
 N=${1:-180}
+# the editor holds ~4 GB of the 6 GB GPU: with it open the game dies in Vulkan allocation (seen 11 Dec 2026)
+if pgrep -x UnrealEditor >/dev/null; then pkill -x UnrealEditor; sleep 8; fi
 B="$HOME/Games/LumenCity/Build/Linux"
 CR="$B/LumenCityUE/Saved/Crashes"
 before=$(ls "$CR" 2>/dev/null | wc -l)
