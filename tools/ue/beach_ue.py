@@ -118,6 +118,9 @@ def _ground(world, x, y):
 def run(seed=11):
     sm = {n: _import(n, n != "SM_ShoreFoam") for n in ("SM_Beach", "SM_ShoreFoam", "SM_Umbrella", "SM_Palm", "SM_ChaiStall")}
     sm["SM_Beach"].set_material(0, sand())
+    # walk on the real sand surface (one convex hull of a long sloped strip is a wedge you fall through or float on)
+    bs = sm["SM_Beach"].get_editor_property("body_setup")
+    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     sm["SM_ShoreFoam"].set_material(0, shore_foam())
     for s in sm.values():
         EAL.save_loaded_asset(s)
