@@ -127,7 +127,8 @@ def run(rebuild=False):
     for a in es.get_all_level_actors():
         for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
             if c.get_editor_property("static_mesh") == sm:
-                c.set_editor_property("world_position_offset_disable_distance", 7000)
+                c.set_editor_property("world_position_offset_disable_distance", 3500)
+                c.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
                 n += 1
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     return {"mis": out, "hism": n}
