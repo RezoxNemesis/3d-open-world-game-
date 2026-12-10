@@ -189,7 +189,11 @@ for (u0, u1, z0, z1) in south:
 for (u0, u1, z0, z1) in north:
     S.box(u0 - 0.05, u1 + 0.05, W, W + 0.08, z0 - 0.06, z0, EXT2)
 # iron window grilles (vertical bars, two rails) set in the middle of each opening
+WIN = []
+
+
 def grille(axis, c, u0, u1, z0, z1):
+    WIN.append([c, (u0 + u1) / 2, (z0 + z1) / 2, u1 - u0, z1 - z0, "x"] if axis == "x" else [(u0 + u1) / 2, c, (z0 + z1) / 2, u1 - u0, z1 - z0, "y"])
     n = max(3, int((u1 - u0) / 0.12))
     for k in range(1, n):
         u = u0 + (u1 - u0) * k / n
@@ -369,4 +373,6 @@ for (z0, z1) in ((0.15, 0.95), (1.15, 1.95)):                   # raised panels 
 D.box(-0.06, 0.06, 0.86, 0.9, 1.0, 1.05, BRASS)                 # handle
 D.box(-0.05, 0.05, 0.84, 0.92, 1.12, 1.2, BRASS)                # latch plate
 export(D.finish())
-print("HOUSE OK", OUT)
+import json
+json.dump({"windows": WIN}, open(os.path.join(OUT, "house.json"), "w"), indent=1)
+print("HOUSE OK", OUT, len(WIN), "windows")

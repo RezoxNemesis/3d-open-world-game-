@@ -57,7 +57,11 @@ def walls(S, L, W, z0, z1, front, back, south, north, ext, inner=INT, skip_front
         S.wall(axis, cin, a0 + (0 if axis == "y" else T), a1 - (0 if axis == "y" else T), z0, z1, holes, inner)
 
 
+WIN = []                                                   # windows of the building being built (for glass panes)
+
+
 def grille(S, axis, c, u0, u1, z0, z1):
+    WIN.append([c, (u0 + u1) / 2, (z0 + z1) / 2, u1 - u0, z1 - z0, "x"] if axis == "x" else [(u0 + u1) / 2, c, (z0 + z1) / 2, u1 - u0, z1 - z0, "y"])
     n = max(3, int((u1 - u0) / 0.12))
     for k in range(1, n):
         u = u0 + (u1 - u0) * k / n
@@ -104,7 +108,8 @@ def add(name, L, W, S, P, doors, shutters, lights):
     export(o, OUT)
     o2 = P.finish()
     export(o2, OUT)
-    INFO["buildings"][name] = {"size": [L, W], "doors": doors, "shutters": shutters, "lights": lights}
+    INFO["buildings"][name] = {"size": [L, W], "doors": doors, "shutters": shutters, "lights": lights, "windows": list(WIN)}
+    WIN.clear()
 
 
 # ===================================================== Aai's house
@@ -188,6 +193,9 @@ def chawl():
     # back + side walls of the whole block (the front of the block is the open gallery)
     S.wall("x", 0.0, 0, W, 0, top, [(1.5 + ROOM * k, 2.5 + ROOM * k, z0, z0 + 1.0) for k in range(4) for z0 in (1.3, Z1 + 1.3)], EXT)
     S.wall("x", 0.1, T, W - T, 0, top, [(1.5 + ROOM * k, 2.5 + ROOM * k, z0, z0 + 1.0) for k in range(4) for z0 in (1.3, Z1 + 1.3)], INT)
+    for k in range(4):
+        for z0 in (1.3, Z1 + 1.3):
+            grille(S, "x", 0.1, 1.5 + ROOM * k, 2.5 + ROOM * k, z0, z0 + 1.0)
     for yw in (0.0, W - 0.1):
         S.box(0, XF + 0.1, yw, yw + 0.1, 0, top, EXT)
         S.box(T, XF + T, yw + (0.1 if yw == 0 else -0.1), yw + (0.2 if yw == 0 else 0.0), 0, top, INT)
@@ -265,6 +273,7 @@ def shop(name, sign, ext_rgb, kind):
     EXT = plaster("KW_Ext_" + name, ext_rgb)
     S, P = Builder("KW_" + name + "_Shell"), Builder("KW_" + name + "_Props")
     walls(S, L, W, 0, H, [], [(1.5, 2.5, 1.6, 2.2)], [], [], EXT, skip_front=True)
+    grille(S, "x", 0.1, 1.5, 2.5, 1.6, 2.2)
     # front: two piers, the lintel and the shutter box; the opening is y 0.3..3.7, z 0..2.6
     for y0, y1 in ((0.0, 0.3), (W - 0.3, W)):
         S.box(L - T, L, y0, y1, 0, H, EXT)
@@ -361,5 +370,14 @@ SHM = mat("KW_Shutter", (0.55, 0.56, 0.58), 0.45, 0.7)
 Sh.box(-0.03, 0.03, 0.0, 3.36, -2.6, 0.0, SHM)
 Sh.box(-0.05, 0.05, 1.55, 1.81, -2.6, -2.5, IRON)                               # bottom handle / lock
 export(Sh.finish(), OUT)
+# glass pane (1 x 1 m, 1 cm, centred; Unreal scales Y = width, Z = height) and a shard (thin triangle, ~12 cm)
+G = Builder("SM_KW_Glass")
+GM = mat("KW_Glass", (0.6, 0.75, 0.8), 0.05)
+G.box(-0.005, 0.005, -0.5, 0.5, -0.5, 0.5, GM)
+export(G.finish(), OUT)
+Sd = Builder("SM_KW_Shard")
+Sd.hexa([(-0.004, 0.0, 0.0), (0.004, 0.0, 0.0), (0.004, 0.1, 0.02), (-0.004, 0.1, 0.02)],
+        [(-0.004, 0.0, 0.0), (0.004, 0.0, 0.0), (0.004, 0.04, 0.12), (-0.004, 0.04, 0.12)], GM)
+export(Sd.finish(), OUT)
 json.dump(INFO, open(os.path.join(OUT, "koliwada.json"), "w"), indent=1)
 print("KOLIWADA OK", OUT, list(INFO["buildings"]))
