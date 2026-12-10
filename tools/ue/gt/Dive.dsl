@@ -9,7 +9,7 @@
     (:"Is Valid"
       (bind cm (Class|Character|GetCharacterMovement hc))
       (bind sw (Movement|IsSwimming cm))
-      (bind down (or (Game|Player|IsInputKeyDown pc "C") (Game|Player|IsInputKeyDown pc "LeftControl")))
+      (bind down (or (or (Game|Player|IsInputKeyDown pc "C") (Game|Player|IsInputKeyDown pc "LeftControl")) (Utilities|HasLaunchOption "clipdive")))
       (bind up (Game|Player|IsInputKeyDown pc "SpaceBar"))
       (Class|CharacterMovementComponent|SetBuoyancy :self cm :Buoyancy (select (and sw down) 0.98 1.25))
       (if (and sw down)
