@@ -238,6 +238,8 @@ def chawl():
         xa = 1.0 + k * RUN
         S.box(xa, xa + RUN, -1.2, -0.1, Z0, Z0 + (k + 1) * rise, CON)
     S.box(1.0 + N * RUN, L, -1.2, T, Z1 - 0.2, Z1, CON)                          # landing joins the gallery
+    S.box(L - 0.12, L, -1.25, T, Z1, Z1 + 1.0, EXT)                               # parapet on the landing's front edge
+    S.box(L - 0.14, L + 0.02, -1.25, T, Z1 + 1.0, Z1 + 1.06, TRIM)
     S.box(1.0, L, -1.25, -1.2, 0.0, Z1 + 1.0, IRON)                              # stair handrail (solid sheet)
     # room furniture: alternate layouts
     for k in range(4):

@@ -146,7 +146,7 @@ def build():
         "  " + at(140.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 121200.0 37835.0 1210.0))'),
         "  " + at(140.7, '(bind arm7 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm7 :TargetArmLength 380.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm7 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 90.0))'),
         "  " + between(140.6, 151.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -10.0 (select (< t 145.8) 0.0 90.0)))'),
-        "  " + between(141.4, 145.6, inj(MOVE, 0.0, 1.0)),
+        "  " + between(141.4, 144.9, inj(MOVE, 0.0, 1.0)),
         "  " + between(146.0, 150.5, inj(MOVE, 0.0, 1.0)),
         "  " + at(150.6, '(Development|PrintString :InString (Utilities|String|Append "CLIPCHAWL hero=" (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
         # driving diagnostics every 0.25 s
