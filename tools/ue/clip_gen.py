@@ -18,9 +18,10 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
 
 HM = '(Actor|GetComponentByClass (Variables|Default|GetDriver) "/Script/Engine.SkeletalMeshComponent")'
 CT = '(Transformation|GetActorTransform (Actor|GetActorOfClass "%s"))' % TAXI
-SWC = '(Transformation|GetWorldLocation :self (Utilities|Array|Get(acopy) (Actor|GetComponentsByTag (Actor|GetActorOfClass "%s") "/Script/Engine.SceneComponent" "SteerWheel") 0))' % TAXI
-HANDS = ('(Development|PrintString :InString (Utilities|String|Append "CLIPHAND handR_car=" (Utilities|String|Append (Utilities|String|ToString(Vector) (Math|Transform|InverseTransformLocation ' + CT + ' (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r"))) '
-         '(Utilities|String|Append " wheel_car=" (Utilities|String|ToString(Vector) (Math|Transform|InverseTransformLocation ' + CT + ' ' + SWC + '))))) :bPrintToScreen false :bPrintToLog true)')
+AI = '(Utilities|Casting|CastToABP_Hero_Combat_MH :Object (Components|SkeletalMesh|GetAnimInstance ' + HM + '))'
+HANDS = ('(bind hai ' + AI + '\n        (:then (Development|PrintString :InString (Utilities|String|Append "CLIPHAND ik=" (Utilities|String|Append (Utilities|String|ToString(Float) (Class|ABPHeroCombatMH|GetHandIK :self hai)) '
+         '(Utilities|String|Append " d_r=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r") (Class|ABPHeroCombatMH|GetWheelR :self hai)))) '
+         '(Utilities|String|Append " mesh=" (Utilities|GetDisplayName ' + HM + ')))))) :bPrintToScreen false :bPrintToLog true))\n        (:CastFailed (Development|PrintString :InString "CLIPHAND castfail" :bPrintToScreen false :bPrintToLog true)))')
 
 
 def build():
@@ -59,6 +60,7 @@ def build():
         # E: drive in the chase camera
         "  " + between(24.5, 30.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
+        "  " + at(25.5, '(if (Utilities|HasLaunchOption "clipcar") (Development|ExecuteConsoleCommand :Command "quit"))'),
         # F: stop and get out
         "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
