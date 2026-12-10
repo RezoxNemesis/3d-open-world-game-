@@ -12,7 +12,9 @@ REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.5))
 def build():
     look = "(* (Math|Trig|Sin(Radians) (* t 0.9)) 0.5)"
     steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.35)"
-    rec = " ".join("(and (>= t %s) (< t %s))" % ab for ab in REC)
+    rec = "(and (>= t %s) (< t %s))" % REC[0]
+    for ab in REC[1:]:
+        rec = "(or %s (and (>= t %s) (< t %s)))" % ((rec,) + ab)
     lines = [
         "(fn ClipStep ()",
         "  (bind pc (Game|GetPlayerController 0))",
@@ -37,7 +39,7 @@ def build():
         # E: drive in the chase camera
         "  " + between(24.5, 31.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
-        "  (if (or %s)\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
+        "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
         "  " + at(END, '(Development|ExecuteConsoleCommand :Command "quit")'),
         "  (Variables|Default|SetAutoPrev t))",
     ]
