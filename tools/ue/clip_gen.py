@@ -16,6 +16,13 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
         '(Utilities|String|Append " pawn=" (Utilities|GetDisplayName pawn)))))))))) :bPrintToScreen false :bPrintToLog true)')
 
 
+HM = '(Class|Character|GetMesh :self (Game|GetPlayerCharacter 0))'
+CT = '(Transformation|GetActorTransform (Actor|GetActorOfClass "%s"))' % TAXI
+HANDS = ('(Development|PrintString :InString (Utilities|String|Append "CLIPHAND r=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -22.7 157.8))))) '
+         '(Utilities|String|Append " l=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_l") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -55.3 157.8))))) '
+         '(Utilities|String|Append " anim=" (Utilities|GetDisplayName (Components|SkeletalMesh|GetAnimInstance ' + HM + '))))))) :bPrintToScreen false :bPrintToLog true)')
+
+
 def build():
     look = "(* (Math|Trig|Sin(Radians) (* t 0.9)) 0.5)"
     steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.08)"
@@ -56,6 +63,8 @@ def build():
         "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(31.0, "(CallFunction|ToggleDrive)"),
+        # hands on the wheel? distance hand_r -> its rim point, and hand_l -> its rim point (cm)
+        "  " + "(if (and (and (> t 22.5) (< t 24.0)) (!= (Math|Float|Floor (* t 2.0)) (Math|Float|Floor (* prev 2.0))))\n      " + HANDS + ")",
         # what does the car run into?  trace ahead of it while driving
         "  " + between(25.0, 27.0, '(bind (doh dhit) (Collision|SphereTraceByChannel :Start (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 260.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :End (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 600.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :Radius 60.0 :TraceChannel "TraceTypeQuery1"))\n      (bind (db dio dtm dds dlo dip dnm dinm dpm dact dcomp) (Collision|BreakHitResult doh))\n      (if dhit (Development|PrintString :InString (Utilities|String|Append "CLIPHIT " (Utilities|String|Append (Utilities|GetDisplayName dact) (Utilities|String|Append " / " (Utilities|String|Append (Utilities|GetDisplayName dcomp) (Utilities|String|Append " at " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))))))) :bPrintToScreen false :bPrintToLog true))'),
         # driving diagnostics every 0.25 s
