@@ -7,7 +7,7 @@
     (Variables|Default|SetCamMode (select (>= (Variables|Default|GetCamMode) 2) 0 (+ (Variables|Default|GetCamMode) 1))))
   (bind back (or (Game|Player|IsInputKeyDown :self pc :Key "C") (Variables|Default|GetAutoBack)))
   (bind mode (Variables|Default|GetCamMode))
-  (bind want (select back (select (== mode 1) "CockpitCam" "RearCam") (select (== mode 0) "ChaseCam" (select (== mode 1) "CockpitCam" "HoodCam"))))
+  (bind want (select back (select (== mode 1) "CockpitCam" "RearCam") (select (== mode 0) "ChaseCam" (select (== mode 1) "CockpitCam" (select (== mode 2) "HoodCam" "EntryCam")))))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag want) :bReset false))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
@@ -31,13 +31,14 @@
       (if (== mode 1)
         (Components|SkinnedMesh|HideBoneByName :self (Class|Character|GetMesh :self dc) :BoneName "neck_01" :PhysBodyOption "PBO_None")
         ; the eyes follow the driver's real neck (the hidden head bone collapses onto it) (the MetaHuman sits taller than the mannequin the seat was built for)
-        ; eyes at a fixed seated-driver point in car space (behind the wheel at 64/-39/158), so the wheel,
+        ; eyes just in front of the driver's neck (the fixed car-space point put the camera above the roof), so the wheel,
         ; the hands and the A-pillars frame the road
         (if (not back)
           (for cam2 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "CockpitCam")
             (Transformation|SetWorldLocationAndRotation :self cam2
-              :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform :self car) (Math|Vector|MakeVector 14.0 -39.0 189.0))
-              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -7.0 0.0) (Transformation|GetActorRotation :self car))
+              :NewLocation (+ (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self dc) :InSocketName "neck_01")
+                              (+ (* (Transformation|GetActorForwardVector :self car) -2.0) (* (Transformation|GetActorUpVector :self car) 13.0)))
+              :NewRotation (Math|Rotator|CombineRotators (Math|Rotator|MakeRotator 0.0 -11.0 0.0) (Transformation|GetActorRotation :self car))
               :bSweep false :bTeleport true)
             (Camera|SetFieldOfView :self cam2 :InFieldOfView 88.0)))
         (else

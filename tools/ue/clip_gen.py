@@ -18,7 +18,7 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
 
 def build():
     look = "(* (Math|Trig|Sin(Radians) (* t 0.9)) 0.5)"
-    steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.35)"
+    steer = "(* (Math|Trig|Sin(Radians) (* t 0.6)) 0.08)"
     rec = "(and (>= t %s) (< t %s))" % REC[0]
     for ab in REC[1:]:
         rec = "(or %s (and (>= t %s) (< t %s)))" % ((rec,) + ab)
@@ -48,7 +48,7 @@ def build():
         "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
         "  " + at(17.5, "(CallFunction|ToggleDrive)"),
         # seated: a look through the driver's eyes (hands on the wheel?)
-        "  " + at(22.4, "(Variables|Default|SetCamMode 1)"), "  " + at(24.3, "(Variables|Default|SetCamMode 0)"),
+        "  " + at(22.4, "(Variables|Default|SetCamMode 1)"), "  " + at(23.4, "(Variables|Default|SetCamMode 3)"), "  " + at(24.3, "(Variables|Default|SetCamMode 0)"),
         # E: drive in the chase camera
         "  " + between(24.5, 30.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
