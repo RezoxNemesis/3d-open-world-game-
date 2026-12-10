@@ -90,7 +90,7 @@ def rain_material(mpc, tex):
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
     layers = []
-    for k, (tu, tv, sx, sy) in enumerate(((7.0, 2.5, 0.04, -1.5), (12.0, 4.0, 0.02, -2.2))):
+    for k, (tu, tv, sx, sy) in enumerate(((22.0, 6.0, 0.05, -3.2), (36.0, 9.0, 0.03, -4.4))):
         uv = _e(mat, unreal.MaterialExpressionTextureCoordinate, -1200, k * 300, u_tiling=tu, v_tiling=tv)
         pn = _e(mat, unreal.MaterialExpressionPanner, -1000, k * 300, speed_x=sx, speed_y=sy)
         M.connect_material_expressions(uv, "", pn, "Coordinate")
@@ -110,7 +110,7 @@ def rain_material(mpc, tex):
     op = _e(mat, unreal.MaterialExpressionMultiply, -200, 300)
     o1 = _e(mat, unreal.MaterialExpressionMultiply, -300, 260)
     M.connect_material_expressions(s, "", o1, "A")
-    M.connect_material_expressions(_e(mat, unreal.MaterialExpressionConstant, -500, 280, r=0.42), "", o1, "B")
+    M.connect_material_expressions(_e(mat, unreal.MaterialExpressionConstant, -500, 280, r=0.13), "", o1, "B")
     M.connect_material_expressions(o1, "", op, "A")
     M.connect_material_expressions(df, "", op, "B")
     M.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
@@ -120,7 +120,7 @@ def rain_material(mpc, tex):
     M.connect_material_expressions(night, "", n7, "A")
     M.connect_material_expressions(_e(mat, unreal.MaterialExpressionConstant, -700, 600, r=0.75), "", n7, "B")
     M.connect_material_expressions(n7, "", nd, "")
-    col = _e(mat, unreal.MaterialExpressionConstant3Vector, -400, 50, constant=unreal.LinearColor(0.75, 0.8, 0.88, 1))
+    col = _e(mat, unreal.MaterialExpressionConstant3Vector, -400, 50, constant=unreal.LinearColor(0.42, 0.45, 0.5, 1))
     em = _e(mat, unreal.MaterialExpressionMultiply, -200, 80)
     M.connect_material_expressions(col, "", em, "A")
     M.connect_material_expressions(nd, "", em, "B")

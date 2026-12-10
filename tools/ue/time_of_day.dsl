@@ -63,7 +63,7 @@
   (if (and (< rn 0.03) (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetRainAC)))
     (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC)))
   (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetRainAC) :NewPitchMultiplier (+ 0.85 (* 0.25 rn)))
-  (bind overcast (- 1.0 (* 0.8 rn)))
+  (bind overcast (- 1.0 (* 0.9 rn)))
   ; sun: follows the clock, off below the horizon
   (Transformation|SetWorldRotation :self (Variables|Default|GetSunComp)
     :NewRotation (Math|Rotator|MakeRotator 0.0 (- (Math|Float|Max(Float) el -4.0)) (+ 100.0 (* (- hq 6.0) 15.0))))
