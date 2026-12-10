@@ -41,7 +41,12 @@
   (HUD|DrawLine :self self :StartScreenX lx :StartScreenY ly :EndScreenX rx :EndScreenY ry :LineColor (Math|Color|MakeColor 1.0 1.0 1.0 1.0) :LineThickness 3.0)
   (HUD|DrawText :self self :Text "N" :TextColor (Math|Color|MakeColor 1.0 1.0 1.0 0.9) :ScreenX (- cx 5.0) :ScreenY (+ my 4.0) :Scale (* 1.3 ui))
   ; speed when the pawn is not on foot
-  (bind spd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))
+  (Variables|Default|SetVSpd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))
+  ; boats move themselves (no movement component, so no velocity): read their own speed
+  (bind btc (Utilities|Casting|CastToBP_Boat :Object pawn
+    (:then (Variables|Default|SetVSpd (* (Math|Float|Absolute(Float) (Class|BPBoat|GetSpd :self btc)) 0.036)))
+    (:CastFailed)))
+  (bind spd (Variables|Default|GetVSpd))
   (if (not (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
     (HUD|DrawText :self self :Text (Utilities|String|Append (Utilities|String|ToString(Integer) (Math|Float|Round spd)) " km/h")
       :TextColor (Math|Color|MakeColor 1.0 1.0 1.0 0.95) :ScreenX (- SizeX (* 260.0 ui)) :ScreenY (- SizeY (* 90.0 ui)) :Scale (* 3.2 ui)))

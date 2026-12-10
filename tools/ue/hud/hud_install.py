@@ -28,6 +28,9 @@ def hud():
         f = unreal.BlueprintFactory(); f.set_editor_property("parent_class", unreal.HUD)
         unreal.AssetToolsHelpers.get_asset_tools().create_asset("BP_LumenHUD", "/Game/Lumen/UI", unreal.Blueprint, f)
     bp = unreal.load_asset("/Game/Lumen/UI/BP_LumenHUD")
+    if "VSpd" not in [str(v) for v in BT.list_variables(bp)]:
+        BT.add_variable(bp, "VSpd", "float")
+        BT.compile_blueprint(bp)
     g = [x for x in BT.list_graphs(bp) if x.get_name() == "EventGraph"][0]
     for n in BT.find_nodes(g, "", None, False):
         BT.delete_node(n)
