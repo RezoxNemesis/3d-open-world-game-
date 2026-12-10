@@ -49,6 +49,18 @@ def mat(name, rgb, rough=0.8, metal=0.0):
     return m
 
 
+def mirror_y(o):
+    """FBX import into Unreal mirrors Y; pre-mirror level-placed meshes so they land the right way round, keeping
+    their faces pointing up (a negative actor scale in Unreal turned the beach inside out)"""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for v in bm.verts:
+        v.co.y = -v.co.y
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def export(o, name):
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
@@ -83,7 +95,9 @@ def beach():
     ys = [i * STEP for i in range(int(LENGTH / STEP) + 1)]
     o = grid_mesh("SM_Beach", xs, ys, lambda x, y: ground(max(x, 0.0), y) + (0.02 if x < 0 else 0.0), 4.0)
     o.data.materials.append(mat("Beach_Sand", (0.76, 0.66, 0.48), 0.95))
+    mirror_y(o)
     export(o, "SM_Beach")
+    mirror_y(o)
     return o
 
 
@@ -108,6 +122,7 @@ def foam():
     o = bpy.data.objects.new("SM_ShoreFoam", me)
     bpy.context.scene.collection.objects.link(o)
     o.data.materials.append(mat("ShoreFoam", (1, 1, 1)))
+    mirror_y(o)
     export(o, "SM_ShoreFoam")
 
 

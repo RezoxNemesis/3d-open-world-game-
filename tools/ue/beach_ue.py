@@ -126,8 +126,8 @@ def run(seed=11):
         if a.get_actor_label().startswith("Beach_"):
             es.destroy_actor(a)
     b = sm["SM_Beach"].get_bounding_box()
-    flip = b.min.y < -100.0          # FBX import mirrored Y: mirror the actors back
-    sy = -1.0 if flip else 1.0
+    flip = b.min.y < -100.0          # must be False: beach_build pre-mirrors Y for the FBX import
+    sy = 1.0
     n = [0]
 
     def put(mesh, loc, yaw=0.0, scale=1.0):
