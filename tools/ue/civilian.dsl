@@ -137,7 +137,10 @@
                   (bind hd (Variables|Default|GetHeading))
                   (bind ahead (+ me (* (Math|Vector|MakeVector (Math|Trig|Cos(Degrees) hd) (Math|Trig|Sin(Degrees) hd) 0.0) 2500.0)))
                   (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ahead :Radius 250.0))
-                  (if (and ok (> (Math|Vector|VectorLength (- pt me)) 1200.0))
+                  ; the point must be on this person's own level: never down onto a beach, a quay edge or the sea floor
+                  (bind (ptx pty ptz) (Math|Vector|BreakVector pt))
+                  (bind (mex mey mez) (Math|Vector|BreakVector me))
+                  (if (and (and ok (> (Math|Vector|VectorLength (- pt me)) 1200.0)) (< (Math|Float|Absolute(Float) (+ (- ptz mez) 90.0)) 120.0))
                     (Variables|Default|SetNextMove (+ now (/ (Math|Vector|VectorLength (- pt me)) (Variables|Default|GetPace))))
                     (AI|Navigation|SimpleMovetoLocation :Controller ctrl :Goal pt)
                     (else
