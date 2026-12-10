@@ -49,10 +49,11 @@ def run(import_meshes=True):
     import importlib, install_dsl
     car = install_dsl.find_bp("BP_TrafficCar")
     BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
-    have = [str(v) for v in BT.list_variables(car)]
+    cbp = unreal.load_asset(car)
+    have = [str(v) for v in BT.list_variables(cbp)]
     for v in ("Kind", "ColR"):
         if v not in have:
-            BT.add_variable(car, v, "int")
-    BT.compile_blueprint(car)
+            BT.add_variable(cbp, v, "int")
+    BT.compile_blueprint(cbp)
     rep["dsl"] = str(install_dsl.put(car, "EventGraph", "traffic/car.dsl"))
     return rep
