@@ -17,11 +17,14 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
 
 
 HM = '(Actor|GetComponentByClass (Variables|Default|GetDriver) "/Script/Engine.SkeletalMeshComponent")'
-CT = '(Transformation|GetActorTransform (Actor|GetActorOfClass "%s"))' % TAXI
+CT = '(Transformation|GetActorTransform (Variables|Default|GetTarget))'
 AI = '(Utilities|Casting|CastToABP_Hero_Combat_MH :Object (Components|SkeletalMesh|GetAnimInstance ' + HM + '))'
-HANDS = ('(bind hai ' + AI + '\n        (:then (Development|PrintString :InString (Utilities|String|Append "CLIPHAND ik=" (Utilities|String|Append (Utilities|String|ToString(Float) (Class|ABPHeroCombatMH|GetHandIK :self hai)) '
-         '(Utilities|String|Append " d_r=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r") (Class|ABPHeroCombatMH|GetWheelR :self hai)))) '
-         '(Utilities|String|Append " mesh=" (Utilities|GetDisplayName ' + HM + ')))))) :bPrintToScreen false :bPrintToLog true))\n        (:CastFailed (Development|PrintString :InString "CLIPHAND castfail" :bPrintToScreen false :bPrintToLog true)))')
+SWC = '(Transformation|GetWorldLocation :self (Utilities|Array|Get(acopy) (Actor|GetComponentsByTag (Variables|Default|GetTarget) "/Script/Engine.SceneComponent" "SteerWheel") 0))'
+def _loc(x):
+    return '(Utilities|String|ToString(Vector) (Math|Transform|InverseTransformLocation ' + CT + ' ' + x + '))'
+HANDS = ('(bind hai ' + AI + '\n        (:then (Development|PrintString :InString (Utilities|String|Append "CLIPHAND handR=" (Utilities|String|Append ' + _loc('(Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r")') +
+         ' (Utilities|String|Append " targetR=" (Utilities|String|Append ' + _loc('(Class|ABPHeroCombatMH|GetWheelR :self hai)') +
+         ' (Utilities|String|Append " wheel=" ' + _loc(SWC) + '))))) :bPrintToScreen false :bPrintToLog true))\n        (:CastFailed))')
 
 
 def build():
@@ -60,13 +63,13 @@ def build():
         # E: drive in the chase camera
         "  " + between(24.5, 30.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.7)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
-        "  " + at(25.5, '(if (Utilities|HasLaunchOption "clipcar") (Development|ExecuteConsoleCommand :Command "quit"))'),
+        "  " + at(28.0, '(if (Utilities|HasLaunchOption "clipcar") (Development|ExecuteConsoleCommand :Command "quit"))'),
         # F: stop and get out
         "  " + between(30.0, 31.0, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.0)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetBrakeInput :self %s :Brake 1.0)' % MVC),
         "  " + at(31.0, "(CallFunction|ToggleDrive)"),
         # hands on the wheel? distance hand_r -> its rim point, and hand_l -> its rim point (cm)
-        "  " + "(if (and (and (> t 22.5) (< t 24.0)) (!= (Math|Float|Floor (* t 2.0)) (Math|Float|Floor (* prev 2.0))))\n      " + HANDS + ")",
+        "  " + "(if (and (== (Variables|Default|GetPhase) 2) (!= (Math|Float|Floor (* t 2.0)) (Math|Float|Floor (* prev 2.0))))\n      " + HANDS + ")",
         # what does the car run into?  trace ahead of it while driving
         "  " + between(25.0, 27.0, '(bind (doh dhit) (Collision|SphereTraceByChannel :Start (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 260.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :End (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorForwardVector pawn) 600.0) (Math|Vector|MakeVector 0.0 0.0 40.0))) :Radius 60.0 :TraceChannel "TraceTypeQuery1"))\n      (bind (db dio dtm dds dlo dip dnm dinm dpm dact dcomp) (Collision|BreakHitResult doh))\n      (if dhit (Development|PrintString :InString (Utilities|String|Append "CLIPHIT " (Utilities|String|Append (Utilities|GetDisplayName dact) (Utilities|String|Append " / " (Utilities|String|Append (Utilities|GetDisplayName dcomp) (Utilities|String|Append " at " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation pawn))))))) :bPrintToScreen false :bPrintToLog true))'),
         # G: a close look at the people
