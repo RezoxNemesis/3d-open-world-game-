@@ -6,7 +6,7 @@ import unreal
 
 SRC = os.path.expanduser("~/Games/LumenCity/fleet")
 DST = "/Game/Lumen/Traffic/Fleet"
-NAMES = ("Taxi", "SUV", "Van", "Pickup", "BoxTruck", "Auto", "KaaliPeeli", "Tempo")
+NAMES = ("Taxi", "SUV", "Van", "Pickup", "BoxTruck", "Auto", "KaaliPeeli", "Tempo", "Police", "Bus")
 
 
 def run(import_meshes=True):

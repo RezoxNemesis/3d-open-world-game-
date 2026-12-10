@@ -14,7 +14,7 @@
   ; body: GT-style sedan (0-3), taxi (4, 9, yellow), SUV, van, pickup, box truck, auto-rickshaws (10, 11, green and
   ; yellow), the black-and-yellow kaali-peeli taxi (12) and the three-wheel cargo tempo (13)
   ; (launch option -fleetonly: test shots of only the Indian street vehicles)
-  (Variables|Default|SetKind (select (Utilities|HasLaunchOption "fleetonly") (Math|Random|RandomIntegerinRange 10 13) (Math|Random|RandomIntegerinRange 0 13)))
+  (Variables|Default|SetKind (select (Utilities|HasLaunchOption "fleetonly") (Math|Random|RandomIntegerinRange 10 14) (Math|Random|RandomIntegerinRange 0 14)))
   (bind kind (Variables|Default|GetKind))
   (if (or (== kind 4) (== kind 9))
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Taxi.SM_TC_Taxi"))
@@ -32,9 +32,12 @@
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_KaaliPeeli.SM_TC_KaaliPeeli"))
   (if (== kind 13)
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Tempo.SM_TC_Tempo"))
+  (if (== kind 14)
+    (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Bus.SM_TC_Bus"))
   (Rendering|Material|SetVectorParameterValueonMaterials :self (Variables|Default|GetBody) :ParameterName "Color"
     :ParameterValue (select (or (or (== kind 4) (== kind 9)) (== kind 12)) (Math|Vector|MakeVector 0.95 0.62 0.02)
-                    (select (or (== kind 10) (== kind 11)) (Math|Vector|MakeVector 0.18 0.36 0.04) c)))
+                    (select (or (== kind 10) (== kind 11)) (Math|Vector|MakeVector 0.18 0.36 0.04)
+                    (select (== kind 14) (Math|Vector|MakeVector 0.5 0.03 0.02) c))))
   (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_Traffic.S_Engine_Traffic" :AttachToComponent (Variables|Default|GetBody)
     :VolumeMultiplier 0.55 :PitchMultiplier (Math|Random|RandomFloatinRange 0.85 1.2)
     :StartTime (Math|Random|RandomFloatinRange 0.0 4.0) :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic" :bAutoDestroy false))
