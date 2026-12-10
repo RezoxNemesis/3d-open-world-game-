@@ -163,6 +163,8 @@ def tod_components(rain_mat):
 def variables():
     import audio_ue
     bp = unreal.load_asset(TOD)
+    if "CloudMID" not in [str(v) for v in audio_ue.BT.list_variables(bp)]:
+        audio_ue.BT.add_object_variable(bp, "CloudMID", unreal.MaterialInstanceDynamic.static_class())
     audio_ue._vars(bp, ("RainAC",), (("RainNow", "float"), ("RainTarget", "float"), ("WetNow", "float"), ("NextWeather", "float")))
     EAL.save_loaded_asset(bp)
     return "ok"
