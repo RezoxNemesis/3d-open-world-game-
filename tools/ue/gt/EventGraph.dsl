@@ -107,20 +107,8 @@
           (bind _returnvalue_3 (Game|Components|ChaosVehicleMovement|GetSteeringInput _returnvalue_2))
           (for _array_element (Actor|GetComponentsByTag _returnvalue_1 "/Script/Engine.SceneComponent" "SteerWheel")
             (Transformation|SetRelativeRotation _array_element (Math|Rotator|MakeRotFromXZ (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)) (Math|Vector|RotateVectorAroundAxis (Math|Vector|MakeVector 0.0 0.0 1.0) (* _returnvalue_3 130.0) (Math|Vector|MakeVector -0.922 0.0 0.387)))))
-          ; on the motorbike: hands on the grips (Front-mesh space, cm, from tools/blender/bike_build.py via bike_ue.py)
-          (bind bike (Utilities|Casting|CastToBP_Motorbike :Object _returnvalue_1)
-            (:then
-              (bind rider (Utilities|Casting|CastToCharacter :Object (Variables|Default|GetDriver))
-                (:then
-                  (bind rai (Utilities|Casting|CastToABP_Hero_Combat_MH :Object (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self rider)))
-                    (:then
-                      (bind ftx (Transformation|GetWorldTransform :self (Class|BPMotorbike|GetFront :self bike)))
-                      (Class|ABPHeroCombatMH|SetWheelL :self rai :WheelL (Math|Transform|TransformLocation ftx (Math|Vector|MakeVector -15.1 -30.0 13.7)))
-                      (Class|ABPHeroCombatMH|SetWheelR :self rai :WheelR (Math|Transform|TransformLocation ftx (Math|Vector|MakeVector -15.1 30.0 13.7)))
-                      (Class|ABPHeroCombatMH|SetHandIK :self rai :HandIK 1.0))
-                    (:CastFailed)))
-                (:CastFailed)))
-            (:CastFailed))
+          ; on the motorbike: hands on the grips
+          (CallFunction|BikeHands)
           ; engine: a loop on the car whose pitch climbs through each gear (45 km/h per gear) and drops on the shift
           (bind kmh (* (Math|Vector|VectorLength (Transformation|GetVelocity _returnvalue_1)) 0.036))
           (Utilities|IsValid (Variables|Default|GetEngineAC)
