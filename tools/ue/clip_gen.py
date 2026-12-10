@@ -16,7 +16,7 @@ DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=
         '(Utilities|String|Append " pawn=" (Utilities|GetDisplayName pawn)))))))))) :bPrintToScreen false :bPrintToLog true)')
 
 
-HM = '(Class|Character|GetMesh :self (Game|GetPlayerCharacter 0))'
+HM = '(Actor|GetComponentByClass (Variables|Default|GetDriver) "/Script/Engine.SkeletalMeshComponent")'
 CT = '(Transformation|GetActorTransform (Actor|GetActorOfClass "%s"))' % TAXI
 HANDS = ('(Development|PrintString :InString (Utilities|String|Append "CLIPHAND r=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_r") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -22.7 157.8))))) '
          '(Utilities|String|Append " l=" (Utilities|String|Append (Utilities|String|ToString(Float) (Math|Vector|VectorLength (- (Transformation|GetSocketLocation :self ' + HM + ' :InSocketName "hand_l") (Math|Transform|TransformLocation ' + CT + ' (Math|Vector|MakeVector 64.1 -55.3 157.8))))) '
