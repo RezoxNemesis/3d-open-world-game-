@@ -45,5 +45,5 @@
             (Collision|SetCollisionProfileName :self m :InCollisionProfileName "Ragdoll" :bUpdateOverlaps false)
             (Physics|SetSimulatePhysics :self m :bSimulate true)
             (Physics|AddImpulse :self m :Impulse (+ (* vel 55.0) (Math|Vector|MakeVector 0.0 0.0 25000.0)) :BoneName "pelvis" :bVelChange false)
-            (Variables|Actor|SetLifeSpan :self ch :InLifespan 25.0))
+            (Utilities|SetLifeSpan :self ch :InLifespan 25.0))
           (:CastFailed))))))
