@@ -87,9 +87,11 @@ def make_bp(sm):
     return bp
 
 
-def run(spots=(), mesh=True):
+def run(spots=None, mesh=True):
     sm = import_mesh() if mesh else unreal.load_asset(DIR + "/SM_Boat_Salim")
     bp = make_bp(sm)
+    if spots is None:
+        spots = jetty()
     es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     old = [a for a in es.get_all_level_actors() if a.get_class() == bp.generated_class()]
     for a in old:
@@ -102,3 +104,49 @@ def run(spots=(), mesh=True):
     unreal.EditorLevelLibrary.save_current_level()
     b = sm.get_bounding_box()
     return {"bp": str(bp.get_editor_property("status")), "size": [round(b.max.x - b.min.x), round(b.max.z - b.min.z)], "placed": placed}
+
+
+def jetty(x0=121000.0, y=40000.0, ztop=1090.0, ramp_len=6000.0, pier_len=6000.0, width=420.0):
+    """Koliwada jetty: a wooden ramp from the city edge (x0, ztop) down to a pier deck just above the sea, on pilings.
+    Returns the mooring spots (x, y, yaw) on both sides of the pier."""
+    es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in es.get_all_level_actors():
+        if a.get_actor_label().startswith("Jetty_"):
+            es.destroy_actor(a)
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    cyl = unreal.load_asset("/Engine/BasicShapes/Cylinder")
+    wood = unreal.load_asset(DIR + "/Boat_Wood") or unreal.load_asset(DIR + "/SM_Boat_Salim").get_material(0)
+    deck_z = 70.0
+    import math
+    drop = ztop - deck_z
+    pitch = math.degrees(math.atan2(drop, ramp_len))
+    slope = math.hypot(drop, ramp_len)
+    n = [0]
+
+    def put(mesh, loc, rot, scale):
+        a = es.spawn_actor_from_object(mesh, loc, rot)
+        a.set_actor_scale3d(scale)
+        a.set_actor_label("Jetty_%d" % n[0])
+        n[0] += 1
+        c = a.static_mesh_component
+        c.set_material(0, wood)
+        return a
+    put(cube, unreal.Vector(x0 + ramp_len / 2, y, (ztop + deck_z) / 2 - 15), unreal.Rotator(0, -pitch, 0),
+        unreal.Vector(slope / 100.0, width / 100.0, 0.3))
+    put(cube, unreal.Vector(x0 + ramp_len + pier_len / 2, y, deck_z - 15), unreal.Rotator(0, 0, 0),
+        unreal.Vector(pier_len / 100.0, width / 100.0, 0.3))
+    # pilings every 4 m along both edges, from the sea floor to the deck
+    x = x0 + 400.0
+    while x < x0 + ramp_len + pier_len:
+        top = (ztop - (x - x0) / ramp_len * drop) if x < x0 + ramp_len else deck_z
+        for s in (1, -1):
+            h = top + 600.0
+            put(cyl, unreal.Vector(x, y + s * (width / 2 - 20), top - h / 2 - 30), unreal.Rotator(0, 0, 0),
+                unreal.Vector(0.28, 0.28, h / 100.0))
+        x += 400.0
+    spots = []
+    for k in range(3):
+        bx = x0 + ramp_len + 900.0 + k * 1700.0
+        spots.append((bx, y + width / 2 + 230.0, 0.0))
+        spots.append((bx + 600.0, y - width / 2 - 230.0, 180.0))
+    return spots
