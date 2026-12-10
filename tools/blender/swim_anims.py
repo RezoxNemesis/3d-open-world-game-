@@ -109,7 +109,7 @@ def make(name, T, pose_fn):
 def crawl(u):
     """u 0..1 over one full stroke cycle (both arms)"""
     # body: lower into the water and lay face-down, a little body roll with the strokes
-    move("pelvis", (0, 0, -0.30))
+    move("pelvis", (0, 0, 0.36))      # swimming capsule floats ~0.54 m under the surface: body just under it
     rot_about("pelvis", LAT, 78.0)
     roll = 14.0 * math.sin(2 * math.pi * u)
     rot_about("pelvis", FWD, roll)
@@ -136,7 +136,7 @@ def crawl(u):
 
 def tread(u):
     """treading water: upright, chest at the surface"""
-    move("pelvis", (0, 0, -0.55))
+    move("pelvis", (0, 0, -0.08))     # shoulders at the surface
     rot_about("pelvis", LAT, 10.0 + 3.0 * math.sin(2 * math.pi * u))
     for s, ph in (("l", 0.0), ("r", math.pi)):
         S = wpos("upperarm_" + s)
