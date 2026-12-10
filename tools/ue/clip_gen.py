@@ -95,7 +95,6 @@ def build():
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering (* (Math|Trig|Sin(Radians) (* t 1.3)) 0.35))' % MVC),
         "  " + between(50.5, 53.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (+ (.yaw (Transformation|GetActorRotation pawn)) 105.0)))'),
         # I: swimming - the hero is put in the open sea east of the city, treads water, then swims forward
-        "  " + at(54.6, '(CallFunction|ToggleDrive)'),
         "  " + at(55.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 165000.0 8000.0 -80.0))'),
         "  " + between(55.0, 63.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -15.0 (* t 6.0)))'),
         "  " + between(58.0, 63.0, inj(MOVE, 0.0, 1.0)),
