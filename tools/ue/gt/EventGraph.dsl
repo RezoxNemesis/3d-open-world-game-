@@ -121,6 +121,7 @@
     (Pawn|Input|AddControllerYawInput _returnvalue_1 0.35))
   (CallFunction|QualityKeys)
   (CallFunction|SwimAnims)
+  (CallFunction|FallSafe)
   (if (Game|Player|WasInputKeyJustPressed _returnvalue "F")
     (CallFunction|ToggleDrive))
   (CallFunction|CarPhases :DeltaSeconds DeltaSeconds)
