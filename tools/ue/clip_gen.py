@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 45.6
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5))
+END = 54.0
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -85,6 +85,14 @@ def build():
         "  " + between(41.9, 43.5, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 6)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
         "  " + at(43.5, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 8)) (Math|Vector|MakeVector 75.0 60.0 110.0)))' % CIV),
         "  " + between(43.5, 45.1, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (+ (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (Actor|GetAllActorsOfClass "%s") 8)) (Math|Vector|MakeVector 0.0 0.0 40.0))))' % CIV),
+        # H: the motorbike - brought in front of the hero, he gets on, rides with slow weaving (hands on the grips?)
+        "  " + at(45.55, '(bind arm2 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm2 :TargetArmLength 330.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm2 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 0.0))'),
+        "  " + at(45.6, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 0)',
+                  '(for tc (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") (Actor|DestroyActor :self tc))'),
+        "  " + at(45.8, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (+ (Transformation|GetActorLocation pawn) (+ (* (Transformation|GetActorRightVector pawn) 180.0) (Math|Vector|MakeVector 0.0 0.0 -40.0))) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw (Transformation|GetActorRotation pawn))) :bSweep false :bTeleport true)' % '/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C'),
+        "  " + at(46.6, "(CallFunction|ToggleDrive)"),
+        "  " + between(47.5, 53.5, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.55)' % MVC,
+                       '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering (* (Math|Trig|Sin(Radians) (* t 1.3)) 0.35))' % MVC),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
