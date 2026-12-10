@@ -287,12 +287,20 @@ def real_shoes(path):
         x = q.x * math.cos(ang) - q.y * math.sin(ang)
         y = q.x * math.sin(ang) + q.y * math.cos(ang)
         co.append(Vector((fmid.x + x * sc, fmid.y + y * sc, ground - 0.004 + (p.z - sole1) * sc)))
-    me.from_pydata([tuple(c) for c in co], [], [tuple(f.vertices) for f in shoe.data.polygons])
+    # low-cut: drop the high collar/tongue above ~11 cm (it stood up beside the jeans hem)
+    cut = ground + 0.11
+    keep = [f for f in shoe.data.polygons if min(co[i].z for i in f.vertices) < cut]
+    me.from_pydata([tuple(c) for c in co], [], [tuple(f.vertices) for f in keep])
+    keep_idx = [f.index for f in keep]
     uvl = me.uv_layers.new(name="UVMap")
     if shoe.data.uv_layers:
         src_uv = shoe.data.uv_layers.active.data
-        for i, l in enumerate(me.loops):
-            uvl.data[i].uv = src_uv[i].uv
+        k = 0
+        for fi in keep_idx:
+            f = shoe.data.polygons[fi]
+            for li in range(f.loop_start, f.loop_start + f.loop_total):
+                uvl.data[k].uv = src_uv[li].uv
+                k += 1
     me.materials.append(shoe_mat)
     for pl in me.polygons:
         pl.use_smooth = True
