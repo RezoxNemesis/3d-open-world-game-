@@ -89,9 +89,9 @@ class Builder:
         Unreal's view of the room (the importer keeps house +Y = world +Y), so U runs to the viewer's right."""
         i = self.mi(m)
         c = [[p0[k] + right[k] * a * w + up[k] * b * h for k in range(3)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        vs = [self.bm.verts.new(q) for q in c]
         uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
         for order in ((0, 1, 2, 3), (3, 2, 1, 0)):
+            vs = [self.bm.verts.new(q) for q in c]          # own verts per side (bmesh refuses a duplicate face)
             f = self.bm.faces.new([vs[k] for k in order])
             f.material_index = i
             for lo, k in zip(f.loops, order):
