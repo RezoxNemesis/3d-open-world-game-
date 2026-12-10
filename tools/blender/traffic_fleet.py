@@ -93,6 +93,13 @@ def vehicle(name, L, W, body, cabin, wheels, extras, mats):
     objs.append(loft(sh(body), name + "_body", "TC_Paint", mats))
     if cabin:
         objs.append(loft(sh(cabin), name + "_cabin", "TC_Glass", mats, sq=0.3))
+        top = max(zt for _, _, _, zt in cabin)
+        inner = [(x, hw * 0.97, zt - 0.06, zt + 0.015) for x, hw, zb, zt in cabin[1:-1]]
+        objs.append(loft(sh(inner), name + "_roof", "TC_Paint", mats, sq=0.35))
+        # door pillars (B pillar) as paint strips on both sides
+        xm = (cabin[1][0] + cabin[-2][0]) / 2 - L / 2
+        for sgn in (1, -1):
+            objs.append(box((xm, sgn * (cabin[1][1] + 0.005), (cabin[1][2] + top) / 2), (0.09, 0.03, top - cabin[1][2]), "TC_Paint", mats))
     for x, r, w in wheels:
         for y in (W / 2 - w / 2 + 0.01, -(W / 2 - w / 2 + 0.01)):
             objs += wheel(x - L / 2, y, r, w, mats)
@@ -177,6 +184,7 @@ for k, (name, d) in enumerate(FLEET.items()):
     L, W = d["L"], d["W"]
     o = vehicle(name, L, W, d["body"](L, W), d["cabin"](L, W), d["wheels"], d["extras"], MATS)
     o.location.y = k * 3.0
+    o.location.x = -k * 1.5
 scn = bpy.context.scene
 scn.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
 scn.render.resolution_x, scn.render.resolution_y = 1600, 800
@@ -184,7 +192,8 @@ w = bpy.data.worlds.new("w"); w.use_nodes = True; scn.world = w
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.65, 0.7, 1)
 bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), 0, math.radians(30)))
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scn.collection.objects.link(cam)
-cam.location = (13, 6, 4.5)
+cam.location = (14, -9, 5.5)
+cam.data.lens = 32
 cam.rotation_euler = (Vector((0, 6, 1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 scn.camera = cam
 scn.render.filepath = os.path.join(OUT, "fleet.png")
