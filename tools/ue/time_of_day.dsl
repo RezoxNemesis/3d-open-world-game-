@@ -17,9 +17,6 @@
   (Variables|Default|SetRainAC (Audio|SpawnSound2D :Sound "/Game/Lumen/Weather/S_Rain_Loop.S_Rain_Loop" :VolumeMultiplier 0.9 :bAutoDestroy false))
   (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC))
   (Variables|Default|SetNextWeather (+ (Utilities|Time|GetGameTimeInSeconds) (Math|Random|RandomFloatinRange 60.0 180.0)))
-  ; rain clouds: our own copy of the sky's cloud material, thickened and darkened by the rain amount every tick
-  (Variables|Default|SetCloudMID (Rendering|Material|CreateDynamicMaterialInstance :Parent "/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))
-  (Class|VolumetricCloudComponent|SetMaterial :self (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.VolumetricCloud") :ComponentClass "/Script/Engine.VolumetricCloudComponent") :NewValue (Variables|Default|GetCloudMID))
   ; -rain on the command line: start in heavy rain on wet streets (tests)
   (if (Utilities|HasLaunchOption "rain")
     (Variables|Default|SetRainTarget 1.0)
@@ -67,10 +64,7 @@
     (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC)))
   (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetRainAC) :NewPitchMultiplier (+ 0.85 (* 0.25 rn)))
   (bind overcast (- 1.0 (* 0.9 rn)))
-  (Rendering|Material|SetScalarParameterValue :self (Variables|Default|GetCloudMID) :ParameterName "Cloud_GlobalCoverage" :Value (+ -0.2 (* 0.85 rn)))
-  (Rendering|Material|SetScalarParameterValue :self (Variables|Default|GetCloudMID) :ParameterName "StormClouds" :Value rn)
-  (Rendering|Material|SetScalarParameterValue :self (Variables|Default|GetCloudMID) :ParameterName "Cloud_GlobalDensity" :Value (+ 0.008 (* 0.02 rn)))
-  (Rendering|Components|ExponentialHeightFog|SetFogDensity :self (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.ExponentialHeightFog") :ComponentClass "/Script/Engine.ExponentialHeightFogComponent") :Value (+ 0.012 (* 0.035 rn)))
+  (Rendering|Components|ExponentialHeightFog|SetFogDensity :self (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.ExponentialHeightFog") :ComponentClass "/Script/Engine.ExponentialHeightFogComponent") :Value (+ 0.012 (* 0.06 rn)))
   ; sun: follows the clock, off below the horizon
   (Transformation|SetWorldRotation :self (Variables|Default|GetSunComp)
     :NewRotation (Math|Rotator|MakeRotator 0.0 (- (Math|Float|Max(Float) el -4.0)) (+ 100.0 (* (- hq 6.0) 15.0))))
