@@ -315,11 +315,11 @@ for x in (1.44, 2.16):
 P.box(3.4, 3.85, 1.4, 2.4 - 1.0 + 1.0, Z, Z + 0.55, WOOD)      # TV stand against the partition
 P.box(3.75, 3.82, 1.5, 2.3, Z + 0.6, Z + 1.05, SCREEN)
 P.box(0.5, 2.8, 2.6, 4.4, Z, Z + 0.01, FAB)                    # floor mat
-# Baba's photo on the back wall with a marigold garland
-P.box(0.2, 0.24, 2.0, 2.6, Z + 1.5, Z + 2.2, WOOD)
-P.box(0.24, 0.25, 2.06, 2.54, Z + 1.56, Z + 2.14, SCREEN)
+# Baba's photo on the back wall (beside the window, y 3.4..4.0) with a marigold garland
+P.box(0.2, 0.24, 3.4, 4.0, Z + 1.5, Z + 2.2, WOOD)
+P.box(0.24, 0.25, 3.46, 3.94, Z + 1.56, Z + 2.14, SCREEN)
 for k in range(9):
-    yy = 2.05 + 0.0625 * k
+    yy = 3.45 + 0.0625 * k
     zz = Z + 1.5 - 0.12 * math.sin(math.pi * k / 8)
     P.cyl(0.27, yy, zz - 0.03, zz + 0.03, 0.035, EXT2, 8)
 P.box(1.5, 2.7, 2.0, 2.1, ZR - 0.08, ZR - 0.03, LIGHT)

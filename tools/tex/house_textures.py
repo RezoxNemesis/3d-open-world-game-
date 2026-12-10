@@ -49,8 +49,8 @@ stain = sstep(0.5, 0.9, noise(260))                       # soft damp patches
 col = noise(5, aniso=(1.0, 0.015))                          # long vertical streak columns
 drip = sstep(0.45, 0.75, col) * sstep(0.3, 0.8, noise(300))
 crack = 1 - sstep(0.0, 0.0025, np.abs(noise(60) - 0.5)) * sstep(0.7, 0.8, noise(400))
-v = 0.92 - 0.07 * (mott - 0.5) - 0.07 * stain - 0.16 * drip
-v = v * (0.85 + 0.15 * crack)
+v = 0.92 - 0.06 * (mott - 0.5) - 0.045 * stain - 0.12 * drip
+v = v * (0.93 + 0.07 * crack)
 rgb = np.stack([v, v * 0.985, v * 0.955], -1)
 rgb *= (1 - 0.05 * stain)[..., None] * np.array([1.0, 0.97, 0.88])   # damp is a little yellow-brown
 save("T_LH_Plaster", rgb)

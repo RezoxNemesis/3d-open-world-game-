@@ -111,7 +111,7 @@ def quay():
             es.destroy_actor(a)
     cube = unreal.load_asset("/Engine/BasicShapes/Cube")
     cyl = unreal.load_asset("/Engine/BasicShapes/Cylinder")
-    con = unreal.load_asset(DIR + "/LH_Concrete")
+    con = unreal.load_asset(DIR + "/Materials/MI_LH_Concrete") if EAL.does_asset_exist(DIR + "/Materials/MI_LH_Concrete") else unreal.load_asset(DIR + "/LH_Concrete")
     x0, x1, y0, y1, zt = QUAY
     a = es.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector((x0 + x1) / 2, (y0 + y1) / 2, zt - 150.0), unreal.Rotator(0, 0, 0))
     a.static_mesh_component.set_static_mesh(cube)
