@@ -41,7 +41,7 @@
     (Pawn|SetControlRotation :self _returnvalue :NewRotation (Math|Rotator|MakeRotator 0.0 (.pitch cr) (.yaw cr))))
   (bind _ascharacter (Utilities|Casting|CastToCharacter _returnvalue_1)
     (:then
-      (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 760.0 400.0 (or (Game|Player|IsInputKeyDown _returnvalue "LeftShift") (Variables|Default|GetAutoRun))) (Class|Character|GetCharacterMovement _ascharacter))
+      (Class|CharacterMovementComponent|SetMaxWalkSpeed (Math|Float|SelectFloat 568.0 284.0 (or (Game|Player|IsInputKeyDown _returnvalue "LeftShift") (Variables|Default|GetAutoRun))) (Class|Character|GetCharacterMovement _ascharacter))
       ; footsteps: a foot plants when the fore-aft gap between the feet turns around (gap = (foot_l - foot_r) . forward)
       (bind fm (Class|Character|GetMesh _ascharacter))
       (bind spd (Math|Vector|VectorLength (Transformation|GetVelocity _ascharacter)))
