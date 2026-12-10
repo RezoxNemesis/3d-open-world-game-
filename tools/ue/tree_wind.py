@@ -70,7 +70,13 @@ def master(rebuild=False):
     M.connect_material_expressions(ph2, "", s2, "")
     g = _bin(mat, Add, _bin(mat, Mul, s2, _e(mat, unreal.MaterialExpressionConstant, X + 1120, Y + 620, r=0.3), X + 1280, Y + 540),
              _e(mat, unreal.MaterialExpressionConstant, X + 1280, Y + 640, r=0.7), X + 1440, Y + 560)
-    amp = _sp(mat, "WindAmount", 22.0, X + 1280, Y + 300)               # cm at the crown top
+    amp0 = _sp(mat, "WindAmount", 22.0, X + 1080, Y + 300)              # cm at the crown top (calm day)
+    # city wind (MPC_City.Wind 0..1, driven by BP_TimeOfDay with the weather): x0.4 calm .. x2 in a storm
+    wnd = _e(mat, unreal.MaterialExpressionCollectionParameter, X + 900, Y + 200,
+             collection=unreal.load_asset("/Game/NYC/MPC_City"), parameter_name="Wind")
+    wsc = _bin(mat, Add, _bin(mat, Mul, wnd, _e(mat, unreal.MaterialExpressionConstant, X + 900, Y + 260, r=1.6), X + 1080, Y + 220),
+               _e(mat, unreal.MaterialExpressionConstant, X + 1080, Y + 260, r=0.4), X + 1180, Y + 240)
+    amp = _bin(mat, Mul, amp0, wsc, X + 1280, Y + 300)
     sway = _bin(mat, Mul, _bin(mat, Mul, s1, g, X + 1440, Y + 420), _bin(mat, Mul, amp, mask, X + 1440, Y + 300), X + 1620, Y + 380)
     # flutter: quick small jiggle from the vertex position (leaves move, trunks hardly do - mask again)
     wps = _bin(mat, Mul, wp, _e(mat, unreal.MaterialExpressionConstant, X + 220, Y + 760, r=0.05), X + 420, Y + 760)

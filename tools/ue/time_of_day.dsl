@@ -17,6 +17,8 @@
   (Variables|Default|SetRainAC (Audio|SpawnSound2D :Sound "/Game/Lumen/Weather/S_Rain_Loop.S_Rain_Loop" :VolumeMultiplier 0.9 :bAutoDestroy false))
   (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC))
   (Variables|Default|SetNextWeather (+ (Utilities|Time|GetGameTimeInSeconds) (Math|Random|RandomFloatinRange 60.0 180.0)))
+  ; wind bed (2D loop), always on; loudness follows the wind through pitch/volume steps in Tick
+  (Variables|Default|SetWindAC (Audio|SpawnSound2D :Sound "/Game/Lumen/Weather/S_Wind_Loop.S_Wind_Loop" :VolumeMultiplier 0.35 :bAutoDestroy false))
   ; -rain on the command line: start in heavy rain on wet streets (tests)
   (if (Utilities|HasLaunchOption "rain")
     (Variables|Default|SetRainTarget 1.0)
@@ -64,6 +66,11 @@
     (Audio|Components|Audio|Stop :self (Variables|Default|GetRainAC)))
   (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetRainAC) :NewPitchMultiplier (+ 0.85 (* 0.25 rn)))
   (bind overcast (- 1.0 (* 0.9 rn)))
+  ; wind: a light breeze that swells in slow gusts, strong in rain; trees (MPC Wind) and the wind sound follow it
+  (bind gust (* 0.5 (+ 1.0 (* (Math|Trig|Sin(Radians) (* now 0.21)) (Math|Trig|Sin(Radians) (* now 0.057))))))
+  (bind wind (Math|Float|Clamp(Float) (+ (+ 0.18 (* 0.3 gust)) (* 0.6 rn)) 0.0 1.0))
+  (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City" :ParameterName "Wind" :ParameterValue wind)
+  (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetWindAC) :NewPitchMultiplier (+ 0.8 (* 0.45 wind)))
   (Rendering|Components|ExponentialHeightFog|SetFogDensity :self (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.ExponentialHeightFog") :ComponentClass "/Script/Engine.ExponentialHeightFogComponent") :Value (+ 0.012 (* 0.06 rn)))
   ; sun: follows the clock, off below the horizon
   (Transformation|SetWorldRotation :self (Variables|Default|GetSunComp)

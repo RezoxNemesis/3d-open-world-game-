@@ -29,7 +29,7 @@ def mpc_params():
     mpc = unreal.load_asset(MPC)
     ps = list(mpc.get_editor_property("scalar_parameters"))
     have = {str(p.get_editor_property("parameter_name")) for p in ps}
-    for n in ("Wet", "Rain"):
+    for n in ("Wet", "Rain", "Wind"):
         if n not in have:
             p = unreal.CollectionScalarParameter()
             p.set_editor_property("parameter_name", n)
