@@ -45,5 +45,10 @@
             (Collision|SetCollisionProfileName :self m :InCollisionProfileName "Ragdoll" :bUpdateOverlaps false)
             (Physics|SetSimulatePhysics :self m :bSimulate true)
             (Physics|AddImpulse :self m :Impulse (+ (* vel 55.0) (Math|Vector|MakeVector 0.0 0.0 25000.0)) :BoneName "pelvis" :bVelChange false)
-            (Actor|SetLifeSpan :self ch :InLifespan 25.0))
+            (Actor|SetLifeSpan :self ch :InLifespan 25.0)
+            ; running someone down is a crime: one more wanted star (max 5), the 40 s clock restarts
+            (bind sl (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
+            (bind w0 (Class|BPStreetLife|GetWanted :self sl))
+            (Class|BPStreetLife|SetWanted :self sl :Wanted (select (< w0 5) (+ w0 1) 5))
+            (Class|BPStreetLife|SetWantedTime :self sl :WantedTime (Utilities|Time|GetGameTimeinSeconds)))
           (:CastFailed))))))
