@@ -117,19 +117,30 @@
             (AI|Navigation|SimpleMovetoLocation :Controller ctrl :Goal (+ me (* (Math|Vector|Normalize (- me ploc)) 1600.0)))
             (else
               (bind r (Math|Random|RandomIntegerinRange 0 9))
-              (if (< r 4)
-                ; stop for a while: phone call, talking, arms crossed or a look at the watch
+              (if (< r 2)
+                ; now and then stop: phone call, talking, arms crossed or a look at the watch
                 (Variables|Default|SetGesture true)
                 (Components|Movement|StopMovementImmediately :self cm)
                 (Variables|Default|SetNextMove (+ now (Math|Random|RandomFloatinRange 4.0 9.0)))
-                (if (== r 0) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Phone.A_NPC_Phone" :bLooping true))
-                (if (== r 1) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Talk.A_NPC_Talk" :bLooping true))
-                (if (== r 2) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Arms.A_NPC_Arms" :bLooping true))
-                (if (== r 3) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Watch.A_NPC_Watch" :bLooping false) (Variables|Default|SetNextMove (+ now 4.0)))
+                (bind g (Math|Random|RandomIntegerinRange 0 3))
+                (if (== g 0) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Phone.A_NPC_Phone" :bLooping true))
+                (if (== g 1) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Talk.A_NPC_Talk" :bLooping true))
+                (if (== g 2) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Arms.A_NPC_Arms" :bLooping true))
+                (if (== g 3) (Components|Animation|PlayAnimation :self (Variables|Character|GetMesh) :NewAnimToPlay "/Game/Lumen/Anims/A_NPC_Watch.A_NPC_Watch" :bLooping false) (Variables|Default|SetNextMove (+ now 4.0)))
                 (else
-              (Variables|Default|SetNextMove (+ now (Math|Random|RandomFloatinRange 4.0 10.0)))
-              (Class|CharacterMovementComponent|SetMaxWalkSpeed :self cm :MaxWalkSpeed 140.0)
-              (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin me :Radius 1800.0))
-              (if ok
-                (AI|Navigation|SimpleMovetoLocation :Controller ctrl :Goal pt))))))))
+                  ; going somewhere: keep one heading along the street for a long leg (25 m), at this person's own
+                  ; pace; where the way ends (no walkable ground ahead) turn the corner or go back
+                  (if (< (Variables|Default|GetPace) 1.0)
+                    (Variables|Default|SetPace (Math|Random|RandomFloatinRange 115.0 160.0))
+                    (Variables|Default|SetHeading (.yaw (Transformation|GetActorRotation))))
+                  (Class|CharacterMovementComponent|SetMaxWalkSpeed :self cm :MaxWalkSpeed (Variables|Default|GetPace))
+                  (bind hd (Variables|Default|GetHeading))
+                  (bind ahead (+ me (* (Math|Vector|MakeVector (Math|Trig|Cos(Degrees) hd) (Math|Trig|Sin(Degrees) hd) 0.0) 2500.0)))
+                  (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ahead :Radius 250.0))
+                  (if (and ok (> (Math|Vector|VectorLength (- pt me)) 1200.0))
+                    (Variables|Default|SetNextMove (+ now (/ (Math|Vector|VectorLength (- pt me)) (Variables|Default|GetPace))))
+                    (AI|Navigation|SimpleMovetoLocation :Controller ctrl :Goal pt)
+                    (else
+                      (Variables|Default|SetHeading (+ hd (select (Math|Random|RandomBoolwithWeight 0.7) (select (Math|Random|RandomBool) 90.0 -90.0) 180.0)))
+                      (Variables|Default|SetNextMove (+ now 0.3))))))))))
       (:CastFailed))))
