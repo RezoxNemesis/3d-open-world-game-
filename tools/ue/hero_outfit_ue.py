@@ -49,6 +49,49 @@ def material(name, color, rough):
     return mat
 
 
+SHOE_TEX = os.path.expanduser("~/Games/LumenNYC/work/mpfb_manny/SKM_casual_guy.fbm")
+
+
+def shoe_material():
+    """the MPFB shoe's own diffuse + normal maps"""
+    import glob
+    tasks, names = [], []
+    for key in ("diffuse", "normal"):
+        f = [x for x in glob.glob(os.path.join(SHOE_TEX, "shoes01_" + key + "*"))]
+        if not f:
+            continue
+        t = unreal.AssetImportTask()
+        t.filename, t.destination_path, t.destination_name = f[0], DIR + "/Shoes", "T_Shoes01_" + key
+        t.automated, t.replace_existing, t.save = True, True, True
+        tasks.append(t); names.append(key)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+    path = DIR + "/Shoes/M_Hero_Shoes"
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    MEL = unreal.MaterialEditingLibrary
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Hero_Shoes", DIR + "/Shoes", unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    for i, key in enumerate(names):
+        tex = unreal.load_asset(DIR + "/Shoes/T_Shoes01_" + key)
+        if key == "normal":
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+            tex.set_editor_property("srgb", False)
+            EAL.save_loaded_asset(tex)
+        smp = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSample, -400, i * 250)
+        smp.set_editor_property("texture", tex)
+        if key == "normal":
+            smp.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+            MEL.connect_material_property(smp, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        else:
+            MEL.connect_material_property(smp, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 520)
+    r.set_editor_property("r", 0.6)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 SHORT_MI = "/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Clothing/MI_WI_DefaultGarment_None_1_M_DG_bodyShapeA_Short"
 
 
@@ -59,7 +102,9 @@ def materials(m):
     for sm in m.get_editor_property("materials"):
         n = str(sm.get_editor_property("material_slot_name"))
         if n == "Hero_Jeans":
-            mi = unreal.load_asset(SHORT_MI)
+            mi = unreal.load_asset("/Game/Lumen/Hero/Denim/M_Hero_Denim") or unreal.load_asset(SHORT_MI)
+        elif n == "Hero_Shoes":
+            mi = shoe_material()
         else:
             key = [k for k in COLORS if k in n]
             mi = material(key[0], *COLORS[key[0]]) if key else sm.get_editor_property("material_interface")

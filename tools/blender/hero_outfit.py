@@ -10,6 +10,7 @@ from mathutils import Vector
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT, PREV = argv[0], argv[1], argv[2]
 OUTFIT = argv[3] if len(argv) > 3 else None
+SHOES = argv[4] if len(argv) > 4 else None      # an MPFB character on the Manny skeleton whose shoes we take
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=SRC)
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
@@ -208,6 +209,88 @@ def sneakers():
     return o
 
 
+def real_shoes(path):
+    """Take the modelled, textured shoes off an MPFB character (Manny skeleton) and fit them to the hero's feet:
+    per foot a similarity transform maps that rig's heel->ball line onto Vikas' (scale by foot length, turn about Z),
+    sole dropped onto his ground; the shoe keeps its own foot/ball weights (same bone names on the MetaHuman)."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    src_arm = [o for o in new if o.type == "ARMATURE"][0]
+    shoe = None
+    for o in new:
+        if o.type == "MESH" and any(m and "shoe" in m.name.lower() for m in o.data.materials):
+            shoe = o
+    if shoe is None:
+        raise RuntimeError("no shoes in " + path)
+    # keep only the shoe faces
+    names = [m.name.lower() if m else "" for m in shoe.data.materials]
+    bm = bmesh.new(); bm.from_mesh(shoe.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if "shoe" not in names[f.material_index]], context="FACES")
+    bm.to_mesh(shoe.data); bm.free()
+    shoe_mat = [m for m in shoe.data.materials if m and "shoe" in m.name.lower()][0]
+    shoe_mat.name = "Hero_Shoes"
+    sw = shoe.matrix_world.copy()
+    sg = {g.index: g.name for g in shoe.vertex_groups}
+
+    def sb(name):
+        b = src_arm.data.bones.get(name)
+        return src_arm.matrix_world @ b.head_local
+
+    mw = body.matrix_world
+    ground = min((mw @ v.co).z for v in body.data.vertices)
+    out_v, out_w = [], []
+    for v in shoe.data.vertices:
+        wts = {sg[g.group]: g.weight for g in v.groups if g.weight > 0.001 and g.group in sg}
+        side = "l" if sum(w for n, w in wts.items() if n.endswith("_l")) >= sum(w for n, w in wts.items() if n.endswith("_r")) else "r"
+        out_v.append((side, sw @ v.co))
+        out_w.append(wts)
+    xf = {}
+    for side in ("l", "r"):
+        a1, b1 = sb("foot_" + side), sb("ball_" + side)
+        a2, b2 = _bone_head("foot_" + side), _bone_head("ball_" + side)
+        d1, d2 = (b1 - a1).xy, (b2 - a2).xy
+        sc = d2.length / d1.length
+        ang = math.atan2(d2.y, d2.x) - math.atan2(d1.y, d1.x)
+        sole1 = min(p.z for sd, p in out_v if sd == side)
+        xf[side] = (a1, a2, sc, ang, sole1)
+    me = bpy.data.meshes.new("Hero_Shoes")
+    co = []
+    for side, p in out_v:
+        a1, a2, sc, ang, sole1 = xf[side]
+        q = p - a1
+        x = q.x * math.cos(ang) - q.y * math.sin(ang)
+        y = q.x * math.sin(ang) + q.y * math.cos(ang)
+        np_ = Vector((a2.x + x * sc, a2.y + y * sc, ground - 0.004 + (p.z - sole1) * sc))
+        co.append(np_)
+    me.from_pydata([tuple(c) for c in co], [], [tuple(f.vertices) for f in shoe.data.polygons])
+    # uvs + material
+    uvl = me.uv_layers.new(name="UVMap")
+    if shoe.data.uv_layers:
+        src_uv = shoe.data.uv_layers.active.data
+        for i, l in enumerate(me.loops):
+            uvl.data[i].uv = src_uv[i].uv
+    me.materials.append(shoe_mat)
+    for pl in me.polygons:
+        pl.use_smooth = True
+    o = bpy.data.objects.new("Hero_Shoes", me)
+    bpy.context.collection.objects.link(o)
+    o.parent = arm
+    o.matrix_parent_inverse = arm.matrix_world.inverted()
+    for i, wts in enumerate(out_w):
+        for n, w in wts.items():
+            if n not in o.vertex_groups:
+                if arm.data.bones.get(n) is None:
+                    continue
+                o.vertex_groups.new(name=n)
+            o.vertex_groups[n].add([i], w, "REPLACE")
+    am = o.modifiers.new("arm", "ARMATURE"); am.object = arm
+    for ob in new:
+        bpy.data.objects.remove(ob)
+    print("Hero_Shoes", len(me.vertices), "verts, scale", {k: round(v[2], 3) for k, v in xf.items()})
+    return o
+
+
 # the MetaHuman outfit's shorts stay on (the body has no hips under them): the jeans legs must meet their hem flush
 SHORTS = None
 if OUTFIT:
@@ -280,7 +363,7 @@ if SHORTS:
         v.co = jmi @ (pos[i] + nrm[i] * push[i])
     print("JEANS fitted to the shorts hem:", {k: len(v) for k, v in hem.items()})
     bpy.data.objects.remove(SHORTS)
-s = sneakers()
+s = real_shoes(SHOES) if SHOES else sneakers()
 
 bpy.ops.object.select_all(action="DESELECT")
 for o in (j, s):
