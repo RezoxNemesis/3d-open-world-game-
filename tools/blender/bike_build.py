@@ -226,7 +226,7 @@ cyl("front", GLASS, hl + Vector((0.055, 0, 0)), hl + Vector((0.075, 0, 0)), 0.08
 box("front", BLACK, HEAD + axis_up * 0.08 + Vector((0.04, 0, 0.0)), (0.08, 0.12, 0.05), 0.01, (0, -0.6, 0))
 mg_pts = []
 for k in range(9):
-    a = math.radians(-10 + 13 * k)
+    a = math.radians(25 + 12 * k)
     mg_pts.append(AF + Vector((math.cos(a) * (R + 0.03), 0, math.sin(a) * (R + 0.03))))
 for p0, p1 in zip(mg_pts, mg_pts[1:]):
     box("front", PAINT, (p0 + p1) / 2, ((p1 - p0).length + 0.01, 0.13, 0.008), 0.0,
