@@ -9,12 +9,12 @@ DST = "/Game/Lumen/Traffic/Fleet"
 NAMES = ("Taxi", "SUV", "Van", "Pickup", "BoxTruck", "Auto", "KaaliPeeli", "Tempo")
 
 
-def run():
+def run(import_meshes=True):
     at = unreal.AssetToolsHelpers.get_asset_tools()
     mats = {n: unreal.load_asset("/Game/Lumen/Traffic/M_%s" % n.replace("TC_", "TC_")) for n in
             ("TC_Paint", "TC_Glass", "TC_Head", "TC_Tail", "TC_Tyre", "TC_Metal", "TC_Black")}
     rep = {}
-    for n in NAMES:
+    for n in (NAMES if import_meshes else ()):
         t = unreal.AssetImportTask()
         t.set_editor_property("filename", "%s/SM_TC_%s.fbx" % (SRC, n))
         t.set_editor_property("destination_path", DST)
@@ -46,7 +46,13 @@ def run():
         unreal.EditorAssetLibrary.save_loaded_asset(sm)
         b = sm.get_bounding_box()
         rep[n] = [round(b.max.x - b.min.x), round(b.max.z)]
-    import install_dsl
+    import importlib, install_dsl
     car = install_dsl.find_bp("BP_TrafficCar")
+    BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
+    have = [str(v) for v in BT.list_variables(car)]
+    for v in ("Kind", "ColR"):
+        if v not in have:
+            BT.add_variable(car, v, "int")
+    BT.compile_blueprint(car)
     rep["dsl"] = str(install_dsl.put(car, "EventGraph", "traffic/car.dsl"))
     return rep

@@ -1,7 +1,9 @@
 ; BP_TrafficCar: an engine loop (3D, own pitch per car) and a random paint colour per car (realistic palette: mostly white/silver/grey/black, some colours)
 (event EventBeginPlay
   (Utilities|Array|Add :TargetArray (Variables|Actor|GetTags) :NewItem "TrafficCar")
-  (bind r (Math|Random|RandomIntegerinRange 0 11))
+  ; random picks are pure nodes (re-rolled at every use): freeze them in variables first
+  (Variables|Default|SetColR (Math|Random|RandomIntegerinRange 0 11))
+  (bind r (Variables|Default|GetColR))
   (bind c (select (< r 3) (Math|Vector|MakeVector 0.75 0.75 0.74)
           (select (< r 5) (Math|Vector|MakeVector 0.32 0.33 0.35)
           (select (< r 7) (Math|Vector|MakeVector 0.015 0.015 0.018)
@@ -12,7 +14,8 @@
   ; body: GT-style sedan (0-3), taxi (4, 9, yellow), SUV, van, pickup, box truck, auto-rickshaws (10, 11, green and
   ; yellow), the black-and-yellow kaali-peeli taxi (12) and the three-wheel cargo tempo (13)
   ; (launch option -fleetonly: test shots of only the Indian street vehicles)
-  (bind kind (select (Utilities|HasLaunchOption "fleetonly") (Math|Random|RandomIntegerinRange 10 13) (Math|Random|RandomIntegerinRange 0 13)))
+  (Variables|Default|SetKind (select (Utilities|HasLaunchOption "fleetonly") (Math|Random|RandomIntegerinRange 10 13) (Math|Random|RandomIntegerinRange 0 13)))
+  (bind kind (Variables|Default|GetKind))
   (if (or (== kind 4) (== kind 9))
     (Components|StaticMesh|SetStaticMesh :self (Variables|Default|GetBody) :NewMesh "/Game/Lumen/Traffic/Fleet/SM_TC_Taxi.SM_TC_Taxi"))
   (if (== kind 5)
