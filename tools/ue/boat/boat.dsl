@@ -17,9 +17,9 @@
   (bind auto (Utilities|HasLaunchOption "clipboat"))
   (bind thr (select drive (select auto 1.0 (- (select (Game|Player|IsInputKeyDown pc "W") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "S") 1.0 0.0))) 0.0))
   (bind st (select drive (select auto (* (Math|Trig|Sin(Radians) (* now 0.6)) 0.7) (- (select (Game|Player|IsInputKeyDown pc "D") 1.0 0.0) (select (Game|Player|IsInputKeyDown pc "A") 1.0 0.0))) 0.0))
-  ; speed: up to 24 m/s ahead, 7 m/s astern; water drag when coasting
+  ; speed: up to 15 m/s (54 km/h) ahead, 7 m/s astern; water drag when coasting
   (bind spd (Variables|Default|GetSpd))
-  (bind want (select (> thr 0.0) (* thr 2400.0) (* thr 700.0)))
+  (bind want (select (> thr 0.0) (* thr 1500.0) (* thr 600.0)))
   (Variables|Default|SetSpd (+ spd (Math|Float|Clamp(Float) (- want spd) (* -900.0 dt) (* (select (> thr 0.0) 520.0 380.0) dt))))
   (bind v (Variables|Default|GetSpd))
   (bind grip (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) v) 500.0) 0.2 1.0))
@@ -37,8 +37,8 @@
     (else
       (Transformation|SetActorLocationAndRotation :NewLocation np
         :NewRotation (Math|Rotator|MakeRotator
-          (+ (* (* st (/ v 2400.0)) -7.0) (* (Math|Trig|Sin(Radians) (+ (* now 0.9) 1.0)) 1.8))
-          (+ (* (/ v 2400.0) 4.5) (* (Math|Trig|Sin(Radians) (* now 1.3)) 1.1))
+          (+ (* (* st (/ v 1500.0)) -7.0) (* (Math|Trig|Sin(Radians) (+ (* now 0.9) 1.0)) 1.8))
+          (+ (* (/ v 1500.0) 4.5) (* (Math|Trig|Sin(Radians) (* now 1.3)) 1.1))
           yaw)
         :bSweep false :bTeleport false)))
   ; the wake lies flat on the sea (not tilted with the hull, whose bow lift would sink its far end), just behind the stern
@@ -47,6 +47,6 @@
     :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 yaw) :bSweep false :bTeleport true)
   ; wake foam grows with speed
   (Rendering|Material|SetScalarParameterValueonMaterials :self (Variables|Default|GetWake) :ParameterName "Amount"
-    :ParameterValue (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) (Variables|Default|GetSpd)) 1600.0) 0.0 0.9))
+    :ParameterValue (Math|Float|Clamp(Float) (/ (Math|Float|Absolute(Float) (Variables|Default|GetSpd)) 1100.0) 0.0 0.85))
   ; engine note follows the speed
-  (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEng) :NewPitchMultiplier (+ 0.55 (* (/ (Math|Float|Absolute(Float) v) 2400.0) 0.9))))
+  (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEng) :NewPitchMultiplier (+ 0.55 (* (/ (Math|Float|Absolute(Float) v) 1500.0) 0.9))))
