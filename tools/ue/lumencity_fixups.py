@@ -68,9 +68,11 @@ def invoker():
     return str(bp.get_editor_property("status"))
 
 
-def run():
+def run(add_invoker=False):
     w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     assert w.get_path_name().startswith("/Game/Lumen/Maps/LumenCity")
-    out = {"tags": tags(), "vehicles": vehicles(), "invoker": invoker()}
+    out = {"tags": tags(), "vehicles": vehicles()}
+    if add_invoker:                      # BP_LumenHero already has one (NavigationInvokerComponent from the NYC work)
+        out["invoker"] = invoker()
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     return out
