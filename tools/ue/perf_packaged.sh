@@ -11,7 +11,8 @@ mkdir -p "$OUT"
 rm -rf "$S/Profiling/CSV" "$S/Profiling/FPSChartStats"
 cd "$B"
 ARGS=(-windowed -ResX=1920 -ResY=1080 -autotest -csvGpuStats)
-[ -n "$EXEC" ] && ARGS+=("-ExecCmds=$EXEC")
+# t.FPSChart.OpenFolderOnDump 0: the FPS chart must not open a file-manager window on the owner's desktop
+ARGS+=("-ExecCmds=t.FPSChart.OpenFolderOnDump 0${EXEC:+,$EXEC}")
 ./LumenCityUE.sh "${ARGS[@]}" > "$OUT/stdout.log" 2>&1
 cp -r "$S/Profiling/CSV" "$S/Profiling/FPSChartStats" "$OUT/" 2>/dev/null
 cp "$S/Logs/LumenCityUE.log" "$OUT/game.log"
