@@ -214,3 +214,64 @@ def replace(seed=11):
         c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return {"trees": len(xfs), "meshes": {k: len(v[1]) for k, v in groups.items()}}
+
+
+def palms():
+    """beach coconut palms: fronds sway in the wind, weighted by height above the palm's base (no vertex colours)"""
+    sm = unreal.load_asset("/Game/Lumen/Beach/SM_Palm")
+    old = None
+    for s in sm.get_editor_property("static_materials"):
+        if str(s.get_editor_property("material_slot_name")) == "Palm_Leaf":
+            old = s.get_editor_property("material_interface")
+    col = unreal.LinearColor(0.13, 0.27, 0.06, 1)
+    try:
+        for v in old.get_editor_property("vector_parameter_values"):
+            if "iffuse" in str(v.get_editor_property("parameter_info").name):
+                col = v.get_editor_property("parameter_value")
+    except Exception:
+        pass
+    m = _new("M_PalmFrond")
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, 0)
+    c.set_editor_property("constant", col)
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    sss = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -250, 120)
+    MEL.connect_material_expressions(c, "", sss, "A"); sss.set_editor_property("const_b", 0.6)
+    MEL.connect_material_property(sss, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    r = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 260); r.set_editor_property("r", 0.6)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    # weight = clamp((world z - object z) / 900, 0, 1)^2 : the crown moves, the trunk base stays put
+    wp = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1300, 500)
+    op = MEL.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -1300, 600)
+    sub = MEL.create_material_expression(m, unreal.MaterialExpressionSubtract, -1150, 540)
+    MEL.connect_material_expressions(wp, "", sub, "A"); MEL.connect_material_expressions(op, "", sub, "B")
+    msk = MEL.create_material_expression(m, unreal.MaterialExpressionComponentMask, -1050, 540)
+    msk.set_editor_property("r", False); msk.set_editor_property("g", False); msk.set_editor_property("b", True)
+    MEL.connect_material_expressions(sub, "", msk, "")
+    dv = MEL.create_material_expression(m, unreal.MaterialExpressionDivide, -950, 540)
+    MEL.connect_material_expressions(msk, "", dv, "A"); dv.set_editor_property("const_b", 900.0)
+    sat = MEL.create_material_expression(m, unreal.MaterialExpressionSaturate, -850, 540)
+    MEL.connect_material_expressions(dv, "", sat, "")
+    sq = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -760, 540)
+    MEL.connect_material_expressions(sat, "", sq, "A"); MEL.connect_material_expressions(sat, "", sq, "B")
+    g = MEL.create_material_expression(m, unreal.MaterialExpressionMaterialFunctionCall, -300, 450)
+    g.set_editor_property("material_function", unreal.load_asset(
+        "/Engine/Functions/Engine_MaterialFunctions01/WorldPositionOffset/SimpleGrassWind"))
+    cp = MEL.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, -900, 700)
+    cp.set_editor_property("collection", _mpc()); cp.set_editor_property("parameter_name", "Wind")
+    k = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -700, 700)
+    MEL.connect_material_expressions(cp, "", k, "A"); k.set_editor_property("const_b", 1.6)
+    k2 = MEL.create_material_expression(m, unreal.MaterialExpressionAdd, -600, 700)
+    MEL.connect_material_expressions(k, "", k2, "A"); k2.set_editor_property("const_b", 0.25)
+    spd = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -600, 780); spd.set_editor_property("r", 0.45)
+    MEL.connect_material_expressions(k2, "", g, "WindIntensity")
+    MEL.connect_material_expressions(sq, "", g, "WindWeight")
+    MEL.connect_material_expressions(spd, "", g, "WindSpeed")
+    MEL.connect_material_property(g, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    MEL.recompile_material(m); EAL.save_loaded_asset(m)
+    for i, s in enumerate(sm.get_editor_property("static_materials")):
+        if str(s.get_editor_property("material_slot_name")) == "Palm_Leaf":
+            sm.set_material(i, m)
+    EAL.save_loaded_asset(sm)
+    return str(col)
