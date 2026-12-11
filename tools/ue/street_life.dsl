@@ -23,7 +23,7 @@
       ; voices (BP_Dialogue barks): a cop shouts (heat 1, chase lines from 2 stars); with no police around yet the
       ; crowd reacts to the fight instead
       (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
-      (if (Utilities|IsValid dlg)
+      (if true
         (bind cps (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C"))
         (if (> (Utilities|Array|Length cps) 0)
           (Class|BPDialogue|SetSpeaker :self dlg :Speaker (Utilities|Array|Get(acopy) cps 0))
@@ -37,7 +37,7 @@
       (Variables|Default|SetWanted 0)
       ; the police give up: one of them says so on the radio before they leave
       (bind dlg2 (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
-      (if (and (Utilities|IsValid dlg2) (> (Utilities|Array|Length cops) 0))
+      (if (> (Utilities|Array|Length cops) 0)
         (Class|BPDialogue|SetSpeaker :self dlg2 :Speaker (Utilities|Array|Get(acopy) cops 0))
         (Class|BPDialogue|Bark :self dlg2 :G 9))
       (for cop cops

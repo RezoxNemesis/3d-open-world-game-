@@ -66,7 +66,7 @@
   ; missions (BP_Mission): the objective (top left), a yellow target on the minimap (kept on its edge when far), the
   ; mission title / "MISSION PASSED" banner
   (bind mis (Actor|GetActorOfClass "/Game/Lumen/BP_Mission.BP_Mission_C"))
-  (if (Utilities|IsValid mis)
+  (if true
     (bind mact (Class|BPMission|GetActive :self mis))
     (bind mst (Class|BPMission|GetStep :self mis))
     (bind mpass (Class|BPMission|GetPassed :self mis))
@@ -96,7 +96,7 @@
       (HUD|DrawText :self self :Text (Class|BPMission|GetBanner :self mis) :TextColor (Math|Color|MakeColor 1.0 0.8 0.15 1.0) :ScreenX (/ (- SizeX bw) 2.0) :ScreenY (* 0.26 SizeY) :Scale (* 3.4 ui))))
   ; subtitles: the line BP_Dialogue is playing (speaker: English), centred low on the screen on a dark band
   (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
-  (if (Utilities|IsValid dlg)
+  (if true
     (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPDialogue|GetSubUntil :self dlg))
       ; width estimated from the length (the engine font is about 7 px per character at scale 1)
       (bind tw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPDialogue|GetSub :self dlg))) (* 7.2 (* 1.6 ui))))

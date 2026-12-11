@@ -10,10 +10,11 @@
   (Variables|Default|SetSub (Utilities|Array|Get(acopy) (Variables|Default|GetDSub) I))
   (Development|PrintString :InString (Utilities|String|Append "SAY " (Utilities|Array|Get(acopy) (Variables|Default|GetDSub) I)) :bPrintToScreen false :bPrintToLog true)
   (Variables|Default|SetSubUntil (+ now (+ (Utilities|Array|Get(acopy) (Variables|Default|GetDDur) I) 0.4)))
-  ; (the sound last: nothing after an if/else runs in these graphs)
-  (if (Utilities|IsValid (Variables|Default|GetSpeaker))
-    (Audio|PlaySoundatLocation :Sound (Utilities|Array|Get(acopy) (Variables|Default|GetDSnd) I)
-      :Location (Transformation|GetActorLocation :self (Variables|Default|GetSpeaker)) :VolumeMultiplier 1.0
-      :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic")
-    (else
+  ; the sound last: IsValid is a branching node (Is Valid / Is Not Valid) that ends the flow
+  (Utilities|IsValid (Variables|Default|GetSpeaker)
+    (:"Is Valid"
+      (Audio|PlaySoundatLocation :Sound (Utilities|Array|Get(acopy) (Variables|Default|GetDSnd) I)
+        :Location (Transformation|GetActorLocation :self (Variables|Default|GetSpeaker)) :VolumeMultiplier 1.0
+        :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic"))
+    (:"Is Not Valid"
       (Audio|PlaySound2D :Sound (Utilities|Array|Get(acopy) (Variables|Default|GetDSnd) I) :VolumeMultiplier 1.0))))
