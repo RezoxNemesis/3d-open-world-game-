@@ -9,6 +9,9 @@ Bandar Port kit for Act 2 (missions 10 Container 47 and 11 Crane Ghosts). Metres
                      with forestays to the boom that reaches 55 m out over the water, a trolley and spreader on
                      cables. PC_Crane red/white paint, PC_Steel, PC_Glass for the cab, PC_Lamp warning lights.
   SM_Port_Mast       a 30 m floodlight mast with a ring of six lamp heads (PC_Lamp emissive faces), origin at the base.
+  SM_Port_Pier       the container terminal: a 170 x 700 m concrete deck (top at z 0, 16 m deep into the sea) along
+                     +Y, crane rails at x 140 and 170 (the sea edge), a kerb, rubber fenders and bollards on the sea
+                     edge, yellow lane lines between the stack blocks (port_ue.BLOCKS). PC_Concrete, PC_Steel, PC_Line.
 Every part faces outward after kw_lib's Y pre-mirror (beams wound like Builder.box)."""
 import bpy, math, os, sys
 from mathutils import Vector
@@ -25,6 +28,11 @@ CRANE = mat("PC_Crane", (0.75, 0.12, 0.08), 0.5, 0.3)
 WHITE = mat("PC_White", (0.85, 0.85, 0.82), 0.5, 0.2)
 GLASS = mat("PC_Glass", (0.05, 0.07, 0.08), 0.05)
 LAMP = mat("PC_Lamp", (1.0, 0.92, 0.75), 0.2)
+CONC = mat("PC_Concrete", (0.6, 0.6, 0.58), 0.9)
+LINE = mat("PC_Line", (0.85, 0.65, 0.1), 0.7)
+PW, PL = 170.0, 700.0               # pier width (x, to the sea) and length (y)
+BX = [22.0, 50.0, 78.0, 106.0]      # stack block x starts (6 containers across at 2.6 m)
+BY = [40.0 + 90.0 * k for k in range(7)]   # stack block y starts (6 containers along at 12.6 m)
 
 
 def beam(b, p0, p1, w, m, h=None):
@@ -193,7 +201,30 @@ def mast():
     return b.finish()
 
 
-objs = [container(), crane(), mast()]
+def pier():
+    b = Builder("SM_Port_Pier")
+    b.box(0, PW, 0, PL, -16.0, 0.0, CONC)
+    for rx in (PW - 30.0, PW - 0.9):                         # crane rails
+        b.box(rx - 0.2, rx + 0.2, 0, PL, 0.0, 0.12, STEEL)
+    b.box(PW - 0.6, PW, 0, PL, 0.0, 0.35, CONC)              # kerb on the sea edge
+    y = 4.0
+    while y < PL - 4:
+        b.box(PW - 0.5, PW - 0.1, y - 0.25, y + 0.25, 0.35, 0.9, STEEL)   # bollard
+        b.cyl(PW - 0.3, y, 0.35, 0.95, 0.28, STEEL, seg=10)
+        b.box(PW, PW + 0.8, y + 6, y + 8, -3.0, 0.2, mat("PC_Fender", (0.03, 0.03, 0.03), 0.9))
+        y += 25.0
+    # lane lines: around every stack block, and the crane lane edge
+    for x0 in BX:
+        for y0 in BY:
+            x1, y1 = x0 + 15.6, y0 + 75.6
+            for xa, xb, ya, yb in ((x0 - 1.2, x1 + 1.2, y0 - 1.2, y0 - 1.0), (x0 - 1.2, x1 + 1.2, y1 + 1.0, y1 + 1.2),
+                                   (x0 - 1.2, x0 - 1.0, y0 - 1.2, y1 + 1.2), (x1 + 1.0, x1 + 1.2, y0 - 1.2, y1 + 1.2)):
+                b.box(xa, xb, ya, yb, 0.0, 0.02, LINE)
+    b.box(PW - 34.0, PW - 33.8, 0, PL, 0.0, 0.02, LINE)
+    return b.finish()
+
+
+objs = [container(), crane(), mast(), pier()]
 for o in objs:
     export(o, OUT)
 print("PORT OK", [o.name for o in objs], [len(o.data.polygons) for o in objs])
