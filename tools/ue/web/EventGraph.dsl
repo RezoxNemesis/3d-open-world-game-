@@ -49,7 +49,8 @@
     (if (< (- now (Variables|Default|GetFireT)) 0.7)
       (Variables|Default|SetRopeLen (Math|Float|Max(Float) (- (Variables|Default|GetRopeLen) (* 1600.0 DeltaSeconds)) 600.0))
       ; the first moment: the launcher yanks him toward the anchor and up, so a swing from the street lifts off
-      (if (and (< (- now (Variables|Default|GetFireT)) 0.35) (< (.z hp) (- (.z (Variables|Default|GetAnchor)) 400.0)))
+      (if (and (and (< (- now (Variables|Default|GetFireT)) 0.35) (< (.z hp) (- (.z (Variables|Default|GetAnchor)) 400.0)))
+                 (> (Math|Vector|VectorLength (Math|Vector|MakeVector (- (.x (Variables|Default|GetAnchor)) (.x hp)) (- (.y (Variables|Default|GetAnchor)) (.y hp)) 0.0)) 600.0))
         (Character|LaunchCharacter :self hero
           :LaunchVelocity (+ (* (Math|Vector|Normalize (- (Variables|Default|GetAnchor) hp)) 1200.0) (Math|Vector|MakeVector 0.0 0.0 300.0))
           :bXYOverride true :bZOverride true)))
