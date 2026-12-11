@@ -30,7 +30,8 @@
   first 5.5 s after the level loads.
 - kw_lib meshes are pre-mirrored in Y without reversing faces: wind new primitives so they face OUT after the mirror (outside-in walls get culled in Unreal; the Blender preview hides this).
 
-- Keep each graph small. BP_Mission's single EventGraph (~400 DSL lines, every step type inline) made the editor climb
-  from 7 GB to over 19.5 GB while writing/compiling it (the watchdog killed it three times, 11 Dec 2026). The step
-  handlers now live in function graphs StepsA..D (the tick stores CNow/CPawn/CPLoc/CDlg and calls the group for
-  the step type). Watch the editor's RSS (ps) while installing any graph that grows past ~150 lines.
+- Compile with unreal.BlueprintEditorLibrary.compile_blueprint, not the toolset's BT.compile_blueprint: on BP_Mission
+  the toolset compile took the editor from 7.7 GB past the 19.5 GB cap (the watchdog killed it four times, 11 Dec
+  2026) while writing the graph took 36 s and no memory and the engine compile took 0.2 s. install_dsl.put uses the
+  engine compile. The step handlers also moved into function graphs StepsA..D (smaller graphs, quicker to edit).
+  Watch the editor's RSS (ps) during any new graph install.

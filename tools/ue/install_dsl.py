@@ -23,6 +23,8 @@ def put(bp_path, graph, dsl_file):
             continue
         BT.delete_node(n)
     BT.write_graph_dsl(g, open(os.path.join(HERE, dsl_file)).read())
-    BT.compile_blueprint(bp)
+    # the engine's own compile: the toolset's BT.compile_blueprint took the editor from 7.7 to over 19.5 GB on
+    # BP_Mission (11 Dec 2026); BlueprintEditorLibrary compiles the same graph in 0.2 s with no growth
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     return str(bp.get_editor_property("status"))
