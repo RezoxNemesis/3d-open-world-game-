@@ -19,11 +19,13 @@ MATS = {"TC_Paint": ((0.3, 0.3, 0.3), 0.25, 0.6, None), "TC_Glass": ((0.01, 0.01
 
 
 # ------------------------------------------------------------------ lanes
-def lanes(radius=900.0, trim=5.0):
+def lanes(radius=900.0, trim=5.0, step=8.0, kinds=None):
+    """kinds: road classes that get traffic (default all in KINDS); step: lane point spacing in m (the lane arrays live on
+    BP_Traffic's defaults: ~60k points ran the editor out of memory, so the own city uses main roads at 25 m)"""
     m = json.load(open(CITY))
     out = []          # (start_node, end_node, pts_cm, speed, road_id)
     for ri, r in enumerate(m["roads"]):
-        if r["k"] not in KINDS or r["w"] < 5.5:
+        if r["k"] not in KINDS or r["w"] < 5.5 or (kinds and r["k"] not in kinds):
             continue
         pts = r["pts"]
         if not all(math.hypot(p[0], p[1]) < radius for p in pts):
@@ -64,7 +66,7 @@ def lanes(radius=900.0, trim=5.0):
             for q in Q[1:]:
                 p = R[-1]
                 seg = math.hypot(q[0] - p[0], q[1] - p[1])
-                n = max(1, int(seg / 8.0))
+                n = max(1, int(seg / step))
                 for k in range(1, n + 1):
                     R.append([p[j] + (q[j] - p[j]) * k / n for j in range(3)])
             out.append((a, b, [unreal.Vector(x * 100, y * 100, z * 100 + 2) for x, y, z in R], KINDS[r["k"]], ri))
