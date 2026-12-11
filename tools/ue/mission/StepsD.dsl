@@ -163,8 +163,8 @@
       (bind crate (Game|SpawnActorfromClass :Class "/Script/Engine.StaticMeshActor"
         :SpawnTransform (Math|Transform|MakeTransform :Location sloc :Rotation (Math|Rotator|MakeRotator 8.0 0.0 37.0) :Scale (Math|Vector|MakeVector 1.3 0.9 0.8))
         :CollisionHandlingOverride "AlwaysSpawn"))
-      (Class|StaticMeshComponent|SetStaticMesh :self (Class|StaticMeshActor|GetStaticMeshComponent :self crate) :NewMesh "/Engine/BasicShapes/Cube.Cube")
-      (Rendering|Components|Primitive|SetMaterial :self (Class|StaticMeshActor|GetStaticMeshComponent :self crate) :ElementIndex 0 :Material "/Game/Lumen/House/Materials/MI_PC_Steel.MI_PC_Steel"))
+      (Components|StaticMesh|SetStaticMesh :self (Class|StaticMeshActor|GetStaticMeshComponent :self crate) :NewMesh "/Engine/BasicShapes/Cube.Cube")
+      (Rendering|SetMaterial :self (Class|StaticMeshActor|GetStaticMeshComponent :self crate) :ElementIndex 0 :Material "/Game/Lumen/House/Materials/MI_PC_Steel.MI_PC_Steel"))
     (if (Utilities|HasLaunchOption "misstest")
       (if (> now (+ (Variables|Default|GetStepT) 2.0))
         (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 150.0)) :bSweep false :bTeleport true)))

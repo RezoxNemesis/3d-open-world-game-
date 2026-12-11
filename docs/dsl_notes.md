@@ -39,3 +39,7 @@
 - A `bind` of a getter is a pure node: it is read where it is used, not where it is bound. `(bind og (GetGuide))`
   read after `(SetGuide kb)` gives kb - Mission 14 destroyed the new Kabir that way. Act on the old value before
   overwriting the variable.
+- Check every new node name with BT.find_node_types(graph, "Name", []) before writing a graph: a name that does not
+  exist makes write_graph_dsl fail - and in the editor that also took it past the memory cap twice (11 Dec 2026).
+  Found: Components|StaticMesh|SetStaticMesh, Rendering|SetMaterial, Actor|GetAttachParentActor,
+  Animation|Montage|IsAnyMontagePlaying, Utilities|GetDisplayName.
