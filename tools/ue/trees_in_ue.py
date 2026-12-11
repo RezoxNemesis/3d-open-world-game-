@@ -32,17 +32,8 @@ def _tex(name, srgb=True):
 
 
 def _mpc():
-    """MPC_Wind: one global wind strength the weather writes (calm 0.4, storm 2.5)"""
-    p = DST + "/MPC_Wind"
-    if EAL.does_asset_exist(p):
-        return unreal.load_asset(p)
-    c = AT.create_asset("MPC_Wind", DST, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    sp = unreal.CollectionScalarParameter()
-    sp.set_editor_property("parameter_name", "Wind")
-    sp.set_editor_property("default_value", 1.0)
-    c.set_editor_property("scalar_parameters", [sp])
-    EAL.save_loaded_asset(c)
-    return c
+    """MPC_City.Wind: the city's wind (0.18 calm breeze .. 1.0 storm), written every tick by BP_TimeOfDay"""
+    return unreal.load_asset("/Game/NYC/MPC_City")
 
 
 def _wind(m, x, y, strength, speed):
@@ -55,8 +46,13 @@ def _wind(m, x, y, strength, speed):
     ints.set_editor_property("parameter_name", "WindIntensity"); ints.set_editor_property("default_value", strength)
     cp = MEL.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, x - 900, y + 340)
     cp.set_editor_property("collection", _mpc()); cp.set_editor_property("parameter_name", "Wind")
+    # gust factor 0.3 + 2 * wind: calm breeze ~0.66, storm ~2.3
+    k2 = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, x - 750, y + 340)
+    MEL.connect_material_expressions(cp, "", k2, "A"); k2.set_editor_property("const_b", 2.0)
+    k3 = MEL.create_material_expression(m, unreal.MaterialExpressionAdd, x - 680, y + 340)
+    MEL.connect_material_expressions(k2, "", k3, "A"); k3.set_editor_property("const_b", 0.3)
     mul = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, x - 600, y + 300)
-    MEL.connect_material_expressions(ints, "", mul, "A"); MEL.connect_material_expressions(cp, "", mul, "B")
+    MEL.connect_material_expressions(ints, "", mul, "A"); MEL.connect_material_expressions(k3, "", mul, "B")
     spd = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, x - 900, y + 420)
     spd.set_editor_property("parameter_name", "WindSpeed"); spd.set_editor_property("default_value", speed)
     MEL.connect_material_expressions(mul, "", g, "WindIntensity")
@@ -66,9 +62,12 @@ def _wind(m, x, y, strength, speed):
 
 
 def _new(name):
+    """create the material, or clear an existing one in place (meshes keep pointing at it)"""
     p = DST + "/" + name
     if EAL.does_asset_exist(p):
-        EAL.delete_asset(p)
+        m = unreal.load_asset(p)
+        MEL.delete_all_material_expressions(m)
+        return m
     return AT.create_asset(name, DST, unreal.Material, unreal.MaterialFactoryNew())
 
 
