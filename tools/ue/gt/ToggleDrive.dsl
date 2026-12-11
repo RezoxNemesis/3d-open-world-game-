@@ -3,10 +3,6 @@
   (bind pawn (Pawn|GetControlledPawn :self pc))
   (bind sub (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc))
   (bind ph (Variables|Default|GetPhase))
-  (if (Utilities|HasLaunchOption "misstest")
-    (Development|PrintString :InString (Utilities|String|Append "TOGGLE ph=" (Utilities|String|Append (Utilities|String|ToString(Integer) ph)
-      (Utilities|String|Append " pawn=" (Utilities|String|Append (Utilities|GetDisplayName pawn)
-        (Utilities|String|Append " driver=" (Utilities|GetDisplayName (Variables|Default|GetDriver))))))) :bPrintToScreen false :bPrintToLog true))
   (if (== ph 2)
     (CallFunction|ExitCar)
     (elif (== ph 0)
@@ -22,7 +18,8 @@
           (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_Default.IMC_Vehicle_Default")
           (Input|RemoveMappingContext :self sub :MappingContext "/Game/VehicleTemplate/Input/IMC_Vehicle_MouseLook.IMC_Vehicle_MouseLook")
           (Pawn|Possess :self pc :InPawn drv)
-          (Variables|Default|SetDriver)
+          ; (Driver is cleared at the end: drv is a getter read where it is used, so clearing it here made the cast
+          ; below fail - he kept the riding pose and no walking movement after every bike ride, Dec 2026)
           (bind ch (Utilities|Casting|CastToCharacter :Object drv)
             (:then
               (Pawn|Components|CharacterMovement|SetMovementMode :self (Class|Character|GetCharacterMovement :self ch) :NewMovementMode "MOVE_Walking")
@@ -32,11 +29,10 @@
               ; and a fresh anim instance: single-node mode and back re-creates it (the pose still stuck in tests)
               (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationSingleNode")
               (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
-              (if (Utilities|HasLaunchOption "misstest")
-                (Development|PrintString :InString (Utilities|String|Append "DISMOUNT parent=" (Utilities|String|Append (Utilities|GetDisplayName (Actor|GetAttachParentActor :self ch))
-                  (Utilities|String|Append " montage=" (Utilities|String|ToString(Boolean) (Animation|Montage|IsAnyMontagePlaying :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch))))))) :bPrintToScreen false :bPrintToLog true))
-              (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C"))
-            (:CastFailed)))
+              (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C")
+              (Variables|Default|SetDriver))
+            (:CastFailed
+              (Variables|Default|SetDriver))))
         (:"Is Not Valid"
           (Variables|Default|SetTarget)
           (Variables|Default|SetBest 600.0)

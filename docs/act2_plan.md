@@ -22,8 +22,4 @@ they get their own MPFB bodies and faces).
 
 ## Known issues (open)
 
-- After a mission that ends on the motorbike, the next mission's start dismount leaves Vikas in the riding pose and the
-  bike seems to follow him (seen in -misstest clips kabir1-3, 11 Dec 2026). StopSlotAnimation and re-creating the
-  anim instance in ToggleDrive did not change it: check whether the dismount path runs at all (log in ToggleDrive),
-  whether Vikas is still attached to the bike, and test a normal F dismount in PIE.
 - -misstest: Vikas tumbles in the air for a moment when the MOUNT step teleports him to the bike.
