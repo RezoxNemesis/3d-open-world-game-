@@ -28,4 +28,4 @@
     ; fixed night lamps (actors tagged NightLamp: the port's floodlight masts) come on with the dark
     (for a (Actor|GetAllActorswithTag :Tag "NightLamp")
       (Rendering|Components|Light|SetIntensity :self (Actor|GetComponentByClass a "/Script/Engine.SpotLightComponent")
-        :NewIntensity (* night 9000.0)))))
+        :NewIntensity (* night 20000.0)))))

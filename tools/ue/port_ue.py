@@ -190,7 +190,7 @@ def run():
             lc.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
             lc.set_editor_property("intensity", 0.0)           # BP_LampPool lights it at night (tag NightLamp)
             sl.tags = [unreal.Name("NightLamp")]
-            lc.set_editor_property("attenuation_radius", 6500.0)
+            lc.set_editor_property("attenuation_radius", 8000.0)
             lc.set_editor_property("outer_cone_angle", 62.0)
             lc.set_editor_property("inner_cone_angle", 30.0)
             lc.set_editor_property("light_color", unreal.Color(255, 214, 160, 255))
