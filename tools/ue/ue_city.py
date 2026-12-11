@@ -6,7 +6,8 @@ import json
 import os
 import unreal
 
-G = os.path.expanduser('~/Games/LumenNYC/game_data')
+G = os.path.expanduser(os.environ.get('LUMEN_CITY_DATA', '~/Games/LumenNYC/game_data'))   # our own city: ~/Games/LumenCity/citybuild/game_data
+TILES = os.environ.get('LUMEN_CITY_TILES', '/Game/NYC/Tiles')                                     # our own city: /Game/Lumen/City/Tiles
 at = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -41,7 +42,7 @@ def import_tile(i, j):
     if t is None:
         return None
     key = f'{i}_{j}'
-    dest = f'/Game/NYC/Tiles/T{key}'
+    dest = f'{TILES}/T{key}'
     src = f'{G}/tiles/tile_{key}.glb'
     if not os.path.isfile(src):
         return None
