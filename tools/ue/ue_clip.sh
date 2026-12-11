@@ -8,6 +8,11 @@ UE="$HOME/UnrealEngine/5.8.4/Engine/Binaries/Linux/UnrealEditor"
 STAMP=$(date +%Y%m%d_%H%M)${1:+_$1}
 OUT="$HOME/Games/LumenCity/clips/$STAMP"
 mkdir -p "$OUT"
+# disk: keep frames only for the newest clip; older clips that have their video lose their PNG frames (approved 11 Dec 2026)
+for c in "$HOME/Games/LumenCity/clips"/*/; do
+  c="${c%/}"; [ "$c" = "$OUT" ] && continue
+  [ -d "$c/f" ] && ls "$c"/*.mp4 >/dev/null 2>&1 && rm -rf -- "$c/f"
+done
 . "$HOME/Games/LumenNYC/envsess.sh"
 exec > "$OUT/runner.log" 2>&1
 for p in $(pgrep -f "Binaries/Linux/UnrealEditor $P"); do kill "$p"; done
