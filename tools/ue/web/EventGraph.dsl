@@ -22,7 +22,7 @@
     (Variables|Default|SetMode 0)
     (if onfoot
       (bind rv (Transformation|GetVelocity hero))
-      (Character|LaunchCharacter :self hero :LaunchVelocity (+ (* rv 1.08) (Math|Vector|MakeVector 0.0 0.0 260.0)) :bXYOverride true :bZOverride true)))
+      (Character|LaunchCharacter :self hero :LaunchVelocity (+ (Math|Vector|ClampVectorSize rv 0.0 2400.0) (Math|Vector|MakeVector 0.0 0.0 150.0)) :bXYOverride true :bZOverride true)))
   ; fire
   (if (and onfoot pressed)
     (bind (oh hit) (Collision|LineTraceByChannel :Start (+ cl (* aim 250.0)) :End (+ cl (* aim (Variables|Default|GetRange))) :TraceChannel "TraceTypeQuery1" :bTraceComplex true))
@@ -49,9 +49,9 @@
     (if (< (- now (Variables|Default|GetFireT)) 0.7)
       (Variables|Default|SetRopeLen (Math|Float|Max(Float) (- (Variables|Default|GetRopeLen) (* 1600.0 DeltaSeconds)) 600.0))
       ; the first moment: the launcher yanks him toward the anchor and up, so a swing from the street lifts off
-      (if (< (- now (Variables|Default|GetFireT)) 0.35)
+      (if (and (< (- now (Variables|Default|GetFireT)) 0.35) (< (.z hp) (- (.z (Variables|Default|GetAnchor)) 400.0)))
         (Character|LaunchCharacter :self hero
-          :LaunchVelocity (+ (* (Math|Vector|Normalize (- (Variables|Default|GetAnchor) hp)) 1500.0) (Math|Vector|MakeVector 0.0 0.0 450.0))
+          :LaunchVelocity (+ (* (Math|Vector|Normalize (- (Variables|Default|GetAnchor) hp)) 1200.0) (Math|Vector|MakeVector 0.0 0.0 300.0))
           :bXYOverride true :bZOverride true)))
     (bind dv (- hp (Variables|Default|GetAnchor)))
     (bind dl (Math|Vector|VectorLength dv))
@@ -60,7 +60,7 @@
       (bind v (Transformation|GetVelocity hero))
       (bind vr (Math|Vector|DotProduct v n))
       (Character|LaunchCharacter :self hero
-        :LaunchVelocity (- (- v (* n (Math|Float|Max(Float) vr 0.0))) (* n (* (- dl (Variables|Default|GetRopeLen)) 6.0)))
+        :LaunchVelocity (Math|Vector|ClampVectorSize (- (- v (* n (Math|Float|Max(Float) vr 0.0))) (* n (* (- dl (Variables|Default|GetRopeLen)) 2.5))) 0.0 3000.0)
         :bXYOverride true :bZOverride true)))
   ; the line: a cylinder from the wrist to the anchor (swing) or to the person (pull, 0.5 s)
   (if (== (Variables|Default|GetMode) 2)
