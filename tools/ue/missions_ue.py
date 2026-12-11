@@ -111,6 +111,9 @@ AAI_SPOT = (122300.0, 37100.0, 1215.0)        # inside the burning lab (= LAB)
 CHAWL_UP = (121500.0, 38300.0, 1450.0)        # the chawl's upper gallery
 FIRES16 = [(122300.0, 36700.0, 1215.0), (122650.0, 37350.0, 1215.0), (121500.0, 38200.0, 1450.0)]
 
+GATE9 = ("DRIVE", 134000.0, 130000.0)       # Bandar Port Road at gate nine (map 1340, -1300)
+GATE9_FOOT = ("DRIVE", 132600.0, 131500.0)  # by the container stacks, across from the gate
+SHED9 = ("DRIVE", 116000.0, 30000.0)        # the old shed off the port road's north bend (map 1160, -300)
 ACT2 = [
     {"name": "ZOYA", "start": MD_START, "steps": [
         (TIME, 0, 0, None, 0, ""),
@@ -121,6 +124,16 @@ ACT2 = [
           "Race Zoya to the lighthouse and back" if k < 5 else "Back to the start before Zoya")
          for k, y in enumerate(RACE)] + [
         (SAY, "m08_zoya_09", "m08_zoya_11", None, 0, ""),
+    ]},
+    {"name": "BORROWED WHEELS", "start": GATE9_FOOT, "steps": [
+        (TIME, 4, 0, None, 0, ""),
+        (SAY, "m09_borrowed_wheels_01", "m09_borrowed_wheels_03", None, 0, ""),
+        (VEHICLE, 3, -90, GATE9, 0, ""),
+        (MOUNT, 0, 0, GATE9, 0, "Get in the Syndicate truck"),
+        (SAY, "m09_borrowed_wheels_04", "m09_borrowed_wheels_06", None, 0, ""),
+        (ESCAPE, 3, 0, None, 0, "Lose the police in the truck"),
+        (RIDE, 0, 0, SHED9, 1500, "Take the truck to the old shed"),
+        (SAY, "m09_borrowed_wheels_07", "m09_borrowed_wheels_09", None, 0, ""),
     ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
