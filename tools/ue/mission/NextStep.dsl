@@ -4,7 +4,7 @@
   (bind act (Variables|Default|GetActive))
   (bind nx (+ (Variables|Default|GetStep) 1))
   (bind endi (select (< (+ act 1) (Utilities|Array|Length (Variables|Default|GetMStart)))
-                (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) (+ act 1))
+                (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) (Math|Integer|Min(Integer) (+ act 1) (- (Utilities|Array|Length (Variables|Default|GetMStart)) 1)))
                 (Utilities|Array|Length (Variables|Default|GetSType))))
   (Variables|Default|SetSayI -1)
   (Variables|Default|SetSpawnedFight false)
