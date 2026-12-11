@@ -54,11 +54,12 @@ class Builder:
         bot = [self.bm.verts.new((cx + r * math.cos(2 * math.pi * s / seg), cy + r * math.sin(2 * math.pi * s / seg), z0)) for s in range(seg)]
         top = [self.bm.verts.new((cx + r * math.cos(2 * math.pi * s / seg), cy + r * math.sin(2 * math.pi * s / seg), z1)) for s in range(seg)]
         for s in range(seg):
-            f = self.bm.faces.new((bot[s], bot[(s + 1) % seg], top[(s + 1) % seg], top[s]))
+            # wound for finish()'s Y pre-mirror (which flips winding): faces point OUT in Unreal
+            f = self.bm.faces.new((bot[s], top[s], top[(s + 1) % seg], bot[(s + 1) % seg]))
             f.material_index = i
             for lo in f.loops:
                 lo[self.uv].uv = (s / seg * 2 * math.pi * r, lo.vert.co.z)
-        for ring, rev in ((bot, True), (top, False)):
+        for ring, rev in ((bot, False), (top, True)):
             f = self.bm.faces.new(list(reversed(ring)) if rev else ring)
             f.material_index = i
             for lo in f.loops:
