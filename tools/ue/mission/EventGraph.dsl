@@ -7,6 +7,8 @@
 ;   3 MOUNT  get on / in any vehicle
 ;   4 FIGHT  SA Syndicate men spawn around SLoc; beat them all (they count when their HP is 0 or they are gone)
 ;   5 WAIT   SA seconds
+;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
+;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
 (event EventBeginPlay
   (Variables|Default|SetActive -1)
@@ -93,4 +95,25 @@
                 (CallFunction|NextStep))))))
       (if (== ty 5)
         (if (> (- now (Variables|Default|GetStepT)) sa)
-          (CallFunction|NextStep))))))
+          (CallFunction|NextStep)))
+      (if (== ty 6)
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (Variables|Default|SetRescue (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+            :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)))
+            :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+          (Class|BPCivilian|SetNextMove :self (Variables|Default|GetRescue) :NextMove 1000000000.0)
+          (else
+            (bind rl (Transformation|GetActorLocation :self (Variables|Default|GetRescue)))
+            (bind dr (- rl hp))
+            (if (Utilities|HasLaunchOption "misstest")
+              (if (> (- now (Variables|Default|GetStepT)) 2.0)
+                (Transformation|SetActorLocation :self (Variables|Default|GetRescue) :NewLocation (+ hp (Math|Vector|MakeVector 150.0 0.0 0.0)) :bSweep false :bTeleport true)))
+            (if (and (< (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dr) (.y dr) 0.0)) 450.0) (< (.z rl) (- (.z sloc) 300.0)))
+              (CallFunction|NextStep))
+            (if (> (- now (Variables|Default|GetStepT)) sa)
+              (Actor|DestroyActor :self (Variables|Default|GetRescue))
+              (Variables|Default|SetSpawnedFight false)
+              (Variables|Default|SetStepT now)
+              (Variables|Default|SetBanner "TOO LATE - AGAIN")
+              (Variables|Default|SetBannerUntil (+ now 2.5)))))))))

@@ -13,13 +13,14 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT = range(6)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE = range(7)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
 BIKE = (116650.0, 36600.0, 1150.0)
 STALL = (1580.0, 13840.0, 1091.0)          # Gully Bazaar, corner of the junction at map (6.8, -147.4)
 JUNCTION = (682.0, 14739.0, 1091.0)
+BALCONY = None                             # found by find_wall() at install time (a bazaar facade near the stall, 7 m up)
 
 ACT1 = [
     {"name": "MORNING TIDE", "start": LAB, "steps": [
@@ -36,7 +37,63 @@ ACT1 = [
         (FIGHT, 3, 0, JUNCTION, 0, "Beat the Syndicate men"),
         (SAY, "m02_the_stall_13", "m02_the_stall_16", None, 0, ""),
     ]},
+    {"name": "BALCONY", "start": JUNCTION, "steps": [
+        (SAY, "m03_balcony_01", "m03_balcony_08", None, 0, ""),
+        (RESCUE, 40, 0, "BALCONY", 0, "Pull the girl off the balcony with your web (hold E on her)"),
+        (SAY, "m03_balcony_09", "m03_balcony_12", None, 0, ""),
+    ]},
 ]
+
+
+def find_wall(origin, up=700.0, reach=2500.0):
+    """the nearest facade around origin (cm) at origin.z+up: (hit point, outward normal) by horizontal traces"""
+    import math
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    best = None
+    for k in range(16):
+        a = math.radians(k * 22.5)
+        st = unreal.Vector(origin[0], origin[1], origin[2] + up)
+        en = unreal.Vector(origin[0] + math.cos(a) * reach, origin[1] + math.sin(a) * reach, origin[2] + up)
+        h = unreal.SystemLibrary.line_trace_single(world, st, en, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [],
+                                                   unreal.DrawDebugTrace.NONE, True)
+        if h is None:
+            continue
+        t = h.to_tuple()
+        if not t[0]:
+            continue
+        d = t[3]
+        if best is None or d < best[0]:
+            best = (d, t[4], t[7])        # distance, location, impact normal
+    if best is None:
+        return None
+    return (best[1].x, best[1].y, best[1].z), (best[2].x, best[2].y, best[2].z)
+
+
+def balcony():
+    """a 2.4 x 1.4 m concrete slab with a railing on the wall found near the stall; returns the girl's spot (cm)"""
+    found = find_wall(JUNCTION)
+    if found is None:
+        return None
+    (hx, hy, hz), (nx, ny, nz) = found
+    import math
+    yaw = math.degrees(math.atan2(ny, nx))
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in eas.get_all_level_actors():
+        if a.get_actor_label().startswith("M3_Balcony"):
+            eas.destroy_actor(a)
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    parts = [("M3_Balcony_Slab", 70.0, 0.0, -10.0, (1.4, 2.4, 0.2)),
+             ("M3_Balcony_RailF", 135.0, 0.0, 45.0, (0.06, 2.4, 0.9)),
+             ("M3_Balcony_RailL", 70.0, -117.0, 45.0, (1.4, 0.06, 0.9)),
+             ("M3_Balcony_RailR", 70.0, 117.0, 45.0, (1.4, 0.06, 0.9))]
+    ca, sa = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    for lab, out, side, dz, sc in parts:
+        x = hx + ca * out - sa * side
+        y = hy + sa * out + ca * side
+        a = eas.spawn_actor_from_object(cube, unreal.Vector(x, y, hz + dz), unreal.Rotator(0, 0, yaw))
+        a.set_actor_label(lab); a.set_folder_path("Missions")
+        a.set_actor_scale3d(unreal.Vector(*sc))
+    return (hx + ca * 70.0, hy + sa * 70.0, hz)
 
 
 def blueprint():
@@ -54,6 +111,8 @@ def blueprint():
                  ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float")):
         if n not in have:
             BT.add_variable(bp, n, t)
+    if "Rescue" not in have:
+        BT.add_object_variable(bp, "Rescue", unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class())
     if not [x for x in BT.list_graphs(bp) if x.get_name() == "NextStep"]:
         BT.add_function_graph(bp, "NextStep")
     BT.compile_blueprint(bp)
@@ -64,19 +123,20 @@ def fill(bp, missions=ACT1):
     ids = json.load(open(os.path.join(unreal.Paths.project_content_dir(), "Lumen", "Dialogue", "dialogue_ids.json")))["lines"]
     V = lambda p: unreal.Vector(*p) if p else unreal.Vector(0, 0, 0)
     MS, MN, ML, ST, SA, SB, SL, SR, SX = [], [], [], [], [], [], [], [], []
+    spots = {"BALCONY": balcony()}
     for m in missions:
         MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
         for (ty, a, b, loc, rad, text) in m["steps"]:
             ST.append(ty)
             SA.append(ids[a] if isinstance(a, str) else int(a))
             SB.append(ids[b] if isinstance(b, str) else int(b))
-            SL.append(V(loc)); SR.append(float(rad)); SX.append(text)
+            SL.append(V(spots.get(loc) if isinstance(loc, str) else loc)); SR.append(float(rad)); SX.append(text)
     cdo = unreal.get_default_object(bp.generated_class())
     for n, v in (("MStart", MS), ("MName", MN), ("MLoc", ML), ("SType", ST), ("SA", SA), ("SB", SB), ("SLoc", SL),
                  ("SRad", SR), ("SText", SX), ("Active", -1), ("SayI", -1), ("Passed", 0)):
         cdo.set_editor_property(n, v)
     EAL.save_loaded_asset(bp)
-    return {"missions": len(MS), "steps": len(ST), "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}
+    return {"missions": len(MS), "steps": len(ST), "balcony": spots["BALCONY"], "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}
 
 
 def graphs():
