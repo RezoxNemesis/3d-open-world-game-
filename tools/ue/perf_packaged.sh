@@ -10,7 +10,8 @@ OUT="$HOME/Games/LumenCity/perf/$LABEL"
 mkdir -p "$OUT"
 rm -rf "$S/Profiling/CSV" "$S/Profiling/FPSChartStats"
 cd "$B"
-ARGS=(-windowed -ResX=1920 -ResY=1080 -autotest -csvGpuStats)
+# PERF_WIN: window mode (default -windowed; -fullscreen = how play_installed.sh runs the game)
+ARGS=(${PERF_WIN:--windowed} -ResX=1920 -ResY=1080 -autotest -csvGpuStats)
 # t.FPSChart.OpenFolderOnDump 0: the FPS chart must not open a file-manager window on the owner's desktop
 ARGS+=("-ExecCmds=t.FPSChart.OpenFolderOnDump 0${EXEC:+,$EXEC}")
 ./LumenCityUE.sh "${ARGS[@]}" > "$OUT/stdout.log" 2>&1
