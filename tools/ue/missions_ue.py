@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN, WARP, PARTY = range(19)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN, WARP, PARTY, CHASE = range(20)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -176,6 +176,15 @@ ACT2 = [
         (SNEAK, -1, -1, "VARUNA_SERVER", 200,
          "Slip out and up to the server room on the roof - Varuna security is watching"),
         (SAY, "m13_gala_rehearsal_08", "m13_gala_rehearsal_09", None, 0, ""),
+    ]},
+    {"name": "KABIR", "start": "KABIR_BIKE", "steps": [
+        (TIME, 22, 0, None, 0, ""),
+        (PARTY, 31, 0, "KABIR_DEAL", 0, ""),
+        (SAY, "m14_kabir_01", "m14_kabir_04", None, 0, ""),
+        (VEHICLE, 0, -90, "KABIR_BIKE", 0, ""),
+        (MOUNT, 0, 0, "KABIR_BIKE", 0, "Get on the bike - Kabir is running"),
+        (CHASE, "m14_kabir_05", "m14_kabir_06", "KABIR_END", 0, "Catch Kabir before he reaches the slipway"),
+        (SAY, "m14_kabir_07", "m14_kabir_10", None, 0, ""),
     ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
@@ -344,6 +353,11 @@ def fill(bp, missions=None):
         PL = [unreal.Vector(*g) for g in va["guests"]]
         GL += [unreal.Vector(*g[:3]) for g in va["guards"]]
         GY += [float(g[3]) for g in va["guards"]]
+    import chaser_ue                                   # Kabir's bike (placed by chaser_ue.run())
+    ch = chaser_ue.spots()
+    if ch:
+        for k in ("deal", "bike", "end"):
+            spots["KABIR_" + k.upper()] = tuple(ch[k])
     import metro_ue                                    # Lumen Metro (placed by metro_ue.run())
     metro = metro_ue.spots()
     if metro:

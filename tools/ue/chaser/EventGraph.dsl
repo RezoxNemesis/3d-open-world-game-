@@ -1,0 +1,40 @@
+; BP_Chaser (tools/ue/chaser_ue.py): a motorbike that someone rides away from Vikas in a CHASE step (Mission 14:
+; Kabir through Bandar Port to the Koliwada slipway). Not physics: it glides along Route (a point every 10 m, ground
+; height baked) while Run is on, Base cm/s, rubber-banded against the player (slower when he is far behind, faster
+; when he is close) so the chase stays a chase; the wheels turn, the bike leans into the bends. Done at the last
+; point. BP_Mission puts the rider on the Lean component and resets it (I 0, Frac 0, Done false).
+(event EventTick (DeltaSeconds)
+  (bind n (Utilities|Array|Length (Variables|Default|GetRoute)))
+  (if (and (Variables|Default|GetRun) (and (not (Variables|Default|GetDone)) (> n 2)))
+    (bind i (Variables|Default|GetI))
+    (bind p0 (Utilities|Array|Get(acopy) (Variables|Default|GetRoute) (Math|Integer|Min(Integer) i (- n 1))))
+    (bind p1 (Utilities|Array|Get(acopy) (Variables|Default|GetRoute) (Math|Integer|Min(Integer) (+ i 1) (- n 1))))
+    (bind p2 (Utilities|Array|Get(acopy) (Variables|Default|GetRoute) (Math|Integer|Min(Integer) (+ i 2) (- n 1))))
+    (bind seg (- p1 p0))
+    (bind sl (Math|Float|Max(Float) (Math|Vector|VectorLength seg) 1.0))
+    (bind dir (Math|Vector|Normalize seg))
+    (bind me (Transformation|GetActorLocation))
+    (bind tp (- (Transformation|GetActorLocation :self (Game|GetPlayerPawn 0)) me))
+    (bind dist (Math|Vector|VectorLength tp))
+    (bind band (Math|Float|Clamp(Float) (- 1.25 (/ dist 12000.0)) 0.55 1.25))
+    (bind spd (* (Variables|Default|GetBase) band))
+    (bind fr (+ (Variables|Default|GetFrac) (/ (* spd DeltaSeconds) sl)))
+    (if (>= fr 1.0)
+      (Variables|Default|SetI (+ i 1))
+      (Variables|Default|SetFrac (- fr 1.0))
+      (if (>= (+ i 2) n)
+        (Variables|Default|SetDone true))
+      (else
+        (Variables|Default|SetFrac fr)))
+    (Transformation|SetActorLocation :NewLocation (+ p0 (* seg (Variables|Default|GetFrac))) :bSweep false :bTeleport true)
+    (bind yaw (Math|Trig|Atan2(Degrees) (.y dir) (.x dir)))
+    (bind dir2 (Math|Vector|Normalize (- p2 p1)))
+    (bind turn (Math|Trig|Atan2(Degrees) (- (* (.x dir) (.y dir2)) (* (.y dir) (.x dir2))) (Math|Vector|DotProduct dir dir2)))
+    (Transformation|SetActorRotation :NewRotation (Math|Interpolation|RInterpTo :Current (Transformation|GetActorRotation)
+      :Target (Math|Rotator|MakeRotator 0.0 0.0 yaw) :DeltaTime DeltaSeconds :InterpSpeed 6.0))
+    (Transformation|SetRelativeRotation :self (Variables|Default|GetLean)
+      :NewRotation (Math|Rotator|MakeRotator (Math|Float|Clamp(Float) (* turn 1.6) -28.0 28.0) 0.0 0.0))
+    ; wheels: radius 35 cm
+    (bind spin (* (/ (* spd DeltaSeconds) 35.0) -57.3))
+    (Transformation|AddLocalRotation :self (Variables|Default|GetWheelF) :DeltaRotation (Math|Rotator|MakeRotator 0.0 spin 0.0))
+    (Transformation|AddLocalRotation :self (Variables|Default|GetWheelR) :DeltaRotation (Math|Rotator|MakeRotator 0.0 spin 0.0))))

@@ -20,6 +20,7 @@
 ;  17 WARP   a lift ride / a cut: fade to black, put Vikas at SLoc, fade in
 ;  18 PARTY  a gathering at SLoc: the host (cast NpcRole SA: 10 + look) stands at SLoc facing back into the room, SB
 ;           guests (people of the city, standing still) at the PartyLoc places; the host is the step's Guide
+;  19 CHASE  the rider (Kabir, NpcRole 31) flees on BP_Chaser along its route; catch him within 7 m (SA, SB barks)
 ;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat, 3 Syndicate truck; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
@@ -53,6 +54,9 @@
     ; -act2test: straight to Mission 9 (the missions after the race)
     (if (and (Utilities|HasLaunchOption "act2test") (< (Variables|Default|GetPassed) 8))
       (Variables|Default|SetPassed 8))
+    ; -act2etest: straight to Mission 14 (Kabir)
+    (if (and (Utilities|HasLaunchOption "act2etest") (< (Variables|Default|GetPassed) 13))
+      (Variables|Default|SetPassed 13))
     ; -act2dtest: straight to Mission 13 (Gala Rehearsal)
     (if (and (Utilities|HasLaunchOption "act2dtest") (< (Variables|Default|GetPassed) 12))
       (Variables|Default|SetPassed 12))
@@ -114,5 +118,5 @@
         (CallFunction|StepsB))
       (if (or (== ty 11) (== ty 13))
         (CallFunction|StepsC))
-      (if (or (== ty 15) (== ty 16))
+      (if (or (or (== ty 15) (== ty 16)) (== ty 19))
         (CallFunction|StepsD)))))
