@@ -28,6 +28,7 @@ CRANE = mat("PC_Crane", (0.75, 0.12, 0.08), 0.5, 0.3)
 WHITE = mat("PC_White", (0.85, 0.85, 0.82), 0.5, 0.2)
 GLASS = mat("PC_Glass", (0.05, 0.07, 0.08), 0.05)
 LAMP = mat("PC_Lamp", (1.0, 0.92, 0.75), 0.2)
+NUM = mat("PC_Num", (1, 1, 1), 0.6)          # the crane's painted number (texture per crane in Unreal)
 CONC = mat("PC_Concrete", (0.6, 0.6, 0.58), 0.9)
 LINE = mat("PC_Line", (0.85, 0.65, 0.1), 0.7)
 PW, PL = 170.0, 700.0               # pier width (x, to the sea) and length (y)
@@ -160,6 +161,9 @@ def crane():
     b.box(back + 2, back + 8, -3.0, 3.0, hp - 5.0, hp - 0.3, STEEL)
     for wx in range(4):
         b.box(back + 2 + wx * 2.8, back + 4 + wx * 2.8, -4.56, -4.5, hp + 5.0, hp + 6.5, GLASS)
+    # the number boards on both long sides of the house (2:1 boards, read from outside)
+    b.picture((back + 3.0, 4.52, hp + 2.6), (1, 0, 0), (0, 0, 1), 4.4, 2.2, NUM)       # faces +Y
+    b.picture((back + 7.4, -4.52, hp + 2.6), (-1, 0, 0), (0, 0, 1), 4.4, 2.2, NUM)     # faces -Y
     # trolley with the operator's cab, cables and spreader, parked over the quay apron (x 36)
     tx = 36.0
     b.box(tx - 3, tx + 3, -4.0, 4.0, hp + 2.3, hp + 4.0, WHITE)

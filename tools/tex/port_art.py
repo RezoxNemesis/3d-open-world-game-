@@ -65,4 +65,16 @@ def door(code, special=False, seed=1):
 os.makedirs(OUTD, exist_ok=True)
 door("BNDU 447102 7").save(os.path.join(OUTD, "T_PC_Door.png"))
 door("BNDU 470047 3", special=True, seed=47).save(os.path.join(OUTD, "T_PC_Door47.png"))
+def crane_number(n):
+    """the number painted on a crane's machinery house: white on the crane red, with BANDAR PORT under it"""
+    im = Image.new("RGB", (512, 256), (180, 30, 18))
+    d = ImageDraw.Draw(im)
+    d.text((40, 10), str(n), font=font("DejaVuSans-Bold.ttf", 200), fill=(240, 240, 235))
+    d.text((200, 70), "BANDAR", font=font("DejaVuSans-Bold.ttf", 60), fill=(240, 240, 235))
+    d.text((200, 140), "PORT", font=font("DejaVuSans-Bold.ttf", 60), fill=(240, 240, 235))
+    return im
+
+
+for n in (5, 6, 7, 8):
+    crane_number(n).save(os.path.join(OUTD, "T_PC_Num%d.png" % n))
 print("PORT ART OK")

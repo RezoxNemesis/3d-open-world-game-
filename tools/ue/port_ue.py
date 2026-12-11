@@ -91,7 +91,7 @@ def materials(meshes):
     import importlib
     import house_mats
     importlib.reload(house_mats)
-    _tex(["T_PC_Door", "T_PC_Door47"])
+    _tex(["T_PC_Door", "T_PC_Door47", "T_PC_Num5", "T_PC_Num6", "T_PC_Num7", "T_PC_Num8"])
     master = unreal.load_asset(house_mats.MDIR + "/M_LH_Surface")
     mis = house_mats.instances(master, SLOTS)
     house_mats.assign(mis, [m.get_path_name().split(".")[0] for m in meshes])
@@ -101,7 +101,8 @@ def materials(meshes):
             "PC_Paint_%d" % k: ("T_LH_Paint", c, 1.0, 0.72, 0.25),
             "PC_Door_%d" % k: ("T_PC_Door", tuple(min(1.0, v * 1.25) for v in c), 1.0, 0.72, 0.25)})
     special = house_mats.instances(master, {"PC_Door_47": ("T_PC_Door47", (0.40, 0.09, 0.06), 1.0, 0.72, 0.25)})
-    return paint, special["PC_Door_47"]
+    nums = house_mats.instances(master, {"PC_Num%d" % n: ("T_PC_Num%d" % n, (1.0, 1.0, 1.0), 1.0, 0.6, 0.2) for n in (5, 6, 7, 8)})
+    return paint, special["PC_Door_47"], nums
 
 
 def _clear():
@@ -128,7 +129,7 @@ def run():
         ns.enabled = True
         sm.set_editor_property("nanite_settings", ns)
         EAL.save_loaded_asset(sm)
-    paint, door47 = materials([cont, crane, mast, pier])
+    paint, door47, nums = materials([cont, crane, mast, pier])
     _clear()
     out = {}
     # the pier
@@ -178,6 +179,9 @@ def run():
     for k, cy in enumerate((110.0, 260.0, 430.0, 590.0)):
         a = EAS.spawn_actor_from_object(crane, W(PW - 30.0, cy))
         a.set_actor_label("Port_Crane%d" % k); a.set_folder_path(FOLDER)
+        cc = a.get_component_by_class(unreal.StaticMeshComponent)
+        for i in _slots_of(crane, "PC_Num"):
+            cc.set_material(i, nums["PC_Num%d" % (5 + k)])          # cranes 5-8 north to south: Port_Crane1 is six
     # floodlight masts on the lanes between the blocks, a spot light under each head
     k = 0
     for mx in (BX[1] - 6.2, BX[3] - 6.2):
