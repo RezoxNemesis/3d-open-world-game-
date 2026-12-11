@@ -14,7 +14,7 @@
     (Variables|Default|SetPassed (+ act 1))
     (Variables|Default|SetActive -1)
     (Variables|Default|SetBanner "MISSION PASSED")
-    (Development|PrintString :InString (Utilities|String|Append "MISSION PASSED " (Utilities|String|ToString(Integer) act)) :bPrintToScreen false :bPrintToLog true)
+    (Development|PrintString :InString (Utilities|String|Append "MISSION PASSED, missions passed: " (Utilities|String|ToString(Integer) (Variables|Default|GetPassed))) :bPrintToScreen false :bPrintToLog true)
     (Variables|Default|SetBannerUntil (+ now 4.0))
     (else
       (Variables|Default|SetStep nx))))

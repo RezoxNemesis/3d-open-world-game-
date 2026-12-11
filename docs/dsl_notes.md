@@ -11,3 +11,8 @@
 - Clips run with `-benchmark -fps=30`: 504 frames are ~17 s of game time; timed test hooks must fire inside that.
 - Imported backdrop meshes: set the component profile to `NoCollision` explicitly (the Horizon actor jammed the camera
   arm everywhere until its profile was NoCollision).
+- `(bind x <pure node>)` is not a snapshot: every use re-runs the pure node. `(bind act (Variables|Default|GetActive))`
+  read after `SetActive -1` gives -1. Read what you need before changing it, or read the new state on purpose.
+- `(and a b)` takes exactly two arguments; nest for more.
+- With no clip option, ue_clip.sh takes no frames and runs until its timeout; use game_stdout.log for log-only tests
+  (e.g. `-misstest`).
