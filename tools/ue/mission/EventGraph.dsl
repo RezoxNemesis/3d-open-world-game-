@@ -21,6 +21,8 @@
 ;  18 PARTY  a gathering at SLoc: the host (cast NpcRole SA: 10 + look) stands at SLoc facing back into the room, SB
 ;           guests (people of the city, standing still) at the PartyLoc places; the host is the step's Guide
 ;  19 CHASE  the rider (Kabir, NpcRole 31) flees on BP_Chaser along its route; catch him within 7 m (SA, SB barks)
+;  20 SEA    the speedboats (BP_Speedboat) run out past the lighthouse; reach the drop point SLoc within 60 m (SA, SB barks)
+;  21 DIVE   a crate on the seabed at SLoc: reach it (3 m), then back aboard the nearest fishing boat
 ;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat, 3 Syndicate truck; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
@@ -54,6 +56,9 @@
     ; -act2test: straight to Mission 9 (the missions after the race)
     (if (and (Utilities|HasLaunchOption "act2test") (< (Variables|Default|GetPassed) 8))
       (Variables|Default|SetPassed 8))
+    ; -act2ftest: straight to Mission 15 (Sea Route)
+    (if (and (Utilities|HasLaunchOption "act2ftest") (< (Variables|Default|GetPassed) 14))
+      (Variables|Default|SetPassed 14))
     ; -act2etest: straight to Mission 14 (Kabir)
     (if (and (Utilities|HasLaunchOption "act2etest") (< (Variables|Default|GetPassed) 13))
       (Variables|Default|SetPassed 13))
@@ -118,5 +123,5 @@
         (CallFunction|StepsB))
       (if (or (== ty 11) (== ty 13))
         (CallFunction|StepsC))
-      (if (or (or (== ty 15) (== ty 16)) (== ty 19))
+      (if (or (or (or (== ty 15) (== ty 16)) (== ty 19)) (or (== ty 20) (== ty 21)))
         (CallFunction|StepsD)))))

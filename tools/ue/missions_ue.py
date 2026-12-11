@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN, WARP, PARTY, CHASE = range(20)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN, WARP, PARTY, CHASE, SEA, DIVE = range(22)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -186,6 +186,17 @@ ACT2 = [
         (CHASE, "m14_kabir_05", "m14_kabir_06", "KABIR_END", 0, "Catch Kabir before he reaches the slipway"),
         (SAY, "m14_kabir_07", "m14_kabir_10", None, 0, ""),
     ]},
+    {"name": "SEA ROUTE", "start": "SEA_JETTY", "steps": [
+        (TIME, 6, 0, None, 0, ""),
+        (PARTY, 16, 0, "SEA_JETTY", 0, ""),
+        (SAY, "m15_sea_route_01", "m15_sea_route_03", None, 0, ""),
+        (VEHICLE, 2, -90, "SEA_BOAT", 0, ""),
+        (MOUNT, 0, 0, "SEA_BOAT", 0, "Take the wheel of Salim's boat"),
+        (SEA, "m15_sea_route_04", "m15_sea_route_05", "SEA_DROP", 0, "Follow the speedboats out past the lighthouse"),
+        (SAY, "m15_sea_route_06", "m15_sea_route_06", None, 0, ""),
+        (DIVE, 0, 0, "SEA_CRATE", 0, "Dive for the crate - twelve metres down"),
+        (SAY, "m15_sea_route_07", "m15_sea_route_08", None, 0, ""),
+    ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
         (FIRE, 1, 0, AAI_SPOT, 0, ""),
@@ -353,6 +364,11 @@ def fill(bp, missions=None):
         PL = [unreal.Vector(*g) for g in va["guests"]]
         GL += [unreal.Vector(*g[:3]) for g in va["guards"]]
         GY += [float(g[3]) for g in va["guards"]]
+    import speedboat_ue                                # Mission 15's speedboats (placed by speedboat_ue.run())
+    sb = speedboat_ue.spots()
+    if sb:
+        for k in ("drop", "crate", "boat", "jetty"):
+            spots["SEA_" + k.upper()] = tuple(sb[k])
     import chaser_ue                                   # Kabir's bike (placed by chaser_ue.run())
     ch = chaser_ue.spots()
     if ch:
