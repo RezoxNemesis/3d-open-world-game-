@@ -11,17 +11,23 @@
   (bind cl (Camera|GetCameraLocation :self cam))
   (bind fwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation :self cam)))
   (bind wrist (+ hp (Math|Vector|MakeVector 0.0 0.0 55.0)))
+  ; -webtest (clips): E is held from 2 s to 6 s, aimed 25 degrees above the camera's line
+  (bind wt (Utilities|HasLaunchOption "webtest"))
+  (bind held (or (Game|Player|IsInputKeyDown pc "E") (and wt (and (> now 2.0) (< now 6.0)))))
+  (bind pressed (or (Game|Player|WasInputKeyJustPressed pc "E") (and wt (and (> now 2.0) (< (Variables|Default|GetFireT) 1.0)))))
+  (bind aim (Math|Vector|Normalize (+ fwd (Math|Vector|MakeVector 0.0 0.0 (select wt 0.45 0.0)))))
   ; release: the line drops, the swing's speed carries on with a small lift
-  (if (and (== (Variables|Default|GetMode) 1) (or (not onfoot) (not (Game|Player|IsInputKeyDown pc "E"))))
+  (if (and (== (Variables|Default|GetMode) 1) (or (not onfoot) (not held)))
     (Variables|Default|SetMode 0)
     (if onfoot
       (bind rv (Transformation|GetVelocity hero))
       (Character|LaunchCharacter :self hero :LaunchVelocity (+ (* rv 1.08) (Math|Vector|MakeVector 0.0 0.0 260.0)) :bXYOverride true :bZOverride true)))
   ; fire
-  (if (and onfoot (Game|Player|WasInputKeyJustPressed pc "E"))
-    (bind (oh hit) (Collision|LineTraceByChannel :Start (+ cl (* fwd 250.0)) :End (+ cl (* fwd (Variables|Default|GetRange))) :TraceChannel "TraceTypeQuery1" :bTraceComplex true))
+  (if (and onfoot pressed)
+    (bind (oh hit) (Collision|LineTraceByChannel :Start (+ cl (* aim 250.0)) :End (+ cl (* aim (Variables|Default|GetRange))) :TraceChannel "TraceTypeQuery1" :bTraceComplex true))
     (bind (hb hio htm hds hlo hip hnm hinm hpm hact hcomp) (Collision|BreakHitResult oh))
     (Variables|Default|SetFireT now)
+    (Development|PrintString :InString (Utilities|String|Append "WEB hit=" (Utilities|String|Append (Utilities|String|ToString(Boolean) hit) (Utilities|String|Append " " (Utilities|GetDisplayName hact)))) :bPrintToScreen false :bPrintToLog true)
     (if hit
       (Variables|Default|SetAnchor hlo)
       (if (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Script/Engine.Character")
