@@ -10,7 +10,7 @@ AT = unreal.AssetToolsHelpers.get_asset_tools()
 SRC = os.path.expanduser("~/Games/LumenCity/lighthouse/SM_Lighthouse.fbx")
 DIR = "/Game/Lumen/Landmarks"
 LAMP_Z = 3040.0                 # lamp height above the foot (cm)
-SPOT = (118500.0, -196000.0)    # map (1185, 1960) in world cm
+SPOT = (119700.0, -197000.0)    # map (1197, 1970): the edge of the shore lot, its rock base in the sea
 
 
 def mesh():
