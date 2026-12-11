@@ -89,20 +89,20 @@
       (if (>= mact 0)
         (bind otx (Utilities|Array|Get(acopy) (Class|BPMission|GetSText :self mis) mst))
         (if (and (!= mty 0) (> (Utilities|String|Len otx) 0))
-          (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.45) :ScreenX (* 24.0 ui) :ScreenY (* 24.0 ui) :ScreenW (* 520.0 ui) :ScreenH (* 40.0 ui))
-          (HUD|DrawText :self self :Text otx :TextColor (Math|Color|MakeColor 1.0 0.86 0.3 1.0) :ScreenX (* 36.0 ui) :ScreenY (* 32.0 ui) :Scale (* 1.5 ui)))))
+          (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.45) :ScreenX (* 24.0 ui) :ScreenY (* 24.0 ui) :ScreenW (* 620.0 ui) :ScreenH (* 46.0 ui))
+          (HUD|DrawText :self self :Text otx :TextColor (Math|Color|MakeColor 1.0 0.86 0.3 1.0) :ScreenX (* 36.0 ui) :ScreenY (* 30.0 ui) :Scale (* 2.2 ui)))))
     (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPMission|GetBannerUntil :self mis))
-      (bind bw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPMission|GetBanner :self mis))) (* 7.2 (* 3.4 ui))))
-      (HUD|DrawText :self self :Text (Class|BPMission|GetBanner :self mis) :TextColor (Math|Color|MakeColor 1.0 0.8 0.15 1.0) :ScreenX (/ (- SizeX bw) 2.0) :ScreenY (* 0.26 SizeY) :Scale (* 3.4 ui))))
+      (bind bw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPMission|GetBanner :self mis))) (* 3.7 (* 5.0 ui))))
+      (HUD|DrawText :self self :Text (Class|BPMission|GetBanner :self mis) :TextColor (Math|Color|MakeColor 1.0 0.8 0.15 1.0) :ScreenX (/ (- SizeX bw) 2.0) :ScreenY (* 0.24 SizeY) :Scale (* 5.0 ui))))
   ; subtitles: the line BP_Dialogue is playing (speaker: English), centred low on the screen on a dark band
   (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
   (if true
     (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPDialogue|GetSubUntil :self dlg))
-      ; width estimated from the length (the engine font is about 7 px per character at scale 1)
-      (bind tw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPDialogue|GetSub :self dlg))) (* 7.2 (* 1.6 ui))))
-      (bind th (* 22.0 (* 1.6 ui)))
+      ; width estimated from the length (the engine font is about 3.7 px per character at scale 1)
+      (bind tw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPDialogue|GetSub :self dlg))) (* 3.7 (* 2.4 ui))))
+      (bind th (* 15.0 (* 2.4 ui)))
       (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.55) :ScreenX (- (/ (- SizeX tw) 2.0) (* 14.0 ui)) :ScreenY (- SizeY (* 170.0 ui)) :ScreenW (+ tw (* 28.0 ui)) :ScreenH (+ th (* 12.0 ui)))
-      (HUD|DrawText :self self :Text (Class|BPDialogue|GetSub :self dlg) :TextColor (Math|Color|MakeColor 1.0 1.0 0.92 1.0) :ScreenX (/ (- SizeX tw) 2.0) :ScreenY (- SizeY (* 164.0 ui)) :Scale (* 1.6 ui))))
+      (HUD|DrawText :self self :Text (Class|BPDialogue|GetSub :self dlg) :TextColor (Math|Color|MakeColor 1.0 1.0 0.92 1.0) :ScreenX (/ (- SizeX tw) 2.0) :ScreenY (- SizeY (* 164.0 ui)) :Scale (* 2.4 ui))))
   ; speed when the pawn is not on foot (last: the boat cast below ends the flow). Boats move themselves (no
   ; movement component, so no velocity): their own speed is read instead
   (Variables|Default|SetVSpd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))
