@@ -88,7 +88,7 @@ def build():
         "  " + at(58, inj(CAM, 1.0)), "  " + at(62, shot()),
         "  " + at(75, "(CallFunction|ToggleDrive)"),
         # Lumen GT: park it on the open road, walk up, get in (3.9 s animation), drive, get out
-        "  " + at(76.5, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
+        "  " + at(76.5, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 116300.0 38000.0 1150.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 -90.0) :bSweep false :bTeleport true)' % TAXI),
         "  " + at(77, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
         "  " + at(78.0, "(CallFunction|ToggleDrive)"),
         "  " + at(78.6, shot()), "  " + at(79.4, shot()), "  " + at(80.3, shot()), "  " + at(81.4, shot()),

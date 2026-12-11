@@ -53,7 +53,7 @@ def build():
         "  " + at(15.75, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 0)'),
         "  " + at(15.8, '(for tc (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C") (Actor|DestroyActor :self tc))'),
         # D: the car is parked on the road, the hero stands by the driver's side and gets in
-        "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 377.8 -830.5 1530.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 105.0) :bSweep false :bTeleport true)' % TAXI),
+        "  " + at(16.0, '(Transformation|SetActorLocationAndRotation :self (Actor|GetActorOfClass "%s") :NewLocation (Math|Vector|MakeVector 116300.0 38000.0 1150.0) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 -90.0) :bSweep false :bTeleport true)' % TAXI),
         "  " + at(16.05, '(Game|Components|ChaosVehicleMovement|SetHandbrakeInput :self (Actor|GetComponentByClass (Actor|GetActorOfClass "%s") "/Script/ChaosVehicles.ChaosWheeledVehicleMovementComponent") :bNewHandbrake true)' % TAXI),
         "  " + at(16.3, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
         "  " + between(16.3, 17.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass "%s"))))' % TAXI),
@@ -104,9 +104,9 @@ def build():
         # J: street traffic - the hero stands at the roadside of the car spot, a high chase view looks down the road
         #    while traffic fills up (autos, kaali-peeli, tempos and the rest of the fleet)
         "  " + at(63.8, '(Class|BPTraffic|SetMaxCars :self (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C") :MaxCars 26)'),
-        "  " + at(63.9, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 377.8 -830.5 1620.0))'),
+        "  " + at(63.9, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 117300.0 37000.0 1250.0))'),
         "  " + at(64.0, '(bind arm3 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm3 :TargetArmLength 500.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm3 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 150.0))'),
-        "  " + between(64.0, 70.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -18.0 (+ 105.0 (* (- t 64.0) 6.0))))'),
+        "  " + between(64.0, 70.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -18.0 (+ -90.0 (* (- t 64.0) 6.0))))'),
         # then stand 6 m from the nearest traffic car on the pavement side and watch it pass
         "  " + at(63.85, '(if (Utilities|HasLaunchOption "wanted")\n        (Class|BPStreetLife|SetWanted :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :Wanted 3)\n        (Class|BPStreetLife|SetWantedTime :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :WantedTime (Utilities|Time|GetGameTimeinSeconds))\n        (Class|BPStreetLife|SetLastHurt :self (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C") :LastHurt 999))'),
         "  " + at(70.0, '(if (not (Utilities|HasLaunchOption "wanted"))\n      (bind tcs2 (Actor|GetAllActorsOfClass "/Game/Lumen/Traffic/BP_TrafficCar.BP_TrafficCar_C"))\n      (bind tc0 (Utilities|Array|Get(acopy) tcs2 0))\n      (Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (+ (Transformation|GetActorLocation tc0) (+ (* (Transformation|GetActorRightVector tc0) 700.0) (* (Transformation|GetActorForwardVector tc0) 1500.0)))))'),
