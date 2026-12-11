@@ -15,8 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.expanduser("~/Games/LumenCity/registry")
 DIR = "/Game/Lumen/Registry"
 EAL = unreal.EditorAssetLibrary
-# back-left outside corner (cm) and yaw: the arcade faces +X (east) toward the road at x -136000; 13 m forecourt
-ORIGIN = (-139600.0, 33500.0)
+# back-left outside corner (cm) and yaw: inside the maidan's east compound wall (x -137500), the arcade faces +X
+# (east) across a 25 m forecourt to the gap in the wall at y 35000 (the gate to the road at x -136000)
+ORIGIN = (-142000.0, 33500.0)
 YAW = 0.0
 TEX = ["T_OF_Basalt", "T_OF_Files", "T_OF_Sign", "T_OF_Clock"]
 SLOTS = {
@@ -80,10 +81,13 @@ def materials():
 
 
 def _down(x, y, top=8000.0):
+    """ground height: the first hit that is not this building or a tree"""
     w = unreal.EditorLevelLibrary.get_editor_world()
+    ign = [a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()
+           if a.get_actor_label().startswith(("OF_", "P_tree"))]
     h = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(x, y, top), unreal.Vector(x, y, -3000.0),
-                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
-    t = h.to_tuple()
+                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, ign, unreal.DrawDebugTrace.NONE, True)
+    t = h.to_tuple() if h is not None else (False,)
     return t[4].z if t[0] else None
 
 
@@ -123,6 +127,7 @@ def place():
             es.destroy_actor(a)
     # floor level: just above the highest ground under the footprint (the 70 cm plinth hides the slope)
     zs = [_down(W(x, y, 0, 0).x, W(x, y, 0, 0).y) for x in (0, L / 2, L, L + 3) for y in (0, Wd / 2, Wd)]
+    unreal.log("registry ground samples %s" % [round(z) for z in zs if z is not None])
     oz = max(z for z in zs if z is not None) + 15.0
     rot = unreal.Rotator(0, 0, YAW)
     for part in ("_Shell", "_Props"):
