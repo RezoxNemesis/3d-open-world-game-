@@ -89,6 +89,9 @@ for f in sorted(os.listdir(SRC)):
                 break                                   # first words differ a little (VolTune punctuation): take it
             if not assign[li] and same and want == "":
                 break
+            if same and assign[li] and (li + 1 >= len(lines) or lines[li + 1]["speaker"] != sg["speaker"]):
+                break                                   # more of the same speaker before someone else talks
+
             li += 1; pos = 0
         if li >= len(lines):
             print("  ! extra segment in", name, sg["text"][:30]); continue

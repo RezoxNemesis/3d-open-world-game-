@@ -61,7 +61,7 @@ def blueprint():
     if "Speaker" not in have:
         BT.add_object_variable(bp, "Speaker", unreal.Actor.static_class())
     for n, t in (("Cur", "int"), ("CurT", "float"), ("Sub", "string"), ("SubUntil", "float"), ("MouthOpen", "float"),
-                 ("NextBark", "float"), ("LastBark", "int"), ("NPick", "int"), ("Pick", "int")):
+                 ("NextBark", "float"), ("LastBark", "int"), ("NPick", "int"), ("Pick", "int"), ("TestStep", "int")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for fn, pn, pt in (("Say", "I", "int"), ("Bark", "G", "int")):
