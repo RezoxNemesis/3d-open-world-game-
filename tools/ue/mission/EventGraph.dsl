@@ -9,6 +9,10 @@
 ;   5 WAIT   SA seconds
 ;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
+;  13 CHECK  a race checkpoint: reach SLoc within SRad; SA > 0 on the first one starts the clock (SA seconds for the
+;            whole run); out of time -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
+;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat; SB = yaw), then on at once
+;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
 ;  11 SNEAK guards at GLoc/GYaw hold their posts; heard (9 m): bark SA then SA+1; seen (14 m, front cone, line of
 ;            sight): bark SB, 2 stars; passed at SLoc (within SRad, same floor)
@@ -42,6 +46,7 @@
       (bind dm (- ploc (Utilities|Array|Get(acopy) (Variables|Default|GetMLoc) nm)))
       (if (< (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dm) (.y dm) 0.0)) 400.0)
         (Variables|Default|SetActive nm)
+        (Variables|Default|SetRaceEnd 0.0)
         ; a mission starts on foot: step off the bike or out of the car first (a RIDE/MOUNT step mounts again)
         (if (not (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
           (Class|BPDriveManager|ToggleDrive :self (Actor|GetActorOfClass "/Game/Lumen/BP_DriveManager.BP_DriveManager_C")))
@@ -62,7 +67,7 @@
       ; launch option -misstest: the missions play themselves (test runs): targets are reached by teleport, the bike
       ; is mounted, a fight's men are removed after 2 s, and each line waits 0.3 s instead of its full length
       (if (Utilities|HasLaunchOption "misstest")
-        (if (or (or (== ty 1) (== ty 2)) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
+        (if (or (or (or (== ty 1) (== ty 2)) (== ty 13)) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
         (if (and (and (== ty 3) onfoot) (> (- now (Variables|Default|GetStepT)) 0.5))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 160.0 0.0 120.0)) :bSweep false :bTeleport true)
@@ -159,6 +164,9 @@
             (Variables|Default|SetGuide (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
               :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)))
               :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
+          (if (> sa 0)
+            (Class|BPCivilian|SetNpcRole :self (Variables|Default|GetGuide) :NpcRole (+ 9 sa))
+            (Class|BPCivilian|SetInit :self (Variables|Default|GetGuide) :Init false))
           (Transformation|SetActorLocation :self (Variables|Default|GetGuide) :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)) :bSweep false :bTeleport true)
           (Class|BPCivilian|SetNextMove :self (Variables|Default|GetGuide) :NextMove 1000000000.0))
         (if (Utilities|HasLaunchOption "misstest")
@@ -219,6 +227,35 @@
             (if (and (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
                      (< (Math|Float|Absolute(Float) (.z dv)) 250.0))
               (CallFunction|NextStep)))))
+      (if (== ty 13)
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (if (> sa 0)
+            (Variables|Default|SetRaceEnd (+ now (Math|Conversions|ToFloat(Integer) sa)))))
+        (if (and (> (Variables|Default|GetRaceEnd) 0.0) (> now (Variables|Default|GetRaceEnd)))
+          ; out of time: back to the start of this mission
+          (Variables|Default|SetRaceEnd 0.0)
+          (Variables|Default|SetBanner "MISSION FAILED")
+          (Variables|Default|SetBannerUntil (+ now 3.5))
+          (Variables|Default|SetStep (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) act))
+          (Variables|Default|SetStepT now)
+          (Variables|Default|SetSpawnedFight false)
+          (Variables|Default|SetSayI -1)
+          (else
+            (if (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
+              (if (>= (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st) 0)
+                (Class|BPDialogue|Say :self dlg :I (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st)))
+              (CallFunction|NextStep)))))
+      (if (== ty 14)
+        (bind vtr (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector 0.0 0.0 80.0))
+          :Rotation (Math|Rotator|MakeRotator 0.0 0.0 (Math|Conversions|ToFloat(Integer) (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st)))))
+        (if (== sa 0)
+          (Game|SpawnActorfromClass :Class "/Game/NYC/Vehicles/Bike/BP_Motorbike.BP_Motorbike_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+        (if (== sa 1)
+          (Game|SpawnActorfromClass :Class "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+        (if (== sa 2)
+          (Game|SpawnActorfromClass :Class "/Game/Lumen/Boats/BP_Boat.BP_Boat_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+        (CallFunction|NextStep))
       (if (== ty 12)
         ; FIRE: SA 1 lights / 0 puts out every BP_Fire within 30 m of SLoc
         (for fa (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/FX/BP_Fire.BP_Fire_C")

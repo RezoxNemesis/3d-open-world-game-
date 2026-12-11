@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE = range(13)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE = range(15)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -77,6 +77,63 @@ ACT1 = [
          "Find the eviction files in the third-floor records room - stay out of the guards' sight"),
         (SAY, "m07_paper_trail_06", "m07_paper_trail_10", None, 0, ""),
         (ESCAPE, 0, 0, None, 0, "Get away from the registry"),
+    ]},
+]
+
+
+
+# ------------------------------------------------------------------------------------------- Act 2 (missions 8-16)
+import math as _m
+
+
+def _coast_x(y):
+    """tools/city/citygen.py coast_x: the sea starts east of this map x (m)"""
+    if y < -760:
+        return 1400.0
+    if y < -700:
+        return 1209.0 + (1400.0 - 1209.0) * (-700 - y) / 60.0
+    if y < -200:
+        return 1209.0
+    t = min(1.0, (y + 200) / 2200.0)
+    return 1209.0 - 140.0 * _m.sin(_m.pi * t)
+
+
+def _drive(y):
+    """a point on Neel Marine Drive (the road runs 45 m inside the coast), map y in m -> world cm (z found later)"""
+    return ("DRIVE", (_coast_x(y) - 45.0) * 100.0, -y * 100.0)
+
+
+MD_START = _drive(-130.0)
+RACE = [300.0, 750.0, 1200.0, 1650.0, 1880.0, 1400.0, 900.0, 400.0, -100.0]
+RACE_SAY = {1: "m08_zoya_05", 3: "m08_zoya_06", 4: "m08_zoya_08", 6: "m08_zoya_07"}
+KOLI_ROAD = (116900.0, 36300.0, 1150.0)       # the road into Koliwada, by the bike spot
+AAI_SPOT = (122300.0, 37100.0, 1215.0)        # inside the burning lab (= LAB)
+CHAWL_UP = (121500.0, 38300.0, 1450.0)        # the chawl's upper gallery
+FIRES16 = [(122300.0, 36700.0, 1215.0), (122650.0, 37350.0, 1215.0), (121500.0, 38200.0, 1450.0)]
+
+ACT2 = [
+    {"name": "ZOYA", "start": MD_START, "steps": [
+        (TIME, 0, 0, None, 0, ""),
+        (SAY, "m08_zoya_01", "m08_zoya_04", None, 0, ""),
+        (VEHICLE, 0, 0, MD_START, 0, ""),
+        (MOUNT, 0, 0, MD_START, 0, "Get on the bike"),
+    ] + [(CHECK, 200 if k == 0 else 0, RACE_SAY.get(k, -1), _drive(y), 1200,
+          "Race Zoya to the lighthouse and back" if k < 5 else "Back to the start before Zoya")
+         for k, y in enumerate(RACE)] + [
+        (SAY, "m08_zoya_09", "m08_zoya_11", None, 0, ""),
+    ]},
+    {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
+        (TIME, 23, 0, None, 0, ""),
+        (FIRE, 1, 0, AAI_SPOT, 0, ""),
+        (SAY, "m16_fire_in_the_shed_01", "m16_fire_in_the_shed_02", None, 0, ""),
+        (GOTO, 0, 0, AAI_SPOT, 600, "Get to the burning lab"),
+        (SAY, "m16_fire_in_the_shed_03", "m16_fire_in_the_shed_03", None, 0, ""),
+        (GUIDE, 19, 0, AAI_SPOT, 200, "Find Aai in the smoke"),
+        (SAY, "m16_fire_in_the_shed_04", "m16_fire_in_the_shed_06", None, 0, ""),
+        (GOTO, 0, 0, CHAWL_UP, 250, "Get the girl out of the chawl's upper room"),
+        (FIRE, 0, 0, AAI_SPOT, 0, ""),
+        (TIME, 6, 0, None, 0, ""),
+        (SAY, "m16_fire_in_the_shed_07", "m16_fire_in_the_shed_10", None, 0, ""),
     ]},
 ]
 
@@ -181,7 +238,7 @@ def blueprint():
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
                  ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool"),
-                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int")):
+                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int"), ("RaceEnd", "float")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for n in ("Rescue", "Guide"):
@@ -195,7 +252,8 @@ def blueprint():
     return bp
 
 
-def fill(bp, missions=ACT1):
+def fill(bp, missions=None):
+    missions = missions if missions is not None else ACT1 + ACT2
     ids = json.load(open(os.path.join(unreal.Paths.project_content_dir(), "Lumen", "Dialogue", "dialogue_ids.json")))["lines"]
     V = lambda p: unreal.Vector(*p) if p else unreal.Vector(0, 0, 0)
     MS, MN, ML, ST, SA, SB, SL, SR, SX = [], [], [], [], [], [], [], [], []
@@ -210,11 +268,16 @@ def fill(bp, missions=ACT1):
     GL = [unreal.Vector(*g[:3]) for g in reg["GUARDS"]] if reg else []
     GY = [float(g[3]) for g in reg["GUARDS"]] if reg else []
     for m in missions:
-        MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
+        st0 = m["start"]
+        if isinstance(st0, tuple) and st0 and st0[0] == "DRIVE":
+            st0 = find_roof(st0[1], st0[2], top=6000.0)
+        MS.append(len(ST)); MN.append(m["name"]); ML.append(V(st0))
         for (ty, a, b, loc, rad, text) in m["steps"]:
             ST.append(ty)
             SA.append(ids[a] if isinstance(a, str) else int(a))
             SB.append(ids[b] if isinstance(b, str) else int(b))
+            if isinstance(loc, tuple) and loc and loc[0] == "DRIVE":
+                loc = find_roof(loc[1], loc[2], top=6000.0)
             SL.append(V(spots.get(loc) if isinstance(loc, str) else loc)); SR.append(float(rad)); SX.append(text)
     cdo = unreal.get_default_object(bp.generated_class())
     for n, v in (("MStart", MS), ("MName", MN), ("MLoc", ML), ("SType", ST), ("SA", SA), ("SB", SB), ("SLoc", SL),
@@ -259,6 +322,12 @@ def place(bp):
         for k, p in enumerate(spots):
             a = eas.spawn_actor_from_class(fire.generated_class(), p, unreal.Rotator(0, 0, 37.0 * k))
             a.set_actor_label("M6_Fire%d" % k); a.set_folder_path("Missions")
+        for a in eas.get_all_level_actors():
+            if a.get_actor_label().startswith("M16_Fire"):
+                eas.destroy_actor(a)
+        for k, p in enumerate(FIRES16):
+            a = eas.spawn_actor_from_class(fire.generated_class(), unreal.Vector(*p), unreal.Rotator(0, 0, 50.0 * k))
+            a.set_actor_label("M16_Fire%d" % k); a.set_folder_path("Missions")
     if not [a for a in eas.get_all_level_actors() if a.get_class() == bp.generated_class()]:
         a = eas.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 5000))
         a.set_actor_label("Missions")
