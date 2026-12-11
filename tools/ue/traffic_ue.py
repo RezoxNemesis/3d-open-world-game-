@@ -19,7 +19,24 @@ MATS = {"TC_Paint": ((0.3, 0.3, 0.3), 0.25, 0.6, None), "TC_Glass": ((0.01, 0.01
 
 
 # ------------------------------------------------------------------ lanes
-def lanes(radius=900.0, trim=5.0, step=8.0, kinds=None):
+def rdp(P, eps):
+    """Douglas-Peucker in plan: keep only the points that bend the line more than eps (m)"""
+    if len(P) < 3:
+        return P
+    a, b = P[0], P[-1]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy) or 1e-6
+    i, dm = 0, -1.0
+    for k in range(1, len(P) - 1):
+        d = abs((P[k][0] - a[0]) * dy - (P[k][1] - a[1]) * dx) / L
+        if d > dm:
+            i, dm = k, d
+    if dm <= eps:
+        return [a, b]
+    return rdp(P[:i + 1], eps)[:-1] + rdp(P[i:], eps)
+
+
+def lanes(radius=900.0, trim=5.0, step=8.0, kinds=None, simplify=0.0):
     """kinds: road classes that get traffic (default all in KINDS); step: lane point spacing in m (the lane arrays live on
     BP_Traffic's defaults: ~60k points ran the editor out of memory, so the own city uses main roads at 25 m)"""
     m = json.load(open(CITY))
@@ -61,6 +78,7 @@ def lanes(radius=900.0, trim=5.0, step=8.0, kinds=None):
                 continue
             Q = cut(Q)
             Q = cut(Q[::-1])[::-1]
+            Q = rdp(Q, simplify) if simplify else Q
             # resample long segments so the cars turn smoothly along curves (max 8 m)
             R = [Q[0]]
             for q in Q[1:]:
