@@ -38,7 +38,9 @@
   (bind ploc (Transformation|GetActorLocation :self pawn))
   (bind act (Variables|Default|GetActive))
   (if (< act 0)
-    ; free roam: the next mission's start marker
+    ; free roam: the next mission's start marker (-racetest: straight to Mission 8, the Marine Drive race)
+    (if (and (Utilities|HasLaunchOption "racetest") (< (Variables|Default|GetPassed) 7))
+      (Variables|Default|SetPassed 7))
     (bind nm (Variables|Default|GetPassed))
     (if (< nm (Utilities|Array|Length (Variables|Default|GetMStart)))
       (if (Utilities|HasLaunchOption "misstest")
@@ -67,7 +69,7 @@
       ; launch option -misstest: the missions play themselves (test runs): targets are reached by teleport, the bike
       ; is mounted, a fight's men are removed after 2 s, and each line waits 0.3 s instead of its full length
       (if (Utilities|HasLaunchOption "misstest")
-        (if (or (or (or (== ty 1) (== ty 2)) (== ty 13)) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
+        (if (or (or (or (== ty 1) (== ty 2)) (and (== ty 13) (not (Utilities|HasLaunchOption "racetest")))) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
         (if (and (and (== ty 3) onfoot) (> (- now (Variables|Default|GetStepT)) 0.5))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 160.0 0.0 120.0)) :bSweep false :bTeleport true)
@@ -241,7 +243,8 @@
         ; out of time, or Zoya home first (not in -misstest, which teleports): back to the start of this mission
         (if (and (> (Variables|Default|GetRaceEnd) 0.0)
                  (or (> now (Variables|Default|GetRaceEnd))
-                     (and (Class|BPRival|GetDone :self rv) (not (Utilities|HasLaunchOption "misstest")))))
+                     (and (Class|BPRival|GetDone :self rv) (or (not (Utilities|HasLaunchOption "misstest")) (Utilities|HasLaunchOption "racetest")))))
+          (Development|PrintString :InString (Utilities|String|Append "MISSION FAILED race, zoya done=" (Utilities|String|ToString(Boolean) (Class|BPRival|GetDone :self rv))) :bPrintToScreen false :bPrintToLog true)
           (Variables|Default|SetRaceEnd 0.0)
           (Class|BPRival|SetDone :self rv :Done false)
           (Variables|Default|SetBanner "MISSION FAILED")

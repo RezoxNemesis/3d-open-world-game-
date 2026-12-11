@@ -41,10 +41,16 @@ def blueprint():
         if str(sl.get_editor_property("material_slot_name")) == "TC_Paint":
             body.set_material(i, mi)
     body.set_collision_profile_name("BlockAllDynamic")
+    arm = boat_ue._add(bp, "Body", unreal.SpringArmComponent, "Arm")        # -racetest / cutscenes: a chase view
+    arm.set_editor_property("target_arm_length", 900.0)
+    arm.set_editor_property("relative_location", unreal.Vector(0, 0, 180.0))
+    arm.set_editor_property("relative_rotation", unreal.Rotator(-12.0, 0, 0))
+    arm.set_editor_property("do_collision_test", False)
+    boat_ue._add(bp, "Arm", unreal.CameraComponent, "Cam")
     have = [str(v) for v in BT.list_variables(bp)]
     if "Route" not in have:
         BT.add_variable(bp, "Route", "Vector", None, ARR)
-    for n, t in (("I", "int"), ("Frac", "float"), ("Done", "bool"), ("Base", "float")):
+    for n, t in (("I", "int"), ("Frac", "float"), ("Done", "bool"), ("Base", "float"), ("ShotT", "float")):
         if n not in have:
             BT.add_variable(bp, n, t)
     BT.compile_blueprint(bp)
