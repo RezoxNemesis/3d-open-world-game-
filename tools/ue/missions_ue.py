@@ -112,16 +112,16 @@ def find_roof(x, y, top=12000.0):
 
 def balcony():
     """a 2.4 x 1.4 m concrete slab with a railing on the wall found near the stall; returns the girl's spot (cm)"""
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in eas.get_all_level_actors():                 # the old slab first: the traces would hit its railing
+        if a.get_actor_label().startswith("M3_Balcony"):
+            eas.destroy_actor(a)
     found = find_wall(JUNCTION)
     if found is None:
         return None
     (hx, hy, hz), (nx, ny, nz) = found
     import math
     yaw = math.degrees(math.atan2(ny, nx))
-    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    for a in eas.get_all_level_actors():
-        if a.get_actor_label().startswith("M3_Balcony"):
-            eas.destroy_actor(a)
     cube = unreal.load_asset("/Engine/BasicShapes/Cube")
     parts = [("M3_Balcony_Slab", 70.0, 0.0, -10.0, (1.4, 2.4, 0.2)),
              ("M3_Balcony_RailF", 135.0, 0.0, 45.0, (0.06, 2.4, 0.9)),
