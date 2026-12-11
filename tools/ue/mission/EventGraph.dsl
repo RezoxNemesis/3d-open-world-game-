@@ -96,7 +96,8 @@
             (bind goon (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
               :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector (* 260.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 260.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0)))
               :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
-            (Class|BPCivilian|SetRole :self goon :Role 1))
+            (Class|BPCivilian|SetRole :self goon :Role 1)
+            (Class|BPCivilian|SetInit :self goon :Init false))
           (else
             (if (> now (+ (Variables|Default|GetStepT) 2.0))
               (Variables|Default|SetAlive 0)
@@ -160,6 +161,7 @@
                 :Rotation (Math|Rotator|MakeRotator 0.0 0.0 (Utilities|Array|Get(acopy) (Variables|Default|GetGYaw) k)))
               :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
             (Class|BPCivilian|SetRole :self g :Role 2)
+            (Class|BPCivilian|SetInit :self g :Init false)
             (Utilities|Array|Add :TargetArray (Variables|Default|GetGuards) :NewItem g))
           (else
             (for g (Variables|Default|GetGuards)
