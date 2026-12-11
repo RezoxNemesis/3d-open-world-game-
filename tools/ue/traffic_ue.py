@@ -8,7 +8,7 @@ BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
 EAL = unreal.EditorAssetLibrary
 DIR = "/Game/Lumen/Traffic"
 HERE = os.path.dirname(os.path.abspath(__file__))
-CITY = os.path.expanduser("~/Games/LumenNYC/game_data/city.json")
+CITY = os.path.expanduser(os.path.join(os.environ.get("LUMEN_CITY_DATA", "~/Games/LumenNYC/game_data"), "city.json"))
 FBX = os.path.expanduser("~/Games/LumenNYC/work/traffic/SM_TrafficCar.fbx")
 KINDS = {"primary": 1300.0, "secondary": 1150.0, "tertiary": 1050.0, "unclassified": 900.0, "residential": 850.0,
          "primary_link": 1000.0, "secondary_link": 950.0, "tertiary_link": 900.0, "trunk": 1400.0, "trunk_link": 1000.0}
@@ -242,9 +242,9 @@ def traffic_bp(data):
     return bp
 
 
-def run(step="all"):
+def run(step="all", radius=900.0):
     sm = import_mesh() if step in ("all", "mesh") else unreal.load_asset(DIR + "/SM_TrafficCar")
     if step in ("all", "car"):
         print("car", car_bp(sm))
     if step in ("all", "traffic"):
-        traffic_bp(lanes())
+        traffic_bp(lanes(radius=radius))
