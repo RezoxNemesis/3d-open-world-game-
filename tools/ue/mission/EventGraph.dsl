@@ -12,6 +12,7 @@
 ;   7 ESCAPE the police come for him at SA stars; passed when the wanted level is back to 0 (BP_StreetLife: heat clears
 ;            20 s after the last cop was within 40 m)
 ;   8 TIME   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
+;   9 RAIN   rain to SA percent at once (BP_TimeOfDay RainTarget/RainNow; the weather cycle takes over later)
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
 (event EventBeginPlay
   (Variables|Default|SetActive -1)
@@ -114,6 +115,12 @@
               (CallFunction|NextStep)))))
       (if (== ty 8)
         (Class|BPTimeOfDay|SetHours :self (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C") :Hours (Math|Conversions|ToFloat(Integer) sa))
+        (CallFunction|NextStep))
+      (if (== ty 9)
+        (bind tod (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C"))
+        (Class|BPTimeOfDay|SetRainTarget :self tod :RainTarget (/ (Math|Conversions|ToFloat(Integer) sa) 100.0))
+        (Class|BPTimeOfDay|SetRainNow :self tod :RainNow (/ (Math|Conversions|ToFloat(Integer) sa) 100.0))
+        (Class|BPDialogue|Bark :self dlg :G 10)
         (CallFunction|NextStep))
       (if (== ty 6)
         (if (not (Variables|Default|GetSpawnedFight))

@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME = range(9)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN = range(10)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -38,6 +38,7 @@ ACT1 = [
         (SAY, "m02_the_stall_13", "m02_the_stall_16", None, 0, ""),
     ]},
     {"name": "BALCONY", "start": JUNCTION, "steps": [
+        (RAIN, 100, 0, None, 0, ""),
         (SAY, "m03_balcony_01", "m03_balcony_08", None, 0, ""),
         (RESCUE, 40, 0, "BALCONY", 0, "Pull the girl off the balcony with your web (hold E on her)"),
         (SAY, "m03_balcony_09", "m03_balcony_12", None, 0, ""),
