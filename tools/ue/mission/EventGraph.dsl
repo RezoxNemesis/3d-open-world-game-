@@ -9,6 +9,7 @@
 ;   5 WAIT   SA seconds
 ;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
+;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
 ;  11 SNEAK guards at GLoc/GYaw hold their posts; heard (9 m): bark SA then SA+1; seen (14 m, front cone, line of
 ;            sight): bark SB, 2 stars; passed at SLoc (within SRad, same floor)
 ;   7 ESCAPE the police come for him at SA stars; passed when the wanted level is back to 0 (BP_StreetLife: heat clears
@@ -202,6 +203,12 @@
             (if (and (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
                      (< (Math|Float|Absolute(Float) (.z dv)) 250.0))
               (CallFunction|NextStep)))))
+      (if (== ty 12)
+        ; FIRE: SA 1 lights / 0 puts out every BP_Fire within 30 m of SLoc
+        (for fa (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/FX/BP_Fire.BP_Fire_C")
+          (if (< (Math|Vector|VectorLength (- (Transformation|GetActorLocation :self fa) sloc)) 3000.0)
+            (Class|BPFire|SetOn :self fa :On (> sa 0))))
+        (CallFunction|NextStep))
       (if (== ty 9)
         (bind tod (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C"))
         (Class|BPTimeOfDay|SetRainTarget :self tod :RainTarget (/ (Math|Conversions|ToFloat(Integer) sa) 100.0))

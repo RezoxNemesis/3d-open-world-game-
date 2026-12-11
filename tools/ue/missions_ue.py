@@ -13,11 +13,12 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK = range(12)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE = range(13)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
 BIKE = (116650.0, 36600.0, 1150.0)
+JETTY = (121900.0, 33900.0, 1130.0)          # the Koliwada jetty with the fishing boats
 STALL = (1580.0, 13840.0, 1091.0)          # Gully Bazaar, corner of the junction at map (6.8, -147.4)
 JUNCTION = (682.0, 14739.0, 1091.0)
 BALCONY = None                             # found by find_wall() at install time (a bazaar facade near the stall, 7 m up)
@@ -60,10 +61,12 @@ ACT1 = [
     ]},
     {"name": "NIGHT SHIFT", "start": QUAY_SALIM, "steps": [
         (TIME, 23, 0, None, 0, ""),
+        (FIRE, 1, 0, JETTY, 0, ""),
         (SAY, "m06_night_shift_01", "m06_night_shift_03", None, 0, ""),
-        (GOTO, 0, 0, (121900.0, 33900.0, 1130.0), 600, "Get to the boats on the jetty"),
+        (GOTO, 0, 0, JETTY, 600, "Get to the boats on the jetty"),
         (SAY, "m06_night_shift_04", "m06_night_shift_06", None, 0, ""),
-        (FIGHT, 4, 0, (121900.0, 33900.0, 1130.0), 0, "Stop Tide's men before they burn the boats"),
+        (FIGHT, 4, 0, JETTY, 0, "Stop Tide's men before they burn the boats"),
+        (FIRE, 0, 0, JETTY, 0, ""),
         (SAY, "m06_night_shift_07", "m06_night_shift_09", None, 0, ""),
     ]},
     {"name": "PAPER TRAIL", "start": QUAY_SALIM, "steps": [
@@ -243,6 +246,19 @@ def place(bp):
             continue
         a = eas.spawn_actor_from_object(sm, unreal.Vector(*loc), unreal.Rotator(0, 0, yaw))
         a.set_actor_label(lab); a.set_folder_path("Missions")
+    # Night Shift fires: on the two boats nearest the jetty and one on the jetty boards (off until the mission)
+    fire = unreal.load_asset("/Game/Lumen/FX/BP_Fire")
+    if fire:
+        for a in eas.get_all_level_actors():
+            if a.get_actor_label().startswith("M6_Fire"):
+                eas.destroy_actor(a)
+        jet = unreal.Vector(*JETTY)
+        boats = sorted([a for a in eas.get_all_level_actors() if a.get_class().get_name().startswith("BP_Boat")],
+                       key=lambda b: (b.get_actor_location() - jet).length())
+        spots = [b.get_actor_location() + unreal.Vector(0, 0, 60) for b in boats[:2] if (b.get_actor_location() - jet).length() < 2500] + [jet]
+        for k, p in enumerate(spots):
+            a = eas.spawn_actor_from_class(fire.generated_class(), p, unreal.Rotator(0, 0, 37.0 * k))
+            a.set_actor_label("M6_Fire%d" % k); a.set_folder_path("Missions")
     if not [a for a in eas.get_all_level_actors() if a.get_class() == bp.generated_class()]:
         a = eas.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 5000))
         a.set_actor_label("Missions")
