@@ -31,6 +31,8 @@ SLOTS = {
     "LH_Fabric": ("T_LH_Paint", (0.55, 0.12, 0.10), 1.0, 0.9, 0.0),
     "LH_Brass": ("T_LH_Paint", (0.75, 0.55, 0.20), 1.0, 0.35, 1.0),
 }
+SLOTS["IN_AutoGreen"] = ("T_LH_Paint", (0.04, 0.32, 0.10), 1.0, 0.35, 0.2)
+SLOTS["IN_AutoYellow"] = ("T_LH_Paint", (0.95, 0.70, 0.05), 1.0, 0.35, 0.2)
 SLOTS.update({"IN_Ad%d" % k: ("T_IN_Ad%d" % k, (1.0, 1.0, 1.0), 1.0, 0.7, 0.0) for k in range(6)})
 SOLID = ("pole", "handcart", "chai", "shrine", "auto", "hoarding")
 
@@ -79,7 +81,22 @@ def materials():
     unreal.MaterialEditingLibrary.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     mis = house_mats.instances(mat, dict(house_mats.SLOTS, **SLOTS))
-    return house_mats.assign(mis, [DIR + "/" + n for n in MESHES])
+    out = house_mats.assign(mis, [DIR + "/" + n for n in MESHES])
+    autos(mis)
+    return out
+
+
+def autos(mis):
+    """parked copies of the traffic fleet's auto: TC_Paint (grey, coloured at runtime in traffic) -> green / yellow"""
+    for n, slot in (("SM_IN_AutoG", "IN_AutoGreen"), ("SM_IN_AutoY", "IN_AutoYellow")):
+        path = DIR + "/" + n
+        if not EAL.does_asset_exist(path):
+            EAL.duplicate_asset("/Game/Lumen/Traffic/Fleet/SM_TC_Auto", path)
+        sm = unreal.load_asset(path)
+        for i, sl in enumerate(sm.get_editor_property("static_materials")):
+            if str(sl.get_editor_property("material_slot_name")) == "TC_Paint":
+                sm.set_material(i, mis[slot])
+        EAL.save_loaded_asset(sm)
 
 
 def _mesh_for(kind, it):
@@ -95,7 +112,7 @@ def _mesh_for(kind, it):
     if kind == "shrine":
         return DIR + "/SM_IN_Shrine"
     if kind == "auto":
-        return "/Game/Lumen/Traffic/Fleet/SM_TC_Auto"
+        return DIR + ("/SM_IN_AutoY" if a % 3 == 0 else "/SM_IN_AutoG")
     return DIR + "/SM_IN_Hoarding%d" % (a % 6)
 
 
