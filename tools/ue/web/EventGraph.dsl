@@ -11,11 +11,12 @@
   (bind cl (Camera|GetCameraLocation :self cam))
   (bind fwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation :self cam)))
   (bind wrist (+ hp (Math|Vector|MakeVector 0.0 0.0 55.0)))
-  ; -webtest (clips): E is held from 2 s to 6 s, aimed 25 degrees above the camera's line
+  ; -webtest (clips): every 4 s E is pressed and held 2.5 s, aimed up and to the right (at the street's buildings)
   (bind wt (Utilities|HasLaunchOption "webtest"))
-  (bind held (or (Game|Player|IsInputKeyDown pc "E") (and wt (and (> now 2.0) (< now 6.0)))))
-  (bind pressed (or (Game|Player|WasInputKeyJustPressed pc "E") (and wt (and (> now 2.0) (< (Variables|Default|GetFireT) 1.0)))))
-  (bind aim (Math|Vector|Normalize (+ fwd (Math|Vector|MakeVector 0.0 0.0 (select wt 0.45 0.0)))))
+  (bind held (or (Game|Player|IsInputKeyDown pc "E") (and wt (< now (+ (Variables|Default|GetFireT) 2.5)))))
+  (bind pressed (or (Game|Player|WasInputKeyJustPressed pc "E") (and wt (and (> now 3.0) (and (== (Variables|Default|GetMode) 0) (> now (+ (Variables|Default|GetFireT) 4.0)))))))
+  (bind rgt (Math|Vector|GetRightVector (Camera|GetCameraRotation :self cam)))
+  (bind aim (select wt (Math|Vector|Normalize (+ (+ fwd (* rgt 0.8)) (Math|Vector|MakeVector 0.0 0.0 0.6))) fwd))
   ; release: the line drops, the swing's speed carries on with a small lift
   (if (and (== (Variables|Default|GetMode) 1) (or (not onfoot) (not held)))
     (Variables|Default|SetMode 0)
