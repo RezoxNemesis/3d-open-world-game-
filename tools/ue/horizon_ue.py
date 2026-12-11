@@ -47,6 +47,12 @@ def import_mesh(mat):
     for k in range(len(sm.static_materials)):
         sm.set_material(k, mat)
     ns = sm.get_editor_property("nanite_settings"); ns.enabled = True; sm.set_editor_property("nanite_settings", ns)
+    # no collision at all: an import-generated box would enclose the whole city and jam the camera arm
+    unreal.EditorStaticMeshLibrary.remove_collisions(sm) if hasattr(unreal, "EditorStaticMeshLibrary") else None
+    try:
+        unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(sm)
+    except Exception:
+        pass
     bs = sm.get_editor_property("body_setup")
     if bs:
         bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
@@ -62,6 +68,7 @@ def place(sm):
     h = eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     h.set_actor_label("Horizon"); h.set_folder_path("City/Horizon")
     c = h.static_mesh_component
+    c.set_collision_profile_name("NoCollision")
     c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     c.set_editor_property("can_ever_affect_navigation", False)
     cube = unreal.load_asset("/Engine/BasicShapes/Cube")
@@ -86,3 +93,23 @@ def place(sm):
 def run():
     mat = material()
     return place(import_mesh(mat))
+
+
+def fix_collision():
+    """remove the mesh's simple collision and make sure the placed actor collides with nothing"""
+    sm = None
+    for p in EAL.list_assets(DIR, recursive=True):
+        a = EAL.load_asset(p)
+        if isinstance(a, unreal.StaticMesh):
+            sm = a
+    before = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm)
+    unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(sm)
+    EAL.save_loaded_asset(sm)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in eas.get_all_level_actors():
+        if a.get_actor_label() == "Horizon":
+            a.static_mesh_component.set_collision_profile_name("NoCollision")
+            a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            prof = str(a.static_mesh_component.get_collision_profile_name())
+    unreal.EditorLevelLibrary.save_current_level()
+    return {"simple_before": before, "simple_after": unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm), "profile": prof}
