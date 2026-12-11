@@ -194,7 +194,7 @@ ACT2 = [
         (MOUNT, 0, 0, "SEA_BOAT", 0, "Take the wheel of Salim's boat"),
         (SEA, "m15_sea_route_04", "m15_sea_route_05", "SEA_DROP", 0, "Follow the speedboats out past the lighthouse"),
         (SAY, "m15_sea_route_06", "m15_sea_route_06", None, 0, ""),
-        (DIVE, 0, 0, "SEA_CRATE", 0, "Dive for the crate - twelve metres down"),
+        (DIVE, 0, 0, "SEA_CRATE", 0, "Jump in and dive for the crate - twelve metres down"),
         (SAY, "m15_sea_route_07", "m15_sea_route_08", None, 0, ""),
     ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
