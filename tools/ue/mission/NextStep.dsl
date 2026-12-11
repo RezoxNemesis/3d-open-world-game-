@@ -9,6 +9,9 @@
   (Variables|Default|SetSayI -1)
   (Variables|Default|SetSpawnedFight false)
   (Variables|Default|SetStepT now)
+  ; -misstest: a screenshot at every step change (Saved/Screenshots), to judge each mission place
+  (if (Utilities|HasLaunchOption "misstest")
+    (Development|ExecuteConsoleCommand :Command "HighResShot 1280x720"))
   (Development|PrintString :InString (Utilities|String|Append "MISSION step done " (Utilities|String|Append (Utilities|String|ToString(Integer) act) (Utilities|String|Append "." (Utilities|String|ToString(Integer) (Variables|Default|GetStep))))) :bPrintToScreen false :bPrintToLog true)
   (if (>= nx endi)
     (Variables|Default|SetPassed (+ act 1))
