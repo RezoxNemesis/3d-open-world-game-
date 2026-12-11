@@ -7,26 +7,42 @@
 @Bablu = LC Bablu
 
 # 1 · three Syndicate men walk up to the stall
+# EN: Sunanda-tai! Fish is selling well these days... anyone asked what your room would sell for?
 Goon (sarcastic): सुनंदा ताई! मछली बहुत बिकती है आजकल... कमरा बेचने का भाव पूछा किसी ने?
+# EN: My room was my father's. Go, tell that to your boss.
 Aai (angry): मेरा कमरा मेरे बाबा का है। जा, अपने सेठ से कह दे।
+# EN: Boss says this lane is for people who look at the sea now. Not for fish-sellers.
 Goon2 (laughing): सेठ बोलता है, ये गली अब समंदर देखने वालों की है। मछली वालों की नहीं।
 (kicks the crate)
+# EN: (gasps)
 Aai: (gasps)
 ---
 # 2 · Vikas steps in
+# EN: Brother... pick that basket up. Then we'll talk.
 Vikas (calm): भाई... ये टोकरी उठा के रख दे। फिर हम बात करेंगे।
+# EN: You're the mechanic, right? Go turn a screwdriver.
 Goon (laughing): मैकेनिक है न तू? जा, पेंचकस घुमा।
+# EN: I will. (beat) Your screws.
 Vikas (serious): घुमाऊँगा। (beat) तेरे ही पेंच।
 ---
 # 3 · fight barks (random, while fighting)
+# EN: Grab him!
 Goon (angry): पकड़ इसको!
+# EN: Aah... my tooth!
 Goon2 (groans): आह... मेरा दाँत!
+# EN: Any more customers?
 Vikas (confident): और कोई ग्राहक?
+# EN: Bhai! Bhai! Someone's filming! The whole bazaar is watching!
 Bablu (excited): भाई! भाई! वीडियो बन रहा है! पूरा बाज़ार देख रहा है!
+# EN: Hit them! They do this every single day!
 Auntie (shout): मारो इनको! रोज़ का तमाशा है इनका!
 ---
 # 4 · after the fight
+# EN: You don't know who you've messed with... Tide-bhai will hear about everything.
 Goon (scared): तू नहीं जानता किससे पंगा लिया है... टाइड भाई को सब पता चलेगा।
+# EN: Good. Give him my address too. Koliwada, the last lane, where you hear the engine.
 Vikas (calm): अच्छा है। उसे मेरा पता भी बता देना। कोलीवाड़ा, आख़िरी गली, जहाँ इंजन की आवाज़ आती है।
+# EN: Vikas... what have you done.
 Aai (sad): विकास... तूने ये क्या किया।
+# EN: What Baba would have done, Aai.
 Vikas (softly): जो बाबा करते, आई।

@@ -63,6 +63,13 @@
   (if (< air 29.5)
     (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.5) :ScreenX (- SizeX (* 230.0 ui)) :ScreenY (* 70.0 ui) :ScreenW (* 200.0 ui) :ScreenH (* 10.0 ui))
     (HUD|DrawRect :self self :RectColor (select (< air 8.0) (Math|Color|MakeColor 1.0 0.25 0.2 0.95) (Math|Color|MakeColor 0.35 0.75 1.0 0.95)) :ScreenX (- SizeX (* 230.0 ui)) :ScreenY (* 70.0 ui) :ScreenW (* (* air (/ 200.0 30.0)) ui) :ScreenH (* 10.0 ui)))
+  ; subtitles: the line BP_Dialogue is playing (speaker: English), centred low on the screen on a dark band
+  (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
+  (if (Utilities|IsValid dlg)
+    (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPDialogue|GetSubUntil :self dlg))
+      (bind (tw th) (HUD|GetTextSize :self self :Text (Class|BPDialogue|GetSub :self dlg) :Scale (* 1.6 ui)))
+      (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.55) :ScreenX (- (/ (- SizeX tw) 2.0) (* 14.0 ui)) :ScreenY (- SizeY (* 170.0 ui)) :ScreenW (+ tw (* 28.0 ui)) :ScreenH (+ th (* 12.0 ui)))
+      (HUD|DrawText :self self :Text (Class|BPDialogue|GetSub :self dlg) :TextColor (Math|Color|MakeColor 1.0 1.0 0.92 1.0) :ScreenX (/ (- SizeX tw) 2.0) :ScreenY (- SizeY (* 164.0 ui)) :Scale (* 1.6 ui))))
   ; speed when the pawn is not on foot (last: the boat cast below ends the flow). Boats move themselves (no
   ; movement component, so no velocity): their own speed is read instead
   (Variables|Default|SetVSpd (* (Math|Vector|VectorLength (Transformation|GetVelocity pawn)) 0.036))

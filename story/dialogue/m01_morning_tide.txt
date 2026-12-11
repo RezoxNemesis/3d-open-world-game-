@@ -7,26 +7,43 @@
 @Vendor = LC Vendor
 
 # 1 · dawn, the lab-home, Aai at the door with a crate of pomfret
+# EN: Vikas! The sun's up, and you're still talking to that machine?
 Aai (a bit angry): विकास! सूरज निकल आया, और तू अभी तक उस मशीन से बातें कर रहा है?
+# EN: It's not a machine, Aai... it's an engine. All night and it's only just... come alive.
 Vikas (tired): आई, मशीन नहीं... इंजन है। रात भर में बस थोड़ा सा... (yawns) ...ज़िंदा हुआ है।
+# EN: Engine later. These pomfret go to the market before the ice melts.
 Aai: इंजन बाद में। ये पापलेट बाज़ार पहुँचाने हैं, बर्फ़ पिघलने से पहले।
+# EN: Five minutes.
 Vikas (calm): पाँच मिनट।
+# EN: In your five minutes the whole of Koliwada grows old.
 Aai (sarcastic): तेरे पाँच मिनट में पूरा कोलीवाड़ा बूढ़ा हो जाता है।
 ---
 # 2 · walking down the lane (tutorial: walk, sprint, look)
+# EN: Arre, Vikas beta! Your father's walk, your father's lateness.
 Salim (calm): अरे विकास बेटा! बाप जैसी चाल, बाप जैसी देर। (chuckles)
+# EN: Salim Chacha, your boat's engine will be ready by evening.
 Vikas (laughing): सलीम चाचा, आपकी नाव का इंजन शाम तक तैयार।
+# EN: Your Baba used to say that too... and the evening never came.
 Salim: तेरे बाबा भी यही कहते थे... और शाम कभी आती ही नहीं थी।
+# EN: Vikas! The builder's people came again. Wanting signatures.
 Auntie (curious): विकास! वो बिल्डर वाले फिर आए थे। कागज़ पर सही करवाने।
+# EN: Did anyone sign?
 Vikas (serious): किसी ने सही किया?
+# EN: Not yet... but for how long?
 Auntie (a bit scared): अभी तक नहीं... पर कब तक?
 ---
 # 3 · the bike (tutorial: ride, map marker to the bazaar)
+# EN: Come on, old girl... don't embarrass me today.
 Vikas (softly): चल पुरानी... आज इज़्ज़त रखना।
+# EN: Yes! Hear that? Hear that? I told you she's alive!
 Vikas (excited): हाँ! सुना? सुना? मैंने कहा था ज़िंदा है!
 ---
 # 4 · Gully Bazaar, Aai's stall
+# EN: Fresh! Fresh! Bombil, surmai, pomfret!
 Vendor (shout): ताज़ा! ताज़ा! बंबील, सुरमई, पापलेट!
+# EN: You made it? And the ice is still there? Today's a miracle.
 Aai (surprised): पहुँच गया? और बर्फ़ भी बची है? आज तो कमाल हो गया।
+# EN: Aai, this isn't a bike. It's a rocket.
 Vikas (confident): आई, ये बाइक नहीं, रॉकेट है।
+# EN: Tell your rocket: six tomorrow morning... and if you see that builder's paper anywhere, tear it up.
 Aai: रॉकेट से कह, कल सुबह छह बजे... (pause) और उस बिल्डर का कागज़ कहीं दिखे तो फाड़ देना।

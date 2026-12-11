@@ -1,0 +1,11 @@
+; BP_Dialogue tick: the mouth-open value of the line playing (VolTune lip-sync, 30 values per second)
+(event EventTick (DeltaSeconds)
+  (bind c (Variables|Default|GetCur))
+  (if (>= c 0)
+    (bind el (- (Utilities|Time|GetGameTimeinSeconds) (Variables|Default|GetCurT)))
+    (if (< el (Utilities|Array|Get(acopy) (Variables|Default|GetDDur) c))
+      (bind fi (+ (Utilities|Array|Get(acopy) (Variables|Default|GetDMS) c) (Math|Float|Floor (* el 30.0))))
+      (Variables|Default|SetMouthOpen (select (< fi (Utilities|Array|Length (Variables|Default|GetDMouth))) (Utilities|Array|Get(acopy) (Variables|Default|GetDMouth) fi) 0.0))
+      (else
+        (Variables|Default|SetMouthOpen 0.0)
+        (Variables|Default|SetCur -1)))))
