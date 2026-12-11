@@ -295,7 +295,7 @@ def fan(x, y, zc):
                 (x - 0.06 * math.sin(ang), y + 0.06 * math.cos(ang), zc - 0.665)], STEEL)
 
 
-def tube(x, y, z, cd=170.0):
+def tube(x, y, z, cd=75.0):
     P.box(x - 0.6, x + 0.6, y - 0.04, y + 0.04, z - 0.05, z, LAMP)
     INFO["lights"].append([x, y, z - 0.15, cd])
 
@@ -369,7 +369,7 @@ INFO["lights"].append([13.8, 7.2, H2 + 1.05, 60.0])
 P.box(13.3, 14.3, 6.6, 7.4, H2 + 0.81, H2 + 0.86, FILES)                     # Sood's survey file, open
 for x in (4.0, 10.0):
     for y in (4.0, 15.5):
-        tube(x, y, HR - 0.35, 140.0)
+        tube(x, y, HR - 0.35, 65.0)
 # first floor - copy section (south): racks along the wall, clerks' desks
 for k in range(2):
     shelf_row(1.0 + 5.5 * k, 6.0 + 5.5 * k, T + 0.05, H1 + 0.03)
