@@ -30,8 +30,8 @@
   first 5.5 s after the level loads.
 - kw_lib meshes are pre-mirrored in Y without reversing faces: wind new primitives so they face OUT after the mirror (outside-in walls get culled in Unreal; the Blender preview hides this).
 
-- Compile with unreal.BlueprintEditorLibrary.compile_blueprint, not the toolset's BT.compile_blueprint: on BP_Mission
-  the toolset compile took the editor from 7.7 GB past the 19.5 GB cap (the watchdog killed it four times, 11 Dec
-  2026) while writing the graph took 36 s and no memory and the engine compile took 0.2 s. install_dsl.put uses the
-  engine compile. The step handlers also moved into function graphs StepsA..D (smaller graphs, quicker to edit).
-  Watch the editor's RSS (ps) during any new graph install.
+- Rewriting a function graph that another graph calls: remove the function and add it again (install_dsl.put(...,
+  fresh=True)), never delete its nodes one by one - each delete re-validates the Blueprint and the undo history
+  keeps it: emptying BP_Mission's StepsA cost 3.4 GB and the whole set went past the 19.5 GB cap (the watchdog
+  killed the editor five times, 11 Dec 2026). install_dsl.put logs the editor's memory per stage (install_dsl.LOG).
+  The step handlers live in function graphs StepsA..D (smaller graphs, quicker to edit).

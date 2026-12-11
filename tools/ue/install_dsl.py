@@ -27,8 +27,16 @@ def rss():
 LOG = []
 
 
-def put(bp_path, graph, dsl_file):
+def put(bp_path, graph, dsl_file, fresh=False):
+    """fresh: a function graph without parameters is removed and made again instead of emptied node by node -
+    deleting the nodes of a function that other graphs call costs gigabytes (each delete re-validates the
+    Blueprint: BP_Mission's StepsA took the editor from 7.7 to 11 GB, 11 Dec 2026)"""
     bp = unreal.load_asset(bp_path)
+    if fresh and graph != "EventGraph":
+        old = [x for x in BT.list_graphs(bp) if x.get_name() == graph]
+        if old:
+            unreal.BlueprintEditorLibrary.remove_function_graph(bp, graph)
+        BT.add_function_graph(bp, graph)
     g = [x for x in BT.list_graphs(bp) if x.get_name() == graph][0]
     ns = BT.find_nodes(g, "", None, False)
     for n, i in zip(ns, BT.get_node_infos(ns)):

@@ -383,7 +383,7 @@ STEP_GROUPS = ["StepsA", "StepsB", "StepsC", "StepsD"]
 
 def graphs():
     import install_dsl
-    return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl")) for g in ["NextStep"] + STEP_GROUPS + ["EventGraph"]]
+    return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl", fresh=True)) for g in ["NextStep"] + STEP_GROUPS + ["EventGraph"]]
 
 
 PROPS = [  # (label, mesh, location cm, yaw) - Aai's fish stall on the bazaar corner
