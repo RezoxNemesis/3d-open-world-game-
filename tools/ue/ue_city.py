@@ -98,3 +98,48 @@ def import_block(i0, i1, j0, j1, limit=6):
             if len([d for d in done if d[2]]) >= limit:
                 return done
     return done
+
+
+def swap_paint(keys=None, limit=12):
+    """only the road markings changed (process.py India flag: zebras at main-road junctions only): import each tile's
+    glb into a scratch folder, give the existing T<key>_Paint actor the new Paint mesh (renamed into the tile folder as
+    <name>_v2, MI_Paint) and delete the rest of the scratch import and the old Paint mesh. Returns the keys done."""
+    tmp = '/Game/Lumen/City/_Swap'
+    done = []
+    acts = {a.get_actor_label(): a for a in eas.get_all_level_actors() if a.get_actor_label().endswith('_Paint')}
+    m = man()
+    for t in m['tiles']:
+        key = f"{t['i']}_{t['j']}" if 'i' in t else t.get('key')
+        if keys and key not in keys:
+            continue
+        a = acts.get(f'T{key}_Paint')
+        dest = f'{TILES}/T{key}'
+        new_path = f'{dest}/T{key}_Paint_v2'
+        if a is None or eal.does_asset_exist(new_path):
+            continue
+        task = unreal.AssetImportTask(); task.filename = f'{G}/tiles/tile_{key}.glb'; task.destination_path = f'{tmp}/T{key}'
+        task.automated = True; task.save = False; task.replace_existing = True
+        at.import_asset_tasks([task])
+        newm = None
+        for p in eal.list_assets(f'{tmp}/T{key}', recursive=True):
+            o = eal.load_asset(p)
+            if isinstance(o, unreal.StaticMesh) and o.get_name().endswith('_Paint'):
+                newm = p
+        if newm is None:
+            eal.delete_directory(f'{tmp}/T{key}')
+            continue
+        eal.rename_asset(newm, new_path)
+        sm = unreal.load_asset(new_path)
+        mi = unreal.load_asset('/Game/NYC/Materials/MI_Paint')
+        for k in range(len(sm.static_materials)):
+            if mi: sm.set_material(k, mi)
+        eal.save_loaded_asset(sm)
+        old = a.static_mesh_component.static_mesh
+        a.static_mesh_component.set_static_mesh(sm)
+        eal.delete_directory(f'{tmp}/T{key}')
+        if old is not None:
+            eal.delete_asset(old.get_path_name().split('.')[0])
+        done.append(key)
+        if len(done) >= limit:
+            break
+    return done
