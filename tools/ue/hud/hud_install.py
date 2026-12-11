@@ -6,7 +6,7 @@ import unreal
 BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
 EAL = unreal.EditorAssetLibrary
 HERE = os.path.dirname(os.path.abspath(__file__))
-PNG = os.path.expanduser("~/Games/LumenNYC/work/hud/T_Minimap.png")
+PNG = os.path.expanduser("~/Games/LumenCity/dialogue/T_Minimap.png")   # Lumen City map (hud/minimap_gen.py)
 
 
 def texture():
@@ -15,7 +15,7 @@ def texture():
     t.automated, t.replace_existing, t.save = True, True, True
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
     tex = unreal.load_asset("/Game/Lumen/UI/T_Minimap")
-    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)   # 4096 px: compressed
     tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
     tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
     tex.set_editor_property("srgb", True)
