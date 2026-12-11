@@ -71,17 +71,22 @@
   (bind wind (Math|Float|Clamp(Float) (+ (+ 0.18 (* 0.3 gust)) (* 0.6 rn)) 0.0 1.0))
   (Rendering|Material|SetScalarParameterValue :Collection "/Game/NYC/MPC_City.MPC_City" :ParameterName "Wind" :ParameterValue wind)
   (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetWindAC) :NewPitchMultiplier (+ 0.8 (* 0.45 wind)))
-  (Rendering|Components|ExponentialHeightFog|SetFogDensity :self (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.ExponentialHeightFog") :ComponentClass "/Script/Engine.ExponentialHeightFogComponent") :Value (+ 0.012 (* 0.06 rn)))
+  (bind fogc (Actor|GetComponentbyClass :self (Actor|GetActorOfClass "/Script/Engine.ExponentialHeightFog") :ComponentClass "/Script/Engine.ExponentialHeightFogComponent"))
+  (Rendering|Components|ExponentialHeightFog|SetFogDensity :self fogc :Value (+ 0.012 (* 0.06 rn)))
+  ; the fog's own glow follows the daylight: at night it is a faint dark blue haze, not the day's blue-grey wall
+  (bind fk (+ 0.03 (* 0.97 day)))
+  (Rendering|Components|ExponentialHeightFog|SetFogInscatteringColor :self fogc
+    :Value (Utilities|Struct|MakeLinearColor :R (* 0.55 fk) :G (* 0.62 fk) :B (* 0.75 fk) :A 1.0))
   ; sun: follows the clock, off below the horizon
   (Transformation|SetWorldRotation :self (Variables|Default|GetSunComp)
     :NewRotation (Math|Rotator|MakeRotator 0.0 (- (Math|Float|Max(Float) el -4.0)) (+ 100.0 (* (- hq 6.0) 15.0))))
   (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetSunComp) :NewIntensity (* overcast (+ 0.01 (* 9.99 day))))
   (Rendering|Components|Light|SetTemperature :self (Variables|Default|GetSunComp) :NewTemperature (+ 3000.0 (* 2800.0 low)))
   (Rendering|SetVisibility :self (Variables|Default|GetSunComp) :bNewVisibility isday)
-  ; moon: rises from the east-south-east as the night deepens, cool moonlight
+  ; moon: rises from the east-south-east as the night deepens, cool moonlight (1.6 lux: unlit places stay dark; clouds dim it)
   (Transformation|SetWorldRotation :self (Variables|Default|GetMoonComp)
     :NewRotation (Math|Rotator|MakeRotator 0.0 (- 0.0 (+ 15.0 (* 35.0 night))) (+ 250.0 (* 40.0 night))))
-  (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetMoonComp) :NewIntensity (* 5.0 night))
+  (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetMoonComp) :NewIntensity (* (* 1.6 night) overcast))
   (Rendering|SetVisibility :self (Variables|Default|GetMoonComp) :bNewVisibility (> night 0.05))
   (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp) :NewIntensity (* (- 1.0 (* 0.25 rn)) (+ 1.0 (* 0.8 day))))
   ; character fill light (only lights characters)

@@ -101,13 +101,40 @@ def find_wall(origin, up=700.0, reach=2500.0):
     return (best[1].x, best[1].y, best[1].z), (best[2].x, best[2].y, best[2].z)
 
 
-def find_roof(x, y, top=12000.0):
-    """the first surface straight below (x, y) from top (cm): a roof in the bazaar, the ground elsewhere"""
+def _down(x, y, top):
     world = unreal.EditorLevelLibrary.get_editor_world()
     h = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, top), unreal.Vector(x, y, -2000.0),
                                                unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
     t = h.to_tuple() if h is not None else (False,)
-    return (x, y, t[4].z + 20.0) if t[0] else (x, y, 1100.0)
+    return (t[4].z, t[7].z) if t[0] else None          # hit height, normal z
+
+
+def find_roof(x, y, top=12000.0, flat_roof=False):
+    """the first surface straight below (x, y) from top (cm). flat_roof: search outward (4 m rings) for a flat
+    surface (normal z > 0.9) at least 6 m above the street, so a rooftop point never lands on a wall or a ledge"""
+    if not flat_roof:
+        d = _down(x, y, top)
+        return (x, y, d[0] + 20.0) if d else (x, y, 1100.0)
+    import math
+    ground = _down(x, y, 1500.0)
+    g = ground[0] if ground else 1100.0
+    for ring in range(0, 8):
+        for k in range(max(1, ring * 6)):
+            a = 2.0 * math.pi * k / max(1, ring * 6)
+            px, py = x + 400.0 * ring * math.cos(a), y + 400.0 * ring * math.sin(a)
+            d = _down(px, py, top)
+            if d and d[1] > 0.9 and d[0] > g + 600.0:
+                # also flat 1 m around, so the hero does not stand on a parapet edge
+                ok = True
+                for ox, oy in ((100, 0), (-100, 0), (0, 100), (0, -100)):
+                    e = _down(px + ox, py + oy, top)
+                    if not e or abs(e[0] - d[0]) > 40.0:
+                        ok = False; break
+                if ok:
+                    return (px, py, d[0] + 20.0)
+    unreal.log_warning("find_roof: no flat roof near %.0f %.0f" % (x, y))
+    d = _down(x, y, top)
+    return (x, y, d[0] + 20.0) if d else (x, y, 1100.0)
 
 
 def balcony():
@@ -168,7 +195,7 @@ def fill(bp, missions=ACT1):
     spots = {"BALCONY": balcony()}
     # Bablu's rooftop route: east from the junction over the bazaar roofs, 25 m apart, ending at his water-tank room
     for k in range(5):
-        spots["ROOF%d" % k] = find_roof(JUNCTION[0] + 2500.0 * (k + 1), JUNCTION[1] - 800.0 * k)
+        spots["ROOF%d" % k] = find_roof(JUNCTION[0] + 2500.0 * (k + 1), JUNCTION[1] - 800.0 * k, flat_roof=True)
     spots["FORT"] = find_roof(-165000.0, 35000.0, top=4000.0)
     for m in missions:
         MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
