@@ -1,0 +1,33 @@
+# Lumen City · Mission 12 · Kadam's File (Old Fort, the metro) — meet Inspector Kadam on a moving train; protect her from a hit team
+@Vikas = LC Vikas
+@Kadam = LC Kadam
+@Goon = LC Goon
+@Goon2 = LC Goon 2
+
+# 1 · the last metro of the night, an almost empty coach
+# EN: You're younger than your wanted poster.
+Kadam (dry): तू अपने वॉन्टेड पोस्टर से छोटा दिखता है।
+# EN: And you're braver than your department.
+Vikas (calm): और आप अपने डिपार्टमेंट से ज़्यादा बहादुर।
+# EN: The 2024 crane inquiry. I wrote it. Sood buried it in one night. This is the only copy left.
+Kadam (serious): दो हज़ार चौबीस वाली क्रेन जाँच। मैंने लिखी थी। सूद ने एक रात में दबा दी। ये आख़िरी कॉपी है।
+# EN: Why give it to a vigilante?
+Vikas (surprised): एक विजिलांटी को क्यों दे रही हैं?
+# EN: Because the honest people in my building are scared. And you are not.
+Kadam (softly): क्योंकि मेरी बिल्डिंग के ईमानदार लोग डरे हुए हैं। और तू नहीं है।
+---
+# 2 · the hit team boards at the next station
+# EN: That's her! The inspector! Get the file!
+Goon (shout): वो रही! इंस्पेक्टर! फ़ाइल छीन!
+# EN: Stay behind me, Inspector.
+Vikas (serious): मेरे पीछे रहिए, इंस्पेक्टर।
+# EN: I've been a cop for nineteen years, boy. You stay behind ME.
+Kadam (angry): उन्नीस साल से पुलिस में हूँ, लड़के। तू मेरे पीछे रह।
+# EN: Brake! Pull the brake!
+Goon2 (scared): ब्रेक! ब्रेक खींच!
+---
+# 3 · the train stopped in the tunnel, the men down
+# EN: Sood knows I met you now. From tomorrow I'm a traffic constable again... if I'm lucky.
+Kadam (tired): सूद को अब पता चल गया कि मैं तुझसे मिली। कल से मैं फिर ट्रैफ़िक हवलदार... अगर क़िस्मत अच्छी रही।
+# EN: Then let's make tomorrow worth it.
+Vikas (determined): तो कल को इसके लायक़ बनाते हैं।

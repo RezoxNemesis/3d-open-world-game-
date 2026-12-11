@@ -1,0 +1,32 @@
+# Lumen City · Mission 8 · Zoya (Neel Marine Drive, night) — street race against the Syndicate's driver; win her trust
+@Vikas = LC Vikas
+@Zoya = LC Zoya
+@Meera = LC Meera
+
+# 1 · Marine Drive, midnight; Meera on the phone, a red car idling at the signal
+# EN: That's her. Zoya. She drives for the Syndicate, but she only works for herself.
+Meera (whispering): वही है। ज़ोया। सिंडिकेट के लिए गाड़ी चलाती है, पर काम सिर्फ़ अपने लिए करती है।
+# EN: The Bazaar Spider. I thought you'd be taller.
+Zoya (sarcastic): बाज़ार वाला मकड़ा। मुझे लगा था तू लंबा होगा।
+# EN: I thought you'd be slower. Let's both find out.
+Vikas (confident): मुझे लगा था तू धीमी होगी। चल, दोनों पता कर लेते हैं।
+# EN: Marine Drive to the lighthouse and back. You win, I tell you where Tide's trucks sleep. I win... you forget my face.
+Zoya (serious): मरीन ड्राइव से लाइटहाउस और वापस। तू जीता, तो बताऊँगी टाइड के ट्रक कहाँ सोते हैं। मैं जीती... तो मेरा चेहरा भूल जाना।
+---
+# 2 · race barks (Zoya on the radio)
+# EN: That bike of yours... did you build it from a pressure cooker?
+Zoya (laughing): ये तेरी बाइक... प्रेशर कुकर से बनाई है क्या?
+# EN: Watch the tram line! Ha, you watched it.
+Zoya (excited): ट्राम की लाइन देख! हा, देख ली।
+# EN: Not bad, mechanic. Not bad at all.
+Zoya (surprised): बुरा नहीं, मैकेनिक। बिल्कुल बुरा नहीं।
+# EN: Lighthouse! Now the hard part, the way home.
+Vikas (excited): लाइटहाउस! अब असली खेल, घर का रास्ता।
+---
+# 3 · the finish, by the sea wall
+# EN: A deal is a deal. Bandar Port, gate nine. The trucks leave at four, full of things that aren't fish.
+Zoya (calm): सौदा सौदा है। बंदर पोर्ट, गेट नंबर नौ। ट्रक चार बजे निकलते हैं, उनमें मछली नहीं होती।
+# EN: Why tell me? You work for them.
+Vikas (serious): मुझे क्यों बता रही है? तू तो उनके लिए काम करती है।
+# EN: I work for whoever pays. Tide paid. And then Tide burned my cousin's shop. (beat) I remember things too, Spider.
+Zoya (serious): जो पैसे दे, उसके लिए। टाइड ने दिए। फिर टाइड ने मेरे भाई की दुकान जला दी। (beat) मुझे भी बातें याद रहती हैं, मकड़े।

@@ -1,0 +1,26 @@
+# Lumen City · Mission 15 · Sea Route (the bay) — chase the smugglers' speedboats in Salim's boat; dive for the sunk crate
+@Vikas = LC Vikas
+@Salim = LC Salim Chacha
+@Goon = LC Goon
+
+# 1 · dawn, Salim's boat at the jetty
+# EN: Two speedboats every Tuesday, out past the lighthouse, back with nothing. People don't go to sea to bring back nothing.
+Salim (serious): हर मंगलवार दो स्पीडबोट, लाइटहाउस के पार, और ख़ाली हाथ वापस। ख़ाली हाथ लौटने के लिए कोई समंदर नहीं जाता।
+# EN: Unless they're throwing something away.
+Vikas (thoughtful): जब तक कुछ फेंकना न हो।
+# EN: Take the wheel. My boat is slow, but she has never once let a Rane down.
+Salim (softly): पहिया पकड़। मेरी नाव धीमी है, पर उसने कभी किसी राणे को धोखा नहीं दिया।
+---
+# 2 · the chase
+# EN: They've seen us! They're dumping a crate!
+Vikas (shout): देख लिया उन्होंने! डिब्बा फेंक रहे हैं!
+# EN: Old man, go back to your fish!
+Goon (laughing): बुड्ढे, जा अपनी मछलियों के पास!
+# EN: I marked the spot. Twelve metres down. Hold your breath like your father taught you.
+Salim (serious): जगह याद कर ली। बारह मीटर नीचे। साँस वैसे रोक जैसे तेरे बाबा ने सिखाया था।
+---
+# 3 · back on deck, the crate open
+# EN: The crane test sensors. The real ones. They threw away the machines that said the cranes would fall.
+Vikas (slowly): क्रेन टेस्ट के सेंसर। असली वाले। जिन मशीनों ने कहा था कि क्रेन गिरेंगी, उन्हीं को फेंक दिया।
+# EN: (beat) Twenty years I told myself it was God's storm. (beat) It was a man's.
+Salim (sad): (beat) बीस साल ख़ुद से कहता रहा, ऊपर वाले का तूफ़ान था। (beat) इंसान का था।

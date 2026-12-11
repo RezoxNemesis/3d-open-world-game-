@@ -1,0 +1,29 @@
+# Lumen City · Mission 9 · Borrowed Wheels (Bandar Port) — steal a Syndicate truck with Zoya; police chase through the port
+@Vikas = LC Vikas
+@Zoya = LC Zoya
+@Goon = LC Goon
+@Cop = LC Cop
+
+# 1 · gate nine, 4 a.m., crane lights over the containers
+# EN: Three trucks. The middle one is heavy, look at the tyres.
+Zoya (whispering): तीन ट्रक। बीच वाला भारी है, टायर देख।
+# EN: You drive, I'll handle the guard.
+Vikas (whispering): तू चला, गार्ड मैं सँभालता हूँ।
+# EN: No. You drive. I want to see if the Spider can handle a truck.
+Zoya (laughing): ना। तू चला। देखती हूँ मकड़ा ट्रक सँभाल पाता है या नहीं।
+---
+# 2 · the alarm
+# EN: Hey! Who's in the truck? Stop!
+Goon (shout): ऐ! ट्रक में कौन है? रुक!
+# EN: Every unit, a stolen truck at Bandar Port, gate nine, heading for the highway!
+Cop (quickly): सभी यूनिट, बंदर पोर्ट गेट नौ से चोरी का ट्रक, हाईवे की तरफ़!
+# EN: Police AND Syndicate. Lovely. Take the rail crossing, they can't follow you over the tracks.
+Zoya (serious): पुलिस भी और सिंडिकेट भी। बढ़िया। रेल क्रॉसिंग ले, पटरी पर ये पीछा नहीं कर पाएँगे।
+---
+# 3 · safe, in a dark shed; the back of the truck opened
+# EN: (beat) These aren't drugs. They're crane bolts. Hundreds of them. Fake certificates on every box.
+Vikas (slowly): (beat) ये ड्रग्स नहीं हैं। क्रेन के बोल्ट हैं। सैकड़ों। हर डिब्बे पर नकली सर्टिफ़िकेट।
+# EN: Who smuggles bolts?
+Zoya (surprised): बोल्ट कौन स्मगल करता है?
+# EN: Someone who builds cranes cheap... and lets them fall.
+Vikas (angry): जो सस्ते में क्रेन खड़ी करता है... और उन्हें गिरने देता है।

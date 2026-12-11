@@ -1,0 +1,33 @@
+# Lumen City · Mission 16 · Fire in the Shed (Koliwada, night) — the Syndicate burns the lab; save Aai and the neighbours
+@Vikas = LC Vikas
+@Aai = LC Aai
+@Meera = LC Meera
+@Tide = LC Tide Bhosle
+@Child = LC Child
+@Woman = LC Woman
+
+# 1 · Vikas rides into Koliwada; the lab is in flames
+# EN: Vikas! The shed! Your Aai went in for your father's photo!
+Woman (scared): विकास! शेड! तेरी आई बाबा की फ़ोटो लेने अंदर गई है!
+# EN: (on the phone) Tide's men have been seen leaving Koliwada. Vikas, the fire spread to the chawl!
+Meera (scared): टाइड के लोग कोलीवाड़ा से निकलते दिखे। विकास, आग चाल तक पहुँच गई!
+---
+# 2 · inside the smoke
+# EN: Aai! Aai, where are you?
+Vikas (shout): आई! आई, कहाँ है तू?
+# EN: (coughs) Here... the beam... I can't...
+Aai (weakly): (coughs) यहाँ... बल्ली... मुझसे नहीं...
+# EN: Bhaiya! Bhaiya, my little sister is upstairs!
+Child (crying): भैया! भैया, मेरी छोटी बहन ऊपर है!
+# EN: I'm coming. Nobody stays inside. Nobody.
+Vikas (determined): आ रहा हूँ। अंदर कोई नहीं रहेगा। कोई नहीं।
+---
+# 3 · outside, at dawn; the shed is ash
+# EN: (weakly) I got it... the photo... see?
+Aai (weakly): ले आई... फ़ोटो... देख?
+# EN: You and your photos, Aai. (beat) You and your photos.
+Vikas (crying): तू और तेरी फ़ोटो, आई। (beat) तू और तेरी फ़ोटो।
+# EN: (a voice message) Your lab, your mother, your street. Next time, Mechanic, I take the whole quarter.
+Tide (cold): तेरी लैब, तेरी माँ, तेरी गली। अगली बार, मैकेनिक, पूरा मोहल्ला।
+# EN: Everything I built is gone, Meera. (beat) Except this. (the shooter on his wrist)
+Vikas (quietly): जो बनाया था, सब गया, मीरा। (beat) बस ये बचा है।

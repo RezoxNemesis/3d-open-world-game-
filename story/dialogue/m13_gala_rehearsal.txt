@@ -1,0 +1,29 @@
+# Lumen City · Mission 13 · Gala Rehearsal (Sky Quarter) — infiltrate a Varuna Infra party as a waiter; face to face with Khanna
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Khanna = LC Khanna
+@Woman = LC Woman
+
+# 1 · the service entrance of Varuna Tower, a waiter's jacket
+# EN: The jacket fits. The face doesn't. Smile, Vikas. Waiters smile.
+Meera (laughing): जैकेट तो फ़िट है। चेहरा नहीं। मुस्कुरा, विकास। वेटर मुस्कुराते हैं।
+# EN: I'm smiling.
+Vikas (annoyed): मुस्कुरा तो रहा हूँ।
+# EN: That's how you smile at a flat tyre.
+Meera (laughing): ऐसे तो तू पंक्चर टायर देख के मुस्कुराता है।
+---
+# 2 · the party; Khanna rehearses his launch speech to the guests
+# EN: Lumen 2030 is not about buildings. It's about who we become. No more slums, no more smell of fish at the edge of our dreams.
+Khanna (confident): लुमेन दो हज़ार तीस इमारतों के बारे में नहीं है। ये इसके बारे में है कि हम क्या बनेंगे। न झुग्गियाँ, न हमारे सपनों के किनारे मछली की बू।
+# EN: (to Vikas) You. Water. (beat) Have we met? You have a face I'd remember.
+Khanna (curious): तुम। पानी। (beat) हम मिले हैं क्या? तुम्हारा चेहरा याद रहने वाला है।
+# EN: Everyone has met a waiter, sir. Nobody remembers one.
+Vikas (calm): वेटर से सब मिलते हैं, साहब। याद कोई नहीं रखता।
+# EN: (laughs) Good answer. My father was a waiter, you know. Look at me now.
+Khanna (laughing): (laughs) अच्छा जवाब। मेरे पिताजी भी वेटर थे, पता है। अब मुझे देखो।
+---
+# 3 · the server room upstairs; Meera on the phone
+# EN: The crane test files aren't here. This is only the party's playlist and the guest list. Sood is on it. So is Tide, under another name.
+Meera (whispering): क्रेन टेस्ट की फ़ाइलें यहाँ नहीं हैं। बस पार्टी का गाना-लिस्ट और मेहमानों की लिस्ट। सूद इसमें है। टाइड भी, दूसरे नाम से।
+# EN: Then the real servers are higher up. On the night of the launch, we come back for them.
+Vikas (serious): तो असली सर्वर और ऊपर हैं। लॉन्च की रात, उन्हीं के लिए वापस आएँगे।

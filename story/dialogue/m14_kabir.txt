@@ -1,0 +1,30 @@
+# Lumen City · Mission 14 · Kabir (Bandar Port) — Vikas finds his cousin running a Syndicate deal; bike chase; a fight
+@Vikas = LC Vikas
+@Kabir = LC Kabir
+@Goon = LC Goon
+
+# 1 · behind the fish auction hall; a deal under a sodium lamp
+# EN: Count it again. Tide-bhai doesn't like short money.
+Kabir (serious): फिर से गिन। टाइड भाई को कम पैसे पसंद नहीं।
+# EN: (beat) Kabir-dada?
+Vikas (shocked): (beat) कबीर दादा?
+# EN: (beat) Vikas. Go home. You didn't see me.
+Kabir (nervous): (beat) विकास। घर जा। तूने मुझे नहीं देखा।
+# EN: Hey! That's the Spider! Kabir, he's your brother?
+Goon (shout): ऐ! ये तो मकड़ा है! कबीर, ये तेरा भाई है?
+---
+# 2 · the chase on bikes through the auction hall and the docks
+# EN: Stop, Kabir! I only want to talk!
+Vikas (shout): रुक, कबीर! बस बात करनी है!
+# EN: Talk? You talk with fists now, I've seen the videos!
+Kabir (angry): बात? तू तो अब मुक्कों से बात करता है, वीडियो देखे हैं मैंने!
+---
+# 3 · Kabir thrown off his bike on the slipway
+# EN: Aai still keeps a plate for you at Diwali. Every year.
+Vikas (softly): आई अब भी दिवाली पर तेरी थाली लगाती है। हर साल।
+# EN: Plates don't pay hospital bills, Vikas. When your father died, who paid ours? Tide did.
+Kabir (angry): थाली से अस्पताल का बिल नहीं भरता, विकास। तेरे बाबा गए, तब हमारा बिल किसने भरा? टाइड ने।
+# EN: And whose crane fell on my father?
+Vikas (angry): और मेरे बाबा पर क्रेन किसकी गिरी?
+# EN: (beat) ...I didn't know. I swear, I didn't know.
+Kabir (crying): (beat) ...मुझे नहीं पता था। क़सम से, नहीं पता था।

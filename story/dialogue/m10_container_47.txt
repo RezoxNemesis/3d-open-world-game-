@@ -1,0 +1,30 @@
+# Lumen City · Mission 10 · Container 47 (Bandar Port, night) — search the container stacks; armed guards for the first time
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Goon = LC Goon
+@Goon2 = LC Goon 2
+@Tide = LC Tide Bhosle
+
+# 1 · Meera on the phone, the port under crane floodlights
+# EN: The bolt boxes came off a ship from Container 47. The paperwork for it is inside the container itself.
+Meera (whispering): बोल्ट वाले डिब्बे कंटेनर सैंतालीस से उतरे थे। उसके कागज़ उसी कंटेनर के अंदर हैं।
+# EN: Forty-seven. In a port with forty thousand.
+Vikas (tired): सैंतालीस। उस पोर्ट में जहाँ चालीस हज़ार कंटेनर हैं।
+# EN: Row K, under crane six. And Vikas... they have guns tonight.
+Meera (nervous): रो के, क्रेन छह के नीचे। और विकास... आज उनके पास बंदूकें हैं।
+---
+# 2 · guard barks
+# EN: Tide-bhai said nobody comes near forty-seven tonight.
+Goon (serious): टाइड भाई बोले, आज रात सैंतालीस के पास कोई नहीं आएगा।
+# EN: Then why are you standing so close?
+Goon2 (laughing): तो तू इतने पास क्यों खड़ा है?
+# EN: There! On top of the containers! Shoot!
+Goon (shout): वहाँ! कंटेनरों के ऊपर! गोली चला!
+---
+# 3 · inside the container, a torch on the papers
+# EN: Varuna Infra... purchase order... "crane bolts, grade C, certify as grade A". Signed: A. Khanna.
+Vikas (slowly): वरुणा इंफ़्रा... ख़रीद आदेश... "क्रेन बोल्ट, ग्रेड सी, ग्रेड ए लिखकर देना"। दस्तख़त: ए. खन्ना।
+# EN: (over a megaphone, outside) Mechanic! You like opening boxes? Then I'll close this one with you in it!
+Tide (shout): मैकेनिक! डिब्बे खोलने का शौक़ है? तो ये डिब्बा तेरे साथ ही बंद करूँगा!
+# EN: Meera, I've got it. Now I just need to get out.
+Vikas (quickly): मीरा, मिल गया। अब बस बाहर निकलना है।

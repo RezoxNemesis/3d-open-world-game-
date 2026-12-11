@@ -1,0 +1,28 @@
+# Lumen City · Mission 11 · Crane Ghosts (Bandar Port, storm) — climb crane six in the wind and rain, find the faulty bolts
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Salim = LC Salim Chacha
+
+# 1 · the foot of crane six, monsoon wind
+# EN: Crane six is the same model as the one that fell in 2024. If the bolts are fake, the proof is at the top.
+Meera (nervous): क्रेन छह वैसी ही है जो दो हज़ार चौबीस में गिरी थी। बोल्ट नकली हैं तो सबूत ऊपर है।
+# EN: Sixty metres. In this wind.
+Vikas (tired): साठ मीटर। इस हवा में।
+# EN: (on the radio) Your father climbed that crane's brother once, to tie down a loose boom. In a storm worse than this.
+Salim (softly): तेरे बाबा एक बार इसी जैसी क्रेन पर चढ़े थे, ढीला बूम बाँधने। इससे बुरे तूफ़ान में।
+# EN: Then I know it can be done.
+Vikas (determined): फिर तो पता है कि हो सकता है।
+---
+# 2 · climbing barks
+# EN: The whole crane is swaying... hold on, hold on.
+Vikas (nervous): पूरी क्रेन हिल रही है... पकड़ के रख, पकड़ के रख।
+# EN: Vikas, the wind is gusting to ninety! Wait for the gap!
+Meera (scared): विकास, हवा नब्बे पर है! रुक के झोंका निकलने दे!
+---
+# 3 · the top, a torch on the joint plate
+# EN: Look at this. Grade C, painted to look like steel A. Half of them already cracked.
+Vikas (angry): ये देख। ग्रेड सी, ऊपर से ए जैसा रंग। आधे पहले से फटे हुए।
+# EN: Then it wasn't the storm in 2024.
+Meera (slowly): तो दो हज़ार चौबीस में तूफ़ान नहीं था।
+# EN: It was never the storm. (beat) It was a signature on a paper.
+Vikas (serious): कभी था ही नहीं। (beat) एक काग़ज़ पर एक दस्तख़त था।
