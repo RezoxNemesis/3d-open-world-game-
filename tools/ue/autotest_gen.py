@@ -31,8 +31,10 @@ def between(a, b, *body):
     return "(if (and (>= t %s) (< t %s))\n      %s)" % (a, b, "\n      ".join(body))
 
 
-def shot():
-    return '(Development|ExecuteConsoleCommand :Command "HighResShot 1280x720")'
+def shot(cmd="HighResShot 1280x720"):
+    """a screenshot for the visual checks; skipped with -noshots (perf runs: each shot renders an extra full frame,
+    a 150-300 ms hitch that is the test's own, not the game's)"""
+    return '(if (not (Utilities|HasLaunchOption "noshots")) (Development|ExecuteConsoleCommand :Command "%s"))' % cmd
 
 
 def log(tag):
@@ -74,7 +76,7 @@ def build():
         "  " + at(26, teleport_near(TCAR, 700.0)),
         "  " + between(26, 29.9, "(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation pawn) (Transformation|GetActorLocation (Actor|GetActorOfClass \"%s\"))))" % TCAR),
         "  " + at(27.0, shot()), "  " + at(28.6, shot()), "  " + at(29.7, shot()),
-        "  " + at(12, shot()), "  " + at(13.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'), "  " + at(90.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'), "  " + at(160.5, '(Development|ExecuteConsoleCommand :Command "Shot showui")'),
+        "  " + at(12, shot()), "  " + at(13.5, shot("Shot showui")), "  " + at(90.5, shot("Shot showui")), "  " + at(160.5, shot("Shot showui")),
         # walk cycle burst: 24 frames, 0.08 s apart, straight walk from behind (inspected as a clip)
         "  " + between(3.0, 5.4, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -8.0 0.0))', inj(MOVE, 1.0, 0.0)),
         ] + ["  " + at(round(3.2 + 0.05 * i, 2), '(Development|ExecuteConsoleCommand :Command "Shot")') for i in range(24)] + [

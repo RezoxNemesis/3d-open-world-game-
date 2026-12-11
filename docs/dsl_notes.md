@@ -22,3 +22,4 @@
 - Audio|Components|Audio|SetVolumeMultiplier exists twice (ambiguous, pin errors): use Class|AudioComponent|SetVolumeMultiplier :VolumeMultiplier.
 - Never set a SkyLight's intensity (or other render-state properties) every tick or every small step: each change
   rebuilds the proxy and does a full sky recapture (~1900 RDG passes, 150-300 ms render-thread hitch). Throttle it.
+- Autotest screenshots (HighResShot / Shot) each cost a 150-300 ms frame: perf runs must use -noshots, or the hitch count measures the test, not the game.
