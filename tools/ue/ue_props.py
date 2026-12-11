@@ -10,7 +10,7 @@ import unreal
 G = os.path.expanduser(os.environ.get('LUMEN_CITY_DATA', '~/Games/LumenNYC/game_data'))   # city.json + tiles (our own city: citybuild)
 MERGED = os.path.expanduser('~/Games/LumenNYC/game_data/ue_merged')                         # prop meshes (shared)
 # props that only belong in New York: left out of our own city
-INDIA_SKIP = ('subway_entrance', 'steam_stack', 'news_box', 'mailbox', 'meter', 'hydrant')
+INDIA_SKIP = ('subway_entrance', 'steam_stack', 'news_box', 'mailbox', 'meter', 'hydrant', 'bike_rack')
 at = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

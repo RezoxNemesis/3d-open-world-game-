@@ -354,7 +354,7 @@ json.dump({"elements": street_nodes + street_ways}, open(os.path.join(OUT, "stre
 json.dump({"elements": nodes + bld_ways}, open(os.path.join(OUT, "buildings.json"), "w"))
 la0, lo0 = unproj(X0, Y0)
 la1, lo1 = unproj(X1, Y1)
-json.dump({"lat_a": la0, "lat_b": la1, "lon_a": lo0, "lon_b": lo1, "landmarks": False}, open(os.path.join(OUT, "bbox.json"), "w"))
+json.dump({"lat_a": la0, "lat_b": la1, "lon_a": lo0, "lon_b": lo1, "landmarks": False, "india": True}, open(os.path.join(OUT, "bbox.json"), "w"))
 
 # ---------------------------------------------------------------- elevation grid (Terrarium tile pixels)
 Z = 14

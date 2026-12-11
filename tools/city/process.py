@@ -779,7 +779,10 @@ YELLOW = []
 log('paint pieces', len(paint))
 # zebra crossings on every arm of a junction
 zebra = []
+INDIA = os.path.isfile(f'{DATA}/bbox.json') and bool(json.load(open(f'{DATA}/bbox.json')).get('india'))
 for nid, (p, rad) in JR.items():
+    if INDIA and not any(x['k'] in ('primary', 'secondary', 'trunk', 'motorway') for x, _ in deg[nid]):
+        continue                     # our Indian city: crossings + signals only where a main road meets
     for rr, i in deg[nid]:
         c = list(rr['line'].coords)
         for j in (i - 1, i + 1):
