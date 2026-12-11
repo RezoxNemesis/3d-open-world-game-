@@ -61,7 +61,12 @@
       (bind (pt ok) (AI|Navigation|GetRandomReachablePointinRadius :Origin ploc :Radius 4500.0))
       ; never on the sea floor (the navmesh also covers it): only points above sea level (z 0)
       (bind (ptx pty ptz) (Math|Vector|BreakVector pt))
-      (if (and (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0)) (> ptz 60.0))
+      ; and not on the metro (viaduct, stations, coaches: actors tagged NoPeds), which the navmesh covers too
+      (bind (gh ghit) (Collision|LineTraceByChannel :Start (+ pt (Math|Vector|MakeVector 0.0 0.0 100.0))
+        :End (- pt (Math|Vector|MakeVector 0.0 0.0 300.0)) :TraceChannel "TraceTypeQuery1" :bTraceComplex false))
+      (bind (gh0 gh1 gh2 gh3 gh4 gh5 gh6 gh7 gh8 ghact gh10) (Collision|BreakHitResult gh))
+      (bind onmetro (and ghit (Actor|ActorHasTag :self ghact :Tag "NoPeds")))
+      (if (and (and (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0)) (> ptz 60.0)) (not onmetro))
         (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
           :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
           :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))

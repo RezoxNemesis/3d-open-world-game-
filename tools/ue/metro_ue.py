@@ -269,6 +269,7 @@ def run():
     bp, st = blueprint(meshes["SM_Metro_Coach"], route, stops)
     tr = EAS.spawn_actor_from_class(bp.generated_class(), route[0])
     tr.set_actor_label("Metro_Train"); tr.set_folder_path(FOLDER)
+    tag_metro()
     out = {"points": n, "length_m": (n - 1) * 5.0, "decks": len(decks), "columns": len(cols), "stations": sinfo,
            "graph": st, "rail_min": min(r - gg for r, gg in zip(rail, g)) / 100.0}
     # a spot in the middle coach when the train stands at Sky Central (the first stop): its floor, 3 m back
@@ -277,6 +278,16 @@ def run():
     json.dump(out, open(SPOTS, "w"), indent=1)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return out
+
+
+def tag_metro():
+    """every metro actor carries the NoPeds tag: BP_StreetLife never puts pedestrians on the viaduct or in a coach"""
+    n = 0
+    for a in EAS.get_all_level_actors():
+        if str(a.get_actor_label()).startswith("Metro_"):
+            a.tags = [unreal.Name("NoPeds")]
+            n += 1
+    return n
 
 
 def spots():
