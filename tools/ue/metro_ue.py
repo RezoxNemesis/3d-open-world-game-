@@ -158,7 +158,7 @@ def blueprint(coach, route, stops):
     bp = unreal.load_asset(BP)
     BT = importlib.import_module("editor_toolset.toolsets.blueprint").BlueprintTools
     have = [str(v) for v in BT.list_variables(bp)]
-    ARR = unreal.PinContainerType.ARRAY
+    ARR = importlib.import_module("editor_toolset.toolsets.blueprint").ContainerType.ARRAY
     for n, t in (("Route", "Vector"), ("Stops", "float")):
         if n not in have:
             BT.add_variable(bp, n, t, None, ARR)
