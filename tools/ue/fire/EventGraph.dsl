@@ -19,4 +19,4 @@
     (Audio|Components|Audio|Play :self (Variables|Default|GetCrackle) :StartTime 0.0))
   (if (and (< lv 0.02) (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetCrackle)))
     (Audio|Components|Audio|Stop :self (Variables|Default|GetCrackle)))
-  (Audio|Components|Audio|SetVolumeMultiplier :self (Variables|Default|GetCrackle) :NewVolumeMultiplier (Math|Float|Max(Float) lv 0.01)))
+  (Class|AudioComponent|SetVolumeMultiplier :self (Variables|Default|GetCrackle) :VolumeMultiplier (Math|Float|Max(Float) lv 0.01)))

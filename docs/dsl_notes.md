@@ -19,3 +19,4 @@
 - `select` is a pure node: BOTH branches are evaluated every time. Never guard an array read with select (index out of
   range warnings every frame); clamp the index (Math|Integer|Min(Integer) i (- len 1)) and let select zero the result.
 - An Actor already has a property called Role (network role): never name a Blueprint variable Role; the getter node will not exist.
+- Audio|Components|Audio|SetVolumeMultiplier exists twice (ambiguous, pin errors): use Class|AudioComponent|SetVolumeMultiplier :VolumeMultiplier.
