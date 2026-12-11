@@ -92,7 +92,7 @@ def build():
         "  " + at(77, '(Transformation|SetActorLocation :self (Game|GetPlayerCharacter 0) :NewLocation (Math|Transform|TransformLocation (Transformation|GetActorTransform (Actor|GetActorOfClass "%s")) (Math|Vector|MakeVector -280.0 -260.0 60.0)))' % TAXI),
         "  " + at(78.0, "(CallFunction|ToggleDrive)"),
         "  " + at(78.6, shot()), "  " + at(79.4, shot()), "  " + at(80.3, shot()), "  " + at(81.4, shot()),
-        "  " + between(83, 122, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.75)' % MVC,
+        "  " + between(85.5, 122, '(Game|Components|ChaosVehicleMovement|SetThrottleInput :self %s :Throttle 0.75)' % MVC,
                        '(Game|Components|ChaosVehicleMovement|SetSteeringInput :self %s :Steering %s)' % (MVC, steer)),
         "  " + at(88, shot()),
         "  " + at(92, "(Variables|Default|SetCamMode 1)"), "  " + at(95, shot()),
