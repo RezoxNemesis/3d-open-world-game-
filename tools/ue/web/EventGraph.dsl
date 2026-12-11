@@ -59,4 +59,4 @@
   (Rendering|SetVisibility :self (Variables|Default|GetLine) :bNewVisibility (> (Variables|Default|GetMode) 0))
   (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetLine)
     :NewLocation (+ wrist (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotfromZ seg) :bSweep false :bTeleport true)
-  (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale3D (Math|Vector|MakeVector 0.025 0.025 (/ (Math|Vector|VectorLength seg) 100.0))))
+  (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale (Math|Vector|MakeVector 0.025 0.025 (/ (Math|Vector|VectorLength seg) 100.0))))
