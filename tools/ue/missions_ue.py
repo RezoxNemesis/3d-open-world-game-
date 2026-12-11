@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN = range(10)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE = range(11)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -50,12 +50,12 @@ ACT1 = [
     ]},
     {"name": "BABLU'S SHORTCUTS", "start": JUNCTION, "steps": [
         (SAY, "m05_bablus_shortcuts_01", "m05_bablus_shortcuts_03", None, 0, ""),
-        (GOTO, 0, 0, "ROOF0", 500, "Follow Bablu over the roofs"),
-        (GOTO, 0, 0, "ROOF1", 500, "Follow Bablu over the roofs"),
+        (GUIDE, 0, 0, "ROOF0", 500, "Follow Bablu over the roofs"),
+        (GUIDE, 0, 0, "ROOF1", 500, "Follow Bablu over the roofs"),
         (SAY, "m05_bablus_shortcuts_04", "m05_bablus_shortcuts_06", None, 0, ""),
-        (GOTO, 0, 0, "ROOF2", 500, "Follow Bablu over the roofs"),
-        (GOTO, 0, 0, "ROOF3", 500, "Follow Bablu over the roofs"),
-        (GOTO, 0, 0, "ROOF4", 500, "Reach Bablu's water-tank room"),
+        (GUIDE, 0, 0, "ROOF2", 500, "Follow Bablu over the roofs"),
+        (GUIDE, 0, 0, "ROOF3", 500, "Follow Bablu over the roofs"),
+        (GUIDE, 0, 0, "ROOF4", 500, "Reach Bablu's water-tank room"),
         (SAY, "m05_bablus_shortcuts_07", "m05_bablus_shortcuts_10", None, 0, ""),
     ]},
     {"name": "NIGHT SHIFT", "start": QUAY_SALIM, "steps": [
@@ -149,11 +149,12 @@ def blueprint():
         if n not in have:
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
-                 ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float")):
+                 ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool")):
         if n not in have:
             BT.add_variable(bp, n, t)
-    if "Rescue" not in have:
-        BT.add_object_variable(bp, "Rescue", unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class())
+    for n in ("Rescue", "Guide"):
+        if n not in have:
+            BT.add_object_variable(bp, n, unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class())
     if not [x for x in BT.list_graphs(bp) if x.get_name() == "NextStep"]:
         BT.add_function_graph(bp, "NextStep")
     BT.compile_blueprint(bp)

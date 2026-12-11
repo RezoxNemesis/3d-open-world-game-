@@ -13,6 +13,7 @@
 ;            20 s after the last cop was within 40 m)
 ;   8 TIME   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
 ;   9 RAIN   rain to SA percent at once (BP_TimeOfDay RainTarget/RainNow; the weather cycle takes over later)
+;  10 GUIDE  like GOTO, but a guide (Bablu) waits at SLoc: spawned once, then moved ahead to each next GUIDE point
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
 (event EventBeginPlay
   (Variables|Default|SetActive -1)
@@ -116,6 +117,20 @@
       (if (== ty 8)
         (Class|BPTimeOfDay|SetHours :self (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C") :Hours (Math|Conversions|ToFloat(Integer) sa))
         (CallFunction|NextStep))
+      (if (== ty 10)
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (if (not (Variables|Default|GetGuideOn))
+            (Variables|Default|SetGuideOn true)
+            (Variables|Default|SetGuide (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)))
+              :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
+          (Transformation|SetActorLocation :self (Variables|Default|GetGuide) :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)) :bSweep false :bTeleport true)
+          (Class|BPCivilian|SetNextMove :self (Variables|Default|GetGuide) :NextMove 1000000000.0))
+        (if (Utilities|HasLaunchOption "misstest")
+          (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
+        (if (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
+          (CallFunction|NextStep)))
       (if (== ty 9)
         (bind tod (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C"))
         (Class|BPTimeOfDay|SetRainTarget :self tod :RainTarget (/ (Math|Conversions|ToFloat(Integer) sa) 100.0))
