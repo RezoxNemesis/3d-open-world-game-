@@ -101,11 +101,11 @@ if ((style != 0 || ground_floor) && win < 0.5 && frame < 0.5) {
 	float age = 0.25 + 0.75 * L.h21(float2(seed * 31.0, 7.0));
 	float sx = L.vnoise(float2(uv.x * 2.2, seed * 50.0));
 	float run = L.vnoise(float2(uv.x * 2.2 + 13.0, uv.y * 0.12 + seed * 9.0));
-	float streak = smoothstep(0.55, 0.85, sx) * (0.4 + 0.6 * run);
+	float streak = smoothstep(0.45, 0.8, sx) * (0.4 + 0.6 * run);
 	float mould = smoothstep(0.5, 0.8, L.vnoise(uv * float2(0.18, 0.3) + seed * 21.0));
 	float base = 1.0 - smoothstep(0.0, 1.4, uv.y);
-	float g = saturate(age * (0.5 * streak + 0.45 * mould + 0.55 * base));
-	alb = lerp(alb, alb * float3(0.46, 0.48, 0.44), g);
+	float g = saturate(age * (0.95 * streak + 0.8 * mould + 0.9 * base));
+	alb = lerp(alb, alb * float3(0.36, 0.38, 0.33), g);
 	rough = lerp(rough, 0.95, age * mould);
 }
 if (win > 0.5 && frame < 0.5) {
