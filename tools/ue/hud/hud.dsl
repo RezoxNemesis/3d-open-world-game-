@@ -92,13 +92,15 @@
           (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.45) :ScreenX (* 24.0 ui) :ScreenY (* 24.0 ui) :ScreenW (* 520.0 ui) :ScreenH (* 40.0 ui))
           (HUD|DrawText :self self :Text otx :TextColor (Math|Color|MakeColor 1.0 0.86 0.3 1.0) :ScreenX (* 36.0 ui) :ScreenY (* 32.0 ui) :Scale (* 1.5 ui)))))
     (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPMission|GetBannerUntil :self mis))
-      (bind (bw bh) (HUD|GetTextSize :self self :Text (Class|BPMission|GetBanner :self mis) :Scale (* 3.4 ui)))
+      (bind bw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPMission|GetBanner :self mis))) (* 7.2 (* 3.4 ui))))
       (HUD|DrawText :self self :Text (Class|BPMission|GetBanner :self mis) :TextColor (Math|Color|MakeColor 1.0 0.8 0.15 1.0) :ScreenX (/ (- SizeX bw) 2.0) :ScreenY (* 0.26 SizeY) :Scale (* 3.4 ui))))
   ; subtitles: the line BP_Dialogue is playing (speaker: English), centred low on the screen on a dark band
   (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
   (if (Utilities|IsValid dlg)
     (if (< (Utilities|Time|GetGameTimeinSeconds) (Class|BPDialogue|GetSubUntil :self dlg))
-      (bind (tw th) (HUD|GetTextSize :self self :Text (Class|BPDialogue|GetSub :self dlg) :Scale (* 1.6 ui)))
+      ; width estimated from the length (the engine font is about 7 px per character at scale 1)
+      (bind tw (* (Math|Conversions|ToFloat(Integer) (Utilities|String|Len (Class|BPDialogue|GetSub :self dlg))) (* 7.2 (* 1.6 ui))))
+      (bind th (* 22.0 (* 1.6 ui)))
       (HUD|DrawRect :self self :RectColor (Math|Color|MakeColor 0.0 0.0 0.0 0.55) :ScreenX (- (/ (- SizeX tw) 2.0) (* 14.0 ui)) :ScreenY (- SizeY (* 170.0 ui)) :ScreenW (+ tw (* 28.0 ui)) :ScreenH (+ th (* 12.0 ui)))
       (HUD|DrawText :self self :Text (Class|BPDialogue|GetSub :self dlg) :TextColor (Math|Color|MakeColor 1.0 1.0 0.92 1.0) :ScreenX (/ (- SizeX tw) 2.0) :ScreenY (- SizeY (* 164.0 ui)) :Scale (* 1.6 ui))))
   ; speed when the pawn is not on foot (last: the boat cast below ends the flow). Boats move themselves (no
