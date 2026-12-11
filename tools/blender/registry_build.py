@@ -407,7 +407,7 @@ for z in (3.3, H1 + 2.9, H2 + 2.9):
 
 # mission spots (building metres): the file on the reading table; guard posts (gate x2, hall, upstairs landing)
 INFO["file_spot"] = [13.8, 7.0, H2 + 0.03]
-INFO["guards"] = [[L + 1.2, 11.0, 0.0, 180.0], [L + 1.2, 19.0, 0.0, 180.0], [12.5, 15.0, 0.03, 0.0], [11.0, 17.0, H1 + 0.03, 200.0], [12.0, 12.0, H2 + 0.03, 120.0]]
+INFO["guards"] = [[L + 1.2, 11.0, 0.0, 0.0], [L + 1.2, 19.0, 0.0, 0.0], [12.5, 15.0, 0.03, 0.0], [11.0, 17.0, H1 + 0.03, 200.0], [12.0, 12.0, H2 + 0.03, 120.0]]
 INFO["entrance"] = [L + 2.5, W / 2, 0.0]
 
 o = S.finish(); export(o, OUT)
