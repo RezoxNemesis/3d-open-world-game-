@@ -9,7 +9,7 @@
   (bind hp (Transformation|GetActorLocation :self pawn))
   (bind cam (Game|GetPlayerCameraManager 0))
   (bind cl (Camera|GetCameraLocation :self cam))
-  (bind fwd (Math|Rotator|GetForwardVector (Camera|GetCameraRotation :self cam)))
+  (bind fwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation :self cam)))
   (bind wrist (+ hp (Math|Vector|MakeVector 0.0 0.0 55.0)))
   ; release: the line drops, the swing's speed carries on with a small lift
   (if (and (== (Variables|Default|GetMode) 1) (or (not onfoot) (not (Game|Player|IsInputKeyDown pc "E"))))
@@ -46,7 +46,7 @@
     (if (> dl (Variables|Default|GetRopeLen))
       (bind n (Math|Vector|Normalize dv))
       (bind v (Transformation|GetVelocity hero))
-      (bind vr (Math|Vector|Dot v n))
+      (bind vr (Math|Vector|DotProduct v n))
       (Character|LaunchCharacter :self hero
         :LaunchVelocity (- (- v (* n (Math|Float|Max(Float) vr 0.0))) (* n (* (- dl (Variables|Default|GetRopeLen)) 6.0)))
         :bXYOverride true :bZOverride true)))
@@ -58,5 +58,5 @@
   (bind seg (- (Variables|Default|GetAnchor) wrist))
   (Rendering|SetVisibility :self (Variables|Default|GetLine) :bNewVisibility (> (Variables|Default|GetMode) 0))
   (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetLine)
-    :NewLocation (+ wrist (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotFromZ seg) :bSweep false :bTeleport true)
+    :NewLocation (+ wrist (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotfromZ seg) :bSweep false :bTeleport true)
   (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale3D (Math|Vector|MakeVector 0.025 0.025 (/ (Math|Vector|VectorLength seg) 100.0))))
