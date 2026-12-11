@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE = range(15)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB = range(16)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -145,6 +145,15 @@ ACT2 = [
         (FIGHT, 5, 0, "C47", 0, "Tide's men are closing in - fight your way out"),
         (ESCAPE, 2, 0, None, 0, "Get out of the port"),
     ]},
+    {"name": "CRANE GHOSTS", "start": "CRANE6_FOOT", "steps": [
+        (TIME, 22, 0, None, 0, ""),
+        (RAIN, 100, 0, None, 0, ""),
+        (SAY, "m11_crane_ghosts_01", "m11_crane_ghosts_04", None, 0, ""),
+        (CLIMB, "m11_crane_ghosts_05", "m11_crane_ghosts_06", "CRANE6_BEAM", 600,
+         "Climb crane six - web up to the boom"),
+        (CLIMB, -1, -1, "CRANE6_TOP", 350, "Up the A-frame to the top joint - hold on in the gusts"),
+        (SAY, "m11_crane_ghosts_07", "m11_crane_ghosts_09", None, 0, ""),
+    ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
         (FIRE, 1, 0, AAI_SPOT, 0, ""),
@@ -261,7 +270,8 @@ def blueprint():
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
                  ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool"),
-                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int"), ("RaceEnd", "float")):
+                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int"), ("RaceEnd", "float"),
+                 ("GustT", "float"), ("GustN", "int")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for n in ("Rescue", "Guide"):
@@ -295,10 +305,15 @@ def fill(bp, missions=None):
     if port:
         spots["C47"] = tuple(port["c47_door"])
         spots["PORT_GATE"] = tuple(port["gate"])
+        spots["CRANE6_FOOT"] = tuple(port["crane6_foot"])
+        spots["CRANE6_BEAM"] = tuple(port["crane6_beam"])
+        spots["CRANE6_TOP"] = tuple(port["crane6_top"])
         GL += [unreal.Vector(*g[:3]) for g in port["guards"]]
         GY += [float(g[3]) for g in port["guards"]]
     for m in missions:
         st0 = m["start"]
+        if isinstance(st0, str):
+            st0 = spots[st0]
         if isinstance(st0, tuple) and st0 and st0[0] == "DRIVE":
             st0 = find_roof(st0[1], st0[2], top=6000.0)
         MS.append(len(ST)); MN.append(m["name"]); ML.append(V(st0))

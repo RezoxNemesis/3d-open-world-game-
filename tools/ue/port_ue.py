@@ -197,6 +197,11 @@ def run():
             lc.set_editor_property("cast_shadows", False)
             k += 1
     out["masts"] = k
+    # crane six (the story's number: Port_Crane1, painted 6): its foot on the apron, the boom top and the A-frame top
+    c6y = 260.0
+    out["crane6_foot"] = tuple(W(PW - 36.0, c6y - 14.0, 0.1).to_tuple())
+    out["crane6_beam"] = tuple(W(PW - 18.0, c6y + 3.2, 42.0 + 1.0 + 1.4).to_tuple())
+    out["crane6_top"] = tuple(W(PW - 30.0 + 30.0 * 0.45, c6y, 42.0 + 20.0 + 1.3).to_tuple())
     out["gate"] = tuple(W(5.0, 50.0, 0.1).to_tuple())
     # Tide's men around 47 (SNEAK posts): two on the lane in front of its door, one at each end of the block,
     # one on the crane lane behind it; yaw = the way each one faces (UE degrees)

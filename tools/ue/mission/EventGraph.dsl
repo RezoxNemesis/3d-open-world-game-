@@ -11,6 +11,8 @@
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
 ;  13 CHECK  a race checkpoint: reach SLoc within SRad; SA > 0 on the first one starts the clock (SA seconds for the
 ;            whole run) and Zoya's car (BP_Rival); out of time or Zoya home first -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
+;  15 CLIMB  reach SLoc within SRad in 3D (up a crane, a tower) while storm gusts shove Vikas sideways every 4-7 s;
+;           the first gust: bark SA, the third: bark SB
 ;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat, 3 Syndicate truck; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
@@ -72,7 +74,7 @@
       ; launch option -misstest: the missions play themselves (test runs): targets are reached by teleport, the bike
       ; is mounted, a fight's men are removed after 2 s, and each line waits 0.3 s instead of its full length
       (if (Utilities|HasLaunchOption "misstest")
-        (if (or (or (or (== ty 1) (== ty 2)) (and (== ty 13) (not (Utilities|HasLaunchOption "racetest")))) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
+        (if (or (or (or (or (== ty 1) (== ty 2)) (== ty 15)) (and (== ty 13) (not (Utilities|HasLaunchOption "racetest")))) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
         (if (and (and (== ty 3) onfoot) (> (- now (Variables|Default|GetStepT)) 0.5))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 160.0 0.0 120.0)) :bSweep false :bTeleport true)
@@ -101,6 +103,25 @@
           (CallFunction|NextStep)))
       (if (== ty 2)
         (if (and (not onfoot) (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st)))
+          (CallFunction|NextStep)))
+      (if (== ty 15)
+        ; storm gusts while climbing: a new step restarts the gust clock
+        (if (< (Variables|Default|GetGustT) (Variables|Default|GetStepT))
+          (Variables|Default|SetGustT (+ (Variables|Default|GetStepT) 3.0))
+          (Variables|Default|SetGustN 0))
+        (if (and (> now (Variables|Default|GetGustT)) onfoot)
+          (Variables|Default|SetGustT (+ now (Math|Random|RandomFloatinRange 4.0 7.0)))
+          (bind gn (+ (Variables|Default|GetGustN) 1))
+          (Variables|Default|SetGustN gn)
+          (if (== gn 1)
+            (Class|BPDialogue|Say :self dlg :I sa))
+          (if (== gn 3)
+            (Class|BPDialogue|Say :self dlg :I (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st)))
+          (bind gch (Utilities|Casting|CastToCharacter pawn)
+            (:then
+              (Character|LaunchCharacter :self gch :LaunchVelocity (Math|Vector|MakeVector (Math|Random|RandomFloatinRange 250.0 420.0) (Math|Random|RandomFloatinRange -150.0 150.0) 40.0)
+                :bXYOverride false :bZOverride false))))
+        (if (< (Math|Vector|VectorLength dv) (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
           (CallFunction|NextStep)))
       (if (== ty 3)
         (if (not onfoot)
