@@ -12,3 +12,5 @@ $MEMCAP "$HOME/UnrealEngine/5.8.4/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRu
   -platform=Linux -clientconfig=Development -build -cook -iterate -stage -pak -archive -archivedirectory="$OUT" \
   -noP4 -utf8output -unattended > "$OUT/package.log" 2>&1
 tail -3 "$OUT/package.log"
+# (if a run stalls at "Reading oplog from http://[::1]:8558": the zenserver had exited - kill the run and start it
+#  again, the cook relaunches zen; seen 11 Dec 2026)
