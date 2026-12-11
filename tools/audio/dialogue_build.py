@@ -31,7 +31,12 @@ def parse(path):
         if l.startswith("## "):
             group = l[3:].split("—")[0].strip(); continue
         if l.startswith("# EN:"):
-            en = l[5:].strip(); continue
+            en = l[5:].strip()
+            # stage directions are for the voice, not the subtitle: "(beat)", "(on the phone)", "(to Vikas)" go;
+            # a line that is only a sound ("(gasps)") keeps it
+            bare = re.sub(r"\s*\([^)]*\)\s*", " ", en).strip()
+            en = re.sub(r"\s{2,}", " ", bare) if bare else en
+            continue
         if not l.strip() or l.startswith("#") or l.startswith("//") or l.startswith("@") or l.strip() == "---":
             continue
         m = LINE.match(l)
