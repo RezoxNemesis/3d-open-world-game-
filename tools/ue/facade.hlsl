@@ -95,6 +95,19 @@ if (ground_floor) {
 	alb *= lerp(1.0, 0.85, step(x0, f.x) * step(f.x, 1.0 - x0) * step(f.y, y0) * (1.0 - f.y / y0) * 0.8);
 	rough = style == 2 ? 0.88 : 0.8;
 }
+// Mumbai weathering on the walls (not the glass towers): long monsoon streaks running down from sills and the roof
+// line, soft grey-green mould patches, a splash band at street level. Each building its own age (some freshly painted).
+if ((style != 0 || ground_floor) && win < 0.5 && frame < 0.5) {
+	float age = 0.25 + 0.75 * L.h21(float2(seed * 31.0, 7.0));
+	float sx = L.vnoise(float2(uv.x * 2.2, seed * 50.0));
+	float run = L.vnoise(float2(uv.x * 2.2 + 13.0, uv.y * 0.12 + seed * 9.0));
+	float streak = smoothstep(0.55, 0.85, sx) * (0.4 + 0.6 * run);
+	float mould = smoothstep(0.5, 0.8, L.vnoise(uv * float2(0.18, 0.3) + seed * 21.0));
+	float base = 1.0 - smoothstep(0.0, 1.4, uv.y);
+	float g = saturate(age * (0.5 * streak + 0.45 * mould + 0.55 * base));
+	alb = lerp(alb, alb * float3(0.46, 0.48, 0.44), g);
+	rough = lerp(rough, 0.95, age * mould);
+}
 if (win > 0.5 && frame < 0.5) {
 	float2 wf = ground_floor ? f : (style == 0 ? float2(f.x, (f.y - 0.16) / 0.84) : float2((f.x - 0.25) / 0.5, (f.y - 0.28) / 0.56));
 	float3 inside = L.room(clamp(wf, 0.0, 1.0), vt, rs, lit);

@@ -160,3 +160,16 @@ def build_all(only_facade=False):
     F('Facade_Brick', 2, 3.2, 2.2, 'brick_d', 'brick_n', 0.5)
     F('Facade_Concrete', 3, 3.5, 2.5, 'k_precast_d', 'k_precast_n', 0.5)
     return 'materials ok'
+
+
+def update_facade_code():
+    """swap the facade.hlsl code into the existing M_Facade's Custom node (keeps the MI_Facade_* instances' parent)"""
+    m = unreal.load_asset(f'{MAT}/M_Facade')
+    code = open(f'{REPO}/tools/ue/facade.hlsl').read()
+    code = '\n'.join(l for l in code.split('\n') if not l.startswith('//'))
+    n = 0
+    for c in unreal.ObjectIterator(unreal.MaterialExpressionCustom):
+        if c.get_outer() == m or (c.get_outer() and c.get_outer().get_outer() == m):
+            c.set_editor_property('code', code); n += 1
+    mel.recompile_material(m); eal.save_asset(f'{MAT}/M_Facade')
+    return n
