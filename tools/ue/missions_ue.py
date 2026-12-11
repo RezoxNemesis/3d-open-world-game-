@@ -178,7 +178,7 @@ def blueprint():
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
                  ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool"),
-                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float")):
+                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for n in ("Rescue", "Guide"):

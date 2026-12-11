@@ -12,7 +12,7 @@ def install():
     importlib.reload(install_dsl)
     bp = unreal.load_asset(CIV)
     have = [str(v) for v in BT.list_variables(bp)]
-    for n, t in (("Heading", "float"), ("Pace", "float")):
+    for n, t in (("Heading", "float"), ("Pace", "float"), ("Role", "int")):
         if n not in have:
             BT.add_variable(bp, n, t)
     BT.compile_blueprint(bp)
