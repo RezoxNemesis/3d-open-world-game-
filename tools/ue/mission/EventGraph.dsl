@@ -20,7 +20,13 @@
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
 (event EventBeginPlay
   (Variables|Default|SetActive -1)
-  (Variables|Default|SetSayI -1))
+  (Variables|Default|SetSayI -1)
+  ; the first ~6 s after the city loads stutter while it streams in: start black and fade in once it has settled
+  ; (-nofade: test runs that record from the first frame)
+  (if (not (Utilities|HasLaunchOption "nofade"))
+    (CameraFades|StartCameraFade :self (Game|GetPlayerCameraManager 0) :FromAlpha 1.0 :ToAlpha 1.0 :Duration 0.0 :bHoldWhenFinished true)
+    (Utilities|FlowControl|Delay 6.0)
+    (CameraFades|StartCameraFade :self (Game|GetPlayerCameraManager 0) :FromAlpha 1.0 :ToAlpha 0.0 :Duration 1.5 :bHoldWhenFinished false)))
 
 (event EventTick (DeltaSeconds)
   (bind now (Utilities|Time|GetGameTimeinSeconds))
