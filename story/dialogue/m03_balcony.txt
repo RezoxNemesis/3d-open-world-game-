@@ -1,0 +1,36 @@
+# Lumen City · Mission 3 · Balcony (Gully Bazaar, monsoon rain) — first public web pull, timed rescue
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Auntie = LC Auntie
+@Bablu = LC Bablu
+@Child = LC Child
+
+# 1 · rain, a crack, the old chawl's third-floor balcony sags
+# EN: The balcony! Sharma-ji's little one is up there!
+Auntie (scared): बालकनी! शर्मा जी की छोटी ऊपर है!
+# EN: The ladder won't reach! The fire brigade is stuck in traffic!
+Bablu (very scared): सीढ़ी नहीं पहुँचेगी! फ़ायर ब्रिगेड ट्रैफ़िक में फँसी है!
+# EN: (to himself) Not like this. Not again.
+Vikas (whisper): ऐसे नहीं... फिर से नहीं।
+---
+# 2 · Vikas lifts his wrist; Meera, filming from the chai stall, sees it
+# EN: Vikas? What's that on your hand?
+Meera (surprised): विकास? ये तेरे हाथ पे क्या है?
+# EN: Something I made for a day like this. Hope it works.
+Vikas (serious): ऐसे ही दिन के लिए बनाया था। (beat) उम्मीद है चलेगा।
+# EN: Don't look down! Look at me! Hold my hand!
+Vikas (shout): नीचे मत देख! मेरी तरफ़ देख! हाथ पकड़!
+# EN: Bhaiya... I'm scared...
+Child (scared): भैया... डर लग रहा है...
+# EN: Me too. Now hold on — one, two...
+Vikas (calm): मुझे भी। अब पकड़... एक... दो...
+---
+# 3 · the balcony falls; the web pulls them both across the lane; the crowd erupts
+# EN: Did you all see that? A web! A real web!
+Bablu (very excited): देखा? देखा सबने? जाल! असली जाल!
+# EN: You're mad. Completely mad. (laughs) And I got all of it on camera.
+Meera (laughing): तू पागल है। पूरा पागल। (laughs) और मेरे कैमरे में सब आ गया।
+# EN: Meera... delete it.
+Vikas (pleading): मीरा... डिलीट कर।
+# EN: Not a chance. The city needs to see this.
+Meera (confident): सवाल ही नहीं। शहर को ये देखना चाहिए।

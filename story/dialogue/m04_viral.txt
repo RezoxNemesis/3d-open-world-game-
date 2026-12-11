@@ -1,0 +1,28 @@
+# Lumen City · Mission 4 · Viral (Gully Bazaar rooftops) — police drones, Sood's men, web swinging, losing heat
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Sood = LC Sood
+@Cop = LC Cop
+@Bablu = LC Bablu
+
+# 1 · a news screen in a chai stall; Sood on TV
+# EN: A masked vigilante is not a hero. He is a criminal. We will find him.
+Sood (serious): नक़ाब पहनकर क़ानून हाथ में लेने वाला हीरो नहीं, मुजरिम है। हम उसे ढूँढ निकालेंगे।
+# EN: Two million views overnight. They're calling you the "Bazaar Spider".
+Meera (excited): रातोंरात बीस लाख व्यूज़। लोग तुझे "बाज़ार स्पाइडर" बोल रहे हैं।
+# EN: I don't even like spiders.
+Vikas (sarcastic): मुझे तो मकड़ियाँ पसंद भी नहीं।
+---
+# 2 · drones over the rooftops; police at the lane mouth
+# EN: Target on the roof! Cut him off from the east side!
+Cop (shout): छत पर है! पूरब की तरफ़ से घेरो!
+# EN: Bhai, left! The blue water tank, then the temple wall — they can't follow you there!
+Bablu (quickly): भाई, बाएँ! नीली टंकी, फिर मंदिर की दीवार — वहाँ ये नहीं आ पाएँगे!
+# EN: Bablu, how do you know every roof in this city?
+Vikas (curious): बबलू, तुझे इस शहर की हर छत कैसे पता?
+# EN: Kites, bhai. Twelve years of chasing kites.
+Bablu (laughing): पतंग, भाई। बारह साल से पतंग लूट रहा हूँ।
+---
+# 3 · heat lost
+# EN: They've lost you. Come to the press office — and change that shirt, the whole city knows it now.
+Meera (relieved): तुझे खो दिया उन्होंने। प्रेस ऑफ़िस आ जा — और वो शर्ट बदल, अब पूरा शहर पहचानता है।

@@ -1,0 +1,30 @@
+# Lumen City · Mission 6 · Night Shift (Koliwada sea wall) — Syndicate tries to burn the boats; boats, swimming, water fights
+@Vikas = LC Vikas
+@Salim = LC Salim Chacha
+@Aai = LC Aai
+@Tide = LC Tide Bhosle
+@Goon = LC Goon
+
+# 1 · midnight, a boat horn, a fire on the jetty
+# EN: Vikas! The boats! They're pouring petrol on the boats!
+Salim (shout): विकास! नावें! नावों पर पेट्रोल डाल रहे हैं!
+# EN: Aai, get everyone to the temple steps. Now.
+Vikas (serious): आई, सबको मंदिर की सीढ़ियों पर ले जा। अभी।
+# EN: Come back alive. Do you hear me? Alive.
+Aai (pleading): ज़िंदा वापस आना। सुना? ज़िंदा।
+---
+# 2 · Tide's voice from a speedboat megaphone
+# EN: Mechanic! You fixed my men's faces. Now let's see you fix the sea.
+Tide (mysterious): मैकेनिक! मेरे लड़कों के चेहरे तो ठीक कर दिए। अब समंदर ठीक करके दिखा।
+# EN: Throw him in! Let the tide take him!
+Goon (angry): फेंको इसे पानी में! ज्वार ले जाएगा!
+# EN: Bad idea. I grew up in this water.
+Vikas (confident): ग़लत आइडिया। मैं इसी पानी में बड़ा हुआ हूँ।
+---
+# 3 · the fire out, boats saved, Salim on the jetty
+# EN: Your father put out a fire on this same jetty, twenty years ago. Same stubborn face.
+Salim (softly): बीस साल पहले तेरे बाबा ने इसी जेट्टी पर ऐसी ही आग बुझाई थी। वही ज़िद्दी चेहरा।
+# EN: Then why does it feel like I'm losing, Chacha?
+Vikas (sad): फिर ऐसा क्यों लग रहा है कि मैं हार रहा हूँ, चाचा?
+# EN: Because you're fighting the hands. Find the head.
+Salim (serious): क्योंकि तू हाथों से लड़ रहा है। सिर ढूँढ।

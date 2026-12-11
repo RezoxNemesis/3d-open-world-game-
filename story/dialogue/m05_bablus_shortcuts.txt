@@ -1,0 +1,28 @@
+# Lumen City · Mission 5 · Bablu's Shortcuts (rooftops) — follow Bablu, unlock fast routes and the side-job board
+@Vikas = LC Vikas
+@Bablu = LC Bablu
+@Auntie = LC Auntie
+
+# EN: Rule one: never land on Pinto-uncle's tin roof. He has a stick.
+Bablu (confident): पहला रूल: पिंटो अंकल की टीन वाली छत पर कभी मत कूदना। उनके पास डंडा है।
+# EN: And rule two?
+Vikas (curious): और दूसरा रूल?
+# EN: Rule two: keep up! (laughs)
+Bablu (laughing): दूसरा रूल: पीछे मत रहना! (laughs)
+---
+# EN: Again? Bablu! Those are my saris on that line!
+Auntie (angry): फिर से? बबलू! वो मेरी साड़ियाँ सूख रही हैं!
+# EN: Sorry auntie! He's the Bazaar Spider, he's helping!
+Bablu (quickly): सॉरी आंटी! ये बाज़ार स्पाइडर है, मदद कर रहा है!
+# EN: I'm not helping. I'm being chased by a fifteen-year-old.
+Vikas (tired): मदद नहीं कर रहा। पंद्रह साल का लड़का मुझे दौड़ा रहा है।
+---
+# 2 · the board in the old water-tank room
+# EN: This is my board. Lost goats, late tiffins, a scooter that won't start... jobs, bhai. You get money, I get ten percent.
+Bablu (excited): ये मेरा बोर्ड है। खोई बकरी, लेट टिफ़िन, स्कूटर जो स्टार्ट नहीं होता... काम, भाई। पैसा तेरा, दस टका मेरा।
+# EN: Five.
+Vikas (calm): पाँच।
+# EN: Eight, and I don't tell Aai you came home at three.
+Bablu (sarcastic): आठ, और मैं आई को नहीं बताऊँगा कि तू तीन बजे घर आया।
+# EN: ...Eight.
+Vikas (sighs): (sighs) ...आठ।

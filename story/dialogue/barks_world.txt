@@ -1,0 +1,88 @@
+# Lumen City · open-world barks. One line = one clip. The game picks a random line from the event's group,
+# from the nearest NPC of the right kind (voice per speaker). Group = the "##" heading. English subtitle on the # EN line.
+@Cop = LC Cop
+@Man = LC Vendor
+@Woman = LC Woman
+@Auntie = LC Auntie
+@Goon = LC Goon
+@Goon2 = LC Goon 2
+@Driver = LC Goon 2
+@Vikas = LC Vikas
+
+## police_heat1 — a cop saw a crime
+# EN: Hey! Stop right there!
+Cop (shout): ऐ! वहीं रुक!
+# EN: Police! Don't move!
+Cop (shout): पुलिस! हिलना मत!
+# EN: Did you think nobody was watching?
+Cop (angry): सोचा कोई देख नहीं रहा?
+## police_heat3 — chase
+# EN: Control, suspect heading toward the bazaar, send backup!
+Cop (quickly): कंट्रोल, संदिग्ध बाज़ार की तरफ़ जा रहा है, बैकअप भेजो!
+# EN: Block the road! Block it!
+Cop (shout): रास्ता बंद करो! बंद करो!
+# EN: He's on the roofs again!
+Cop (angry): फिर से छतों पर है!
+## police_lost — heat gone
+# EN: Lost him. Damn it.
+Cop (tired): हाथ से निकल गया। धत्।
+# EN: Search the lanes, he can't have gone far.
+Cop (serious): गलियाँ छानो, दूर नहीं गया होगा।
+## crash — a car hits something
+# EN: Are you blind? Look at my bumper!
+Driver (angry): अंधा है क्या? मेरा बम्पर देख!
+# EN: Insurance! Who's paying for this?
+Driver (angry): इंश्योरेंस! अब ये कौन भरेगा?
+# EN: Brother, call an ambulance!
+Man (scared): भाई, एम्बुलेंस बुलाओ!
+## fight_crowd — people gathering round a fight
+# EN: Fight! There's a fight!
+Man (excited): झगड़ा! झगड़ा हो रहा है!
+# EN: Someone stop them!
+Woman (scared): कोई रोको इन्हें!
+# EN: Film it, film it!
+Man (laughing): वीडियो बना, वीडियो बना!
+## shove — the hero bumps a pedestrian
+# EN: Watch where you're going!
+Man (a bit angry): देख के चल!
+# EN: Excuse me? Manners, please.
+Woman (sarcastic): माफ़ कीजिए? थोड़ी तमीज़।
+# EN: Oho, the hero's in a hurry.
+Auntie (sarcastic): ओहो, हीरो जल्दी में है।
+## gun_panic — shots fired
+# EN: Run! He's got a gun!
+Man (very scared): भागो! इसके पास बंदूक है!
+# EN: Children, inside! Inside!
+Auntie (screams): बच्चों, अंदर! अंदर!
+## rain_start
+# EN: Here it comes. Grab the clothes off the line!
+Auntie (quickly): आ गई बारिश! रस्सी से कपड़े उतारो!
+# EN: Again? The whole road will be a river in an hour.
+Man (tired): फिर से? एक घंटे में पूरी सड़क नदी बन जाएगी।
+## vendor_idle
+# EN: Fresh! Fresh! Pomfret, surmai, bombil!
+Man (shout): ताज़ा! ताज़ा! पापलेट, सुरमई, बंबील!
+# EN: Two cuttings for ten rupees! Hot chai!
+Man (shout): दस रुपये में दो कटिंग! गरम चाय!
+# EN: Bhaiya, best price for you, just look once!
+Man (excited): भैया, आपके लिए बेस्ट रेट, बस एक बार देखो!
+## auto_driver — hailing / refusing
+# EN: Meter? The meter's broken today, boss.
+Driver (sarcastic): मीटर? आज मीटर ख़राब है, साहब।
+# EN: Not going that side. Too much traffic.
+Driver (tired): उस तरफ़ नहीं जाऊँगा। बहुत ट्रैफ़िक है।
+## hero_recognised — after "Viral"
+# EN: That's him! The Bazaar Spider!
+Woman (excited): वही है! बाज़ार स्पाइडर!
+# EN: Bhai, one selfie please!
+Man (excited): भाई, एक सेल्फ़ी प्लीज़!
+## goon_threat — Syndicate men in their turf
+# EN: Wrong lane, hero.
+Goon (mysterious): ग़लत गली में आ गया, हीरो।
+# EN: Tide-bhai sends his regards.
+Goon2 (sarcastic): टाइड भाई ने सलाम भेजा है।
+## hero_quips — Vikas, random after a fight or stunt
+# EN: Still works. Barely.
+Vikas (tired): अभी भी चलता है। बस थोड़ा सा।
+# EN: Note to self: more grip on the left glove.
+Vikas (calm): याद रखना: बाएँ दस्ताने में ग्रिप बढ़ानी है।

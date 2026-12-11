@@ -1,0 +1,31 @@
+# Lumen City · Mission 7 · Paper Trail (Old Fort land registry, night) — stealth, interiors, photograph eviction files
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Guard = LC Goon
+@Guard2 = LC Goon 2
+
+# 1 · on the phone, outside the registry
+# EN: Third floor, records room. Guards change at two-fifteen. You get ten minutes.
+Meera (whisper): तीसरी मंज़िल, रिकॉर्ड रूम। गार्ड दो पंद्रह पर बदलते हैं। तेरे पास दस मिनट।
+# EN: Ten minutes in a government office. Even the files take longer than that.
+Vikas (whisper): सरकारी दफ़्तर में दस मिनट। यहाँ तो फ़ाइलें भी इससे ज़्यादा सोती हैं।
+---
+# 2 · guard barks (stealth)
+# EN: Did you hear that? Someone on the stairs.
+Guard (curious): सुना? सीढ़ी पर कोई है।
+# EN: Rats. This building is a hundred years old, the rats are senior to you.
+Guard2 (tired): चूहे होंगे। सौ साल पुरानी बिल्डिंग है, चूहे तुझसे सीनियर हैं।
+# EN: Hey! Who's there? Stop!
+Guard (shout): ऐ! कौन है? रुक!
+---
+# 3 · the files
+# EN: Koliwada, Gully Bazaar, the port road... every eviction notice. All stamped the same.
+Vikas (slowly): कोलीवाड़ा, गली बाज़ार, पोर्ट रोड... हर नोटिस। सब पर एक ही मुहर।
+# EN: Whose stamp?
+Meera (nervous): किसकी मुहर?
+# EN: (beat) Varuna Infra.
+Vikas (serious): (beat) वरुणा इंफ़्रा।
+# EN: The Lumen 2030 people? Vikas... this isn't a gang. This is the city itself.
+Meera (scared): लुमेन 2030 वाले? विकास... ये कोई गैंग नहीं। ये तो पूरा शहर है।
+# EN: Then the city's going to need a mechanic.
+Vikas (confident): तो शहर को एक मैकेनिक की ज़रूरत पड़ेगी।
