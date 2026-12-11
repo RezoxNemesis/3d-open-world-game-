@@ -28,3 +28,4 @@
   -windowed mode on KDE Wayland, KWin making the swapchain outdated (409 recreations per run). Measure with
   PERF_WIN=-fullscreen (how play_installed.sh runs) and -noshots: fs3 = 76 fps, 7 hitches, all but 4 small ones in the
   first 5.5 s after the level loads.
+- kw_lib meshes are pre-mirrored in Y without reversing faces: wind new primitives so they face OUT after the mirror (outside-in walls get culled in Unreal; the Blender preview hides this).

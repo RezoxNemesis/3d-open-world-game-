@@ -19,18 +19,21 @@ ROOF = mat("LT_Roof", (0.12, 0.28, 0.24), 0.5, 0.6)
 B = Builder("SM_Lighthouse")
 
 
-def frustum(z0, z1, r0, r1, m, seg=40):
-    """a tapered ring wall (closed top and bottom) from z0 radius r0 to z1 radius r1"""
+def frustum(z0, z1, r0, r1, m, seg=40, caps=True):
+    """a tapered ring wall from z0 radius r0 to z1 radius r1 (caps: closed top and bottom). Faces are wound for the
+    kit's Y pre-mirror (kw_lib.finish flips Y without reversing faces): outward in Unreal."""
     i = B.mi(m)
     bm, uv = B.bm, B.uv
     bot = [bm.verts.new((r0 * math.cos(2 * math.pi * s / seg), r0 * math.sin(2 * math.pi * s / seg), z0)) for s in range(seg)]
     top = [bm.verts.new((r1 * math.cos(2 * math.pi * s / seg), r1 * math.sin(2 * math.pi * s / seg), z1)) for s in range(seg)]
     for s in range(seg):
-        f = bm.faces.new((bot[s], bot[(s + 1) % seg], top[(s + 1) % seg], top[s]))
+        f = bm.faces.new((bot[s], top[s], top[(s + 1) % seg], bot[(s + 1) % seg]))
         f.material_index = i
         for lo in f.loops:
             lo[uv].uv = (s / seg * 2 * math.pi * (r0 + r1) / 2, lo.vert.co.z)
-    for ring, rev in ((bot, True), (top, False)):
+    if not caps:
+        return
+    for ring, rev in ((bot, False), (top, True)):
         f = bm.faces.new(list(reversed(ring)) if rev else ring)
         f.material_index = i
 
@@ -44,7 +47,7 @@ bands = 7
 for k in range(bands):
     z0, z1 = 2.6 + (H - 2.6) * k / bands, 2.6 + (H - 2.6) * (k + 1) / bands
     r = lambda z: R0 + (R1 - R0) * (z - 2.6) / (H - 2.6)
-    frustum(z0, z1, r(z0), r(z1), RED if k % 2 else WHITE)
+    frustum(z0, z1, r(z0), r(z1), RED if k % 2 else WHITE, caps=False)
 # windows up the tower (dark slots)
 for k in range(4):
     z = 6.0 + k * 5.2
