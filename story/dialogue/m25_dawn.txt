@@ -1,0 +1,28 @@
+# Lumen City · Mission 25 · Dawn (the bay) — the fight in the plane, the crash into the bay, swim home to Koliwada at sunrise
+@Vikas = LC Vikas
+@Khanna = LC Khanna
+@Aai = LC Aai
+@Meera = LC Meera
+@Salim = LC Salim Chacha
+
+# 1 · inside the jet over the bay
+# EN: Get off my plane!
+Khanna (shout): मेरे जहाज़ से उतर!
+# EN: Gladly. You're coming with me.
+Vikas (determined): ख़ुशी से। तू मेरे साथ चल रहा है।
+---
+# 2 · the sea at first light; Salim's boat coming
+# EN: Vikas! Vikas! Grab the line, beta!
+Salim (shout): विकास! विकास! रस्सी पकड़, बेटा!
+# EN: (coughs) Khanna... is he...
+Vikas (weakly): (coughs) खन्ना... वो...
+# EN: Alive. Kadam's boat picked him up. In handcuffs.
+Meera (softly): ज़िंदा है। कदम की नाव ने उसे उठा लिया। हथकड़ी में।
+---
+# 3 · the Koliwada shore at sunrise; the whole quarter waiting
+# EN: They're voting on Lumen 2030 next month. All of us. Koliwada stays until the city says otherwise.
+Meera (excited): अगले महीने लूमेन दो हज़ार तीस पर वोट है। हम सबका। जब तक शहर न कहे, कोलीवाड़ा यहीं रहेगा।
+# EN: (beat) Your father would have laughed at the mess you made. And then he'd have hugged you.
+Aai (crying): (beat) तेरे बाबा तेरी गड़बड़ पर हँसते। और फिर तुझे गले लगा लेते।
+# EN: Come on, Aai. The shed needs opening. Free repairs today. For everyone.
+Vikas (softly): चल, आई। शेड खोलना है। आज मुफ़्त मरम्मत। सबके लिए।

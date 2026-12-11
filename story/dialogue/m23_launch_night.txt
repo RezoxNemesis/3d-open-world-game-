@@ -1,0 +1,24 @@
+# Lumen City · Mission 23 · Launch Night (Neel Marine Drive) — get Meera's broadcast on air during the Lumen 2030 gala
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Khanna = LC Khanna
+@Goon = LC Goon
+@Zoya = LC Zoya
+
+# 1 · Marine Drive, the gala stage, fireworks over the bay
+# EN: The gala's live on every channel. If my van reaches the stage's uplink, our files go out with it.
+Meera (excited): गाला हर चैनल पर लाइव है। मेरी वैन स्टेज के अपलिंक तक पहुँच गई, तो हमारी फ़ाइलें उसी के साथ निकल जाएँगी।
+# EN: I'll drive the escort. Nobody blocks me on this road.
+Zoya (laughing): मैं आगे चलूँगी। इस सड़क पर मुझे कोई नहीं रोकता।
+---
+# 2 · Varuna's men go for the van
+# EN: Stop that van! Smash the dish!
+Goon (shout): वो वैन रोको! डिश तोड़ दो!
+---
+# 3 · on stage; Khanna mid-speech, the screens change
+# EN: Lumen 2030 is about who we... what is this? Turn it off! Turn it off!
+Khanna (angry): लूमेन दो हज़ार तीस इस बारे में है कि हम... ये क्या है? बंद करो! बंद करो!
+# EN: Bolts, reports, the bribes to Sood. All of it, live. The city's watching, Khanna.
+Meera (serious): बोल्ट, रिपोर्ट, सूद को दी गई रिश्वत। सब कुछ, लाइव। शहर देख रहा है, खन्ना।
+# EN: He's running! His car's heading for the hill road!
+Zoya (shout): वो भाग रहा है! उसकी गाड़ी पहाड़ी रास्ते की तरफ़ जा रही है!

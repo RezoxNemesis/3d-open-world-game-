@@ -1,0 +1,23 @@
+# Lumen City · Mission 17 · Rebuild (Koliwada, Salim's boat shed) — rebuild and upgrade the web shooter from what the fire left
+@Vikas = LC Vikas
+@Salim = LC Salim Chacha
+@Aai = LC Aai
+@Bablu = LC Bablu
+
+# 1 · Salim's boat shed, morning; the burnt rig on the workbench
+# EN: Your father built his first boat on this bench. Now you build your machine on it.
+Salim (softly): तेरे बाप ने अपनी पहली नाव इसी बेंच पर बनाई थी। अब तू अपनी मशीन इसी पर बना।
+# EN: The cable is fine. The launcher melted. I need a valve, nylon, and a crane spring.
+Vikas (thoughtful): केबल ठीक है। लॉन्चर पिघल गया। मुझे एक वाल्व, नायलॉन और क्रेन की स्प्रिंग चाहिए।
+# EN: Valve from the scrap yard, nylon from the net-makers, spring... I know a crane that won't miss one.
+Bablu (excited): वाल्व कबाड़ी से, नायलॉन जाल वालों से, स्प्रिंग... एक क्रेन मुझे पता है जिसे एक कम होने से फ़र्क नहीं पड़ेगा।
+---
+# 2 · back at the shed with the parts
+# EN: Faster valve, double line. It can pull a car now, Chacha.
+Vikas (excited): तेज़ वाल्व, दोहरी लाइन। अब ये गाड़ी भी खींच सकता है, चाचा।
+# EN: A tool that can pull a car can also pull a man off a roof. Remember who it's for.
+Salim (serious): जो औज़ार गाड़ी खींच सकता है, वो आदमी को छत से भी खींच सकता है। याद रख ये किसके लिए है।
+# EN: (from her cot, bandaged) Eat something before you go save the city. Saviours faint too.
+Aai (softly): शहर बचाने से पहले कुछ खा ले। बचाने वाले भी बेहोश होते हैं।
+# EN: Yes, Aai.
+Vikas (laughing): हाँ, आई।

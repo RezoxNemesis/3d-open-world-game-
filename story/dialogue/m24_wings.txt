@@ -1,0 +1,19 @@
+# Lumen City · Mission 24 · Wings (Hill Colony) — chase Khanna up the hill roads to his airstrip; board the moving jet
+@Vikas = LC Vikas
+@Khanna = LC Khanna
+@Zoya = LC Zoya
+@Kadam = LC Kadam
+
+# 1 · the bottom of the hill road
+# EN: His jet is fuelled on the airstrip. If he takes off, he's out of the country by morning.
+Kadam (serious): उसका जेट हवाई पट्टी पर तैयार है। उड़ गया तो सुबह तक देश के बाहर।
+# EN: Take my car. It's faster than his. Barely.
+Zoya (laughing): मेरी गाड़ी ले। उसकी गाड़ी से तेज़ है। बस थोड़ी सी।
+---
+# 2 · the airstrip, the jet rolling
+# EN: (on a loudspeaker) It's a city of fishermen, Vikas! I was going to give it a future!
+Khanna (shout): ये मछुआरों का शहर है, विकास! मैं इसे भविष्य देने वाला था!
+# EN: You were going to sell it one bolt at a time.
+Vikas (angry): तू इसे एक-एक बोल्ट करके बेचने वाला था।
+# EN: Rolling... he's at take-off speed! Now or never!
+Zoya (shout): चल पड़ा... उड़ान की रफ़्तार पर है! अभी या कभी नहीं!

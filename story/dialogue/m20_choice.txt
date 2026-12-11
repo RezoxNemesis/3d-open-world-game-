@@ -1,0 +1,27 @@
+# Lumen City · Mission 20 · Choice (Gully Bazaar) — Kabir is caught between the Syndicate and the police; Vikas decides
+@Vikas = LC Vikas
+@Kabir = LC Kabir
+@Kadam = LC Kadam
+@Aai = LC Aai
+
+# 1 · a chawl roof at dusk; Kabir hiding, Kadam on the phone
+# EN: The Syndicate wants him dead for talking to you. My people want him in a cell. You found him first. You decide.
+Kadam (serious): सिंडिकेट उसे मारना चाहता है क्योंकि उसने तुझसे बात की। मेरे लोग उसे हवालात में चाहते हैं। तूने उसे पहले ढूँढा। तू फ़ैसला कर।
+# EN: Either way, I'm finished, Vikas. Just don't make Aai watch.
+Kabir (tired): कुछ भी कर, मैं तो ख़त्म हूँ, विकास। बस आई को मत देखने देना।
+---
+# 2A · hand him to Kadam
+# EN: You'll testify, Dada. Against Tide, against Khanna. Kadam will keep you alive.
+Vikas (serious): तू गवाही देगा, दादा। टाइड के ख़िलाफ़, खन्ना के ख़िलाफ़। कदम तुझे ज़िंदा रखेगी।
+# EN: (beat) Okay. For your father. For mine.
+Kabir (softly): (beat) ठीक है। तेरे बाप के लिए। मेरे बाप के लिए।
+---
+# 2B · let him run
+# EN: The night train to the hills leaves at ten. Be on it. Don't come back till this is over.
+Vikas (softly): पहाड़ों की रात वाली ट्रेन दस बजे निकलती है। उसमें बैठ जा। ये ख़त्म होने तक वापस मत आना।
+# EN: (beat) You were always the better one of us.
+Kabir (crying): (beat) तू हमेशा हम दोनों में अच्छा था।
+---
+# 3 · Aai at the stall, later
+# EN: Whatever you did, you did it with your father's heart. That's enough for me.
+Aai (softly): जो भी किया, अपने बाप के दिल से किया। मेरे लिए इतना काफ़ी है।

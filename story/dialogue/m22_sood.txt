@@ -1,0 +1,21 @@
+# Lumen City · Mission 22 · Sood (Old Fort) — Sood frames Vikas for murder; the whole city's police hunt him
+@Vikas = LC Vikas
+@Sood = LC Sood
+@Kadam = LC Kadam
+@Cop = LC Cop
+
+# 1 · every screen in Old Fort shows Vikas's face
+# EN: (on TV) This vigilante killed a guard at Varuna Tower last night. Citizens, call us the moment you see him.
+Sood (cold): इस विजिलांटी ने कल रात वरुणा टॉवर में एक गार्ड को मार डाला। नागरिकों, दिखते ही हमें फ़ोन करें।
+# EN: That guard is alive. I left him tied to a water tank.
+Vikas (angry): वो गार्ड ज़िंदा है। मैंने उसे पानी की टंकी से बाँध कर छोड़ा था।
+# EN: I know. Sood knows. Now survive till morning, and I'll bring the guard to a court.
+Kadam (serious): मुझे पता है। सूद को पता है। अब सुबह तक ज़िंदा रह, मैं उस गार्ड को अदालत तक ले आऊँगी।
+---
+# 2 · the manhunt
+# EN: All units, maximum force! Roadblocks on every bridge!
+Cop (shout): सभी यूनिट, पूरी ताक़त! हर पुल पर नाकाबंदी!
+---
+# 3 · dawn on the fort wall
+# EN: The guard told the judge everything. Sood's warrant is signed. (beat) You can come down now.
+Kadam (tired): गार्ड ने जज को सब बता दिया। सूद का वारंट साइन हो गया। (beat) अब तू नीचे आ सकता है।

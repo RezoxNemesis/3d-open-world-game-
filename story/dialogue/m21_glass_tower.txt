@@ -1,0 +1,23 @@
+# Lumen City · Mission 21 · Glass Tower (Sky Quarter, Varuna HQ) — a vertical raid for the crane test servers
+@Vikas = LC Vikas
+@Meera = LC Meera
+@Guard = LC Goon
+@Khanna = LC Khanna
+
+# 1 · the foot of Varuna Tower at night; Meera in her van
+# EN: The real servers are on the top floor. Two hundred metres of glass. The lifts are locked from upstairs.
+Meera (nervous): असली सर्वर सबसे ऊपर हैं। दो सौ मीटर कांच। लिफ़्ट ऊपर से बंद हैं।
+# EN: I wasn't going to take the lift.
+Vikas (laughing): मैं लिफ़्ट से जाने वाला था ही नहीं।
+---
+# 2 · the roof, guards
+# EN: Something hit the glass on forty! Check the roof!
+Guard (shout): चालीसवीं पर कांच पे कुछ टकराया! छत देखो!
+---
+# 3 · the server room; Khanna on a screen
+# EN: (on the screen) You could have had a flat in Lumen 2030, Vikas. Sea view. I'd have made you a hero in my brochure.
+Khanna (smooth): तुझे लूमेन दो हज़ार तीस में फ़्लैट मिल सकता था, विकास। समंदर का नज़ारा। मैं तुझे अपनी ब्रोशर का हीरो बना देता।
+# EN: Copying. Ninety percent... done. Meera, it's yours.
+Vikas (quickly): कॉपी हो रहा है। नब्बे प्रतिशत... हो गया। मीरा, तेरा हुआ।
+# EN: Got it! Now get off that roof, they're sending the helicopter!
+Meera (excited): मिल गया! अब उस छत से उतर, वो हेलीकॉप्टर भेज रहे हैं!

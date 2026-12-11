@@ -1,0 +1,25 @@
+# Lumen City · Mission 18 · Tide Turns (Bandar Port, the dry dock) — take down Dagdu "Tide" Bhosle
+@Vikas = LC Vikas
+@Tide = LC Tide Bhosle
+@Zoya = LC Zoya
+@Goon = LC Goon
+
+# 1 · the dry dock gate at night; Zoya on the radio
+# EN: Tide is in the dry dock tonight with all his men. One way in, one way out.
+Zoya (serious): टाइड आज रात ड्राई डॉक में है, अपने सारे लोगों के साथ। अंदर जाने का एक रास्ता, बाहर निकलने का एक।
+# EN: Then I'll make a second one.
+Vikas (determined): तो मैं दूसरा बना लूँगा।
+---
+# 2 · the dock floor, Tide on the gantry
+# EN: Mechanic! You burned my port, my trucks, my bolts. Tonight I burn you.
+Tide (angry): मैकेनिक! तूने मेरा पोर्ट जलाया, मेरे ट्रक, मेरे बोल्ट। आज रात मैं तुझे जलाऊँगा।
+# EN: You burned my mother's house first, Tide.
+Vikas (angry): पहले तूने मेरी आई का घर जलाया, टाइड।
+# EN: Open the gates! Let the sea in!
+Tide (shout): गेट खोलो! समंदर अंदर आने दो!
+---
+# 3 · Tide on the flooded dock floor, beaten
+# EN: (coughs) Khanna... Khanna said nobody would ever look at the bolts...
+Tide (weakly): (coughs) खन्ना... खन्ना ने कहा था बोल्ट कोई कभी नहीं देखेगा...
+# EN: Someone always looks, Tide. Someone always does.
+Vikas (tired): कोई न कोई देखता है, टाइड। कोई न कोई हमेशा देखता है।

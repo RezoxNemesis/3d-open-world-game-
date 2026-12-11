@@ -1,0 +1,25 @@
+# Lumen City · Mission 19 · Inside Job (Old Fort, police HQ) — break into police HQ with Kadam for the buried 2024 report
+@Vikas = LC Vikas
+@Kadam = LC Kadam
+@Cop = LC Cop
+@Sood = LC Sood
+
+# 1 · the back lane of police HQ, midnight
+# EN: The original report is in Sood's own cabinet, third floor. My card still opens the back door. Nothing else.
+Kadam (whispering): असली रिपोर्ट सूद की अपनी अलमारी में है, तीसरी मंज़िल। मेरा कार्ड अब भी पिछला दरवाज़ा खोलता है। बस वही।
+# EN: Then I'll go up the outside.
+Vikas (whispering): तो मैं बाहर से ऊपर जाऊँगा।
+---
+# 2 · guards inside
+# EN: Who left the records window open again?
+Cop (annoyed): रिकॉर्ड वाली खिड़की फिर किसने खुली छोड़ी?
+# EN: Did you hear something on the stairs?
+Cop (nervous): सीढ़ियों पर कुछ सुना तूने?
+---
+# 3 · Sood's cabinet; the file, then the alarm
+# EN: "Crane failure: substandard bolts, supplier Varuna Infra." Signed. Stamped. Buried.
+Vikas (slowly): "क्रेन गिरना: घटिया बोल्ट, सप्लायर वरुणा इंफ़्रा।" दस्तख़त। मोहर। दफ़न।
+# EN: (over the speakers) All units. Intruder on three. Shoot if he runs.
+Sood (cold): सभी यूनिट। तीसरी मंज़िल पर घुसपैठिया। भागे तो गोली मारो।
+# EN: Then I won't run. I'll fly.
+Vikas (laughing): तो मैं भागूँगा नहीं। उड़ूँगा।
