@@ -1,14 +1,15 @@
 # Act 2 build plan (missions 8-16)
 
 Dialogue for all nine is written (story/dialogue/m08..m16), voiced in VolTune and installed (200 lines in BP_Dialogue).
-Playable now: 8 ZOYA (Marine Drive race, CHECK steps) and 16 FIRE IN THE SHED (FIRE + GUIDE cast as Aai).
+Playable now: 8 ZOYA (Marine Drive race against Zoya's red car), 9 BORROWED WHEELS (the Syndicate truck, police chase),
+10 CONTAINER 47 (night sneak in the new container terminal) and 16 FIRE IN THE SHED (FIRE + GUIDE cast as Aai).
 The rest need these places, assets and systems first, in this order:
 
 | # | Mission | Needs |
 |---|---------|-------|
-| 8 | Zoya | done; next: Zoya herself in a red car as a racing rival (spline-following AI car), a lighthouse at the north end of the bay (map y ~1900) |
-| 9 | Borrowed Wheels | Syndicate truck (Blender model, Chaos vehicle like BP_LumenGT); port gate 9; a safe shed by the rail crossing |
-| 10 | Container 47 | port container stacks (instanced, rows A-Z, numbered doors) and crane-light floodlights; an openable container with papers; armed gang (Variant_Shooter NPC look as gang men) |
+| 8 | Zoya | done: BP_Rival red car on a route, lighthouse on the north headland |
+| 9 | Borrowed Wheels | done: BP_SyndicateTruck (truck_build + truck_ue), gate nine on Bandar Port Road; later: a real rail crossing and the shed interior |
+| 10 | Container 47 | done: the terminal pier (port_build + port_ue: 2300 stacked containers, 4 cranes, night floodlights), container 47, five posts; later: armed guards (guns), the door opening, crane numbers |
 | 11 | Crane Ghosts | ship-to-shore port cranes (climbable: ladder volumes + web anchors), storm wind gusts pushing the hero |
 | 12 | Kadam's File | metro: elevated line over Sky Quarter / Old Fort, a train on a spline with an interior coach |
 | 13 | Gala Rehearsal | Varuna Tower lobby + party floor interior, waiter disguise (outfit swap), Khanna character (MPFB + facial expressions) |
