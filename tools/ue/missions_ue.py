@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE = range(11)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK = range(12)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -68,11 +68,12 @@ ACT1 = [
     ]},
     {"name": "PAPER TRAIL", "start": QUAY_SALIM, "steps": [
         (TIME, 2, 0, None, 0, ""),
+        (GOTO, 0, 0, "FORT", 600, "Get to the land registry in Old Fort"),
         (SAY, "m07_paper_trail_01", "m07_paper_trail_02", None, 0, ""),
-        (GOTO, 0, 0, "FORT", 1500, "Get to the land registry in Old Fort"),
-        (SAY, "m07_paper_trail_03", "m07_paper_trail_05", None, 0, ""),
-        (WAIT, 3, 0, None, 0, "Search the records room"),
+        (SNEAK, "m07_paper_trail_03", "m07_paper_trail_05", "FILE", 160,
+         "Find the eviction files in the third-floor records room - stay out of the guards' sight"),
         (SAY, "m07_paper_trail_06", "m07_paper_trail_10", None, 0, ""),
+        (ESCAPE, 0, 0, None, 0, "Get away from the registry"),
     ]},
 ]
 
@@ -172,16 +173,19 @@ def blueprint():
         bp = AT.create_asset("BP_Mission", "/Game/Lumen", unreal.Blueprint, f)
     have = [str(v) for v in BT.list_variables(bp)]
     for n, t in (("MStart", "int"), ("MName", "string"), ("MLoc", "Vector"), ("SType", "int"), ("SA", "int"), ("SB", "int"),
-                 ("SLoc", "Vector"), ("SRad", "float"), ("SText", "string")):
+                 ("SLoc", "Vector"), ("SRad", "float"), ("SText", "string"), ("GLoc", "Vector"), ("GYaw", "float")):
         if n not in have:
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
-                 ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool")):
+                 ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool"),
+                 ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for n in ("Rescue", "Guide"):
         if n not in have:
             BT.add_object_variable(bp, n, unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class())
+    if "Guards" not in have:
+        BT.add_object_variable(bp, "Guards", unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class(), None, ARR)
     if not [x for x in BT.list_graphs(bp) if x.get_name() == "NextStep"]:
         BT.add_function_graph(bp, "NextStep")
     BT.compile_blueprint(bp)
@@ -196,7 +200,12 @@ def fill(bp, missions=ACT1):
     # Bablu's rooftop route: east from the junction over the bazaar roofs, 25 m apart, ending at his water-tank room
     for k in range(5):
         spots["ROOF%d" % k] = find_roof(JUNCTION[0] + 2500.0 * (k + 1), JUNCTION[1] - 800.0 * k, flat_roof=True)
-    spots["FORT"] = find_roof(-165000.0, 35000.0, top=4000.0)
+    import registry_ue                                 # the Old Fort land registry (placed by registry_ue.run())
+    reg = registry_ue.spots()
+    spots["FORT"] = tuple(reg["FORT"]) if reg else find_roof(-165000.0, 35000.0, top=4000.0)
+    spots["FILE"] = tuple(reg["FILE"]) if reg else spots["FORT"]
+    GL = [unreal.Vector(*g[:3]) for g in reg["GUARDS"]] if reg else []
+    GY = [float(g[3]) for g in reg["GUARDS"]] if reg else []
     for m in missions:
         MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
         for (ty, a, b, loc, rad, text) in m["steps"]:
@@ -206,7 +215,7 @@ def fill(bp, missions=ACT1):
             SL.append(V(spots.get(loc) if isinstance(loc, str) else loc)); SR.append(float(rad)); SX.append(text)
     cdo = unreal.get_default_object(bp.generated_class())
     for n, v in (("MStart", MS), ("MName", MN), ("MLoc", ML), ("SType", ST), ("SA", SA), ("SB", SB), ("SLoc", SL),
-                 ("SRad", SR), ("SText", SX), ("Active", -1), ("SayI", -1), ("Passed", 0)):
+                 ("SRad", SR), ("SText", SX), ("GLoc", GL), ("GYaw", GY), ("Active", -1), ("SayI", -1), ("Passed", 0)):
         cdo.set_editor_property(n, v)
     EAL.save_loaded_asset(bp)
     return {"missions": len(MS), "steps": len(ST), "balcony": spots["BALCONY"], "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}

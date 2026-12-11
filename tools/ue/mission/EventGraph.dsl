@@ -9,6 +9,8 @@
 ;   5 WAIT   SA seconds
 ;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
+;  11 SNEAK guards at GLoc/GYaw hold their posts; heard (9 m): bark SA then SA+1; seen (14 m, front cone, line of
+;            sight): bark SB, 2 stars; passed at SLoc (within SRad, same floor)
 ;   7 ESCAPE the police come for him at SA stars; passed when the wanted level is back to 0 (BP_StreetLife: heat clears
 ;            20 s after the last cop was within 40 m)
 ;   8 TIME   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
@@ -53,7 +55,7 @@
       ; launch option -misstest: the missions play themselves (test runs): targets are reached by teleport, the bike
       ; is mounted, a fight's men are removed after 2 s, and each line waits 0.3 s instead of its full length
       (if (Utilities|HasLaunchOption "misstest")
-        (if (or (== ty 1) (== ty 2))
+        (if (or (or (== ty 1) (== ty 2)) (and (== ty 11) (> (- now (Variables|Default|GetStepT)) 1.0)))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
         (if (and (and (== ty 3) onfoot) (> (- now (Variables|Default|GetStepT)) 0.5))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 160.0 0.0 120.0)) :bSweep false :bTeleport true)
@@ -110,8 +112,10 @@
         (bind sl (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
         (if (not (Variables|Default|GetSpawnedFight))
           (Variables|Default|SetSpawnedFight true)
-          (Class|BPStreetLife|SetWanted :self sl :Wanted sa)
-          (Class|BPStreetLife|SetWantedTime :self sl :WantedTime now)
+          ; SA stars: the police come; SA 0: only lose the heat you already have (none: passes at once)
+          (if (> sa 0)
+            (Class|BPStreetLife|SetWanted :self sl :Wanted sa)
+            (Class|BPStreetLife|SetWantedTime :self sl :WantedTime now))
           (else
             (if (Utilities|HasLaunchOption "misstest")
               (Class|BPStreetLife|SetWanted :self sl :Wanted 0))
@@ -134,6 +138,58 @@
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
         (if (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
           (CallFunction|NextStep)))
+      (if (== ty 11)
+        (bind sl2 (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
+        (if (not (Variables|Default|GetSpawnedFight))
+          ; guards at their posts (GLoc/GYaw), standing still until one of them sees Vikas
+          (Variables|Default|SetSpawnedFight true)
+          (Variables|Default|SetAlerted false)
+          (Variables|Default|SetHeard false)
+          (Variables|Default|SetHeardT 0.0)
+          (Utilities|Array|Clear :TargetArray (Variables|Default|GetGuards))
+          (for k (range (Utilities|Array|Length (Variables|Default|GetGLoc)))
+            (bind gp (Utilities|Array|Get(acopy) (Variables|Default|GetGLoc) k))
+            (bind g (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ gp (Math|Vector|MakeVector 0.0 0.0 95.0))
+                :Rotation (Math|Rotator|MakeRotator 0.0 0.0 (Utilities|Array|Get(acopy) (Variables|Default|GetGYaw) k)))
+              :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+            (Utilities|Array|Add :TargetArray (Variables|Default|GetGuards) :NewItem g))
+          (else
+            (for g (Variables|Default|GetGuards)
+              (if (not (Variables|Default|GetAlerted))
+                ; hold the post
+                (Class|BPCivilian|SetNextMove :self g :NextMove (+ now 3.0))
+                (bind gl (Transformation|GetActorLocation :self g))
+                (bind tov (- ploc gl))
+                (bind dd (Math|Vector|VectorLength tov))
+                (bind fw (Transformation|GetActorForwardVector :self g))
+                ; hearing: footsteps within 9 m -> "did you hear that?" (once), the other guard answers
+                (if (and (< dd 900.0) (not (Variables|Default|GetHeard)))
+                  (Variables|Default|SetHeard true)
+                  (Variables|Default|SetHeardT now)
+                  (Class|BPDialogue|SetSpeaker :self dlg :Speaker g)
+                  (Class|BPDialogue|Say :self dlg :I sa))
+                ; sight: within 14 m, in front (120 degree cone), nothing between his eyes and Vikas
+                (if (and (< dd 1400.0) (> (Math|Vector|DotProduct fw (Math|Vector|Normalize tov)) 0.5))
+                  (bind (soh shit) (Collision|LineTraceByChannel :Start (+ (+ gl (Math|Vector|MakeVector 0.0 0.0 60.0)) (* fw 45.0))
+                    :End (+ ploc (Math|Vector|MakeVector 0.0 0.0 40.0)) :TraceChannel "TraceTypeQuery1" :bTraceComplex true))
+                  (bind (sb0 sb1 sb2 sb3 sb4 sb5 sb6 sb7 sb8 sact sb10) (Collision|BreakHitResult soh))
+                  (if (or (not shit) (== sact pawn))
+                    (Variables|Default|SetAlerted true)
+                    (Class|BPDialogue|SetSpeaker :self dlg :Speaker g)
+                    (Class|BPDialogue|Say :self dlg :I (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st))
+                    (Class|BPStreetLife|SetWanted :self sl2 :Wanted 2)
+                    (Class|BPStreetLife|SetWantedTime :self sl2 :WantedTime now)))))
+            (if (and (and (Variables|Default|GetHeard) (> (Variables|Default|GetHeardT) 0.0))
+                     (and (> now (+ (Variables|Default|GetHeardT) 2.8)) (not (Variables|Default|GetAlerted))))
+              (Variables|Default|SetHeardT -1.0)
+              (if (> (Utilities|Array|Length (Variables|Default|GetGuards)) 1)
+                (Class|BPDialogue|SetSpeaker :self dlg :Speaker (Utilities|Array|Get(acopy) (Variables|Default|GetGuards) 1)))
+              (Class|BPDialogue|Say :self dlg :I (+ sa 1)))
+            ; the target: the files on the top floor (same floor: within 2.5 m in height)
+            (if (and (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
+                     (< (Math|Float|Absolute(Float) (.z dv)) 250.0))
+              (CallFunction|NextStep)))))
       (if (== ty 9)
         (bind tod (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C"))
         (Class|BPTimeOfDay|SetRainTarget :self tod :RainTarget (/ (Math|Conversions|ToFloat(Integer) sa) 100.0))
