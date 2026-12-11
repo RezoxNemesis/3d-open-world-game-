@@ -24,3 +24,7 @@
   rebuilds the proxy and does a full sky recapture (~1900 RDG passes, 150-300 ms render-thread hitch). Throttle it.
 - Autotest screenshots (HighResShot / Shot) each cost a 150-300 ms frame: perf runs must use -noshots, or the hitch count measures the test, not the game.
 - Never change collision (or other physics state) on big HISM prop sets from editor Python: every instance's body is rebuilt; it took the editor past 23 GB. Always start the memory watchdog right after opening the editor.
+- Perf (11 Dec 2026): the regular ~200 ms "hitches" in perf runs were (1) the autotest's own HighResShots and (2) in
+  -windowed mode on KDE Wayland, KWin making the swapchain outdated (409 recreations per run). Measure with
+  PERF_WIN=-fullscreen (how play_installed.sh runs) and -noshots: fs3 = 76 fps, 7 hitches, all but 4 small ones in the
+  first 5.5 s after the level loads.
