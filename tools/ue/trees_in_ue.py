@@ -58,7 +58,17 @@ def _wind(m, x, y, strength, speed):
     MEL.connect_material_expressions(mul, "", g, "WindIntensity")
     MEL.connect_material_expressions(vc, "R", g, "WindWeight")
     MEL.connect_material_expressions(spd, "", g, "WindSpeed")
+    z = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, x - 600, y + 500)
+    MEL.connect_material_expressions(z, "", g, "AdditionalWPO")      # required input: without it nothing compiles
     MEL.connect_material_property(g, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+
+
+def _usage(m):
+    for u in (unreal.MaterialUsage.MATUSAGE_NANITE, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES):
+        try:
+            MEL.set_material_usage(m, u)
+        except Exception:
+            pass
 
 
 def _new(name):
@@ -80,6 +90,7 @@ def materials():
     r = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 200); r.set_editor_property("r", 0.92)
     MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     _wind(m, -200, 400, 0.12, 0.35)
+    _usage(m)
     MEL.recompile_material(m); EAL.save_loaded_asset(m)
     for sp in SPECIES:
         lt = _tex("T_Leaves_" + sp)
@@ -107,6 +118,7 @@ def materials():
         r = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 260); r.set_editor_property("r", 0.65)
         MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
         _wind(m, -200, 450, 1.0, 0.7)
+        _usage(m)
         MEL.recompile_material(m); EAL.save_loaded_asset(m)
     return True
 
@@ -268,6 +280,8 @@ def palms():
     MEL.connect_material_expressions(k2, "", g, "WindIntensity")
     MEL.connect_material_expressions(sq, "", g, "WindWeight")
     MEL.connect_material_expressions(spd, "", g, "WindSpeed")
+    z = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -600, 860)
+    MEL.connect_material_expressions(z, "", g, "AdditionalWPO")
     MEL.connect_material_property(g, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(m); EAL.save_loaded_asset(m)
     for i, s in enumerate(sm.get_editor_property("static_materials")):
