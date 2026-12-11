@@ -140,6 +140,11 @@ def place():
         d = es.spawn_actor_from_class(door_bp, W(x, y, z, oz), unreal.Rotator(0, 0, YAW + yaw))
         d.set_actor_label("OF_Door%d" % k)
         d.set_folder_path("Registry")
+        # the lab-home leaf is painted blue: here it is old teak
+        teak = unreal.load_asset("/Game/Lumen/House/Materials/MI_OF_Teak")
+        for c in d.get_components_by_class(unreal.StaticMeshComponent):
+            for i in range(c.get_num_materials()):
+                c.set_material(i, teak)
     for k, (x, y, z, cd) in enumerate(inf["lights"]):
         l = es.spawn_actor_from_class(unreal.PointLight, W(x, y, z, oz), rot)
         l.set_actor_label("OF_Light%d" % k)
