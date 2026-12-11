@@ -2,7 +2,7 @@
 
 Dialogue for all nine is written (story/dialogue/m08..m16), voiced in VolTune and installed (200 lines in BP_Dialogue).
 Playable now: 8 ZOYA (Marine Drive race against Zoya's red car), 9 BORROWED WHEELS (the Syndicate truck, police chase),
-10 CONTAINER 47 (night sneak in the new container terminal) and 16 FIRE IN THE SHED (FIRE + GUIDE cast as Aai).
+10 CONTAINER 47 (night sneak in the new container terminal), 11 CRANE GHOSTS, 12 KADAM'S FILE (on the metro) and 16 FIRE IN THE SHED (FIRE + GUIDE cast as Aai).
 The rest need these places, assets and systems first, in this order:
 
 | # | Mission | Needs |
@@ -10,8 +10,8 @@ The rest need these places, assets and systems first, in this order:
 | 8 | Zoya | done: BP_Rival red car on a route, lighthouse on the north headland |
 | 9 | Borrowed Wheels | done: BP_SyndicateTruck (truck_build + truck_ue), gate nine on Bandar Port Road; later: a real rail crossing and the shed interior |
 | 10 | Container 47 | done: the terminal pier (port_build + port_ue: 2300 stacked containers, 4 cranes, night floodlights), container 47, five posts; later: armed guards (guns), the door opening, crane numbers |
-| 11 | Crane Ghosts | ship-to-shore port cranes (climbable: ladder volumes + web anchors), storm wind gusts pushing the hero |
-| 12 | Kadam's File | metro: elevated line over Sky Quarter / Old Fort, a train on a spline with an interior coach |
+| 11 | Crane Ghosts | done: crane six (numbered boards), CLIMB step with storm gusts; later: real ladders, visible rain at night |
+| 12 | Kadam's File | done: Lumen Metro (metro_build + metro_ue: 3 km viaduct over Tower Avenue and Rampart Road, stations Sky Central / Tower West / Old Fort, BP_MetroTrain shuttling with a walkable coach), TRAIN step; later: station stairs from the street, Kadam's own uniform, check that Kadam keeps her look on the ride |
 | 13 | Gala Rehearsal | Varuna Tower lobby + party floor interior, waiter disguise (outfit swap), Khanna character (MPFB + facial expressions) |
 | 14 | Kabir | CHASE step (an NPC bike on a route, catch within N m), Kabir character |
 | 15 | Sea Route | speedboats (smaller BP_Boat variant, AI route), DIVE step (a crate on the seabed, breath meter) |
