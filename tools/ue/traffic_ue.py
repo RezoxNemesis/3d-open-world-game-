@@ -247,15 +247,17 @@ def traffic_bp(data):
                  ("TConn", "bool"), ("THit", "bool")):
         if n not in have:
             BT.add_variable(bp, n, t)
-    if _graph(bp, "DropCar") is None:
-        g = BT.add_function_graph(bp, "DropCar")
-        BT.add_function_param(g, "I", "int", True)
+    for fn in ("DropCar", "WreckCar"):
+        if _graph(bp, fn) is None:
+            g = BT.add_function_graph(bp, fn)
+            BT.add_function_param(g, "I", "int", True)
     BT.compile_blueprint(bp)
     cdo = unreal.get_default_object(bp.generated_class())
     LP, LS, LC, LV, NS, NC, NL = data
     for n, v in (("LP", LP), ("LS", LS), ("LC", LC), ("LV", LV), ("NS", NS), ("NC", NC), ("NL", NL), ("MaxCars", 14)):
         cdo.set_editor_property(n, v)
     print("DropCar", _put(bp, "DropCar", "traffic/DropCar.dsl"))
+    print("WreckCar", _put(bp, "WreckCar", "traffic/WreckCar.dsl"))
     print("Tick", _put(bp, "EventGraph", "traffic/traffic.dsl"))
     EAL.save_loaded_asset(bp)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

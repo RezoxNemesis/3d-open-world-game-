@@ -16,6 +16,22 @@
   (Variables|Default|SetNPol 0)
   (for fl (Variables|Default|GetCF)
     (if (> fl 0) (Variables|Default|SetNPol (+ (Variables|Default|GetNPol) 1))))
+  ; crashes: a traffic car right in the path of the player's vehicle (ahead within 6 m, under 2 m to the side) at more
+  ; than 22 km/h becomes a free physics body before the impact (WreckCar), so the hit itself is real Chaos physics
+  (bind plv (Transformation|GetVelocity :self pl))
+  (bind pls (Math|Vector|VectorLength plv))
+  (if (> pls 600.0)
+    (bind hc (Utilities|Casting|CastToCharacter :Object pl)
+      (:then)
+      (:CastFailed
+        (bind fwn (Math|Vector|Normalize plv))
+        (bind n0 (Utilities|Array|Length (Variables|Default|GetCars)))
+        (for j0 (range n0)
+          (bind i0 (- (- n0 1) j0))
+          (bind d0 (- (Transformation|GetActorLocation :self (Utilities|Array|Get(acopy) (Variables|Default|GetCars) i0)) ploc))
+          (bind al (Math|Vector|DotProduct d0 fwn))
+          (if (and (and (> al 0.0) (< al 600.0)) (< (Math|Vector|VectorLength (- d0 (* fwn al))) 200.0))
+            (CallFunction|WreckCar :I i0))))))
   ; move every car (backwards, so removing one keeps the others' indices)
   (bind n (Utilities|Array|Length (Variables|Default|GetCars)))
   (for j (range n)
