@@ -10,7 +10,7 @@
 ;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
 ;  13 CHECK  a race checkpoint: reach SLoc within SRad; SA > 0 on the first one starts the clock (SA seconds for the
-;            whole run); out of time -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
+;            whole run) and Zoya's car (BP_Rival); out of time or Zoya home first -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
 ;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
@@ -228,13 +228,22 @@
                      (< (Math|Float|Absolute(Float) (.z dv)) 250.0))
               (CallFunction|NextStep)))))
       (if (== ty 13)
+        (bind rv (Actor|GetActorOfClass "/Game/Lumen/BP_Rival.BP_Rival_C"))
         (if (not (Variables|Default|GetSpawnedFight))
           (Variables|Default|SetSpawnedFight true)
           (if (> sa 0)
-            (Variables|Default|SetRaceEnd (+ now (Math|Conversions|ToFloat(Integer) sa)))))
-        (if (and (> (Variables|Default|GetRaceEnd) 0.0) (> now (Variables|Default|GetRaceEnd)))
-          ; out of time: back to the start of this mission
+            (Variables|Default|SetRaceEnd (+ now (Math|Conversions|ToFloat(Integer) sa)))
+            ; Zoya's car back on the start line
+            (Class|BPRival|SetI :self rv :I 0)
+            (Class|BPRival|SetFrac :self rv :Frac 0.0)
+            (Class|BPRival|SetDone :self rv :Done false)
+            (Transformation|SetActorLocation :self rv :NewLocation (Utilities|Array|Get(acopy) (Class|BPRival|GetRoute :self rv) 0) :bSweep false :bTeleport true)))
+        ; out of time, or Zoya home first (not in -misstest, which teleports): back to the start of this mission
+        (if (and (> (Variables|Default|GetRaceEnd) 0.0)
+                 (or (> now (Variables|Default|GetRaceEnd))
+                     (and (Class|BPRival|GetDone :self rv) (not (Utilities|HasLaunchOption "misstest")))))
           (Variables|Default|SetRaceEnd 0.0)
+          (Class|BPRival|SetDone :self rv :Done false)
           (Variables|Default|SetBanner "MISSION FAILED")
           (Variables|Default|SetBannerUntil (+ now 3.5))
           (Variables|Default|SetStep (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) act))
