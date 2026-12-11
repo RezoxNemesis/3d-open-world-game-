@@ -87,7 +87,10 @@ def lanes(radius=900.0, trim=5.0, step=8.0, kinds=None, simplify=0.0):
                 n = max(1, int(seg / step))
                 for k in range(1, n + 1):
                     R.append([p[j] + (q[j] - p[j]) * k / n for j in range(3)])
-            out.append((a, b, [unreal.Vector(x * 100, y * 100, z * 100 + 2) for x, y, z in R], KINDS[r["k"]], ri))
+            # map y is north, Unreal Y is south (like the tiles and props): flip. (Before 11 Dec 2026 the lanes were
+            # mirrored: only 36 % of lane points lay on asphalt, flipped 100 %.) The offset above is to the left of
+            # travel in the y-north frame, so traffic keeps left, as in India.
+            out.append((a, b, [unreal.Vector(x * 100, -y * 100, z * 100 + 2) for x, y, z in R], KINDS[r["k"]], ri))
     # links: lanes leaving the end junction, no U-turn onto the same road unless it's a dead end
     starts = {}
     for i, l in enumerate(out):
