@@ -33,22 +33,28 @@
       (if (and (Physics|IsSimulatingPhysics :self (Class|StaticMeshActor|GetStaticMeshComponent la))
                (> (Math|Vector|VectorLength (- (Transformation|GetActorLocation la) pp)) 12000.0))
         (Actor|DestroyActor :self la))))
-  ; pedestrians hit by the player's vehicle
+  ; pedestrians hit by the player's vehicle (never by the hero on foot: a sprint is ~6 m/s); each person is knocked
+  ; down once (a limp body under the car no longer gets a new impulse and a new wanted star every frame).  The throw
+  ; is a velocity change: ~60 % of the car's speed plus a lift, so a light tap stumbles and a fast hit throws.
   (if (> spd 500.0)
-    (for cv (Actor|GetAllActorsOfClass "/Game/Lumen/BP_Civilian.BP_Civilian_C")
-      (bind d (- (Transformation|GetActorLocation cv) (+ pp (* vel 0.08))))
-      (if (< (Math|Vector|VectorLength d) 260.0)
-        (bind ch (Utilities|Casting|CastToCharacter :Object cv)
-          (:then
-            (bind m (Class|Character|GetMesh :self ch))
-            (Collision|SetCollisionEnabled :self (Class|Character|GetCapsuleComponent :self ch) :NewType "NoCollision")
-            (Collision|SetCollisionProfileName :self m :InCollisionProfileName "Ragdoll" :bUpdateOverlaps false)
-            (Physics|SetSimulatePhysics :self m :bSimulate true)
-            (Physics|AddImpulse :self m :Impulse (+ (* vel 55.0) (Math|Vector|MakeVector 0.0 0.0 25000.0)) :BoneName "pelvis" :bVelChange false)
-            (Actor|SetLifeSpan :self ch :InLifespan 25.0)
-            ; running someone down is a crime: one more wanted star (max 5), the 40 s clock restarts
-            (bind sl (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
-            (bind w0 (Class|BPStreetLife|GetWanted :self sl))
-            (Class|BPStreetLife|SetWanted :self sl :Wanted (select (< w0 5) (+ w0 1) 5))
-            (Class|BPStreetLife|SetWantedTime :self sl :WantedTime (Utilities|Time|GetGameTimeinSeconds)))
-          (:CastFailed))))))
+    (bind hero (Utilities|Casting|CastToCharacter :Object pawn)
+      (:then)
+      (:CastFailed
+        (for cv (Actor|GetAllActorsOfClass "/Game/Lumen/BP_Civilian.BP_Civilian_C")
+          (bind d (- (Transformation|GetActorLocation cv) (+ pp (* vel 0.08))))
+          (if (< (Math|Vector|VectorLength d) 260.0)
+            (bind ch (Utilities|Casting|CastToCharacter :Object cv)
+              (:then
+                (bind m (Class|Character|GetMesh :self ch))
+                (if (not (Physics|IsSimulatingPhysics :self m))
+                  (Collision|SetCollisionEnabled :self (Class|Character|GetCapsuleComponent :self ch) :NewType "NoCollision")
+                  (Collision|SetCollisionProfileName :self m :InCollisionProfileName "Ragdoll" :bUpdateOverlaps false)
+                  (Physics|SetSimulatePhysics :self m :bSimulate true)
+                  (Physics|SetAllPhysicsLinearVelocity :self m :NewVel (+ (* vel 0.6) (Math|Vector|MakeVector 0.0 0.0 (+ 150.0 (* spd 0.15)))) :bAddToCurrent false)
+                  (Actor|SetLifeSpan :self ch :InLifespan 25.0)
+                  ; running someone down is a crime: one more wanted star (max 5), the 40 s clock restarts
+                  (bind sl (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
+                  (bind w0 (Class|BPStreetLife|GetWanted :self sl))
+                  (Class|BPStreetLife|SetWanted :self sl :Wanted (select (< w0 5) (+ w0 1) 5))
+                  (Class|BPStreetLife|SetWantedTime :self sl :WantedTime (Utilities|Time|GetGameTimeinSeconds))))
+              (:CastFailed))))))))
