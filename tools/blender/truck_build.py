@@ -82,7 +82,7 @@ B.box(bx0, bx1, -bw, -bw + 0.04, 0.94, 1.78, BED)
 B.box(bx0, bx1, bw - 0.04, bw, 0.94, 1.78, BED)
 B.box(bx1 - 0.04, bx1, -bw, bw, 0.94, 1.78, BED)                   # headboard
 B.box(bx0, bx0 + 0.04, -bw, bw, 0.94, 1.78, BED)                   # tailgate
-B.picture((bx0 - 0.005, 0.96, 0.98), (0, -1, 0), (0, 0, 1), 1.92, 0.78, ART)
+B.picture((bx0 - 0.005, -0.96, 0.98), (0, 1, 0), (0, 0, 1), 1.92, 0.78, ART)   # faces -X (viewer looks +X)
 for x in (bx0 + 0.6, bx0 + 1.4, bx0 + 2.2, bx0 + 3.0, bx1 - 0.25):     # side ribs
     for y in (-bw - 0.02, bw - 0.0):
         B.box(x, x + 0.06, y, y + 0.02, 0.94, 1.78, BLACK)
