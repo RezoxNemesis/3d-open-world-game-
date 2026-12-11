@@ -1,0 +1,32 @@
+# Lumen City · Mission 2 · The Stall (Gully Bazaar) — first fist-fight, the crowd films
+@Vikas = LC Vikas
+@Aai = LC Aai
+@Goon = LC Goon
+@Goon2 = LC Goon 2
+@Auntie = LC Auntie
+@Bablu = LC Bablu
+
+# 1 · three Syndicate men walk up to the stall
+Goon (sarcastic): सुनंदा ताई! मछली बहुत बिकती है आजकल... कमरा बेचने का भाव पूछा किसी ने?
+Aai (angry): मेरा कमरा मेरे बाबा का है। जा, अपने सेठ से कह दे।
+Goon2 (laughing): सेठ बोलता है, ये गली अब समंदर देखने वालों की है। मछली वालों की नहीं।
+(kicks the crate)
+Aai: (gasps)
+---
+# 2 · Vikas steps in
+Vikas (calm): भाई... ये टोकरी उठा के रख दे। फिर हम बात करेंगे।
+Goon (laughing): मैकेनिक है न तू? जा, पेंचकस घुमा।
+Vikas (serious): घुमाऊँगा। (beat) तेरे ही पेंच।
+---
+# 3 · fight barks (random, while fighting)
+Goon (angry): पकड़ इसको!
+Goon2 (groans): आह... मेरा दाँत!
+Vikas (confident): और कोई ग्राहक?
+Bablu (excited): भाई! भाई! वीडियो बन रहा है! पूरा बाज़ार देख रहा है!
+Auntie (shout): मारो इनको! रोज़ का तमाशा है इनका!
+---
+# 4 · after the fight
+Goon (scared): तू नहीं जानता किससे पंगा लिया है... टाइड भाई को सब पता चलेगा।
+Vikas (calm): अच्छा है। उसे मेरा पता भी बता देना। कोलीवाड़ा, आख़िरी गली, जहाँ इंजन की आवाज़ आती है।
+Aai (sad): विकास... तूने ये क्या किया।
+Vikas (softly): जो बाबा करते, आई।

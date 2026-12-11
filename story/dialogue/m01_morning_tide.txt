@@ -1,0 +1,32 @@
+# Lumen City · Mission 1 · Morning Tide (Koliwada → Gully Bazaar)
+# In-game: Hindi voices, English subtitles. Lines tagged in the mission graph by their order (m01_01 ...).
+@Vikas = LC Vikas
+@Aai = LC Aai
+@Salim = LC Salim Chacha
+@Auntie = LC Auntie
+@Vendor = LC Vendor
+
+# 1 · dawn, the lab-home, Aai at the door with a crate of pomfret
+Aai (a bit angry): विकास! सूरज निकल आया, और तू अभी तक उस मशीन से बातें कर रहा है?
+Vikas (tired): आई, मशीन नहीं... इंजन है। रात भर में बस थोड़ा सा... (yawns) ...ज़िंदा हुआ है।
+Aai: इंजन बाद में। ये पापलेट बाज़ार पहुँचाने हैं, बर्फ़ पिघलने से पहले।
+Vikas (calm): पाँच मिनट।
+Aai (sarcastic): तेरे पाँच मिनट में पूरा कोलीवाड़ा बूढ़ा हो जाता है।
+---
+# 2 · walking down the lane (tutorial: walk, sprint, look)
+Salim (calm): अरे विकास बेटा! बाप जैसी चाल, बाप जैसी देर। (chuckles)
+Vikas (laughing): सलीम चाचा, आपकी नाव का इंजन शाम तक तैयार।
+Salim: तेरे बाबा भी यही कहते थे... और शाम कभी आती ही नहीं थी।
+Auntie (curious): विकास! वो बिल्डर वाले फिर आए थे। कागज़ पर सही करवाने।
+Vikas (serious): किसी ने सही किया?
+Auntie (a bit scared): अभी तक नहीं... पर कब तक?
+---
+# 3 · the bike (tutorial: ride, map marker to the bazaar)
+Vikas (softly): चल पुरानी... आज इज़्ज़त रखना।
+Vikas (excited): हाँ! सुना? सुना? मैंने कहा था ज़िंदा है!
+---
+# 4 · Gully Bazaar, Aai's stall
+Vendor (shout): ताज़ा! ताज़ा! बंबील, सुरमई, पापलेट!
+Aai (surprised): पहुँच गया? और बर्फ़ भी बची है? आज तो कमाल हो गया।
+Vikas (confident): आई, ये बाइक नहीं, रॉकेट है।
+Aai: रॉकेट से कह, कल सुबह छह बजे... (pause) और उस बिल्डर का कागज़ कहीं दिखे तो फाड़ देना।
