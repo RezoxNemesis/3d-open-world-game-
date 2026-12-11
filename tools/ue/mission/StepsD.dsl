@@ -75,7 +75,8 @@
     (if (not (Variables|Default|GetSpawnedFight))
       (Variables|Default|SetSpawnedFight true)
       (Variables|Default|SetGustN 0)
-      (bind og (Variables|Default|GetGuide))
+      ; the Kabir of the deal (the PARTY host before this step) is gone: he is on the bike now
+      (Actor|DestroyActor :self (Variables|Default|GetGuide))
       (Class|BPChaser|SetI :self chs :I 0)
       (Class|BPChaser|SetFrac :self chs :Frac 0.0)
       (Class|BPChaser|SetDone :self chs :Done false)
@@ -91,16 +92,16 @@
       (Transformation|AttachActorToComponent :self kb :Parent (Class|BPChaser|GetLean :self chs) :SocketName "None" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
       (Transformation|SetActorRelativeLocation :self kb :NewRelativeLocation (Math|Vector|MakeVector -31.3 0.0 94.3))
       (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self kb))
-      (Variables|Default|SetGuide kb)
-      ; the Kabir of the deal (the PARTY host) is gone: he is on the bike now (IsValid branches: last)
-      (Utilities|IsValid og
-        (:"Is Valid" (Actor|DestroyActor :self og))))
+      (Variables|Default|SetGuide kb))
     (bind kb2 (Variables|Default|GetGuide))
     ; the riding pose once he is dressed (his look is set on his first tick), and the barks
     (if (and (== (Variables|Default|GetGustN) 0) (> now (+ (Variables|Default|GetStepT) 0.6)))
-      (Variables|Default|SetGustN 1)
-      (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self kb2)) :Asset "/Game/Lumen/Anims/A_Ride.A_Ride" :SlotNodeName "DefaultSlot" :BlendInTime 0.2 :BlendOutTime 0.0 :LoopCount 100000)
-      (if (>= sa 0) (Class|BPDialogue|Say :self dlg :I sa)))
+      (bind rai (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self kb2)))
+      (Utilities|IsValid rai
+        (:"Is Valid"
+          (Variables|Default|SetGustN 1)
+          (Animation|Montage|PlaySlotAnimationasDynamicMontage :self rai :Asset "/Game/Lumen/Anims/A_Ride.A_Ride" :SlotNodeName "DefaultSlot" :BlendInTime 0.2 :BlendOutTime 0.0 :LoopCount 100000)
+          (if (>= sa 0) (Class|BPDialogue|Say :self dlg :I sa)))))
     (if (and (== (Variables|Default|GetGustN) 1) (> now (+ (Variables|Default|GetStepT) 6.0)))
       (Variables|Default|SetGustN 2)
       (bind sb6 (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st))

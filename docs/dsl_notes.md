@@ -36,3 +36,6 @@
   killed the editor five times, 11 Dec 2026). install_dsl.put logs the editor's memory per stage (install_dsl.LOG).
   The step handlers live in function graphs StepsA..D (smaller graphs, quicker to edit).
 - IsValid (and Cast) branch: nothing may follow them in the same block - bind the object first and put the IsValid last (StepsD CHASE).
+- A `bind` of a getter is a pure node: it is read where it is used, not where it is bound. `(bind og (GetGuide))`
+  read after `(SetGuide kb)` gives kb - Mission 14 destroyed the new Kabir that way. Act on the old value before
+  overwriting the variable.
