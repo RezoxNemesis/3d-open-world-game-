@@ -84,8 +84,23 @@ def graphs():
     return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl")) for g in ("NextStep", "EventGraph")]
 
 
+PROPS = [  # (label, mesh, location cm, yaw) - Aai's fish stall on the bazaar corner
+    ("M_AaiStall_Cart", "/Game/Lumen/India/SM_IN_Handcart1", (1580.0, 13840.0, 1091.0), 45.0),
+    ("M_AaiStall_Chai", "/Game/Lumen/India/SM_IN_Chai", (2150.0, 13250.0, 1091.0), 135.0),
+]
+
+
 def place(bp):
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    labels = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
+    for lab, mesh, loc, yaw in PROPS:
+        if lab in labels:
+            eas.destroy_actor(labels[lab])
+        sm = unreal.load_asset(mesh)
+        if sm is None:
+            continue
+        a = eas.spawn_actor_from_object(sm, unreal.Vector(*loc), unreal.Rotator(0, 0, yaw))
+        a.set_actor_label(lab); a.set_folder_path("Missions")
     if not [a for a in eas.get_all_level_actors() if a.get_class() == bp.generated_class()]:
         a = eas.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 5000))
         a.set_actor_label("Missions")

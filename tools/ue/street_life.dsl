@@ -1,6 +1,6 @@
 ; BP_StreetLife: keeps a living crowd of BP_Civilian around the player.
 ; One check per second: remove pedestrians beyond 70 m, spawn one on reachable ground 18-45 m away
-; until MaxPeds are around.
+; until MaxPeds are around. Crimes raise the wanted level; cops and the crowd shout about it (BP_Dialogue barks).
 (event EventTick (DeltaSeconds)
   (bind now (Utilities|Time|GetGameTimeinSeconds))
   (if (> now (Variables|Default|GetNextCheck))
@@ -19,11 +19,28 @@
     (if (> (Variables|Default|GetHurt) (Variables|Default|GetLastHurt))
       (bind w (Variables|Default|GetWanted))
       (Variables|Default|SetWanted (select (< w 5) (+ w 1) 5))
-      (Variables|Default|SetWantedTime now))
+      (Variables|Default|SetWantedTime now)
+      ; voices (BP_Dialogue barks): a cop shouts (heat 1, chase lines from 2 stars); with no police around yet the
+      ; crowd reacts to the fight instead
+      (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
+      (if (Utilities|IsValid dlg)
+        (bind cps (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C"))
+        (if (> (Utilities|Array|Length cps) 0)
+          (Class|BPDialogue|SetSpeaker :self dlg :Speaker (Utilities|Array|Get(acopy) cps 0))
+          (Class|BPDialogue|Bark :self dlg :G (select (>= w 1) 8 7))
+          (else
+            (if (> (Utilities|Array|Length peds) 0)
+              (Class|BPDialogue|SetSpeaker :self dlg :Speaker (Utilities|Array|Get(acopy) peds 0))
+              (Class|BPDialogue|Bark :self dlg :G 2))))))
     (Variables|Default|SetLastHurt (Variables|Default|GetHurt))
     (bind cops (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C"))
     (if (and (> (Variables|Default|GetWanted) 0) (> (- now (Variables|Default|GetWantedTime)) 40.0))
       (Variables|Default|SetWanted 0)
+      ; the police give up: one of them says so on the radio before they leave
+      (bind dlg2 (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
+      (if (and (Utilities|IsValid dlg2) (> (Utilities|Array|Length cops) 0))
+        (Class|BPDialogue|SetSpeaker :self dlg2 :Speaker (Utilities|Array|Get(acopy) cops 0))
+        (Class|BPDialogue|Bark :self dlg2 :G 9))
       (for cop cops
         (Actor|DestroyActor :self cop)))
     (if (< (Utilities|Array|Length cops) (* (Variables|Default|GetWanted) 2))
