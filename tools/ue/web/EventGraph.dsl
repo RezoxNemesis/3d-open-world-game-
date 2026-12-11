@@ -47,7 +47,12 @@
   ; swinging: reel in fast for the first 0.7 s (lift off the street), then hold the rope length (pendulum)
   (if (== (Variables|Default|GetMode) 1)
     (if (< (- now (Variables|Default|GetFireT)) 0.7)
-      (Variables|Default|SetRopeLen (Math|Float|Max(Float) (- (Variables|Default|GetRopeLen) (* 1600.0 DeltaSeconds)) 600.0)))
+      (Variables|Default|SetRopeLen (Math|Float|Max(Float) (- (Variables|Default|GetRopeLen) (* 1600.0 DeltaSeconds)) 600.0))
+      ; the first moment: the launcher yanks him toward the anchor and up, so a swing from the street lifts off
+      (if (< (- now (Variables|Default|GetFireT)) 0.35)
+        (Character|LaunchCharacter :self hero
+          :LaunchVelocity (+ (* (Math|Vector|Normalize (- (Variables|Default|GetAnchor) hp)) 1500.0) (Math|Vector|MakeVector 0.0 0.0 450.0))
+          :bXYOverride true :bZOverride true)))
     (bind dv (- hp (Variables|Default|GetAnchor)))
     (bind dl (Math|Vector|VectorLength dv))
     (if (> dl (Variables|Default|GetRopeLen))
