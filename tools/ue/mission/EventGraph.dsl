@@ -105,10 +105,10 @@
           (Class|BPCivilian|SetNextMove :self (Variables|Default|GetRescue) :NextMove 1000000000.0)
           (else
             (bind rl (Transformation|GetActorLocation :self (Variables|Default|GetRescue)))
-            (bind dr (- rl hp))
+            (bind dr (- rl ploc))
             (if (Utilities|HasLaunchOption "misstest")
               (if (> (- now (Variables|Default|GetStepT)) 2.0)
-                (Transformation|SetActorLocation :self (Variables|Default|GetRescue) :NewLocation (+ hp (Math|Vector|MakeVector 150.0 0.0 0.0)) :bSweep false :bTeleport true)))
+                (Transformation|SetActorLocation :self (Variables|Default|GetRescue) :NewLocation (+ ploc (Math|Vector|MakeVector 150.0 0.0 0.0)) :bSweep false :bTeleport true)))
             (if (and (< (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dr) (.y dr) 0.0)) 450.0) (< (.z rl) (- (.z sloc) 300.0)))
               (CallFunction|NextStep))
             (if (> (- now (Variables|Default|GetStepT)) sa)
