@@ -104,7 +104,7 @@ if ((style != 0 || ground_floor) && win < 0.5 && frame < 0.5) {
 	float streak = smoothstep(0.45, 0.8, sx) * (0.4 + 0.6 * run);
 	float mould = smoothstep(0.5, 0.8, L.vnoise(uv * float2(0.18, 0.3) + seed * 21.0));
 	float base = 1.0 - smoothstep(0.0, 1.4, uv.y);
-	float g = saturate(age * (0.95 * streak + 0.8 * mould + 0.9 * base));
+	float g = saturate(age * (0.95 * streak + 0.6 * mould + 0.9 * base));
 	alb = lerp(alb, alb * float3(0.36, 0.38, 0.33), g);
 	rough = lerp(rough, 0.95, age * mould);
 }
