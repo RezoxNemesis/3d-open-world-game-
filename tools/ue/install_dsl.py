@@ -14,6 +14,19 @@ def find_bp(name):
             return str(a.package_name)
 
 
+def rss():
+    """the editor's resident memory in GB (Linux)"""
+    try:
+        for l in open("/proc/self/status"):
+            if l.startswith("VmRSS"):
+                return round(int(l.split()[1]) / 1e6, 2)
+    except Exception:
+        return -1
+
+
+LOG = []
+
+
 def put(bp_path, graph, dsl_file):
     bp = unreal.load_asset(bp_path)
     g = [x for x in BT.list_graphs(bp) if x.get_name() == graph][0]
@@ -22,9 +35,12 @@ def put(bp_path, graph, dsl_file):
         if "FunctionEntry" in str(i.get_editor_property("node")) or "FunctionResult" in str(i.get_editor_property("node")):
             continue
         BT.delete_node(n)
+    LOG.append((graph, "deleted", rss()))
     BT.write_graph_dsl(g, open(os.path.join(HERE, dsl_file)).read())
+    LOG.append((graph, "written", rss()))
     # the engine's own compile: the toolset's BT.compile_blueprint took the editor from 7.7 to over 19.5 GB on
     # BP_Mission (11 Dec 2026); BlueprintEditorLibrary compiles the same graph in 0.2 s with no growth
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    LOG.append((graph, "compiled", rss()))
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     return str(bp.get_editor_property("status"))
