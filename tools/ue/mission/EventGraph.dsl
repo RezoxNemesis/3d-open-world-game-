@@ -9,6 +9,9 @@
 ;   5 WAIT   SA seconds
 ;   6 RESCUE a person (BP_Civilian, told to stay put) appears at SLoc (a balcony); pull them down to Vikas with the web
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
+;   7 ESCAPE the police come for him at SA stars; passed when the wanted level is back to 0 (BP_StreetLife: heat clears
+;            20 s after the last cop was within 40 m)
+;   8 TIME   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
 (event EventBeginPlay
   (Variables|Default|SetActive -1)
@@ -96,6 +99,20 @@
       (if (== ty 5)
         (if (> (- now (Variables|Default|GetStepT)) sa)
           (CallFunction|NextStep)))
+      (if (== ty 7)
+        (bind sl (Actor|GetActorOfClass "/Game/Lumen/BP_StreetLife.BP_StreetLife_C"))
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (Class|BPStreetLife|SetWanted :self sl :Wanted sa)
+          (Class|BPStreetLife|SetWantedTime :self sl :WantedTime now)
+          (else
+            (if (Utilities|HasLaunchOption "misstest")
+              (Class|BPStreetLife|SetWanted :self sl :Wanted 0))
+            (if (== (Class|BPStreetLife|GetWanted :self sl) 0)
+              (CallFunction|NextStep)))))
+      (if (== ty 8)
+        (Class|BPTimeOfDay|SetHours :self (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C") :Hours (Math|Conversions|ToFloat(Integer) sa))
+        (CallFunction|NextStep))
       (if (== ty 6)
         (if (not (Variables|Default|GetSpawnedFight))
           (Variables|Default|SetSpawnedFight true)

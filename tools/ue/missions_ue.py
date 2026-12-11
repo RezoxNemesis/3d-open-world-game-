@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE = range(7)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME = range(9)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -42,6 +42,37 @@ ACT1 = [
         (RESCUE, 40, 0, "BALCONY", 0, "Pull the girl off the balcony with your web (hold E on her)"),
         (SAY, "m03_balcony_09", "m03_balcony_12", None, 0, ""),
     ]},
+    {"name": "VIRAL", "start": JUNCTION, "steps": [
+        (SAY, "m04_viral_01", "m04_viral_03", None, 0, ""),
+        (ESCAPE, 2, 0, None, 0, "Lose the police - swing over the rooftops (hold E)"),
+        (SAY, "m04_viral_04", "m04_viral_08", None, 0, ""),
+    ]},
+    {"name": "BABLU'S SHORTCUTS", "start": JUNCTION, "steps": [
+        (SAY, "m05_bablus_shortcuts_01", "m05_bablus_shortcuts_03", None, 0, ""),
+        (GOTO, 0, 0, "ROOF0", 500, "Follow Bablu over the roofs"),
+        (GOTO, 0, 0, "ROOF1", 500, "Follow Bablu over the roofs"),
+        (SAY, "m05_bablus_shortcuts_04", "m05_bablus_shortcuts_06", None, 0, ""),
+        (GOTO, 0, 0, "ROOF2", 500, "Follow Bablu over the roofs"),
+        (GOTO, 0, 0, "ROOF3", 500, "Follow Bablu over the roofs"),
+        (GOTO, 0, 0, "ROOF4", 500, "Reach Bablu's water-tank room"),
+        (SAY, "m05_bablus_shortcuts_07", "m05_bablus_shortcuts_10", None, 0, ""),
+    ]},
+    {"name": "NIGHT SHIFT", "start": QUAY_SALIM, "steps": [
+        (TIME, 23, 0, None, 0, ""),
+        (SAY, "m06_night_shift_01", "m06_night_shift_03", None, 0, ""),
+        (GOTO, 0, 0, (121900.0, 33900.0, 1130.0), 600, "Get to the boats on the jetty"),
+        (SAY, "m06_night_shift_04", "m06_night_shift_06", None, 0, ""),
+        (FIGHT, 4, 0, (121900.0, 33900.0, 1130.0), 0, "Stop Tide's men before they burn the boats"),
+        (SAY, "m06_night_shift_07", "m06_night_shift_09", None, 0, ""),
+    ]},
+    {"name": "PAPER TRAIL", "start": QUAY_SALIM, "steps": [
+        (TIME, 2, 0, None, 0, ""),
+        (SAY, "m07_paper_trail_01", "m07_paper_trail_02", None, 0, ""),
+        (GOTO, 0, 0, "FORT", 1500, "Get to the land registry in Old Fort"),
+        (SAY, "m07_paper_trail_03", "m07_paper_trail_05", None, 0, ""),
+        (WAIT, 3, 0, None, 0, "Search the records room"),
+        (SAY, "m07_paper_trail_06", "m07_paper_trail_10", None, 0, ""),
+    ]},
 ]
 
 
@@ -67,6 +98,15 @@ def find_wall(origin, up=700.0, reach=2500.0):
     if best is None:
         return None
     return (best[1].x, best[1].y, best[1].z), (best[2].x, best[2].y, best[2].z)
+
+
+def find_roof(x, y, top=12000.0):
+    """the first surface straight below (x, y) from top (cm): a roof in the bazaar, the ground elsewhere"""
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    h = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, top), unreal.Vector(x, y, -2000.0),
+                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+    t = h.to_tuple() if h is not None else (False,)
+    return (x, y, t[4].z + 20.0) if t[0] else (x, y, 1100.0)
 
 
 def balcony():
@@ -124,6 +164,10 @@ def fill(bp, missions=ACT1):
     V = lambda p: unreal.Vector(*p) if p else unreal.Vector(0, 0, 0)
     MS, MN, ML, ST, SA, SB, SL, SR, SX = [], [], [], [], [], [], [], [], []
     spots = {"BALCONY": balcony()}
+    # Bablu's rooftop route: east from the junction over the bazaar roofs, 25 m apart, ending at his water-tank room
+    for k in range(5):
+        spots["ROOF%d" % k] = find_roof(JUNCTION[0] + 2500.0 * (k + 1), JUNCTION[1] - 800.0 * k)
+    spots["FORT"] = find_roof(-165000.0, 35000.0, top=4000.0)
     for m in missions:
         MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
         for (ty, a, b, loc, rad, text) in m["steps"]:

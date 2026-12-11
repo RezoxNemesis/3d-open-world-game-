@@ -11,7 +11,7 @@
     (for p peds
       (if (> (Transformation|GetDistanceTo :self p :OtherActor pl) 7000.0)
         (Actor|DestroyActor :self p)))
-    ; crime: every newly hurt civilian raises the wanted level (max 5); 40 s without crime clears it
+    ; crime: every newly hurt civilian raises the wanted level (max 5); 20 s without crime and out of every cop's reach clears it
     (Variables|Default|SetHurt 0)
     (for c peds
       (if (< (Class|BPCombatEnemy|GetCurrentHP :self c) (Class|BPCombatEnemy|GetMaxHP :self c))
@@ -33,7 +33,12 @@
           (Class|BPDialogue|Bark :self dlg :G 2))))
     (Variables|Default|SetLastHurt (Variables|Default|GetHurt))
     (bind cops (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Police.BP_Police_C"))
-    (if (and (> (Variables|Default|GetWanted) 0) (> (- now (Variables|Default|GetWantedTime)) 40.0))
+    ; a cop within 40 m keeps the heat on: you lose them only by getting away (20 s out of their reach)
+    (if (> (Variables|Default|GetWanted) 0)
+      (for cp cops
+        (if (< (Transformation|GetDistanceTo :self cp :OtherActor pl) 4000.0)
+          (Variables|Default|SetWantedTime now))))
+    (if (and (> (Variables|Default|GetWanted) 0) (> (- now (Variables|Default|GetWantedTime)) 20.0))
       (Variables|Default|SetWanted 0)
       ; the police give up: one of them says so on the radio before they leave
       (bind dlg2 (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
