@@ -16,7 +16,7 @@
       (bind fi (+ (Utilities|Array|Get(acopy) (Variables|Default|GetDMS) c) (Math|Float|Floor (* el 30.0))))
       ; select evaluates both sides: read a clamped frame, then zero it past the end of the track
       (bind nm (Utilities|Array|Length (Variables|Default|GetDMouth)))
-      (Variables|Default|SetMouthOpen (select (< fi nm) (Utilities|Array|Get(acopy) (Variables|Default|GetDMouth) (Math|Integer|Min fi (- nm 1))) 0.0))
+      (Variables|Default|SetMouthOpen (select (< fi nm) (Utilities|Array|Get(acopy) (Variables|Default|GetDMouth) (Math|Integer|Min(Integer) fi (- nm 1))) 0.0))
       (else
         (Variables|Default|SetMouthOpen 0.0)
         (Variables|Default|SetCur -1)))))

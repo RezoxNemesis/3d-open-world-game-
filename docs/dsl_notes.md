@@ -17,4 +17,5 @@
 - With no clip option, ue_clip.sh takes no frames and runs until its timeout; use game_stdout.log for log-only tests
   (e.g. `-misstest`).
 - `select` is a pure node: BOTH branches are evaluated every time. Never guard an array read with select (index out of
-  range warnings every frame); clamp the index (Math|Integer|Min i (- len 1)) and let select zero the result.
+  range warnings every frame); clamp the index (Math|Integer|Min(Integer) i (- len 1)) and let select zero the result.
+- An Actor already has a property called Role (network role): never name a Blueprint variable Role; the getter node will not exist.
