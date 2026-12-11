@@ -35,3 +35,4 @@
   keeps it: emptying BP_Mission's StepsA cost 3.4 GB and the whole set went past the 19.5 GB cap (the watchdog
   killed the editor five times, 11 Dec 2026). install_dsl.put logs the editor's memory per stage (install_dsl.LOG).
   The step handlers live in function graphs StepsA..D (smaller graphs, quicker to edit).
+- IsValid (and Cast) branch: nothing may follow them in the same block - bind the object first and put the IsValid last (StepsD CHASE).

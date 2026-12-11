@@ -75,8 +75,7 @@
     (if (not (Variables|Default|GetSpawnedFight))
       (Variables|Default|SetSpawnedFight true)
       (Variables|Default|SetGustN 0)
-      (Utilities|IsValid (Variables|Default|GetGuide)
-        (:"Is Valid" (Actor|DestroyActor :self (Variables|Default|GetGuide))))
+      (bind og (Variables|Default|GetGuide))
       (Class|BPChaser|SetI :self chs :I 0)
       (Class|BPChaser|SetFrac :self chs :Frac 0.0)
       (Class|BPChaser|SetDone :self chs :Done false)
@@ -92,7 +91,10 @@
       (Transformation|AttachActorToComponent :self kb :Parent (Class|BPChaser|GetLean :self chs) :SocketName "None" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepWorld" :bWeldSimulatedBodies false)
       (Transformation|SetActorRelativeLocation :self kb :NewRelativeLocation (Math|Vector|MakeVector -31.3 0.0 94.3))
       (Pawn|Components|CharacterMovement|DisableMovement :self (Class|Character|GetCharacterMovement :self kb))
-      (Variables|Default|SetGuide kb))
+      (Variables|Default|SetGuide kb)
+      ; the Kabir of the deal (the PARTY host) is gone: he is on the bike now (IsValid branches: last)
+      (Utilities|IsValid og
+        (:"Is Valid" (Actor|DestroyActor :self og))))
     (bind kb2 (Variables|Default|GetGuide))
     ; the riding pose once he is dressed (his look is set on his first tick), and the barks
     (if (and (== (Variables|Default|GetGustN) 0) (> now (+ (Variables|Default|GetStepT) 0.6)))
