@@ -5,8 +5,8 @@ import clip_gen; clip_gen.install()"""
 import unreal
 from autotest_gen import inj, at, between, teleport_near, MOVE, LOOK, TAXI, MVC, CIV
 
-END = 158.5
-REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0), (141.0, 151.0), (152.2, 158.0))
+END = 176.5
+REC = ((2.6, 7.5), (7.6, 12.0), (12.1, 15.6), (16.6, 24.0), (24.6, 31.0), (31.0, 37.0), (37.3, 45.5), (47.0, 53.8), (55.4, 63.0), (68.0, 86.0), (88.6, 101.0), (103.5, 114.0), (116.0, 128.0), (129.0, 140.0), (141.0, 151.0), (152.2, 158.0), (159.2, 176.0))
 
 
 DIAG = ('(Development|PrintString :InString (Utilities|String|Append "CLIPDRV t=" (Utilities|String|Append (Utilities|String|ToString(Float) t) '
@@ -157,6 +157,15 @@ def build():
         "  " + at(153.5, '(Game|SpawnActorfromClass :Class "/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.BP_ShooterProjectileBase_C" :SpawnTransform (Math|Transform|MakeTransform (Math|Vector|MakeVector 125950.0 37425.0 1280.0) (Math|Rotator|MakeRotator 0.0 0.0 180.0) (Math|Vector|MakeVector 1.0 1.0 1.0)) :CollisionHandlingOverride "AlwaysSpawn")'),
         "  " + at(155.6, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 121790.0 36035.0 1222.0))'),
         '  (if (and (and (> t 153.4) (< t 154.2)) (!= (Math|Float|Floor (* t 20.0)) (Math|Float|Floor (* prev 20.0))))\n    (bind pjs (Actor|GetAllActorsOfClass "/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.BP_ShooterProjectileBase_C"))\n    (Development|PrintString :InString (Utilities|String|Append "CLIPPROJ n=" (Utilities|String|Append (Utilities|String|ToString(Integer) (Utilities|Array|Length pjs)) (Utilities|String|Append " at=" (Utilities|String|ToString(Vector) (select (> (Utilities|Array|Length pjs) 0) (Transformation|GetActorLocation (Utilities|Array|Get(acopy) pjs 0)) (Math|Vector|MakeVector 0.0 0.0 0.0)))))) :bPrintToScreen false :bPrintToLog true))',
+        # Q: our own city - three stops on the new roads with a high slow-turning camera
+        "  " + at(158.7, '(bind arm9 (Actor|GetComponentByClass pawn "/Script/Engine.SpringArmComponent"))\n      (Class|SpringArmComponent|SetTargetArmLength :self arm9 :TargetArmLength 900.0)\n      (Class|SpringArmComponent|SetSocketOffset :self arm9 :SocketOffset (Math|Vector|MakeVector 0.0 0.0 380.0))'),
+        "  " + at(158.8, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector -30000.0 -100000.0 1300.0))'),   # Sky Quarter
+        "  " + at(160.8, '(Development|PrintString :InString (Utilities|String|Append "CLIPCITY Sky_Quarter " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
+        "  " + at(165.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 10000.0 0.0 1300.0))'),   # Gully Bazaar
+        "  " + at(167.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPCITY Gully_Bazaar " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
+        "  " + at(171.0, '(Transformation|SetActorLocation (Game|GetPlayerCharacter 0) (Math|Vector|MakeVector 102400.0 -90000.0 1300.0))'),   # Neel Marine Drive
+        "  " + at(173.0, '(Development|PrintString :InString (Utilities|String|Append "CLIPCITY Neel_Marine_Drive " (Utilities|String|ToString(Vector) (Transformation|GetActorLocation (Game|GetPlayerCharacter 0)))) :bPrintToScreen false :bPrintToLog true)'),
+        "  " + between(158.8, 176.0, '(Pawn|SetControlRotation :self pc :NewRotation (Math|Rotator|MakeRotator 0.0 -12.0 (* t 22.0)))'),
         # driving diagnostics every 0.25 s
         "  " + "(if (and (and (> t 22.0) (< t 31.0)) (!= (Math|Float|Floor (* t 4.0)) (Math|Float|Floor (* prev 4.0))))\n      " + DIAG + ")",
         "  (if %s\n      (Development|ExecuteConsoleCommand :Command \"Shot\"))" % rec,
