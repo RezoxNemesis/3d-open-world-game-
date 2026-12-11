@@ -25,6 +25,8 @@
               ; the riding pose is a slot montage: stop it (setting the same anim class again does not reset the
               ; instance, so without this he stood in the riding pose after getting off the bike)
               (Animation|Montage|StopSlotAnimation :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch)) :InBlendOutTime 0.15 :SlotNodeName "DefaultSlot")
+              ; and a fresh anim instance: single-node mode and back re-creates it (the pose still stuck in tests)
+              (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationSingleNode")
               (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
               (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C"))
             (:CastFailed)))
