@@ -47,8 +47,8 @@ def dsl():
 (event Collision|EventActorBeginOverlap (OtherActor)
   (bind v (Transformation|GetVelocity OtherActor))
   (Development|PrintString :InString (Utilities|String|Append "WINOVERLAP " (Utilities|String|Append (Utilities|GetDisplayName OtherActor) (Utilities|String|Append " v=" (Utilities|String|ToString(Float) (Math|Vector|VectorLength v))))) :bPrintToScreen false :bPrintToLog true)
-  (if (> (Math|Vector|VectorLength v) 900.0)
-    (Variables|Default|SetHitDir (Math|Vector|Normalize v))
+  (if (> (Math|Vector|VectorLength v) (select (Utilities|HasLaunchOption "glasstest") -1.0 900.0))
+    (Variables|Default|SetHitDir (select (Utilities|HasLaunchOption "glasstest") (Math|Vector|MakeVector -1.0 0.0 0.0) (Math|Vector|Normalize v)))
     (CallFunction|Shatter)))
 
 (event Collision|EventHit (MyComp Other OtherComp bSelfMoved HitLocation HitNormal NormalImpulse Hit)
