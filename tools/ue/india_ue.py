@@ -73,6 +73,11 @@ def materials():
         t.set_editor_property("save", True)
         AT.import_asset_tasks([t])
     mat = unreal.load_asset(house_mats.MDIR + "/M_LH_Surface")
+    # HISMs need the instanced usage compiled in; a cooked / -game run can't add it and falls back to the grid checker
+    for u in ("used_with_instanced_static_meshes", "used_with_nanite"):
+        mat.set_editor_property(u, True)
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
     mis = house_mats.instances(mat, dict(house_mats.SLOTS, **SLOTS))
     return house_mats.assign(mis, [DIR + "/" + n for n in MESHES])
 

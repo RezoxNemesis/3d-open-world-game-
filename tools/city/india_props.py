@@ -57,6 +57,11 @@ def walk(pts, every, start=0.0):
 
 
 WIRED = {"bazaar", "koliwada", "fort", "bandar"}
+
+
+def near_end(pts, x, y, gap=14.0):
+    """inside a junction mouth: poles and carts there stand on the cross street's asphalt"""
+    return any(math.hypot(x - q[0], y - q[1]) < gap for q in (pts[0], pts[-1]))
 for r in M["roads"]:
     pts = r["pts"]
     if len(pts) < 2:
@@ -70,6 +75,9 @@ for r in M["roads"]:
     if d in WIRED and k in ("tertiary", "residential", "secondary"):
         prev = None
         for x, y, z, dx, dy in walk(pts, R.uniform(28, 36), R.uniform(4, 12)):
+            if near_end(pts, x, y):
+                prev = None
+                continue
             nx, ny = -dy * side, dx * side
             px, py = x + nx * (w / 2 + 1.9), y + ny * (w / 2 + 1.9)
             yaw = math.degrees(math.atan2(dy, dx))
@@ -87,7 +95,7 @@ for r in M["roads"]:
     # handcarts on bazaar sidewalks
     if d == "bazaar" and k in ("tertiary", "secondary"):
         for x, y, z, dx, dy in walk(pts, R.uniform(18, 30), R.uniform(3, 15)):
-            if R.random() < 0.45:
+            if R.random() < 0.45 and not near_end(pts, x, y):
                 s2 = 1 if R.random() < 0.5 else -1
                 out["handcart"].append([round(x - dy * s2 * (w / 2 + 1.1), 2), round(y + dx * s2 * (w / 2 + 1.1), 2), round(z, 2),
                                         round(math.degrees(math.atan2(dy, dx)) + R.uniform(-8, 8), 1), R.randint(0, 2), 0])
