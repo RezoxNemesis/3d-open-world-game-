@@ -158,7 +158,7 @@
             (if (Utilities|HasLaunchOption "misstest")
               (for c (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Civilian.BP_Civilian_C")
                 (if (< (Transformation|GetDistanceTo :self c :OtherActor pawn) 1500.0)
-                  (Development|PrintString :InString (Utilities|String|Append "TRAINRIDER " (Utilities|String|Append (Utilities|String|GetDisplayName c)
+                  (Development|PrintString :InString (Utilities|String|Append "TRAINRIDER " (Utilities|String|Append (Utilities|GetDisplayName c)
                     (Utilities|String|Append " look=" (Utilities|String|Append (Utilities|String|ToString(Integer) (Class|BPCivilian|GetLook :self c))
                     (Utilities|String|Append " role=" (Utilities|String|ToString(Integer) (Class|BPCivilian|GetNpcRole :self c)))))))
                     :bPrintToScreen false :bPrintToLog true))))
