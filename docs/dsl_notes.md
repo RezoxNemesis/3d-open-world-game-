@@ -1,0 +1,13 @@
+# Graph DSL pitfalls (Lumen City)
+
+- `Utilities|IsValid` is the branching **macro** (exec outputs "Is Valid" / "Is Not Valid"), not a bool. Inside
+  `(if (Utilities|IsValid x) ...)` it compiles as a statement and swallows everything after it (the HUD lost its
+  mission + subtitle sections, street life lost its barks, 11 Dec 2026). Use the multi-exec form at the end of a flow:
+  `(Utilities|IsValid x (:"Is Valid" ...) (:"Is Not Valid" ...))`, or drop the check when the actor always exists.
+- `HUD|GetTextSize` with `(bind (w h) ...)` broke the HUD draw flow; estimate text width from `Utilities|String|Len`
+  (engine font ~3.7 px per character at scale 1).
+- After installing a graph, read it back with `BlueprintTools.read_graph_dsl(graph)` and check the expected calls are
+  there (`BS_UP_TO_DATE` alone does not prove the whole graph compiled).
+- Clips run with `-benchmark -fps=30`: 504 frames are ~17 s of game time; timed test hooks must fire inside that.
+- Imported backdrop meshes: set the component profile to `NoCollision` explicitly (the Horizon actor jammed the camera
+  arm everywhere until its profile was NoCollision).
