@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN = range(17)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN, WARP, PARTY = range(19)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -165,6 +165,18 @@ ACT2 = [
         (SAY, "m12_kadams_file_09", "m12_kadams_file_10", None, 0, ""),
         (TRAIN, 4, 0, None, 0, ""),
     ]},
+    {"name": "GALA REHEARSAL", "start": "VARUNA_ENTRANCE", "steps": [
+        (TIME, 20, 0, None, 0, ""),
+        (SAY, "m13_gala_rehearsal_01", "m13_gala_rehearsal_03", None, 0, ""),
+        (WARP, 0, 0, "VARUNA_LIFT", 0, "Take the service lift up to the sky lounge"),
+        (PARTY, 30, 16, "VARUNA_KHANNA", 0, ""),
+        (SAY, "m13_gala_rehearsal_04", "m13_gala_rehearsal_04", None, 0, ""),
+        (GOTO, 0, 0, "VARUNA_KHANNA", 220, "Bring Khanna a glass of water"),
+        (SAY, "m13_gala_rehearsal_05", "m13_gala_rehearsal_07", None, 0, ""),
+        (SNEAK, -1, -1, "VARUNA_SERVER", 200,
+         "Slip out and up to the server room on the roof - Varuna security is watching"),
+        (SAY, "m13_gala_rehearsal_08", "m13_gala_rehearsal_09", None, 0, ""),
+    ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
         (FIRE, 1, 0, AAI_SPOT, 0, ""),
@@ -276,7 +288,8 @@ def blueprint():
         bp = AT.create_asset("BP_Mission", "/Game/Lumen", unreal.Blueprint, f)
     have = [str(v) for v in BT.list_variables(bp)]
     for n, t in (("MStart", "int"), ("MName", "string"), ("MLoc", "Vector"), ("SType", "int"), ("SA", "int"), ("SB", "int"),
-                 ("SLoc", "Vector"), ("SRad", "float"), ("SText", "string"), ("GLoc", "Vector"), ("GYaw", "float")):
+                 ("SLoc", "Vector"), ("SRad", "float"), ("SText", "string"), ("GLoc", "Vector"), ("GYaw", "float"),
+                 ("PartyLoc", "Vector")):
         if n not in have:
             BT.add_variable(bp, n, t, None, ARR)
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
@@ -317,6 +330,15 @@ def fill(bp, missions=None):
         spots["C47"] = tuple(port["c47_door"])
         spots["PORT_GATE"] = tuple(port["gate"])
         spots["CRANE6_FOOT"] = tuple(port["crane6_foot"])
+    PL = []
+    import varuna_ue                                   # Varuna Tower sky lounge (placed by varuna_ue.run())
+    va = varuna_ue.spots()
+    if va:
+        for k in ("entrance", "lift", "khanna", "server"):
+            spots["VARUNA_" + k.upper()] = tuple(va[k])
+        PL = [unreal.Vector(*g) for g in va["guests"]]
+        GL += [unreal.Vector(*g[:3]) for g in va["guards"]]
+        GY += [float(g[3]) for g in va["guards"]]
     import metro_ue                                    # Lumen Metro (placed by metro_ue.run())
     metro = metro_ue.spots()
     if metro:
@@ -343,7 +365,7 @@ def fill(bp, missions=None):
             SL.append(V(spots.get(loc) if isinstance(loc, str) else loc)); SR.append(float(rad)); SX.append(text)
     cdo = unreal.get_default_object(bp.generated_class())
     for n, v in (("MStart", MS), ("MName", MN), ("MLoc", ML), ("SType", ST), ("SA", SA), ("SB", SB), ("SLoc", SL),
-                 ("SRad", SR), ("SText", SX), ("GLoc", GL), ("GYaw", GY), ("Active", -1), ("SayI", -1), ("Passed", 0)):
+                 ("SRad", SR), ("SText", SX), ("GLoc", GL), ("GYaw", GY), ("PartyLoc", PL), ("Active", -1), ("SayI", -1), ("Passed", 0)):
         cdo.set_editor_property(n, v)
     EAL.save_loaded_asset(bp)
     return {"missions": len(MS), "steps": len(ST), "balcony": spots["BALCONY"], "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}
