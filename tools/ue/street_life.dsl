@@ -7,10 +7,13 @@
     (Variables|Default|SetNextCheck (+ now 0.7))
     (bind pl (Game|GetPlayerPawn 0))
     (bind ploc (Transformation|GetActorLocation :self pl))
-    (bind peds (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Civilian.BP_Civilian_C"))
-    (for p peds
-      (if (> (Transformation|GetDistanceTo :self p :OtherActor pl) 7000.0)
+    (bind far (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Civilian.BP_Civilian_C"))
+    ; mission people (NpcRole > 0: goons, guards, guides) are the mission's to remove
+    (for p far
+      (if (and (> (Transformation|GetDistanceTo :self p :OtherActor pl) 7000.0) (== (Class|BPCivilian|GetNpcRole :self p) 0))
         (Actor|DestroyActor :self p)))
+    ; the crowd that is left (looked up again: the removed ones are gone)
+    (bind peds (Actor|GetAllActorsOfClass :ActorClass "/Game/Lumen/BP_Civilian.BP_Civilian_C"))
     ; crime: every newly hurt civilian raises the wanted level (max 5); 20 s without crime and out of every cop's reach clears it
     (Variables|Default|SetHurt 0)
     (for c peds

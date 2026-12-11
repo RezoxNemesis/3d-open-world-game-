@@ -214,9 +214,9 @@
           (if (and (> (Variables|Default|GetIdleT) 8.0) (not (Variables|Default|GetHeroIdle)))
             (Variables|Default|SetHeroIdle true)
             (Components|Animation|PlayAnimation :self hm :NewAnimToPlay "/Game/Lumen/Hero/MH/A_NPC_Idle_MH.A_NPC_Idle_MH" :bLooping true))))
-      ; on foot: the car engine falls silent
+      ; on foot: the car engine falls silent and is let go (the next vehicle gets its own, attached to it)
       (Utilities|IsValid (Variables|Default|GetEngineAC)
-        (:"Is Valid" (if (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)) (Audio|Components|Audio|Stop :self (Variables|Default|GetEngineAC))))))
+        (:"Is Valid" (Components|DestroyComponent :self (Variables|Default|GetEngineAC)))))
     (:CastFailed
       (Utilities|IsValid _returnvalue_2
         (:"Is Valid"
@@ -235,10 +235,6 @@
               (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
                 :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr)) (* 0.95 (- (/ kmh 45.0) gr)))))
             (:"Is Not Valid"
+              ; (it plays and gets its pitch from the next tick on, once it is valid)
               (Variables|Default|SetEngineAC (Audio|SpawnSoundAttached :Sound "/Game/Lumen/Audio/S_Engine_GT_Idle.S_Engine_GT_Idle" :AttachToComponent (Actor|GetComponentByClass _returnvalue_1 "/Script/Engine.SkeletalMeshComponent")
-                :VolumeMultiplier 0.8 :AttenuationSettings "/Game/Lumen/Audio/SA_Engine.SA_Engine" :bAutoDestroy false))
-              (if (not (Audio|Components|Audio|IsPlaying :self (Variables|Default|GetEngineAC)))
-                (Audio|Components|Audio|Play :self (Variables|Default|GetEngineAC) :StartTime 0.0))
-              (bind gr2 (Math|Conversions|ToFloat(Integer) (Math|Float|Floor (/ (Math|Float|Min(Float) kmh 224.0) 45.0))))
-              (Audio|Components|Audio|SetPitchMultiplier :self (Variables|Default|GetEngineAC)
-                :NewPitchMultiplier (+ (+ 0.72 (* 0.12 gr2)) (* 0.95 (- (/ kmh 45.0) gr2)))))))))))
+                :VolumeMultiplier 0.8 :AttenuationSettings "/Game/Lumen/Audio/SA_Engine.SA_Engine" :bAutoDestroy false)))))))))
