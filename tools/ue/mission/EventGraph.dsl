@@ -43,7 +43,7 @@
       (if (Utilities|HasLaunchOption "misstest")
         (if (or (== ty 1) (== ty 2))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
-        (if (and (== ty 3) onfoot (> (- now (Variables|Default|GetStepT)) 0.5))
+        (if (and (and (== ty 3) onfoot) (> (- now (Variables|Default|GetStepT)) 0.5))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 160.0 0.0 120.0)) :bSweep false :bTeleport true)
           (Variables|Default|SetStepT now)
           (Class|BPDriveManager|ToggleDrive :self (Actor|GetActorOfClass "/Game/Lumen/BP_DriveManager.BP_DriveManager_C")))
