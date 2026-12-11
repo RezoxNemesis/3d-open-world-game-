@@ -151,7 +151,7 @@ def _old():
     for a in unreal.EditorLevelLibrary.get_all_level_actors():
         for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
             sm = c.get_editor_property("static_mesh")
-            if sm is not None and sm.get_name() in OLD and c.is_visible():
+            if sm is not None and sm.get_name() in OLD:
                 res.append((a, c))
     return res
 
@@ -199,9 +199,19 @@ def replace(seed=11):
                 c.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
             except Exception:
                 pass
-    # the old meshes kept their collision as the trunk blocker; their visuals go
+    # what blocks a car or a person is the trunk only (the old trees blocked with their whole crown)
+    trunks = [unreal.Transform(t.translation + unreal.Vector(0, 0, 150), unreal.Rotator(0, 0, 0), unreal.Vector(0.5, 0.5, 3.0))
+              for _, ts in groups.values() for t in ts]
+    ta = ue_props.hism_actor("TreesIN_TrunkCollision", "Trees", unreal.load_asset("/Engine/BasicShapes/Cylinder"), trunks,
+                             cull=0.0, shadow=False)
+    for c in ta.get_components_by_class(unreal.HierarchicalInstancedStaticMeshComponent):
+        c.set_editor_property("hidden_in_game", True)
+        c.set_visibility(False)
+        c.set_collision_profile_name("BlockAll")
+        c.set_editor_property("affect_distance_field_lighting", False)
     for a, c in old:
         c.set_editor_property("hidden_in_game", True)
         c.set_visibility(False)
+        c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return {"trees": len(xfs), "meshes": {k: len(v[1]) for k, v in groups.items()}}
