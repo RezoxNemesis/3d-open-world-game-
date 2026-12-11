@@ -20,6 +20,15 @@ SPECIES = {
     "Ginkgo":      dict(h=5.0, r=0.14, lv=3, kids=(3, 4), ang=(25, 40), ratio=0.55, up=0.35, card=0.60, cards=4, bend=0.05, leader=True),
     "CalleryPear": dict(h=3.0, r=0.15, lv=4, kids=(3, 5), ang=(25, 45), ratio=0.60, up=0.30, card=0.75, cards=5, bend=0.08),
 }
+# Lumen City: Indian street / park trees (h trunk to first fork, metres)
+SPECIES_IN = {
+    "Neem":     dict(h=2.6, r=0.24, lv=4, kids=(3, 4), ang=(35, 55), ratio=0.64, up=0.20, card=0.95, cards=6, bend=0.12),
+    "Gulmohar": dict(h=3.0, r=0.26, lv=4, kids=(3, 4), ang=(42, 62), ratio=0.68, up=0.14, card=1.0, cards=5, bend=0.10),
+    "Ashoka":   dict(h=1.2, r=0.18, lv=3, kids=(5, 7), ang=(70, 95), ratio=0.22, up=-0.45, card=0.90, cards=4, bend=0.05,
+                     leader=True, leader_len=9.0),
+    "Peepal":   dict(h=3.0, r=0.34, lv=4, kids=(3, 5), ang=(35, 60), ratio=0.66, up=0.10, card=1.05, cards=6, bend=0.14),
+    "RainTree": dict(h=3.2, r=0.38, lv=4, kids=(3, 4), ang=(48, 66), ratio=0.70, up=0.10, card=1.1, cards=6, bend=0.12),
+}
 
 
 def frame(d):
@@ -63,6 +72,23 @@ def grow(sp, rnd):
             branch(pts[idx], nd, length * sp["ratio"] * rnd.uniform(0.85, 1.15), rad[idx] * 0.7, level + 1, sw[idx])
 
     # trunk with a straight clear bole (street trees are pruned up for traffic/pedestrians)
+    if sp.get("leader_len"):
+        L = sp["leader_len"]
+        n = 14
+        pts = [Vector((0, 0, 0))]; rad = [sp["r"]]; sw = [0.0]
+        for i in range(1, n + 1):
+            pts.append(Vector((rnd.uniform(-.04, .04), rnd.uniform(-.04, .04), L * i / n))); rad.append(sp["r"] * (1 - 0.85 * i / n) + 0.01)
+            sw.append(0.5 * i / n)
+        branches.append((pts, rad, 0, sw))
+        for i in range(3, n + 1):
+            for j in range(rnd.randint(*sp["kids"])):
+                phi = rnd.uniform(0, 2 * math.pi)
+                th = math.radians(rnd.uniform(*sp["ang"]))
+                nd = Vector((math.cos(phi) * math.sin(th), math.sin(phi) * math.sin(th), math.cos(th))).normalized()
+                ln = 2.2 * (1.15 - i / n) + 0.5            # long low branches, short at the spire: a narrow cone
+                branch(pts[i], nd, ln, rad[i] * 0.5, 2, sw[i])
+        tips.append((pts[-1], Vector((0, 0, 1)), 1.0))
+        return branches, tips
     branch(Vector((0, 0, 0)), Vector((rnd.uniform(-.03, .03), rnd.uniform(-.03, .03), 1)), sp["h"], sp["r"], 0, 0.0)
     return branches, tips
 
@@ -103,10 +129,10 @@ def leaves(bm, tips, sp, rnd, uvlayer, col):
                 li[col] = (1.0, rnd.random(), 0, 1)  # R sway, G per-card phase/tint variation
 
 
-def build(name, sp, seed):
+def build(name, sp, seed, bark="M_Tree_Bark"):
     rnd = random.Random(seed)
     branches, tips = grow(sp, rnd)
-    for part, mat in (("bark", "M_Tree_Bark"), ("leaves", "M_Tree_Leaves_" + name)):
+    for part, mat in (("bark", bark), ("leaves", "M_Tree_Leaves_" + name)):
         bm = bmesh.new()
         uv = bm.loops.layers.uv.new("UVMap")
         col = bm.loops.layers.color.new("Col")
@@ -146,9 +172,10 @@ def export(name, seed):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, sp in SPECIES.items():
+INDIA = len(argv) > 1 and argv[1] == "india"
+for name, sp in (SPECIES_IN if INDIA else SPECIES).items():
     for seed in (1, 2, 3):
-        n = build(name, sp, seed * 101 + len(name))
+        n = build(name, sp, seed * 101 + len(name), "M_Tree_BarkIN" if INDIA else "M_Tree_Bark")
         export(name, seed * 101 + len(name))
         print("TREE", name, seed, "tips", n)
 print("TREES DONE")

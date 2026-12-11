@@ -12,6 +12,14 @@ SPEC = {
     "Ginkgo":      dict(col=(98, 132, 50), n=30, size=40, shape="fan"),
     "CalleryPear": dict(col=(48, 92, 42), n=34, size=40, shape="oval"),
 }
+# Lumen City (Indian coastal city) street and park trees
+SPEC_IN = {
+    "Neem":     dict(col=(66, 104, 38), n=190, size=22, shape="serrate"),
+    "Gulmohar": dict(col=(78, 120, 44), n=230, size=15, shape="pinnate", flowers=((206, 44, 26), 24)),
+    "Ashoka":   dict(col=(38, 78, 30), n=46, size=62, shape="lance"),
+    "Peepal":   dict(col=(60, 102, 42), n=40, size=46, shape="heart"),
+    "RainTree": dict(col=(70, 108, 40), n=180, size=20, shape="oval"),
+}
 
 
 def leaf_poly(shape, s, rnd):
@@ -32,6 +40,24 @@ def leaf_poly(shape, s, rnd):
             a = math.radians(-60 + 120 * i / 29)
             r = s * (1.0 - 0.25 * (abs(i - 14.5) < 1.5))
             pts.append((r * math.sin(a), -r * math.cos(a)))
+    elif shape == "serrate":       # neem leaflet: narrow, toothed, curved
+        for i in range(48):
+            a = 2 * math.pi * i / 48
+            r = 1.0 + 0.12 * (i % 2)
+            pts.append((s * 0.28 * r * math.cos(a), s * r * math.sin(a) + s * 0.15 * math.cos(a) ** 2))
+    elif shape == "lance":         # ashoka: long wavy drooping blade
+        for i in range(60):
+            a = 2 * math.pi * i / 60
+            w = 0.16 * (1 + 0.15 * math.sin(9 * a))
+            pts.append((s * w * math.cos(a), s * math.sin(a)))
+    elif shape == "heart":         # peepal: heart with a long drip tip
+        for i in range(70):
+            t = 2 * math.pi * i / 70
+            x = 16 * math.sin(t) ** 3
+            y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+            if y > 12:
+                y += (y - 12) * 2.2
+            pts.append((x * s / 17, y * s / 17))
     else:                          # oval / pinnate leaflet
         for i in range(40):
             a = 2 * math.pi * i / 40
@@ -60,6 +86,18 @@ def cluster(img, cx, cy, sp, rnd):
         # midrib
         d.line([(x, y), (x + s * 0.9 * math.cos(rot + math.pi / 2), y + s * 0.9 * math.sin(rot + math.pi / 2))],
                fill=tuple(int(v * 0.8) for v in c[:3]) + (255,), width=1)
+    fl = sp.get("flowers")
+    if fl:                         # gulmohar blossom clumps: 5 round red petals
+        for i in range(fl[1]):
+            r = rnd.uniform(0, 190); a = rnd.uniform(0, 2 * math.pi)
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            for k in range(5):
+                b = 2 * math.pi * k / 5 + rnd.uniform(-.2, .2)
+                pr = rnd.uniform(5, 8)
+                px, py = x + 7 * math.cos(b), y + 7 * math.sin(b)
+                sh = rnd.uniform(0.8, 1.15)
+                d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=tuple(int(min(255, v * sh)) for v in fl[0]) + (255,))
+            d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(240, 200, 60, 255))
 
 
 def atlas(name, sp, out):
@@ -73,7 +111,7 @@ def atlas(name, sp, out):
     img.save(os.path.join(out, "T_Leaves_%s.png" % name))
 
 
-def bark(out):
+def bark(out, name="T_Bark", c=((92, 86, 70), (140, 132, 108), (170, 160, 130))):
     rnd = np.random.default_rng(3)
     y, x = np.mgrid[0:512, 0:512] / 512
     n = np.zeros((512, 512))
@@ -83,15 +121,20 @@ def bark(out):
             n += np.cos(2 * np.pi * (kx * x + ky * y * 4) + rnd.uniform(0, 6)) / f
     n = (n - n.min()) / (n.max() - n.min())
     # plane-tree style mottled bark: olive / grey / cream patches
-    c1, c2, c3 = np.array([92, 86, 70]), np.array([140, 132, 108]), np.array([170, 160, 130])
+    c1, c2, c3 = (np.array(v) for v in c)
     t = n[..., None]
     img = np.where(t < 0.5, c1 + (c2 - c1) * (t / 0.5), c2 + (c3 - c2) * ((t - 0.5) / 0.5))
-    Image.fromarray(img.astype(np.uint8)).save(os.path.join(out, "T_Bark.png"))
+    Image.fromarray(img.astype(np.uint8)).save(os.path.join(out, name + ".png"))
 
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "out"
     os.makedirs(out, exist_ok=True)
-    for k, v in SPEC.items():
-        atlas(k, v, out)
-    bark(out)
+    if len(sys.argv) > 2 and sys.argv[2] == "india":
+        for k, v in SPEC_IN.items():
+            atlas(k, v, out)
+        bark(out, "T_BarkIN", ((58, 50, 42), (92, 82, 68), (120, 110, 92)))   # darker, rougher tropical bark
+    else:
+        for k, v in SPEC.items():
+            atlas(k, v, out)
+        bark(out)
