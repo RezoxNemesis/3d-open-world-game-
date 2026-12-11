@@ -1,0 +1,81 @@
+; BP_Mission: Lumen City's story missions as data (tools/ue/missions_ue.py fills the arrays from missions_act1.py).
+; Missions m: MStart[m] = first step, MLoc[m] = start marker (yellow on the minimap, a ring on the ground); a mission
+; becomes available when the one before it is passed. Walk into the marker (4 m) to start. Steps, by SType:
+;   0 SAY    lines SA..SB of BP_Dialogue, one after another (each waits for the line's subtitle time)
+;   1 GOTO   reach SLoc within SRad (on foot or in a vehicle)
+;   2 RIDE   reach SLoc within SRad in a vehicle
+;   3 MOUNT  get on / in any vehicle
+;   4 FIGHT  SA Syndicate men spawn around SLoc; beat them all (they count when their HP is 0 or they are gone)
+;   5 WAIT   SA seconds
+; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
+(event EventBeginPlay
+  (Variables|Default|SetActive -1)
+  (Variables|Default|SetSayI -1))
+
+(event EventTick (DeltaSeconds)
+  (bind now (Utilities|Time|GetGameTimeinSeconds))
+  (bind pawn (Game|GetPlayerPawn 0))
+  (bind ploc (Transformation|GetActorLocation :self pawn))
+  (bind act (Variables|Default|GetActive))
+  (if (< act 0)
+    ; free roam: the next mission's start marker
+    (bind nm (Variables|Default|GetPassed))
+    (if (< nm (Utilities|Array|Length (Variables|Default|GetMStart)))
+      (bind dm (- ploc (Utilities|Array|Get(acopy) (Variables|Default|GetMLoc) nm)))
+      (if (< (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dm) (.y dm) 0.0)) 400.0)
+        (Variables|Default|SetActive nm)
+        (Variables|Default|SetStep (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) nm))
+        (Variables|Default|SetStepT now)
+        (Variables|Default|SetSayI -1)
+        (Variables|Default|SetBanner (Utilities|Array|Get(acopy) (Variables|Default|GetMName) nm))
+        (Variables|Default|SetBannerUntil (+ now 3.5))))
+    (else
+      (bind st (Variables|Default|GetStep))
+      (bind ty (Utilities|Array|Get(acopy) (Variables|Default|GetSType) st))
+      (bind sa (Utilities|Array|Get(acopy) (Variables|Default|GetSA) st))
+      (bind sloc (Utilities|Array|Get(acopy) (Variables|Default|GetSLoc) st))
+      (bind dv (- ploc sloc))
+      (bind d2 (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dv) (.y dv) 0.0)))
+      (bind onfoot (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
+      (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
+      (if (== ty 0)
+        (if (< (Variables|Default|GetSayI) 0)
+          (Variables|Default|SetSayI sa)
+          (Class|BPDialogue|Say :self dlg :I sa)
+          (else
+            (if (> now (- (Class|BPDialogue|GetSubUntil :self dlg) 0.15))
+              (Variables|Default|SetSayI (+ (Variables|Default|GetSayI) 1))
+              (if (> (Variables|Default|GetSayI) (Utilities|Array|Get(acopy) (Variables|Default|GetSB) st))
+                (CallFunction|NextStep)
+                (else
+                  (Class|BPDialogue|Say :self dlg :I (Variables|Default|GetSayI))))))))
+      (if (== ty 1)
+        (if (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
+          (CallFunction|NextStep)))
+      (if (== ty 2)
+        (if (and (not onfoot) (< d2 (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st)))
+          (CallFunction|NextStep)))
+      (if (== ty 3)
+        (if (not onfoot)
+          (CallFunction|NextStep)))
+      (if (== ty 4)
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (for k (range sa)
+            (Game|SpawnActorfromClass :Class "/Game/Variant_Combat/Blueprints/AI/BP_CombatEnemy.BP_CombatEnemy_C"
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector (* 260.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 260.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0)))
+              :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+          (else
+            (if (> now (+ (Variables|Default|GetStepT) 2.0))
+              (Variables|Default|SetAlive 0)
+              (for e (Actor|GetAllActorsOfClass :ActorClass "/Game/Variant_Combat/Blueprints/AI/BP_CombatEnemy.BP_CombatEnemy_C")
+                (if (and (not (Utilities|ClassIsChildOf (Utilities|GetClass e) "/Game/Lumen/BP_Civilian.BP_Civilian_C"))
+                         (> (Class|BPCombatEnemy|GetCurrentHP :self e) 0.0))
+                  (bind de (- (Transformation|GetActorLocation :self e) sloc))
+                  (if (< (Math|Vector|VectorLength de) 4000.0)
+                    (Variables|Default|SetAlive (+ (Variables|Default|GetAlive) 1)))))
+              (if (== (Variables|Default|GetAlive) 0)
+                (CallFunction|NextStep))))))
+      (if (== ty 5)
+        (if (> (- now (Variables|Default|GetStepT)) sa)
+          (CallFunction|NextStep))))))

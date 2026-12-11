@@ -1,0 +1,100 @@
+"""Lumen City story missions in Unreal. import missions_ue as m; m.run()
+Builds /Game/Lumen/BP_Mission (graphs tools/ue/mission/EventGraph.dsl + NextStep.dsl), fills its class defaults from
+ACT1 below (line ids resolved through Content/Lumen/Dialogue/dialogue_ids.json) and places one 'Missions' actor.
+Coordinates are Unreal cm (map metres x, y -> X = x*100, Y = -y*100)."""
+import importlib
+import json
+import os
+import unreal
+
+EAL = unreal.EditorAssetLibrary
+AT = unreal.AssetToolsHelpers.get_asset_tools()
+BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
+BT = BTm.BlueprintTools
+ARR = BTm.ContainerType.ARRAY
+PATH = "/Game/Lumen/BP_Mission"
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT = range(6)
+
+LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
+QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
+BIKE = (116650.0, 36600.0, 1150.0)
+STALL = (1580.0, 13840.0, 1091.0)          # Gully Bazaar, corner of the junction at map (6.8, -147.4)
+JUNCTION = (682.0, 14739.0, 1091.0)
+
+ACT1 = [
+    {"name": "MORNING TIDE", "start": LAB, "steps": [
+        (SAY, "m01_morning_tide_01", "m01_morning_tide_05", None, 0, ""),
+        (GOTO, 0, 0, QUAY_SALIM, 700, "Walk down to the quay"),
+        (SAY, "m01_morning_tide_06", "m01_morning_tide_11", None, 0, ""),
+        (MOUNT, 0, 0, BIKE, 0, "Get on your bike"),
+        (SAY, "m01_morning_tide_12", "m01_morning_tide_13", None, 0, ""),
+        (RIDE, 0, 0, STALL, 1500, "Ride to Aai's stall in Gully Bazaar"),
+        (SAY, "m01_morning_tide_14", "m01_morning_tide_17", None, 0, ""),
+    ]},
+    {"name": "THE STALL", "start": STALL, "steps": [
+        (SAY, "m02_the_stall_01", "m02_the_stall_07", None, 0, ""),
+        (FIGHT, 3, 0, JUNCTION, 0, "Beat the Syndicate men"),
+        (SAY, "m02_the_stall_13", "m02_the_stall_16", None, 0, ""),
+    ]},
+]
+
+
+def blueprint():
+    if EAL.does_asset_exist(PATH):
+        bp = unreal.load_asset(PATH)
+    else:
+        f = unreal.BlueprintFactory(); f.set_editor_property("parent_class", unreal.Actor)
+        bp = AT.create_asset("BP_Mission", "/Game/Lumen", unreal.Blueprint, f)
+    have = [str(v) for v in BT.list_variables(bp)]
+    for n, t in (("MStart", "int"), ("MName", "string"), ("MLoc", "Vector"), ("SType", "int"), ("SA", "int"), ("SB", "int"),
+                 ("SLoc", "Vector"), ("SRad", "float"), ("SText", "string")):
+        if n not in have:
+            BT.add_variable(bp, n, t, None, ARR)
+    for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
+                 ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float")):
+        if n not in have:
+            BT.add_variable(bp, n, t)
+    if not [x for x in BT.list_graphs(bp) if x.get_name() == "NextStep"]:
+        BT.add_function_graph(bp, "NextStep")
+    BT.compile_blueprint(bp)
+    return bp
+
+
+def fill(bp, missions=ACT1):
+    ids = json.load(open(os.path.join(unreal.Paths.project_content_dir(), "Lumen", "Dialogue", "dialogue_ids.json")))["lines"]
+    V = lambda p: unreal.Vector(*p) if p else unreal.Vector(0, 0, 0)
+    MS, MN, ML, ST, SA, SB, SL, SR, SX = [], [], [], [], [], [], [], [], []
+    for m in missions:
+        MS.append(len(ST)); MN.append(m["name"]); ML.append(V(m["start"]))
+        for (ty, a, b, loc, rad, text) in m["steps"]:
+            ST.append(ty)
+            SA.append(ids[a] if isinstance(a, str) else int(a))
+            SB.append(ids[b] if isinstance(b, str) else int(b))
+            SL.append(V(loc)); SR.append(float(rad)); SX.append(text)
+    cdo = unreal.get_default_object(bp.generated_class())
+    for n, v in (("MStart", MS), ("MName", MN), ("MLoc", ML), ("SType", ST), ("SA", SA), ("SB", SB), ("SLoc", SL),
+                 ("SRad", SR), ("SText", SX), ("Active", -1), ("SayI", -1), ("Passed", 0)):
+        cdo.set_editor_property(n, v)
+    EAL.save_loaded_asset(bp)
+    return {"missions": len(MS), "steps": len(ST), "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}
+
+
+def graphs():
+    import install_dsl
+    return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl")) for g in ("NextStep", "EventGraph")]
+
+
+def place(bp):
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if not [a for a in eas.get_all_level_actors() if a.get_class() == bp.generated_class()]:
+        a = eas.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 5000))
+        a.set_actor_label("Missions")
+    unreal.EditorLevelLibrary.save_current_level()
+
+
+def run():
+    bp = blueprint()
+    out = fill(bp)
+    out["graphs"] = graphs()
+    place(bp)
+    return out

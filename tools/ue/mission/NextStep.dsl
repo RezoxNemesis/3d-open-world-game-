@@ -1,0 +1,18 @@
+; NextStep: on to the next step of the active mission; past its last step the mission is passed
+(fn NextStep ()
+  (bind now (Utilities|Time|GetGameTimeinSeconds))
+  (bind act (Variables|Default|GetActive))
+  (bind nx (+ (Variables|Default|GetStep) 1))
+  (bind endi (select (< (+ act 1) (Utilities|Array|Length (Variables|Default|GetMStart)))
+                (Utilities|Array|Get(acopy) (Variables|Default|GetMStart) (+ act 1))
+                (Utilities|Array|Length (Variables|Default|GetSType))))
+  (Variables|Default|SetSayI -1)
+  (Variables|Default|SetSpawnedFight false)
+  (Variables|Default|SetStepT now)
+  (if (>= nx endi)
+    (Variables|Default|SetPassed (+ act 1))
+    (Variables|Default|SetActive -1)
+    (Variables|Default|SetBanner "MISSION PASSED")
+    (Variables|Default|SetBannerUntil (+ now 4.0))
+    (else
+      (Variables|Default|SetStep nx))))
