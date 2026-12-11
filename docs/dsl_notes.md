@@ -20,3 +20,5 @@
   range warnings every frame); clamp the index (Math|Integer|Min(Integer) i (- len 1)) and let select zero the result.
 - An Actor already has a property called Role (network role): never name a Blueprint variable Role; the getter node will not exist.
 - Audio|Components|Audio|SetVolumeMultiplier exists twice (ambiguous, pin errors): use Class|AudioComponent|SetVolumeMultiplier :VolumeMultiplier.
+- Never set a SkyLight's intensity (or other render-state properties) every tick or every small step: each change
+  rebuilds the proxy and does a full sky recapture (~1900 RDG passes, 150-300 ms render-thread hitch). Throttle it.

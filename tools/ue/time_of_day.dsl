@@ -88,7 +88,14 @@
     :NewRotation (Math|Rotator|MakeRotator 0.0 (- 0.0 (+ 15.0 (* 35.0 night))) (+ 250.0 (* 40.0 night))))
   (Rendering|Components|Light|SetIntensity :self (Variables|Default|GetMoonComp) :NewIntensity (* night (+ 0.9 (* 1.1 overcast))))
   (Rendering|SetVisibility :self (Variables|Default|GetMoonComp) :bNewVisibility (> night 0.05))
-  (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp) :NewIntensity (* (- 1.0 (* 0.25 rn)) (+ 1.0 (* 0.8 day))))
+  ; sky light: changing its intensity rebuilds its render proxy and forces a full, non-time-sliced recapture of the
+  ; sky (~1900 render passes, a 150-300 ms render-thread hitch on the 3050). So only touch it when the wanted value
+  ; has moved by 0.2 or more (a few times per dusk/dawn or weather change); the real-time capture already follows
+  ; the sky's own darkening between those steps.
+  (bind skt (* (- 1.0 (* 0.25 rn)) (+ 1.0 (* 0.8 day))))
+  (if (> (Math|Float|Absolute(Float) (- skt (Variables|Default|GetSkyNow))) 0.2)
+    (Variables|Default|SetSkyNow skt)
+    (Rendering|Components|SkyLight|SetIntensity :self (Variables|Default|GetSkyComp) :NewIntensity skt))
   ; character fill light (only lights characters)
   (for f (Actor|GetComponentsbyTag :self (Game|GetPlayerPawn 0) :ComponentClass "/Script/Engine.PointLightComponent" :Tag "CharFill")
     (Rendering|Components|Light|SetIntensity :self f :NewIntensity (+ 3.0 (* 30.0 night))))
