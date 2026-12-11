@@ -26,13 +26,13 @@ ORIGIN = (138000.0, 125000.0, 1100.0)      # pier local (0, 0, 0) in UE cm: map 
 PW, PL = 170.0, 700.0
 BX = [22.0, 50.0, 78.0, 106.0]
 BY = [40.0 + 90.0 * k for k in range(7)]
-COLOURS = [(0.55, 0.12, 0.08), (0.10, 0.25, 0.55), (0.12, 0.40, 0.20), (0.85, 0.42, 0.08), (0.55, 0.55, 0.55),
-           (0.80, 0.70, 0.12)]
+COLOURS = [(0.32, 0.07, 0.05), (0.05, 0.12, 0.26), (0.07, 0.20, 0.11), (0.50, 0.20, 0.05), (0.30, 0.30, 0.30),
+           (0.55, 0.53, 0.48), (0.22, 0.05, 0.08)]   # rust red, navy, green, orange, grey, off-white, maroon
 SLOTS = {
     "PC_Steel": ("T_LH_Paint", (0.22, 0.22, 0.23), 1.0, 0.5, 0.8),
     "PC_Crane": ("T_LH_Paint", (0.72, 0.12, 0.07), 1.0, 0.5, 0.3),
     "PC_White": ("T_LH_Paint", (0.82, 0.82, 0.78), 1.0, 0.5, 0.2),
-    "PC_Concrete": ("T_LH_Concrete", (0.62, 0.61, 0.58), 0.25, 0.92, 0.0),
+    "PC_Concrete": ("T_LH_Concrete", (0.40, 0.40, 0.40), 0.25, 0.92, 0.0),
     "PC_Line": ("T_LH_Paint", (0.85, 0.62, 0.08), 1.0, 0.7, 0.0),
     "PC_Fender": ("T_LH_Concrete", (0.03, 0.03, 0.03), 1.0, 0.9, 0.0),
 }
@@ -93,9 +93,9 @@ def materials(meshes):
     paint = {}
     for k, c in enumerate(COLOURS):
         paint[k] = house_mats.instances(master, {
-            "PC_Paint_%d" % k: ("T_LH_Paint", c, 1.0, 0.6, 0.3),
-            "PC_Door_%d" % k: ("T_PC_Door", tuple(min(1.0, v * 1.6) for v in c), 1.0, 0.6, 0.3)})
-    special = house_mats.instances(master, {"PC_Door_47": ("T_PC_Door47", (0.75, 0.25, 0.18), 1.0, 0.6, 0.3)})
+            "PC_Paint_%d" % k: ("T_LH_Paint", c, 1.0, 0.72, 0.25),
+            "PC_Door_%d" % k: ("T_PC_Door", tuple(min(1.0, v * 1.25) for v in c), 1.0, 0.72, 0.25)})
+    special = house_mats.instances(master, {"PC_Door_47": ("T_PC_Door47", (0.40, 0.09, 0.06), 1.0, 0.72, 0.25)})
     return paint, special["PC_Door_47"]
 
 
@@ -183,7 +183,8 @@ def run():
             sl.set_actor_label("Port_MastLight%d" % k); sl.set_folder_path(FOLDER)
             lc = sl.get_component_by_class(unreal.SpotLightComponent)
             lc.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
-            lc.set_editor_property("intensity", 9000.0)
+            lc.set_editor_property("intensity", 0.0)           # BP_LampPool lights it at night (tag NightLamp)
+            sl.tags = [unreal.Name("NightLamp")]
             lc.set_editor_property("attenuation_radius", 6500.0)
             lc.set_editor_property("outer_cone_angle", 62.0)
             lc.set_editor_property("inner_cone_angle", 30.0)

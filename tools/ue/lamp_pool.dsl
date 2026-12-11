@@ -1,5 +1,6 @@
 ; BP_LampPool: 12 shadowless spot lights (Pool0..11) that hop onto the street lamps nearest the player
-; twice a second, so the whole lamp HISM (7k lamps) reads as lit at night for the cost of 12 lights.
+; twice a second, so the whole lamp HISM (7k lamps) reads as lit at night for the cost of 12 lights. Also dims the
+; fixed night lamps (tag NightLamp) with the daylight.
 (event EventBeginPlay
   (bind tagged (Actor|GetAllActorswithTag :Tag "LampHISM"))
   (Variables|Default|SetLamps (Actor|GetComponentbyClass :self (Utilities|Array|Get(acopy) tagged 0)
@@ -23,4 +24,8 @@
         (Transformation|SetWorldLocation :self l
           :NewLocation (Math|Transform|TransformLocation :T t :Location (Math|Vector|MakeVector :X 0.0 :Y -235.0 :Z 935.0)))
         (Rendering|Components|Light|SetIntensity :self l :NewIntensity (* night 1500.0)))
-      (Variables|Default|SetK (+ k 1)))))
+      (Variables|Default|SetK (+ k 1)))
+    ; fixed night lamps (actors tagged NightLamp: the port's floodlight masts) come on with the dark
+    (for a (Actor|GetAllActorswithTag :Tag "NightLamp")
+      (Rendering|Components|Light|SetIntensity :self (Actor|GetComponentByClass a "/Script/Engine.SpotLightComponent")
+        :NewIntensity (* night 9000.0)))))
