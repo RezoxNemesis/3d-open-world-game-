@@ -39,7 +39,7 @@
       (bind onfoot (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
       (bind dlg (Actor|GetActorOfClass "/Game/Lumen/Dialogue/BP_Dialogue.BP_Dialogue_C"))
       ; launch option -misstest: the missions play themselves (test runs): targets are reached by teleport, the bike
-      ; is mounted, a fight's men are removed after 2 s, and each line waits 0.6 s instead of its full length
+      ; is mounted, a fight's men are removed after 2 s, and each line waits 0.3 s instead of its full length
       (if (Utilities|HasLaunchOption "misstest")
         (if (or (== ty 1) (== ty 2))
           (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
@@ -51,8 +51,8 @@
           (for ge (Actor|GetAllActorsOfClass :ActorClass "/Game/Variant_Combat/Blueprints/AI/BP_CombatEnemy.BP_CombatEnemy_C")
             (if (not (Utilities|ClassIsChildOf (Utilities|GetClass ge) "/Game/Lumen/BP_Civilian.BP_Civilian_C"))
               (Actor|DestroyActor :self ge))))
-        (if (and (== ty 0) (> (Class|BPDialogue|GetSubUntil :self dlg) (+ now 0.6)))
-          (Class|BPDialogue|SetSubUntil :self dlg :SubUntil (+ now 0.6))))
+        (if (and (== ty 0) (> (Class|BPDialogue|GetSubUntil :self dlg) (+ now 0.3)))
+          (Class|BPDialogue|SetSubUntil :self dlg :SubUntil (+ now 0.3))))
       (if (== ty 0)
         (if (< (Variables|Default|GetSayI) 0)
           (Variables|Default|SetSayI sa)
