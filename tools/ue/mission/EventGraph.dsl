@@ -11,7 +11,7 @@
 ;            (they count when within 4.5 m of him and 3 m below SLoc); SA seconds to do it, else they reset and he retries
 ;  13 CHECK  a race checkpoint: reach SLoc within SRad; SA > 0 on the first one starts the clock (SA seconds for the
 ;            whole run) and Zoya's car (BP_Rival); out of time or Zoya home first -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
-;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat; SB = yaw), then on at once
+;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat, 3 Syndicate truck; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
 ;  11 SNEAK guards at GLoc/GYaw hold their posts; heard (9 m): bark SA then SA+1; seen (14 m, front cone, line of
@@ -267,6 +267,8 @@
           (Game|SpawnActorfromClass :Class "/Game/Lumen/Vehicles/LumenGT/BP_LumenGT.BP_LumenGT_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
         (if (== sa 2)
           (Game|SpawnActorfromClass :Class "/Game/Lumen/Boats/BP_Boat.BP_Boat_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+        (if (== sa 3)
+          (Game|SpawnActorfromClass :Class "/Game/Lumen/Vehicles/Truck/BP_SyndicateTruck.BP_SyndicateTruck_C" :SpawnTransform vtr :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
         (CallFunction|NextStep))
       (if (== ty 12)
         ; FIRE: SA 1 lights / 0 puts out every BP_Fire within 30 m of SLoc
