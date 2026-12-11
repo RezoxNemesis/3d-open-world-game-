@@ -96,7 +96,7 @@ for r in M["roads"]:
         for x, y, z, dx, dy in walk(pts, R.uniform(140, 220), R.uniform(30, 90)):
             s2 = 1 if R.random() < 0.5 else -1
             hx, hy = x - dy * s2 * (w / 2 + 4.5), y + dx * s2 * (w / 2 + 4.5)
-            face = math.degrees(math.atan2(-dx * s2, -dy * s2)) if False else math.degrees(math.atan2(dy, dx)) + (90 if s2 > 0 else -90)
+            face = math.degrees(math.atan2(dy, dx)) + (-90 if s2 > 0 else 90)     # +X (the picture) points at the road
             out["hoarding"].append([round(hx, 2), round(hy, 2), round(z, 2), round(face, 1), R.randint(0, 5), 0])
 
 # junction corners: chai stalls, shrines, auto stands
