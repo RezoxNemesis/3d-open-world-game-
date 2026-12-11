@@ -73,10 +73,12 @@ def place(bp):
         if a.get_actor_label() == "Zoya_Car":
             es.destroy_actor(a)
     pts = route()
+    cdo = unreal.get_default_object(bp.generated_class())          # one Zoya: the route lives on the class defaults
+    cdo.set_editor_property("Route", pts)
+    cdo.set_editor_property("Base", BASE)
+    EAL.save_loaded_asset(bp)
     a = es.spawn_actor_from_class(bp.generated_class(), pts[0], unreal.Rotator(0, 0, -90.0))
     a.set_actor_label("Zoya_Car"); a.set_folder_path("Missions")
-    a.set_editor_property("Route", pts)
-    a.set_editor_property("Base", BASE)
     unreal.EditorLevelLibrary.save_current_level()
     return len(pts)
 
