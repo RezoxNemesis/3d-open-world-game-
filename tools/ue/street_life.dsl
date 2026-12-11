@@ -65,11 +65,17 @@
       (bind (gh ghit) (Collision|LineTraceByChannel :Start (+ pt (Math|Vector|MakeVector 0.0 0.0 100.0))
         :End (- pt (Math|Vector|MakeVector 0.0 0.0 300.0)) :TraceChannel "TraceTypeQuery1" :bTraceComplex false))
       (bind (gh0 gh1 gh2 gh3 gh4 gh5 gh6 gh7 gh8 ghact gh10) (Collision|BreakHitResult gh))
-      (bind onmetro (and ghit (Actor|ActorHasTag :self ghact :Tag "NoPeds")))
-      (if (and (and (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0)) (> ptz 60.0)) (not onmetro))
-        (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
-          :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
-          :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
+      (if (and (and ok (> (Math|Vector|VectorLength (- pt ploc)) 1800.0)) (> ptz 60.0))
+        (Utilities|IsValid ghact
+          (:"Is Valid"
+            (if (not (Actor|ActorHasTag :self ghact :Tag "NoPeds"))
+              (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+                :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
+                :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))
+          (:"Is Not Valid"
+            (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ pt (Math|Vector|MakeVector :X 0.0 :Y 0.0 :Z 95.0)))
+              :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn")))))
     ; respawn: a new hero means the old one died -> the city forgets: no wanted level, police leave
     (bind hc (Utilities|Casting|CastToBP_LumenHero :Object pl)
       (:then
