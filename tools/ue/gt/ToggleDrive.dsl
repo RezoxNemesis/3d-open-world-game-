@@ -32,8 +32,8 @@
               (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationSingleNode")
               (Components|Animation|SetAnimationMode :self (Class|Character|GetMesh :self ch) :InAnimationMode "AnimationBlueprint")
               (if (Utilities|HasLaunchOption "misstest")
-                (Development|PrintString :InString (Utilities|String|Append "DISMOUNT parent=" (Utilities|String|Append (Utilities|GetDisplayName (Transformation|GetAttachParentActor :self ch))
-                  (Utilities|String|Append " mesh=" (Utilities|GetDisplayName (Class|Character|GetMesh :self ch))))) :bPrintToScreen false :bPrintToLog true))
+                (Development|PrintString :InString (Utilities|String|Append "DISMOUNT parent=" (Utilities|String|Append (Utilities|GetDisplayName (Actor|GetAttachParentActor :self ch))
+                  (Utilities|String|Append " montage=" (Utilities|String|ToString(Boolean) (Animation|Montage|IsAnyMontagePlaying :self (Components|SkeletalMesh|GetAnimInstance (Class|Character|GetMesh :self ch))))))) :bPrintToScreen false :bPrintToLog true))
               (Components|SkeletalMesh|SetAnimInstanceClass :self (Class|Character|GetMesh :self ch) :NewClass "/Game/Lumen/Hero/MH/ABP_Hero_Combat_MH.ABP_Hero_Combat_MH_C"))
             (:CastFailed)))
         (:"Is Not Valid"
