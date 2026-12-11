@@ -35,8 +35,13 @@ def put(bp_path, graph, dsl_file, fresh=False):
     if fresh and graph != "EventGraph":
         old = [x for x in BT.list_graphs(bp) if x.get_name() == graph]
         if old:
-            unreal.BlueprintEditorLibrary.remove_function_graph(bp, graph)
-        BT.add_function_graph(bp, graph)
+            # out of the way first: the removed graph keeps its name until garbage collection
+            gone = graph + "_old%d" % len(LOG)
+            unreal.BlueprintEditorLibrary.rename_graph(old[0], gone)
+            unreal.BlueprintEditorLibrary.remove_function_graph(bp, gone)
+        ng = BT.add_function_graph(bp, graph)
+        if ng and ng.get_name() != graph:
+            unreal.BlueprintEditorLibrary.rename_graph(ng, graph)
     g = [x for x in BT.list_graphs(bp) if x.get_name() == graph][0]
     ns = BT.find_nodes(g, "", None, False)
     for n, i in zip(ns, BT.get_node_infos(ns)):
