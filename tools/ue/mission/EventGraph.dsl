@@ -92,10 +92,11 @@
       (if (== ty 4)
         (if (not (Variables|Default|GetSpawnedFight))
           (Variables|Default|SetSpawnedFight true)
-          ; the gang: city people in rough street clothes with the combat brain (BP_Civilian Role 1)
+          ; the gang: city people in rough street clothes with the combat brain (BP_Civilian NpcRole 1), spread
+          ; along X (a jetty or a street runs that way) rather than in a circle
           (for k (range sa)
             (bind goon (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
-              :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector (* 260.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 260.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0)))
+              :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector (* 340.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 110.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0)))
               :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
             (Class|BPCivilian|SetNpcRole :self goon :NpcRole 1)
             (Class|BPCivilian|SetInit :self goon :Init false))

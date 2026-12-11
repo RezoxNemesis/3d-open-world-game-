@@ -18,7 +18,7 @@ SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, F
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
 BIKE = (116650.0, 36600.0, 1150.0)
-JETTY = (121900.0, 33900.0, 1130.0)          # the Koliwada jetty with the fishing boats
+JETTY = (128800.0, 40000.0, 80.0)            # the floating jetty (deck z 70) where the fishing boats are moored
 STALL = (1580.0, 13840.0, 1091.0)          # Gully Bazaar, corner of the junction at map (6.8, -147.4)
 JUNCTION = (682.0, 14739.0, 1091.0)
 BALCONY = None                             # found by find_wall() at install time (a bazaar facade near the stall, 7 m up)
@@ -246,7 +246,7 @@ def place(bp):
             continue
         a = eas.spawn_actor_from_object(sm, unreal.Vector(*loc), unreal.Rotator(0, 0, yaw))
         a.set_actor_label(lab); a.set_folder_path("Missions")
-    # Night Shift fires: on the two boats nearest the jetty and one on the jetty boards (off until the mission)
+    # Night Shift fires: on the three boats nearest the jetty point (off until the mission lights them)
     fire = unreal.load_asset("/Game/Lumen/FX/BP_Fire")
     if fire:
         for a in eas.get_all_level_actors():
@@ -255,7 +255,7 @@ def place(bp):
         jet = unreal.Vector(*JETTY)
         boats = sorted([a for a in eas.get_all_level_actors() if a.get_class().get_name().startswith("BP_Boat")],
                        key=lambda b: (b.get_actor_location() - jet).length())
-        spots = [b.get_actor_location() + unreal.Vector(0, 0, 60) for b in boats[:2] if (b.get_actor_location() - jet).length() < 2500] + [jet]
+        spots = [b.get_actor_location() + unreal.Vector(0, 0, 90) for b in boats[:3] if (b.get_actor_location() - jet).length() < 2500]
         for k, p in enumerate(spots):
             a = eas.spawn_actor_from_class(fire.generated_class(), p, unreal.Rotator(0, 0, 37.0 * k))
             a.set_actor_label("M6_Fire%d" % k); a.set_folder_path("Missions")
