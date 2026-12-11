@@ -43,3 +43,14 @@
   exist makes write_graph_dsl fail - and in the editor that also took it past the memory cap twice (11 Dec 2026).
   Found: Components|StaticMesh|SetStaticMesh, Rendering|SetMaterial, Actor|GetAttachParentActor,
   Animation|Montage|IsAnyMontagePlaying, Utilities|GetDisplayName.
+
+## Dec 11 round (trees, physics)
+- SimpleGrassWind has a REQUIRED input AdditionalWPO. Leave it unconnected and the material fails to compile, so the game
+  draws the default material: foliage cards show as black squares. Always feed it a Constant3Vector.
+- After a material edit, check MaterialEditingLibrary.get_statistics(m).num_pixel_shader_instructions > 0 (0 = failed).
+- Fleet traffic meshes had no simple collision, so the player's Chaos car drove through them. Every new vehicle/prop
+  mesh needs simple collision (add_simple_collisions BOX) before it can take part in physics.
+- Per-tick "hit" checks must mark the victim once (IsSimulatingPhysics guard); otherwise impulses and wanted stars
+  repeat every frame.
+- An editor that has been running a long session can pass the memory cap on a big graph write (BP_Traffic EventGraph,
+  ~500 nodes) that works fine in a fresh editor. Restart the editor first when it is above ~9 GB.
