@@ -1,5 +1,5 @@
 ; BP_WebShooter: Vikas's web line (README.md here). E held = swing from where the camera looks; E tapped on a person =
-; pull them in. A cylinder component "Line" draws the line from his right wrist to the anchor / the person.
+; pull them in. A cylinder component "Line" draws the line from his right hand (bone hand_r) to the anchor / the person.
 (event EventTick (DeltaSeconds)
   (bind now (Utilities|Time|GetGameTimeinSeconds))
   (bind pc (Game|GetPlayerController 0))
@@ -68,8 +68,11 @@
     (Variables|Default|SetAnchor (Transformation|GetActorLocation :self (Variables|Default|GetPullTarget)))
     (if (> (- now (Variables|Default|GetFireT)) 0.5)
       (Variables|Default|SetMode 0)))
-  (bind seg (- (Variables|Default|GetAnchor) wrist))
   (Rendering|SetVisibility :self (Variables|Default|GetLine) :bNewVisibility (> (Variables|Default|GetMode) 0))
-  (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetLine)
-    :NewLocation (+ wrist (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotfromZ seg) :bSweep false :bTeleport true)
-  (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale (Math|Vector|MakeVector 0.025 0.025 (/ (Math|Vector|VectorLength seg) 100.0))))
+  ; from the right hand (bone hand_r of the animated body), only while the line is out and he is on foot
+  (if (and onfoot (> (Variables|Default|GetMode) 0))
+    (bind hand (Transformation|GetSocketLocation :self (Class|Character|GetMesh :self hero) :InSocketName "hand_r"))
+    (bind seg (- (Variables|Default|GetAnchor) hand))
+    (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetLine)
+      :NewLocation (+ hand (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotfromZ seg) :bSweep false :bTeleport true)
+    (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale (Math|Vector|MakeVector 0.022 0.022 (/ (Math|Vector|VectorLength seg) 100.0)))))
