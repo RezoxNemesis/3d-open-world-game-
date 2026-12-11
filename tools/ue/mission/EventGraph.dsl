@@ -14,7 +14,7 @@
 ;            sight): bark SB, 2 stars; passed at SLoc (within SRad, same floor)
 ;   7 ESCAPE the police come for him at SA stars; passed when the wanted level is back to 0 (BP_StreetLife: heat clears
 ;            20 s after the last cop was within 40 m)
-;   8 TIME   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
+;   8 TIME (fades through black)   the clock jumps to SA o'clock (BP_TimeOfDay), e.g. 23 for a night mission
 ;   9 RAIN   rain to SA percent at once (BP_TimeOfDay RainTarget/RainNow; the weather cycle takes over later)
 ;  10 GUIDE  like GOTO, but a guide (Bablu) waits at SLoc: spawned once, then moved ahead to each next GUIDE point
 ; SText is the objective line the HUD shows. Passing the last step: "MISSION PASSED" for 4 s, the next one unlocks.
@@ -134,8 +134,17 @@
             (if (== (Class|BPStreetLife|GetWanted :self sl) 0)
               (CallFunction|NextStep)))))
       (if (== ty 8)
-        (Class|BPTimeOfDay|SetHours :self (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C") :Hours (Math|Conversions|ToFloat(Integer) sa))
-        (CallFunction|NextStep))
+        ; TIME: fade to black (0.5 s), set the clock, hold 1.5 s while the eye adapts to the new light, fade back in
+        (bind tt (- now (Variables|Default|GetStepT)))
+        (bind pcm (Game|GetPlayerCameraManager 0))
+        (if (not (Variables|Default|GetSpawnedFight))
+          (Variables|Default|SetSpawnedFight true)
+          (Camera|StartCameraFade :self pcm :FromAlpha 0.0 :ToAlpha 1.0 :Duration 0.5 :bHoldWhenFinished true))
+        (if (and (> tt 0.55) (< tt 2.0))
+          (Class|BPTimeOfDay|SetHours :self (Actor|GetActorOfClass "/Game/Lumen/BP_TimeOfDay.BP_TimeOfDay_C") :Hours (Math|Conversions|ToFloat(Integer) sa)))
+        (if (> tt 2.1)
+          (Camera|StartCameraFade :self pcm :FromAlpha 1.0 :ToAlpha 0.0 :Duration 1.0 :bHoldWhenFinished false)
+          (CallFunction|NextStep)))
       (if (== ty 10)
         (if (not (Variables|Default|GetSpawnedFight))
           (Variables|Default|SetSpawnedFight true)

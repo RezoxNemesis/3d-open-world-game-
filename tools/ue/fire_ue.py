@@ -1,5 +1,5 @@
 """Fire: /Game/Lumen/FX/BP_Fire - a burning spot for missions and the world (Night Shift: Tide's men set the jetty
-boats alight). Built without Niagara: three crossed flame cards (M_Fire: additive, unlit; a flame silhouette whose
+boats alight). Built without Niagara: three crossed flame cards and three smaller licks around them (M_Fire: additive, unlit; a flame silhouette whose
 UVs are bent by turbulence panning upward, colour from deep red at the edges to yellow-white in the core), two smoke
 cards above (M_Smoke: translucent, dark, slow upward drift, lit orange from below at night), an orange point light
 that flickers, and a crackling loop (attenuated).  BP variables: On (bool, the target), Level (0..1, follows On over
@@ -188,12 +188,15 @@ def blueprint(fire_m, smoke_m, sound):
     root = boat_ue._add(bp, None, unreal.SceneComponent, "Root")
     plane = unreal.load_asset("/Engine/BasicShapes/Plane")
     # flame cards: 1.6 m wide x 2.6 m tall, crossed at 0/60/120 degrees; the plane is XY, so roll 90 stands it up
-    for k in range(3):
+    # main body: 3 crossed cards 2.4 x 3.2 m; licks: 3 smaller cards around it (offset, own angles) for volume
+    cards = [(0, 0, 160, 60.0 * k, 2.4, 3.2) for k in range(3)] + \
+            [(70, 40, 100, 25.0, 1.5, 2.0), (-60, 55, 90, 95.0, 1.3, 1.8), (10, -75, 110, 150.0, 1.6, 2.2)]
+    for k, (ox, oy, oz, yaw, wd, ht) in enumerate(cards):
         c = boat_ue._add(bp, "Root", unreal.StaticMeshComponent, "Flame%d" % k)
         c.set_editor_property("static_mesh", plane)
-        c.set_editor_property("relative_location", unreal.Vector(0, 0, 125.0))
-        c.set_editor_property("relative_rotation", unreal.Rotator(90.0, 0.0, 60.0 * k))
-        c.set_editor_property("relative_scale3d", unreal.Vector(1.6, 2.6, 1.0))
+        c.set_editor_property("relative_location", unreal.Vector(ox, oy, oz))
+        c.set_editor_property("relative_rotation", unreal.Rotator(90.0, 0.0, yaw))
+        c.set_editor_property("relative_scale3d", unreal.Vector(wd, ht, 1.0))
         c.set_material(0, fire_m)
         c.set_collision_profile_name("NoCollision")
         c.set_editor_property("cast_shadow", False)

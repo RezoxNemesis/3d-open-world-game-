@@ -42,9 +42,9 @@ save("T_FX_FireNoise", n)
 H, W = 512, 256
 v = (H - 1 - np.arange(H))[:, None] / (H - 1.0)          # 0 bottom .. 1 top
 u = (np.arange(W)[None, :] - (W - 1) / 2.0) / (W / 2.0)   # -1 .. 1
-half = 0.95 * (1 - v) ** 0.7 * np.clip(v * 6.0, 0, 1) ** 0.4 + 0.02
+half = 0.95 * (1 - v) ** 0.45 * np.clip(v * 8.0, 0, 1) ** 0.3 + 0.03     # a fuller body, still tapering to tongues
 edge = np.clip(1.0 - np.abs(u) / half, 0, 1)
-body = edge ** 1.4 * np.clip(1.15 - v * 1.05, 0, 1)
+body = edge ** 0.8 * np.clip(1.2 - v * 1.1, 0, 1)
 rag = pnoise(512, 60, (1.0, 0.6))[:H, :W]
 mask = np.clip(body * (0.75 + 0.5 * rag) - 0.05 * v, 0, 1)
 save("T_FX_FlameMask", mask)
