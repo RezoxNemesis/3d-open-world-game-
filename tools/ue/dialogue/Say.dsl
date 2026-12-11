@@ -14,4 +14,5 @@
     (else
       (Audio|PlaySound2D :Sound (Utilities|Array|Get(acopy) (Variables|Default|GetDSnd) I) :VolumeMultiplier 1.0)))
   (Variables|Default|SetSub (Utilities|Array|Get(acopy) (Variables|Default|GetDSub) I))
+  (Development|PrintString :InString (Utilities|String|Append "SAY " (Utilities|Array|Get(acopy) (Variables|Default|GetDSub) I)) :bPrintToScreen false :bPrintToLog true)
   (Variables|Default|SetSubUntil (+ now (+ (Utilities|Array|Get(acopy) (Variables|Default|GetDDur) I) 0.4))))

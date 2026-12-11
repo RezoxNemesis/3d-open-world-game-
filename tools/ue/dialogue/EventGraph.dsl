@@ -1,12 +1,12 @@
 ; BP_Dialogue tick: the mouth-open value of the line playing (VolTune lip-sync, 30 values per second)
 (event EventTick (DeltaSeconds)
-  ; launch option -dlgtest: at 25 s line 62 (m02_the_stall_14, Vikas) as 2D speech, at 45 s a random police_heat1 bark
+  ; launch option -dlgtest: at 3 s line 62 (m02_the_stall_14, Vikas) as 2D speech, at 9 s a random police_heat1 bark
   (if (Utilities|HasLaunchOption "dlgtest")
     (bind tt (Utilities|Time|GetGameTimeinSeconds))
-    (if (and (> tt 25.0) (== (Variables|Default|GetTestStep) 0))
+    (if (and (> tt 3.0) (== (Variables|Default|GetTestStep) 0))
       (Variables|Default|SetTestStep 1)
       (CallFunction|Say :I 62))
-    (if (and (> tt 45.0) (== (Variables|Default|GetTestStep) 1))
+    (if (and (> tt 9.0) (== (Variables|Default|GetTestStep) 1))
       (Variables|Default|SetTestStep 2)
       (CallFunction|Bark :G 7)))
   (bind c (Variables|Default|GetCur))
