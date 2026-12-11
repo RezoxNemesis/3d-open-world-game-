@@ -272,6 +272,8 @@ LANDMARKS = [   # name, lat, lon, footprint radius m, heading (degrees, the mode
     ('flatiron', 40.741061, -73.989699, 30, 29), ('bridge_tower', 40.707400, -73.999400, 30, 132),
     ('bridge_tower', 40.704100, -73.993100, 30, 132)]
 LM = []
+if os.path.isfile(f'{DATA}/bbox.json') and json.load(open(f'{DATA}/bbox.json')).get('landmarks') is False:
+    LANDMARKS = []                                   # our own city (citygen.py): no New York landmarks
 for nm, la, lo, r_, hd in LANDMARKS:
     x_, y_ = proj(la, lo)
     if not WORLD.contains(Point(x_, y_)): continue
