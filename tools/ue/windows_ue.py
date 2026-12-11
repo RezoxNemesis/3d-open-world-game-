@@ -46,14 +46,12 @@ def dsl():
 ; their speed is gone by then; anything with "Projectile" in its name, or faster than 9 m/s.
 (event Collision|EventActorBeginOverlap (OtherActor)
   (bind v (Transformation|GetVelocity OtherActor))
-  (Development|PrintString :InString (Utilities|String|Append "WINOVERLAP " (Utilities|String|Append (Utilities|GetDisplayName OtherActor) (Utilities|String|Append " v=" (Utilities|String|ToString(Float) (Math|Vector|VectorLength v))))) :bPrintToScreen false :bPrintToLog true)
   (if (> (Math|Vector|VectorLength v) (select (Utilities|HasLaunchOption "glasstest") -1.0 900.0))
     (Variables|Default|SetHitDir (select (Utilities|HasLaunchOption "glasstest") (Math|Vector|MakeVector -1.0 0.0 0.0) (Math|Vector|Normalize v)))
     (CallFunction|Shatter)))
 
 (event Collision|EventHit (MyComp Other OtherComp bSelfMoved HitLocation HitNormal NormalImpulse Hit)
   (bind v2 (Transformation|GetVelocity Other))
-  (Development|PrintString :InString (Utilities|String|Append "WINHIT " (Utilities|GetDisplayName Other)) :bPrintToScreen false :bPrintToLog true)
   (if (or (> (Math|Vector|VectorLength v2) 900.0) (Utilities|String|Contains (Utilities|GetDisplayName Other) "Projectile"))
     (Variables|Default|SetHitDir (* HitNormal -1.0))
     (CallFunction|Shatter)))
