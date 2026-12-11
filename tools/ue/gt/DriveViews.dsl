@@ -10,6 +10,10 @@
   (bind want (select back (select (== mode 1) "CockpitCam" "RearCam") (select (== mode 0) "ChaseCam" (select (== mode 1) "CockpitCam" (select (== mode 2) "HoodCam" "EntryCam")))))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (Components|Activation|SetActive :self cam :bNewActive (Components|ComponentHasTag :self cam :Tag want) :bReset false))
+  ; chase camera: the field of view opens with speed (80 degrees in town, 94 flat out) for a real sense of speed
+  (bind kmh0 (* (Math|Vector|VectorLength (Transformation|GetVelocity :self car)) 0.036))
+  (for cam3 (Actor|GetComponentsByTag car "/Script/Engine.CameraComponent" "ChaseCam")
+    (Camera|SetFieldOfView :self cam3 :InFieldOfView (+ 80.0 (* 14.0 (Math|Float|Clamp(Float) (/ (- kmh0 40.0) 160.0) 0.0 1.0)))))
   (for cam (Actor|GetComponentsByClass car "/Script/Engine.CameraComponent")
     (if (Components|ComponentHasTag :self cam :Tag "CockpitCam")
       (Transformation|SetRelativeLocationAndRotation :self cam
