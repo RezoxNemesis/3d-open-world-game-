@@ -29,3 +29,8 @@
   PERF_WIN=-fullscreen (how play_installed.sh runs) and -noshots: fs3 = 76 fps, 7 hitches, all but 4 small ones in the
   first 5.5 s after the level loads.
 - kw_lib meshes are pre-mirrored in Y without reversing faces: wind new primitives so they face OUT after the mirror (outside-in walls get culled in Unreal; the Blender preview hides this).
+
+- Keep each graph small. BP_Mission's single EventGraph (~400 DSL lines, every step type inline) made the editor climb
+  from 7 GB to over 19.5 GB while writing/compiling it (the watchdog killed it three times, 11 Dec 2026). The step
+  handlers now live in function graphs StepsA..D (the tick stores CNow/CPawn/CPLoc/CDlg and calls the group for
+  the step type). Watch the editor's RSS (ps) while installing any graph that grows past ~150 lines.

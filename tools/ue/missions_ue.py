@@ -295,7 +295,7 @@ def blueprint():
     for n, t in (("Active", "int"), ("Step", "int"), ("StepT", "float"), ("SayI", "int"), ("Passed", "int"), ("Alive", "int"),
                  ("SpawnedFight", "bool"), ("Banner", "string"), ("BannerUntil", "float"), ("GuideOn", "bool"),
                  ("Alerted", "bool"), ("Heard", "bool"), ("HeardT", "float"), ("EnemyRole", "int"), ("RaceEnd", "float"),
-                 ("GustT", "float"), ("GustN", "int")):
+                 ("GustT", "float"), ("GustN", "int"), ("CNow", "float"), ("CPLoc", "Vector")):
         if n not in have:
             BT.add_variable(bp, n, t)
     for n in ("Rescue", "Guide"):
@@ -303,8 +303,13 @@ def blueprint():
             BT.add_object_variable(bp, n, unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class())
     if "Guards" not in have:
         BT.add_object_variable(bp, "Guards", unreal.load_asset("/Game/Lumen/BP_Civilian").generated_class(), None, ARR)
-    if not [x for x in BT.list_graphs(bp) if x.get_name() == "NextStep"]:
-        BT.add_function_graph(bp, "NextStep")
+    if "CPawn" not in have:
+        BT.add_object_variable(bp, "CPawn", unreal.Pawn.static_class())
+    if "CDlg" not in have:
+        BT.add_object_variable(bp, "CDlg", unreal.load_asset("/Game/Lumen/Dialogue/BP_Dialogue").generated_class())
+    for f in ["NextStep"] + STEP_GROUPS:
+        if not [x for x in BT.list_graphs(bp) if x.get_name() == f]:
+            BT.add_function_graph(bp, f)
     BT.compile_blueprint(bp)
     return bp
 
@@ -371,9 +376,14 @@ def fill(bp, missions=None):
     return {"missions": len(MS), "steps": len(ST), "balcony": spots["BALCONY"], "say_ranges": [(a, b) for t, a, b in zip(ST, SA, SB) if t == SAY]}
 
 
+# the step handlers live in function graphs (mission/StepsA..D.dsl): one huge EventGraph took the editor past
+# 19 GB while compiling (Dec 2026), small graphs compile in a fraction of that
+STEP_GROUPS = ["StepsA", "StepsB", "StepsC", "StepsD"]
+
+
 def graphs():
     import install_dsl
-    return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl")) for g in ("NextStep", "EventGraph")]
+    return [str(install_dsl.put(PATH, g, f"mission/{g}.dsl")) for g in ["NextStep"] + STEP_GROUPS + ["EventGraph"]]
 
 
 PROPS = [  # (label, mesh, location cm, yaw) - Aai's fish stall on the bazaar corner
