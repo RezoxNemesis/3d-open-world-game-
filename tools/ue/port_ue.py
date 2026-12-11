@@ -39,6 +39,11 @@ SLOTS = {
 C47 = (1, 3, 0)      # block (column 1, row 3), slot x 0 (on the lane), ground level
 
 
+def spots():
+    """the terminal's world spots written by run(): c47_door, gate, guards [(x, y, z, yaw)] (None before run())"""
+    return json.load(open(SPOTS)) if os.path.exists(SPOTS) else None
+
+
 def W(x, y, z=0.0):
     """pier local metres -> UE world cm"""
     return unreal.Vector(ORIGIN[0] + x * 100.0, ORIGIN[1] + y * 100.0, ORIGIN[2] + z * 100.0)
@@ -193,6 +198,12 @@ def run():
             k += 1
     out["masts"] = k
     out["gate"] = tuple(W(5.0, 50.0, 0.1).to_tuple())
+    # Tide's men around 47 (SNEAK posts): two on the lane in front of its door, one at each end of the block,
+    # one on the crane lane behind it; yaw = the way each one faces (UE degrees)
+    bx0, by0 = BX[C47[0]], BY[C47[1]]
+    posts = [(bx0 + 12.0, by0 - 6.0, 0.0), (bx0 - 8.0, by0 - 8.0, 180.0), (bx0 + 18.5, by0 + 30.0, 90.0),
+             (bx0 - 3.5, by0 + 45.0, -90.0), (bx0 + 7.8, by0 + 82.0, -90.0)]
+    out["guards"] = [(W(x, y, 0.1).x, W(x, y, 0.1).y, W(x, y, 0.1).z, yaw) for x, y, yaw in posts]
     json.dump(out, open(SPOTS, "w"), indent=1)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return out

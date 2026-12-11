@@ -135,6 +135,16 @@ ACT2 = [
         (RIDE, 0, 0, SHED9, 1500, "Take the truck to the old shed"),
         (SAY, "m09_borrowed_wheels_07", "m09_borrowed_wheels_09", None, 0, ""),
     ]},
+    {"name": "CONTAINER 47", "start": GATE9_FOOT, "steps": [
+        (TIME, 1, 0, None, 0, ""),
+        (SAY, "m10_container_47_01", "m10_container_47_03", None, 0, ""),
+        (GOTO, 0, 0, "PORT_GATE", 800, "Get into the container terminal"),
+        (SNEAK, "m10_container_47_04", "m10_container_47_06", "C47", 250,
+         "Find Container 47 - Tide's men are armed tonight, stay out of their sight"),
+        (SAY, "m10_container_47_07", "m10_container_47_09", None, 0, ""),
+        (FIGHT, 5, 0, "C47", 0, "Tide's men are closing in - fight your way out"),
+        (ESCAPE, 2, 0, None, 0, "Get out of the port"),
+    ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
         (FIRE, 1, 0, AAI_SPOT, 0, ""),
@@ -280,6 +290,13 @@ def fill(bp, missions=None):
     spots["FILE"] = tuple(reg["FILE"]) if reg else spots["FORT"]
     GL = [unreal.Vector(*g[:3]) for g in reg["GUARDS"]] if reg else []
     GY = [float(g[3]) for g in reg["GUARDS"]] if reg else []
+    import port_ue                                     # Bandar Port terminal (placed by port_ue.run())
+    port = port_ue.spots()
+    if port:
+        spots["C47"] = tuple(port["c47_door"])
+        spots["PORT_GATE"] = tuple(port["gate"])
+        GL += [unreal.Vector(*g[:3]) for g in port["guards"]]
+        GY += [float(g[3]) for g in port["guards"]]
     for m in missions:
         st0 = m["start"]
         if isinstance(st0, tuple) and st0 and st0[0] == "DRIVE":
