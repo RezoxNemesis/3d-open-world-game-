@@ -26,6 +26,8 @@
     ; free roam: the next mission's start marker
     (bind nm (Variables|Default|GetPassed))
     (if (< nm (Utilities|Array|Length (Variables|Default|GetMStart)))
+      (if (Utilities|HasLaunchOption "misstest")
+        (Transformation|SetActorLocation :self pawn :NewLocation (+ (Utilities|Array|Get(acopy) (Variables|Default|GetMLoc) nm) (Math|Vector|MakeVector 0.0 0.0 120.0)) :bSweep false :bTeleport true))
       (bind dm (- ploc (Utilities|Array|Get(acopy) (Variables|Default|GetMLoc) nm)))
       (if (< (Math|Vector|VectorLength (Math|Vector|MakeVector (.x dm) (.y dm) 0.0)) 400.0)
         (Variables|Default|SetActive nm)
