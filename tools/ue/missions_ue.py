@@ -13,7 +13,7 @@ BTm = importlib.import_module("editor_toolset.toolsets.blueprint")
 BT = BTm.BlueprintTools
 ARR = BTm.ContainerType.ARRAY
 PATH = "/Game/Lumen/BP_Mission"
-SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB = range(16)
+SAY, GOTO, RIDE, MOUNT, FIGHT, WAIT, RESCUE, ESCAPE, TIME, RAIN, GUIDE, SNEAK, FIRE, CHECK, VEHICLE, CLIMB, TRAIN = range(17)
 
 LAB = (122300.0, 37100.0, 1215.0)          # PlayerStart, inside the lab-home
 QUAY_SALIM = (120400.0, 34600.0, 1130.0)   # on the quay by the boats
@@ -153,6 +153,17 @@ ACT2 = [
          "Climb crane six - web up to the boom"),
         (CLIMB, -1, -1, "CRANE6_TOP", 350, "Up the A-frame to the top joint - hold on in the gusts"),
         (SAY, "m11_crane_ghosts_07", "m11_crane_ghosts_09", None, 0, ""),
+    ]},
+    {"name": "KADAM'S FILE", "start": "SKY_STATION_STREET", "steps": [
+        (TIME, 23, 0, None, 0, ""),
+        (TRAIN, 1, 0, "COACH_MID", 0, "Ride the last metro with Inspector Kadam"),
+        (SAY, "m12_kadams_file_01", "m12_kadams_file_05", None, 0, ""),
+        (TRAIN, 2, 0, None, 0, "Ride to the next station"),
+        (SAY, "m12_kadams_file_06", "m12_kadams_file_08", None, 0, ""),
+        (FIGHT, 4, 0, None, 0, "Protect Kadam from the hit team"),
+        (TRAIN, 3, 0, None, 0, ""),
+        (SAY, "m12_kadams_file_09", "m12_kadams_file_10", None, 0, ""),
+        (TRAIN, 4, 0, None, 0, ""),
     ]},
     {"name": "FIRE IN THE SHED", "start": KOLI_ROAD, "steps": [
         (TIME, 23, 0, None, 0, ""),
@@ -306,6 +317,12 @@ def fill(bp, missions=None):
         spots["C47"] = tuple(port["c47_door"])
         spots["PORT_GATE"] = tuple(port["gate"])
         spots["CRANE6_FOOT"] = tuple(port["crane6_foot"])
+    import metro_ue                                    # Lumen Metro (placed by metro_ue.run())
+    metro = metro_ue.spots()
+    if metro:
+        spots["COACH_MID"] = tuple(metro["coach_mid"])
+        p = metro["stations"]["SkyCentral"]["platform"]
+        spots["SKY_STATION_STREET"] = find_roof(p[0], p[1] + 1400.0, top=1800.0)
         spots["CRANE6_BEAM"] = tuple(port["crane6_beam"])
         spots["CRANE6_TOP"] = tuple(port["crane6_top"])
         GL += [unreal.Vector(*g[:3]) for g in port["guards"]]

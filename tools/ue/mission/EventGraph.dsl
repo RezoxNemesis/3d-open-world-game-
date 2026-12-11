@@ -13,6 +13,10 @@
 ;            whole run) and Zoya's car (BP_Rival); out of time or Zoya home first -> MISSION FAILED and the mission restarts; SB >= 0: a line said on passing
 ;  15 CLIMB  reach SLoc within SRad in 3D (up a crane, a tower) while storm gusts shove Vikas sideways every 4-7 s;
 ;           the first gust: bark SA, the third: bark SB
+;  16 TRAIN  the metro (BP_MetroTrain): SA 1 board - the train stands at its first stop, Vikas is put in the middle
+;           coach at SLoc and Inspector Kadam (NpcRole 14) beside him; SA 2 ride until the train stands at another
+;           station; SA 3 emergency brake (the train holds); SA 4 release it.  A FIGHT with no SLoc spawns its men
+;           in single file along the middle coach (the hit team boarding)
 ;  14 VEHICLE spawn a vehicle at SLoc for the mission (SA 0 bike, 1 car, 2 boat, 3 Syndicate truck; SB = yaw), then on at once
 ;  10 GUIDE  (SA > 0: the guide is cast as look SA-1, e.g. 19 = Aai in her kurti)
 ;  12 FIRE   SA 1 lights / 0 puts out the fires (BP_Fire) within 30 m of SLoc
@@ -46,6 +50,9 @@
     ; -act2test: straight to Mission 9 (the missions after the race)
     (if (and (Utilities|HasLaunchOption "act2test") (< (Variables|Default|GetPassed) 8))
       (Variables|Default|SetPassed 8))
+    ; -act2ctest: straight to Mission 12 (Kadam's File)
+    (if (and (Utilities|HasLaunchOption "act2ctest") (< (Variables|Default|GetPassed) 11))
+      (Variables|Default|SetPassed 11))
     ; -act2btest: straight to Mission 11 (Crane Ghosts)
     (if (and (Utilities|HasLaunchOption "act2btest") (< (Variables|Default|GetPassed) 10))
       (Variables|Default|SetPassed 10))
@@ -126,6 +133,34 @@
                 :bXYOverride false :bZOverride false))))
         (if (< (Math|Vector|VectorLength dv) (Utilities|Array|Get(acopy) (Variables|Default|GetSRad) st))
           (CallFunction|NextStep)))
+      (if (== ty 16)
+        (bind tr (Actor|GetActorOfClass "/Game/Lumen/Metro/BP_MetroTrain.BP_MetroTrain_C"))
+        (bind st0 (Utilities|Array|Get(acopy) (Class|BPMetroTrain|GetStops :self tr) 0))
+        (if (== sa 1)
+          (Class|BPMetroTrain|SetDist :self tr :Dist st0)
+          (Class|BPMetroTrain|SetDir :self tr :Dir 1.0)
+          (Class|BPMetroTrain|SetRun :self tr :Run true)
+          (Class|BPMetroTrain|SetWait :self tr :Wait (+ now 10.0))
+          (Transformation|SetActorLocation :self pawn :NewLocation (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0)) :bSweep false :bTeleport true)
+          (bind kd (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
+            :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector 0.0 0.0 100.0))
+              :Rotation (Math|Rotator|MakeRotator 0.0 0.0 180.0))
+            :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
+          (Class|BPCivilian|SetNpcRole :self kd :NpcRole 14)
+          (Class|BPCivilian|SetInit :self kd :Init false)
+          (Class|BPCivilian|SetNextMove :self kd :NextMove (+ now 100000.0))
+          (Variables|Default|SetGuide kd)
+          (CallFunction|NextStep))
+        (if (== sa 2)
+          (if (and (> (Class|BPMetroTrain|GetWait :self tr) now)
+                   (> (Math|Float|Absolute(Float) (- (Class|BPMetroTrain|GetDist :self tr) st0)) 1000.0))
+            (CallFunction|NextStep)))
+        (if (== sa 3)
+          (Class|BPMetroTrain|SetRun :self tr :Run false)
+          (CallFunction|NextStep))
+        (if (== sa 4)
+          (Class|BPMetroTrain|SetRun :self tr :Run true)
+          (CallFunction|NextStep)))
       (if (== ty 3)
         (if (not onfoot)
           (CallFunction|NextStep)))
@@ -134,9 +169,14 @@
           (Variables|Default|SetSpawnedFight true)
           ; the gang: city people in rough street clothes with the combat brain (BP_Civilian NpcRole 1), spread
           ; along X (a jetty or a street runs that way) rather than in a circle
+          (bind ftr (Actor|GetActorOfClass "/Game/Lumen/Metro/BP_MetroTrain.BP_MetroTrain_C"))
+          (bind ontrain (< (Math|Vector|VectorLength sloc) 1.0))
           (for k (range sa)
+            (bind gpos (select ontrain
+              (+ (Class|BPMetroTrain|GetMid :self ftr) (* (Class|BPMetroTrain|GetFwd :self ftr) (+ 350.0 (* (Math|Conversions|ToFloat(Integer) k) 160.0))))
+              (+ sloc (Math|Vector|MakeVector (* 340.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 110.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0))))
             (bind goon (Game|SpawnActorfromClass :Class "/Game/Lumen/BP_Civilian.BP_Civilian_C"
-              :SpawnTransform (Math|Transform|MakeTransform :Location (+ sloc (Math|Vector|MakeVector (* 340.0 (Math|Trig|Cos(Degrees) (* k 120.0))) (* 110.0 (Math|Trig|Sin(Degrees) (* k 120.0))) 110.0)))
+              :SpawnTransform (Math|Transform|MakeTransform :Location gpos)
               :CollisionHandlingOverride "AdjustIfPossibleButAlwaysSpawn"))
             (Class|BPCivilian|SetNpcRole :self goon :NpcRole 1)
             (Class|BPCivilian|SetInit :self goon :Init false))
