@@ -80,6 +80,10 @@
         (Variables|Default|SetTHit (and blockr (< cb (select (== cf 1) 1.5 6.0))))
         (bind hit (Variables|Default|GetTHit))
         (Utilities|Array|SetArrayElem :TargetArray (Variables|Default|GetCB) :Index i :Item (select blockr (select (> cb 8.0) 0.0 (+ cb dt)) 0.0))
+        ; held up by someone in the road: a horn at 1.5 s and again at 4.5 s (people in the way hear it and move on)
+        (if (and blockr (or (and (< cb 1.5) (>= (+ cb dt) 1.5)) (and (< cb 4.5) (>= (+ cb dt) 4.5))))
+          (Audio|PlaySoundatLocation :Sound "/Game/Lumen/Audio/S_Horn_Car.S_Horn_Car" :Location pos :VolumeMultiplier 0.8
+            :AttenuationSettings "/Game/Lumen/Audio/SA_Traffic.SA_Traffic"))
         (bind cruise (select conn 650.0 (Utilities|Array|Get(acopy) (Variables|Default|GetLV) l)))
         (Variables|Default|SetTV2 (+ v (Math|Float|Clamp(Float) (- (select (or hit (or (== cf 2) (and (== cf 1) (< dpl 2200.0)))) 0.0 (select (== cf 1) (* cruise 1.7) cruise)) v) (* -1100.0 dt) (* (select (== cf 1) 520.0 320.0) dt))))
         (bind v2 (Variables|Default|GetTV2))

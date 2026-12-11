@@ -117,7 +117,10 @@
             (AI|Navigation|SimpleMovetoLocation :Controller ctrl :Goal (+ me (* (Math|Vector|Normalize (- me ploc)) 1600.0)))
             (else
               (bind r (Math|Random|RandomIntegerinRange 0 9))
-              (if (< r 2)
+              ; never stop for a phone call in the middle of a road: the cars would queue behind (they stop for people)
+              (bind trf0 (Actor|GetActorOfClass "/Game/Lumen/Traffic/BP_Traffic.BP_Traffic_C"))
+              (Class|BPTraffic|OnRoad :self trf0 :P me)
+              (if (and (< r 2) (not (Class|BPTraffic|GetRoadQ :self trf0)))
                 ; now and then stop: phone call, talking, arms crossed or a look at the watch
                 (Variables|Default|SetGesture true)
                 (Components|Movement|StopMovementImmediately :self cm)
