@@ -1,0 +1,62 @@
+; BP_WebShooter: Vikas's web line (README.md here). E held = swing from where the camera looks; E tapped on a person =
+; pull them in. A cylinder component "Line" draws the line from his right wrist to the anchor / the person.
+(event EventTick (DeltaSeconds)
+  (bind now (Utilities|Time|GetGameTimeinSeconds))
+  (bind pc (Game|GetPlayerController 0))
+  (bind pawn (Game|GetPlayerPawn 0))
+  (bind hero (Game|GetPlayerCharacter 0))
+  (bind onfoot (Utilities|ClassIsChildOf (Utilities|GetClass pawn) "/Script/Engine.Character"))
+  (bind hp (Transformation|GetActorLocation :self pawn))
+  (bind cam (Game|GetPlayerCameraManager 0))
+  (bind cl (Camera|GetCameraLocation :self cam))
+  (bind fwd (Math|Rotator|GetForwardVector (Camera|GetCameraRotation :self cam)))
+  (bind wrist (+ hp (Math|Vector|MakeVector 0.0 0.0 55.0)))
+  ; release: the line drops, the swing's speed carries on with a small lift
+  (if (and (== (Variables|Default|GetMode) 1) (or (not onfoot) (not (Game|Player|IsInputKeyDown pc "E"))))
+    (Variables|Default|SetMode 0)
+    (if onfoot
+      (bind rv (Transformation|GetVelocity hero))
+      (Character|LaunchCharacter :self hero :LaunchVelocity (+ (* rv 1.08) (Math|Vector|MakeVector 0.0 0.0 260.0)) :bXYOverride true :bZOverride true)))
+  ; fire
+  (if (and onfoot (Game|Player|WasInputKeyJustPressed pc "E"))
+    (bind (oh hit) (Collision|LineTraceByChannel :Start (+ cl (* fwd 250.0)) :End (+ cl (* fwd (Variables|Default|GetRange))) :TraceChannel "TraceTypeQuery1" :bTraceComplex true))
+    (bind (hb hio htm hds hlo hip hnm hinm hpm hact hcomp) (Collision|BreakHitResult oh))
+    (Variables|Default|SetFireT now)
+    (if hit
+      (Variables|Default|SetAnchor hlo)
+      (if (Utilities|ClassIsChildOf (Utilities|GetClass hact) "/Script/Engine.Character")
+        ; a person: yank them in (an arc toward Vikas), the line shows for half a second
+        (Variables|Default|SetMode 2)
+        (Variables|Default|SetPullTarget hact)
+        (bind pd (- hp (Transformation|GetActorLocation :self hact)))
+        (bind ch (Utilities|Casting|CastToCharacter :Object hact)
+          (:then
+            (Character|LaunchCharacter :self ch :LaunchVelocity (+ (* (Math|Vector|Normalize pd) (Math|Float|Min(Float) (* (Math|Vector|VectorLength pd) 1.6) 2200.0)) (Math|Vector|MakeVector 0.0 0.0 420.0)) :bXYOverride true :bZOverride true))
+          (:CastFailed))
+        (else
+          ; a wall, roof, lamp post...: swing
+          (Variables|Default|SetMode 1)
+          (Variables|Default|SetRopeLen (Math|Vector|VectorLength (- hlo hp)))))))
+  ; swinging: reel in fast for the first 0.7 s (lift off the street), then hold the rope length (pendulum)
+  (if (== (Variables|Default|GetMode) 1)
+    (if (< (- now (Variables|Default|GetFireT)) 0.7)
+      (Variables|Default|SetRopeLen (Math|Float|Max(Float) (- (Variables|Default|GetRopeLen) (* 1600.0 DeltaSeconds)) 600.0)))
+    (bind dv (- hp (Variables|Default|GetAnchor)))
+    (bind dl (Math|Vector|VectorLength dv))
+    (if (> dl (Variables|Default|GetRopeLen))
+      (bind n (Math|Vector|Normalize dv))
+      (bind v (Transformation|GetVelocity hero))
+      (bind vr (Math|Vector|Dot v n))
+      (Character|LaunchCharacter :self hero
+        :LaunchVelocity (- (- v (* n (Math|Float|Max(Float) vr 0.0))) (* n (* (- dl (Variables|Default|GetRopeLen)) 6.0)))
+        :bXYOverride true :bZOverride true)))
+  ; the line: a cylinder from the wrist to the anchor (swing) or to the person (pull, 0.5 s)
+  (if (== (Variables|Default|GetMode) 2)
+    (Variables|Default|SetAnchor (Transformation|GetActorLocation :self (Variables|Default|GetPullTarget)))
+    (if (> (- now (Variables|Default|GetFireT)) 0.5)
+      (Variables|Default|SetMode 0)))
+  (bind seg (- (Variables|Default|GetAnchor) wrist))
+  (Rendering|SetVisibility :self (Variables|Default|GetLine) :bNewVisibility (> (Variables|Default|GetMode) 0))
+  (Transformation|SetWorldLocationAndRotation :self (Variables|Default|GetLine)
+    :NewLocation (+ wrist (* seg 0.5)) :NewRotation (Math|Rotator|MakeRotFromZ seg) :bSweep false :bTeleport true)
+  (Transformation|SetWorldScale3D :self (Variables|Default|GetLine) :NewScale3D (Math|Vector|MakeVector 0.025 0.025 (/ (Math|Vector|VectorLength seg) 100.0))))
