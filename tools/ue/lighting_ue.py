@@ -1,67 +1,39 @@
-"""Daylight look pass: brighter shade (sky light, exposure, bounce), warmer living skin on the hero, morning start.
-lighting_ue.apply()  - editor open, NYC_Midtown loaded; saves what it changes."""
+"""Realism pass on the city's light (11 Dec 2026). The grade was punchy (saturation 1.12, contrast 1.08, bloom 0.55),
+which reads as a game. Now: neutral saturation and contrast, local exposure (keeps bright skies and dark alleys both
+readable, as a camera would), softer bloom, a touch of film grain, stronger ambient occlusion in corners; the sun gets a
+real angular size (soft shadow edges) and contact shadows (feet and hands meet the ground), the moon a little too.
+Costs measured with perf_packaged after the change.  import lighting_ue; lighting_ue.run()"""
 import unreal
 
-HERO_SKIN = [
-    "/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Face/Materials/MI_Face_Skin_Baked_LOD3_VT",
-    "/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Face/Materials/MI_Face_Skin_Baked_LOD5to7_VT",
-    "/Game/MetaHumans/Vikas/Unpacked/MH_Vikas/Body/Materials/MI_Body_Baked_VT",
-]
-SKIN_VALUE = 1.22       # Basecolor Global Value Post-Bake (1 = as baked)
-SKIN_SSS = 1.0          # Fake SSS Strength (0.8 baked) - softer, less "plastic" shading
-START_HOUR = 10.5
+
+def _pp(s, **kw):
+    for k, v in kw.items():
+        try:
+            s.set_editor_property("override_" + k, True)
+        except Exception:
+            pass
+        s.set_editor_property(k, v)
 
 
-def skin():
-    M = unreal.MaterialEditingLibrary
-    for p in HERO_SKIN:
-        mi = unreal.load_asset(p)
-        if not mi:
-            continue
-        M.set_material_instance_scalar_parameter_value(mi, "Basecolor Global Value Post-Bake", SKIN_VALUE)
-        M.set_material_instance_scalar_parameter_value(mi, "Fake SSS Strength", SKIN_SSS)
-        M.update_material_instance(mi)
-        unreal.EditorAssetLibrary.save_loaded_asset(mi)
-
-
-def level():
-    es = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+def run():
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     out = {}
-    for a in es.get_all_level_actors():
+    for a in eas.get_all_level_actors():
         lab = a.get_actor_label()
-        if lab == "PPV_City":
-            st = a.settings
-            st.set_editor_property("override_auto_exposure_bias", True)
-            st.set_editor_property("auto_exposure_bias", 0.55)
-            st.set_editor_property("override_indirect_lighting_intensity", True)
-            st.set_editor_property("indirect_lighting_intensity", 1.3)
-            a.settings = st
-            out[lab] = "ok"
-        elif lab == "TimeOfDay":
-            try:
-                a.set_editor_property("Hours", START_HOUR)
-                out[lab] = "hours"
-            except Exception as e:
-                out[lab] = str(e)
-    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+        if isinstance(a, unreal.PostProcessVolume) and lab == "PPV_City":
+            s = a.get_editor_property("settings")
+            _pp(s, color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(1.03, 1.03, 1.03, 1.0),
+                bloom_intensity=0.35, film_grain_intensity=0.06, ambient_occlusion_intensity=0.8,
+                ambient_occlusion_radius=120.0, local_exposure_highlight_contrast_scale=0.75,
+                local_exposure_shadow_contrast_scale=0.85, white_temp=6300.0, vignette_intensity=0.25)
+            a.set_editor_property("settings", s)
+            out[lab] = "graded"
+        if isinstance(a, unreal.DirectionalLight):
+            c = a.get_component_by_class(unreal.DirectionalLightComponent)
+            sun = lab != "Moon"
+            c.set_editor_property("light_source_angle", 0.9 if sun else 0.6)
+            c.set_editor_property("contact_shadow_length", 0.03)
+            c.set_editor_property("contact_shadow_length_in_ws", False)
+            out[lab] = "soft+contact"
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     return out
-
-
-def tod_default():
-    bp = unreal.load_asset("/Game/Lumen/BP_TimeOfDay")
-    cdo = unreal.get_default_object(bp.generated_class())
-    try:
-        cdo.set_editor_property("Hours", START_HOUR)
-    except Exception as e:
-        return str(e)
-    unreal.EditorAssetLibrary.save_loaded_asset(bp)
-    return "ok"
-
-
-def apply():
-    import install_dsl
-    r = {"dsl": install_dsl.put("/Game/Lumen/BP_TimeOfDay", "EventGraph", "time_of_day.dsl")}
-    skin()
-    r["cdo"] = tod_default()
-    r["level"] = level()
-    return r
