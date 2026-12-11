@@ -9,10 +9,12 @@
   (Variables|Default|SetSayI -1)
   (Variables|Default|SetSpawnedFight false)
   (Variables|Default|SetStepT now)
+  (Development|PrintString :InString (Utilities|String|Append "MISSION step done " (Utilities|String|Append (Utilities|String|ToString(Integer) act) (Utilities|String|Append "." (Utilities|String|ToString(Integer) (Variables|Default|GetStep))))) :bPrintToScreen false :bPrintToLog true)
   (if (>= nx endi)
     (Variables|Default|SetPassed (+ act 1))
     (Variables|Default|SetActive -1)
     (Variables|Default|SetBanner "MISSION PASSED")
+    (Development|PrintString :InString (Utilities|String|Append "MISSION PASSED " (Utilities|String|ToString(Integer) act)) :bPrintToScreen false :bPrintToLog true)
     (Variables|Default|SetBannerUntil (+ now 4.0))
     (else
       (Variables|Default|SetStep nx))))
