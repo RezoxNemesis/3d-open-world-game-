@@ -54,8 +54,9 @@ function startCoastlineRenderer(){
 marker="function initRenderer() {"
 if marker not in s: raise SystemExit("V6 could not find initRenderer declaration")
 s=s.replace(marker,runtime+"\n"+marker,1)
-if s.count("initRenderer();")!=1: raise SystemExit("V6 expected exactly one initRenderer() startup call")
-s=s.replace("initRenderer();","if(!startCoastlineRenderer())return;",1)
+boot_anchor="initRenderer();\n    trackSamples=Array.from"
+if boot_anchor not in s: raise SystemExit("V6 could not find renderer boot sequence")
+s=s.replace(boot_anchor,"if(!startCoastlineRenderer())return;\n    trackSamples=Array.from",1)
 
 # Batch 480 curb sections, 60 studs and 120 roadside meshes into four GPU batches.
 old=r"""  // Raised curb stones, reflective studs and roadside delineators.
