@@ -24,7 +24,7 @@ jobs:
         run: |
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
-          patch --batch --forward -p1 < visual_upgrade.patch
+          python3 visual_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -48,7 +48,7 @@ jobs:
         run: |
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
-          patch --batch --forward -p1 < visual_upgrade.patch
+          python3 visual_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -92,7 +92,7 @@ jobs:
         run: |
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
-          patch --batch --forward -p1 < visual_upgrade.patch
+          python3 visual_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
