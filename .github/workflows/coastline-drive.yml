@@ -59,8 +59,12 @@ jobs:
         run: npx cap add android
       - name: Configure landscape fullscreen game activity
         run: python3 tools/patch_android.py
-      - name: Restore stable Android debug signing key
-        run: mkdir -p ~/.android
+      - name: Create stable Android debug signing key if missing
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
