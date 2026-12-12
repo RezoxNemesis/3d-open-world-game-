@@ -1,0 +1,44 @@
+name: Coastline Drive Native Android
+on:
+  pull_request:
+    paths: ['coastline-drive-android/**', '.github/workflows/coastline-drive-native-android.yml']
+  push:
+    branches: [main]
+    paths: ['coastline-drive-android/**', '.github/workflows/coastline-drive-native-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: coastline-drive-native-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-android:
+    name: Build native Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: coastline-drive-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify native project configuration
+        run: gradle tasks --no-daemon
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK package
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          file app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Coastline-Drive-Native-Android-APK
+          path: coastline-drive-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
