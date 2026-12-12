@@ -25,6 +25,8 @@ jobs:
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
           python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -49,6 +51,8 @@ jobs:
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
           python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -75,7 +79,13 @@ jobs:
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          for attempt in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon --max-workers=2 --stacktrace && exit 0
+            status=$?
+            if [ "$attempt" -eq 3 ]; then exit "$status"; fi
+            echo "Gradle dependency request failed; retrying in $((attempt * 25)) seconds..."
+            sleep $((attempt * 25))
+          done
       - name: Prepare APK
         run: |
           mkdir -p out
@@ -97,6 +107,8 @@ jobs:
           unzip -q coastline-drive-source.zip -d .
           python3 upgrade.py
           python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
