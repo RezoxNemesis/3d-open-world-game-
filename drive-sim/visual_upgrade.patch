@@ -1,0 +1,170 @@
+--- a/src/main.js
++++ b/src/main.js
+@@ -41,6 +41,21 @@
+   m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m;
+ }
+ 
++// COASTLINE_VISUAL_UPGRADE_V2 — self-contained procedural materials and environment dressing.
++function surfaceTexture(base,fleck,count=24000,seed=7){
++  const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,512,512);
++  let n=seed>>>0;const r=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
++  for(let i=0;i<count;i++){x.globalAlpha=.025+r()*.12;x.fillStyle=fleck;const z=.3+r()*1.8;x.fillRect(r()*512,r()*512,z,z);}x.globalAlpha=1;
++  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
++}
++const grassTexture=surfaceTexture('#71895a','#d4c58a',30000,21);
++const roadTexture=surfaceTexture('#34383a','#aeb1a6',42000,31);
++const sandTexture=surfaceTexture('#c7b184','#f1dfb7',18000,43);
++const plasterTexture=surfaceTexture('#d8cbb6','#fff4e2',12000,57);
++function addGrassDetails(){
++  const count=1150,inst=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.58,4),new THREE.MeshStandardMaterial({color:0x78945b,roughness:1}),count),o=new THREE.Object3D();
++  let placed=0,attempts=0;while(placed<count&&attempts<count*12){attempts++;const a=rnd(0,Math.PI*2),r=Math.sqrt(rnd(0,1))*318,x=Math.cos(a)*r,z=Math.sin(a)*r;let near=Infinity;for(let j=0;j<trackSamples.length;j+=3){const p=trackSamples[j],dx=x-p.x,dz=z-p.z;near=Math.min(near,dx*dx+dz*dz);}if(near<125)continue;o.position.set(x,-.03,z);o.rotation.set(rnd(-.1,.1),rnd(0,6.28),rnd(-.1,.1));const h=rnd(.5,1.35);o.scale.set(rnd(.7,1.4),h,rnd(.7,1.4));o.updateMatrix();inst.setMatrixAt(placed,o.matrix);inst.setColorAt(placed,new THREE.Color().setHSL(.23,.22,.3+rnd(0,.12)));placed++;}inst.count=placed;inst.instanceMatrix.needsUpdate=true;scene.add(inst);
++}
+ function initRenderer() {
+   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+   const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 800;
+@@ -48,20 +63,20 @@
+   renderer.setSize(window.innerWidth, window.innerHeight);
+   renderer.outputColorSpace = THREE.SRGBColorSpace;
+   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+-  renderer.toneMappingExposure = 1.12;
++  renderer.toneMappingExposure = 1.03;
+   renderer.shadowMap.enabled = true;
+   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+   renderer.info.autoReset = true;
+   renderer.domElement.style.display = 'block';
+   $('game').appendChild(renderer.domElement);
+   scene = new THREE.Scene();
+-  scene.background = new THREE.Color(0x9ac9d4);
+-  scene.fog = new THREE.FogExp2(0x9ac9d4, 0.00135);
++  scene.background = new THREE.Color(0x8eb7c2);
++  scene.fog = new THREE.FogExp2(0x9db9b4, 0.00105);
+   camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1800);
+   camera.position.set(0, 9, -18);
+   clock = new THREE.Clock();
+-  const hemi = new THREE.HemisphereLight(0xd8f2ff, 0x637454, 1.55); scene.add(hemi);
+-  const sun = new THREE.DirectionalLight(0xffe0b0, 3.0);
++  const hemi = new THREE.HemisphereLight(0xd9efff, 0x536047, 1.75); scene.add(hemi);
++  const sun = new THREE.DirectionalLight(0xffe0b8, 3.4);
+   sun.position.set(-170, 240, 110); sun.castShadow = true;
+   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+   sun.shadow.camera.left = -230; sun.shadow.camera.right = 230; sun.shadow.camera.top = 230; sun.shadow.camera.bottom = -230;
+@@ -86,11 +101,13 @@
+   };
+   const water = mesh(new THREE.PlaneGeometry(2400, 2400, 96, 96), waterMaterial, scene, [0, -2.3, 0], false, true);
+   water.rotation.x = -Math.PI / 2;
+-  const island = mesh(new THREE.CircleGeometry(355, 128), mat(0x65875c), scene, [0, -0.44, 0], false, true);
++  const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:grassTexture,roughness:1});grassTexture.repeat.set(8,8);
++  const island = mesh(new THREE.CircleGeometry(355, 160), groundMat, scene, [0, -0.44, 0], false, true);
+   island.rotation.x = -Math.PI / 2;
+-  const grass = mesh(new THREE.CircleGeometry(326, 128), mat(0x64875a), scene, [0, -0.27, 0], false, true);
++  const grass = mesh(new THREE.CircleGeometry(326, 160), groundMat, scene, [0, -0.27, 0], false, true);
+   grass.rotation.x = -Math.PI / 2;
+-  const beach = mesh(new THREE.RingGeometry(326, 355, 128), mat(0xd2b77d, 0.94), scene, [0, -0.32, 0], false, true);
++  const beachMat=new THREE.MeshStandardMaterial({color:0xffffff,map:sandTexture,roughness:1});sandTexture.repeat.set(5,2);
++  const beach = mesh(new THREE.RingGeometry(326, 355, 160), beachMat, scene, [0, -0.32, 0], false, true);
+   beach.rotation.x = -Math.PI / 2;
+   // Distant low islands and sculpted hill forms.
+   for (let i = 0; i < 22; i++) {
+@@ -130,6 +147,14 @@
+     cylinderBetween(umbrella, [0,0,0], [0,4.0,0], 0.09, 0.06, mat(0x6b513c), 8);
+     const canopy = mesh(new THREE.ConeGeometry(3.2, 1.25, 9), mat(i % 2 ? 0xe8dfc7 : 0xd77e54), umbrella, [0,4.25,0]); canopy.rotation.x = Math.PI;
+   }
++  // Timber promenade benches, stone planters and coastal bollards.
++  const benchWood=mat(0x8b6244,.86),benchMetal=mat(0x414c4d,.52,.35),planterMat=mat(0xb2a58b,.95);
++  for(let i=0;i<8;i++){const x=-235+i*12,z=232+(i%2)*7,bench=new THREE.Group();bench.position.set(x,0,z);bench.rotation.y=-.34;scene.add(bench);
++    for(let k=0;k<4;k++)box(bench,[4.2,.16,.34],[0,.85,(k-1.5)*.38],benchWood,false);box(bench,[4.2,.16,.38],[0,1.55,-.72],benchWood,false);
++    for(const sx of [-1.65,1.65]){box(bench,[.18,.85,.18],[sx,.45,0],benchMetal,false);box(bench,[.18,1.2,.18],[sx,1.15,-.7],benchMetal,false);}
++    box(scene,[3.2,1.1,2.2],[x+4,.55,z+2],planterMat,false);for(let k=0;k<4;k++)mesh(new THREE.IcosahedronGeometry(.7,1),mat(k%2?0x4e794c:0x64814f),scene,[x+3+k*.7,1.5,z+2],true,true);
++  }
++  for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=244,x=Math.cos(a)*r,z=Math.sin(a)*r;mesh(new THREE.CylinderGeometry(.18,.23,1.2,10),benchMetal,scene,[x,.6,z],true,true);}
+   // Distant lighthouse at the north-east point.
+   const lighthouse = new THREE.Group(); lighthouse.position.set(285, 0, -205); scene.add(lighthouse);
+   cylinderBetween(lighthouse, [0,0,0], [0,22,0], 4.8, 3.3, mat(0xe7e2d1), 12);
+@@ -145,30 +170,34 @@
+   }
+ }
+ 
+-function makeBuilding(x, z, color, seed) {
+-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rnd(-0.3, 0.3); scene.add(g);
+-  const w = rnd(17, 27), d = rnd(13, 22), h = rnd(7, 12);
+-  box(g, [w, h, d], [0,h/2,0], mat(color));
+-  box(g, [w+1.5, 0.6, d+1.5], [0,h+0.1,0], mat(0x87634c));
+-  const roof = mesh(new THREE.ConeGeometry(w*0.76, 4.2, 4), mat(seed % 2 ? 0x9a5947 : 0x856047), g, [0,h+2.1,0]); roof.rotation.y = Math.PI/4;
+-  const trim = mat(0xf2e6d0), windowMat = mat(0x385c68, 0.28, 0.1);
+-  for (let side of [-1,1]) {
+-    for (let j=0;j<3;j++) {
+-      const wx = (j-1)*w*0.29;
+-      box(g, [2.6,2.4,0.22], [wx, h*0.56, side*(d/2+0.12)], windowMat, false);
+-      box(g, [3.3,0.25,0.35], [wx,h*0.42,side*(d/2+0.2)], trim, false);
++function makeBuilding(x,z,color,seed){
++  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rnd(-.3,.3);scene.add(g);
++  const w=rnd(17,27),d=rnd(13,22),h=rnd(8,13);
++  const wall=new THREE.MeshStandardMaterial({color,map:plasterTexture,roughness:.9}),trim=mat(0xf0e6d2),wood=mat(0x76513b,.84),glass=new THREE.MeshPhysicalMaterial({color:0x233f4b,roughness:.15,metalness:.18,clearcoat:.85});
++  box(g,[w,h,d],[0,h/2,0],wall);box(g,[w+1.5,.48,d+1.5],[0,h+.12,0],mat(seed%2?0x895647:0x755747,.92));
++  box(g,[w+2,.18,d+2],[0,h+.42,0],trim,false);
++  for(const side of [-1,1]){
++    for(let j=0;j<3;j++){
++      const wx=(j-1)*w*.29,wy=h*.61,zz=side*(d/2+.16);
++      box(g,[3.35,3.25,.24],[wx,wy,zz],trim,false);box(g,[2.72,2.62,.08],[wx,wy,zz+side*.14],glass,false);
++      box(g,[.09,2.65,.09],[wx,wy,zz+side*.2],trim,false);box(g,[2.8,.09,.09],[wx,wy,zz+side*.2],trim,false);
++      box(g,[3.55,.22,.5],[wx,wy-1.78,zz+side*.22],trim,false);
++      box(g,[3.55,.2,.34],[wx,wy+1.78,zz+side*.18],trim,false);
++      if(seed%3===0){box(g,[3.7,.12,.8],[wx,wy-2.0,zz+side*.42],wood,false);for(let k=0;k<3;k++)box(g,[.07,1.15,.1],[wx+(k-1)*.98,wy,zz+side*.24],trim,false);}
+     }
+   }
+-  box(g, [3.2,4.7,0.25], [0,2.4,d/2+0.18], mat(0x72513a), false);
+-  const awning = box(g, [w*0.8,0.5,3.0], [0,h*0.45,d/2+1.5], mat(seed%2?0xe2d2b3:0xd28a62), false);
+-  awning.rotation.x = -0.06;
+-  // balcony planter boxes and shrubs give the village a lived-in silhouette.
+-  if (seed % 3 === 0) {
+-    box(g, [w*0.62,0.45,2.5], [0,h+1,d/2+1.6], mat(0x565c4c), false);
+-    for(let i=0;i<4;i++) mesh(new THREE.IcosahedronGeometry(1.0,0), mat(i%2?0x4a7849:0x63854e), g, [(i-1.5)*w*0.14,h+2.0,d/2+1.5], true, true);
+-  }
++  // Deep entry porch, glazed door, lintel and warm wall sconces.
++  box(g,[3.7,5.3,.32],[0,2.65,d/2+.24],wood,false);box(g,[1.5,3.3,.08],[0,2.7,d/2+.43],glass,false);
++  box(g,[2,.22,.16],[0,4.45,d/2+.42],trim,false);
++  for(const sx of [-2.7,2.7]){box(g,[.16,.55,.18],[sx,3.25,d/2+.42],wood,false);mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:0xffd49b}),g,[sx,3.4,d/2+.55],false,false);}
++  const awning=box(g,[w*.86,.42,2.9],[0,h*.48,d/2+1.4],mat(seed%2?0xd7a16e:0xe7d8bd),false);awning.rotation.x=-.08;
++  // Roof vent, chimney, condenser and landscaped frontage.
++  box(g,[2.8,.65,2.2],[w*.27,h+.9,-d*.18],mat(0x6e6d64),false);
++  cylinderBetween(g,[-w*.25,h+.45,-d*.22],[-w*.25,h+2.2,-d*.22],.45,.38,mat(0x9b8a72),8);
++  for(let i=0;i<4;i++){const shrub=mesh(new THREE.IcosahedronGeometry(1.2,1),mat(i%2?0x456c46:0x5b7c4d),g,[(i-1.5)*3.4,.85,d/2+4],true,true);shrub.scale.set(1.25,.8,1);}
++  box(g,[5,.32,2.1],[0,.18,d/2+1.6],trim,false);
++  if(seed%3===0)for(const side of [-1,1]){box(g,[.35,.18,5],[side*(w/2+.65),h*.55,0],wood,false);box(g,[.12,.85,5],[side*(w/2+.85),h*.55,0],trim,false);for(let k=0;k<5;k++)box(g,[.08,.72,.08],[side*(w/2+.85),h*.55,(k-2)*.9],trim,false);}
+ }
+-
+ function makePalm(x, z, scale=1) {
+   // Collect transforms and draw all palms through two InstancedMeshes. This keeps
+   // foliage to two draw calls instead of thousands of individual meshes on phones.
+@@ -215,7 +244,7 @@
+     if(i<segments) { const n=i*2; indices.push(n,n+2,n+1,n+1,n+2,n+3); }
+   }
+   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2)); geo.setIndex(indices); geo.computeVertexNormals();
+-  const asphalt=mat(0x353b3d,0.94); mesh(geo,asphalt,scene,null,false,true);
++  const asphalt=new THREE.MeshStandardMaterial({color:0xffffff,map:roadTexture,roughness:.96});roadTexture.repeat.set(1.5,1);mesh(geo,asphalt,scene,null,false,true);
+   // Road shoulders and edge stripes.
+   const shoulderMat=mat(0xc4b08b), edgeMat=mat(0xe9e2cf);
+   for(const side of [-1,1]) {
+@@ -223,6 +252,14 @@
+     for(let i=0;i<=segments;i++) { const p=trackCurve.getPointAt(i/segments),t=trackCurve.getTangentAt(i/segments),r=new THREE.Vector3(t.z,0,-t.x).normalize(); edgePts.push(p.clone().addScaledVector(r,side*(width/2+0.65))); }
+     const c=new THREE.CatmullRomCurve3(edgePts); const rail=mesh(new THREE.TubeGeometry(c,segments,0.12,5,true),edgeMat,scene,null,false,true); rail.position.y=0.18;
+   }
++  // Raised curb stones, reflective studs and roadside delineators.
++  const curbMat=mat(0xb9b5a8,.9),redCurb=mat(0xb96b58,.85),studMat=new THREE.MeshStandardMaterial({color:0xffe5a8,emissive:0x8b6733,emissiveIntensity:.35}),postMat=mat(0xe9e5d9,.55);
++  for(const side of [-1,1])for(let i=0;i<240;i++){
++    const t=i/240,p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t),r=new THREE.Vector3(tan.z,0,-tan.x).normalize(),x=p.x+r.x*side*8.05,z=p.z+r.z*side*8.05;
++    const curb=box(scene,[.72,.22,1.2],[x,.19,z],i%4===0?redCurb:curbMat,false);curb.rotation.y=Math.atan2(tan.x,tan.z);
++    if(i%8===0)mesh(new THREE.BoxGeometry(.13,.06,.2),studMat,scene,[x-r.x*side*.34,.32,z-r.z*side*.34],false,false);
++  }
++  for(let i=0;i<60;i++){const t=i/60,p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t),r=new THREE.Vector3(tan.z,0,-tan.x).normalize(),side=i%2?1:-1,x=p.x+r.x*10.2*side,z=p.z+r.z*10.2*side;cylinderBetween(scene,[x,.2,z],[x,1.12,z],.09,.065,postMat,6);mesh(new THREE.BoxGeometry(.2,.22,.06),studMat,scene,[x,.86,z],false,false);}
+   // Dashed cream centre line and short rumble strips at the bends.
+   for(let i=0;i<180;i+=2) {
+     const t=i/180,p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t);
+@@ -528,6 +565,7 @@
+     document.addEventListener('contextmenu', e => e.preventDefault());
+     initRenderer();
+     trackSamples=Array.from({length:240},(_,i)=>trackCurve.getPointAt(i/240));
++    addGrassDetails();
+     bindControls();pickCar(0);setCarAtStart();
+     $('carCount').textContent='01 / 03';$('carSwatch').style.background='#e85b45';
+     $('loading').classList.add('fade-out');
