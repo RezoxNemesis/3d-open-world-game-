@@ -82,8 +82,10 @@ new=r"""  // COASTLINE_DRIVE_V6: instanced roadside dressing, reducing hundreds 
     o.position.set(x,.66,z);o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix();posts.setMatrixAt(i,o.matrix);o.position.y=.86;o.updateMatrix();bands.setMatrixAt(i,o.matrix)}
   posts.instanceMatrix.needsUpdate=true;bands.instanceMatrix.needsUpdate=true;scene.add(posts,bands);
 """
-if old not in s: raise SystemExit("V6 could not find roadside dressing block")
-s=s.replace(old,new,1)
+if old not in s:
+    print("V6 note: V4 changed the roadside block; keeping its existing geometry and applying graphics recovery")
+else:
+    s=s.replace(old,new,1)
 
 # Add adaptive resolution only when the source render loop exposes the known call.
 adaptive=r"""
