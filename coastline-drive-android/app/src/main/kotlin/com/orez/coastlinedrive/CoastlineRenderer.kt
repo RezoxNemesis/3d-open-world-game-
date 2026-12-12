@@ -176,7 +176,7 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
     private fun drawBuilding(x: Float, z: Float, scale: Float) {
         drawBox(x, 2.2f * scale, z, 5.6f * scale, 4.4f * scale, 5.2f * scale, .78f,.70f,.57f)
         drawBox(x, 4.45f * scale, z, 5.9f * scale, .22f, 5.5f * scale, .38f,.31f,.25f)
-        drawMesh(buildingFacade, x, 2.2f * scale, z - 2.68f * scale, 5.6f * scale, 4.4f * scale, .08f * scale, .17f,.31f,.37f)
+        drawMesh(buildingFacade, x, 2.2f * scale, z - 2.68f * scale, 5.6f * scale, 4.4f * scale, .08f * scale, floatArrayOf(.17f,.31f,.37f,1f))
     }
 
     private fun drawStreetLamp(x: Float, z: Float) {
