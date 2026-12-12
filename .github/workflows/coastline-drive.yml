@@ -30,6 +30,7 @@ jobs:
           gzip -dc v4_upgrade.py.gz > v4_upgrade.py
           python3 -m py_compile v4_upgrade.py
           python3 v4_upgrade.py
+          python3 v5_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -59,6 +60,7 @@ jobs:
           gzip -dc v4_upgrade.py.gz > v4_upgrade.py
           python3 -m py_compile v4_upgrade.py
           python3 v4_upgrade.py
+          python3 v5_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install
@@ -118,6 +120,7 @@ jobs:
           gzip -dc v4_upgrade.py.gz > v4_upgrade.py
           python3 -m py_compile v4_upgrade.py
           python3 v4_upgrade.py
+          python3 v5_upgrade.py
           node --check src/main.js
       - name: Install dependencies
         run: npm install

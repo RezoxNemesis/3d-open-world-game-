@@ -19,13 +19,13 @@ function surfaceTexture(base,fleck,count=24000,seed=7){
   for(let i=0;i<count;i++){x.globalAlpha=.025+r()*.12;x.fillStyle=fleck;const z=.3+r()*1.8;x.fillRect(r()*512,r()*512,z,z);}x.globalAlpha=1;
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
 }
-const grassTexture=surfaceTexture('#71895a','#d4c58a',30000,21);
-const roadTexture=surfaceTexture('#34383a','#aeb1a6',42000,31);
-const sandTexture=surfaceTexture('#c7b184','#f1dfb7',18000,43);
+const grassTexture=surfaceTexture('#71895a','#d4c58a',52000,21);
+const roadTexture=surfaceTexture('#34383a','#aeb1a6',65000,31);
+const sandTexture=surfaceTexture('#c7b184','#f1dfb7',30000,43);
 const plasterTexture=surfaceTexture('#d8cbb6','#fff4e2',12000,57);
 function addGrassDetails(){
-  const count=1150,inst=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.58,4),new THREE.MeshStandardMaterial({color:0x78945b,roughness:1}),count),o=new THREE.Object3D();
-  let placed=0,attempts=0;while(placed<count&&attempts<count*12){attempts++;const a=rnd(0,Math.PI*2),r=Math.sqrt(rnd(0,1))*318,x=Math.cos(a)*r,z=Math.sin(a)*r;let near=Infinity;for(let j=0;j<trackSamples.length;j+=3){const p=trackSamples[j],dx=x-p.x,dz=z-p.z;near=Math.min(near,dx*dx+dz*dz);}if(near<125)continue;o.position.set(x,-.03,z);o.rotation.set(rnd(-.1,.1),rnd(0,6.28),rnd(-.1,.1));const h=rnd(.5,1.35);o.scale.set(rnd(.7,1.4),h,rnd(.7,1.4));o.updateMatrix();inst.setMatrixAt(placed,o.matrix);inst.setColorAt(placed,new THREE.Color().setHSL(.23,.22,.3+rnd(0,.12)));placed++;}inst.count=placed;inst.instanceMatrix.needsUpdate=true;scene.add(inst);
+  const count=14500,inst=new THREE.InstancedMesh(new THREE.ConeGeometry(.085,.72,5),new THREE.MeshStandardMaterial({color:0x78945b,roughness:1}),count),o=new THREE.Object3D();
+  let placed=0,attempts=0;while(placed<count&&attempts<count*12){attempts++;const a=rnd(0,Math.PI*2),r=Math.sqrt(rnd(0,1))*318,x=Math.cos(a)*r,z=Math.sin(a)*r;let near=Infinity;for(let j=0;j<trackSamples.length;j+=3){const p=trackSamples[j],dx=x-p.x,dz=z-p.z;near=Math.min(near,dx*dx+dz*dz);}if(near<125)continue;o.position.set(x,-.03,z);o.rotation.set(rnd(-.1,.1),rnd(0,6.28),rnd(-.1,.1));const h=rnd(.65,1.55);o.scale.set(rnd(.7,1.4),h,rnd(.7,1.4));o.updateMatrix();inst.setMatrixAt(placed,o.matrix);inst.setColorAt(placed,new THREE.Color().setHSL(.24,.3,.27+rnd(0,.17)));placed++;}inst.count=placed;inst.instanceMatrix.needsUpdate=true;scene.add(inst);
 }
 '''
 replace_once('function initRenderer() {', helpers + 'function initRenderer() {', 'surface helpers')
