@@ -1,0 +1,130 @@
+name: Build Coastline Drive
+on:
+  pull_request:
+    paths: ['drive-sim/**', '.github/workflows/coastline-drive.yml']
+  push:
+    branches: [main]
+    paths: ['drive-sim/**', '.github/workflows/coastline-drive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: coastline-drive-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web-build:
+    name: Build browser bundle
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: drive-sim}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Extract and upgrade simulator source
+        run: |
+          unzip -q coastline-drive-source.zip -d .
+          python3 upgrade.py
+          python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
+          gzip -dc v4_upgrade.py.gz > v4_upgrade.py
+          python3 -m py_compile v4_upgrade.py
+          python3 v4_upgrade.py
+          python3 v5_upgrade.py
+          node --check src/main.js
+      - name: Install dependencies
+        run: npm install
+        env: {ELECTRON_SKIP_BINARY_DOWNLOAD: '1'}
+      - name: Build web bundle
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: {name: Coastline-Drive-Web, path: drive-sim/dist/, if-no-files-found: error}
+  android-apk:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {working-directory: drive-sim}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: Extract and upgrade simulator source
+        run: |
+          unzip -q coastline-drive-source.zip -d .
+          python3 upgrade.py
+          python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
+          gzip -dc v4_upgrade.py.gz > v4_upgrade.py
+          python3 -m py_compile v4_upgrade.py
+          python3 v4_upgrade.py
+          python3 v5_upgrade.py
+          node --check src/main.js
+      - name: Install dependencies
+        run: npm install
+        env: {ELECTRON_SKIP_BINARY_DOWNLOAD: '1'}
+      - name: Build game assets
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Configure landscape fullscreen game activity
+        run: python3 tools/patch_android.py
+      - name: Create stable Android debug signing key if missing
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: coastline-drive-debug-keystore-v1
+      - name: Sync Capacitor assets
+        run: npx cap sync android
+      - name: Compile debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          for attempt in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon --max-workers=2 --stacktrace && exit 0
+            status=$?
+            if [ "$attempt" -eq 3 ]; then exit "$status"; fi
+            echo "Gradle dependency request failed; retrying in $((attempt * 25)) seconds..."
+            sleep $((attempt * 25))
+          done
+      - name: Prepare APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/Coastline-Drive-Android.apk
+          ls -lh out/Coastline-Drive-Android.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: Coastline-Drive-Android-APK, path: drive-sim/out/Coastline-Drive-Android.apk, if-no-files-found: error}
+  linux-appimage:
+    name: Build Linux AppImage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {working-directory: drive-sim}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Extract and upgrade simulator source
+        run: |
+          unzip -q coastline-drive-source.zip -d .
+          python3 upgrade.py
+          python3 visual_upgrade.py
+          gzip -dc advanced_upgrade.py.gz > advanced_upgrade.py
+          python3 advanced_upgrade.py
+          gzip -dc v4_upgrade.py.gz > v4_upgrade.py
+          python3 -m py_compile v4_upgrade.py
+          python3 v4_upgrade.py
+          python3 v5_upgrade.py
+          node --check src/main.js
+      - name: Install dependencies
+        run: npm install
+      - name: Package AppImage
+        run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with: {name: Coastline-Drive-Linux-AppImage, path: drive-sim/release/*.AppImage, if-no-files-found: error}
