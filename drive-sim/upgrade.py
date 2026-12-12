@@ -57,7 +57,7 @@ old="""  const speedAbs=Math.abs(speed), speedFactor=clamp(speedAbs/9,0.12,1.85)
   if(radius>338) {speed*=Math.exp(-3.2*dt);sideSlip*=Math.exp(-4*dt);}
 """
 new="""  const speedAbs=Math.abs(speed),speedFactor=clamp(speedAbs/11,.08,2.05);
-  steerAngle=damp(steerAngle,-steer*.56,7.2,dt); // V5: left/right input polarity corrected
+  steerAngle=damp(steerAngle,steer*.56,7.2,dt);
   yaw+=steerAngle*(.18+speedFactor*.72)*(handbrake?.58:1)*Math.sign(speed||1)*dt;
   sideSlip=damp(sideSlip,handbrake&&speedAbs>9?steer*speedAbs*.34:0,handbrake?1.65:7.8,dt);
   forward.set(Math.sin(yaw),0,Math.cos(yaw));right.set(-Math.cos(yaw),0,Math.sin(yaw));
