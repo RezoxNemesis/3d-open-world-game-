@@ -45,7 +45,10 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
     private var fpsFrames = 0
     private lateinit var cube: FloatBuffer
     private lateinit var road: FloatBuffer
-    private lateinit var dash: FloatBuffer
+    private lateinit var roadEdges: FloatBuffer
+    private lateinit var roadDashes: FloatBuffer
+    private lateinit var promenade: FloatBuffer
+    private lateinit var buildingFacade: FloatBuffer
     private lateinit var plane: FloatBuffer
     private lateinit var frond: FloatBuffer
 
@@ -80,9 +83,12 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
             -.5f,-.5f,-.5f, -.5f,-.5f,.5f, .5f,-.5f,.5f, -.5f,-.5f,-.5f, .5f,-.5f,.5f, .5f,-.5f,-.5f
         ))
         road = buildRoad()
-        dash = buildDashes()
+        roadEdges = buildRoadEdges()
+        roadDashes = buildRoadDashes()
+        promenade = buildPromenade()
+        buildingFacade = buildBuildingFacade()
         plane = buffer(floatArrayOf(-.5f,0f,-.5f, .5f,0f,-.5f, .5f,0f,.5f, -.5f,0f,-.5f, .5f,0f,.5f, -.5f,0f,.5f))
-        frond = buffer(floatArrayOf(0f,0f,0f, -1.7f,.12f,-.25f, -.45f,.05f,-1.05f, 0f,0f,0f, -.45f,.05f,-1.05f, .8f,.02f,-.95f))
+        frond = buildPalmFronds()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -106,9 +112,10 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
         drawMesh(plane, -72f, -.48f, travel - 82f, 190f, .1f, 240f, floatArrayOf(.08f,.39f,.48f,1f))
         drawMesh(plane, 35f, -.43f, travel - 80f, 90f, .1f, 240f, floatArrayOf(.77f,.68f,.48f,1f))
         drawMesh(plane, 48f, -.34f, travel - 82f, 95f, .1f, 240f, floatArrayOf(.22f,.39f,.25f,1f))
-        drawMesh(road, 0f, 0f, travel, 1f, 1f, 1f, floatArrayOf(.16f,.18f,.18f,1f))
+        drawMesh(road, 0f, 0f, 0f, 1f, 1f, 1f, floatArrayOf(.16f,.18f,.18f,1f))
         drawRoadEdges()
         drawDashes()
+        drawMesh(promenade, 0f, 0f, 0f, 1f, 1f, 1f, floatArrayOf(.53f,.49f,.40f,1f))
         drawCoastalProps()
         drawCar()
         drawLighthouse()
@@ -152,13 +159,7 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
             }
             if (i % 4 == 0) drawStreetLamp(cx - side * 8.5f, worldZ)
         }
-        // Low coastal retaining wall and promenade rail.
-        for (i in 0 until 32 step qualityStep) {
-            val z = -8f - i * 6.2f + travel
-            val cx = roadCenter(z)
-            drawBox(cx - 9.3f, .28f, z, .22f, .55f, 5.8f, .72f,.68f,.57f)
-            drawBox(cx - 9.3f, .65f, z, .12f, .12f, 5.8f, .85f,.82f,.72f)
-        }
+        // The promenade retaining wall is pre-batched into a single static mesh.
     }
 
     private fun drawPalm(x: Float, z: Float, scale: Float) {
@@ -169,22 +170,13 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
             floatArrayOf(.17f,.48f,.25f,1f),
             floatArrayOf(.24f,.53f,.28f,1f)
         )
-        for (j in 0 until 6) {
-            val angle = j * (PI.toFloat() / 3f)
-            val dx = cos(angle); val dz = sin(angle)
-            val tipX = x + dx * 2.1f * scale
-            val tipZ = z + dz * 2.1f * scale
-            drawTriangle(x, crownY, z, tipX, crownY - .38f * scale, tipZ, x + dx * .55f * scale - dz * .7f * scale, crownY - .05f * scale, z + dz * .55f * scale + dx * .7f * scale, leafColors[j % leafColors.size])
-        }
+        drawMesh(frond, x, crownY, z, scale, scale, scale, leafColors[1])
     }
 
     private fun drawBuilding(x: Float, z: Float, scale: Float) {
         drawBox(x, 2.2f * scale, z, 5.6f * scale, 4.4f * scale, 5.2f * scale, .78f,.70f,.57f)
         drawBox(x, 4.45f * scale, z, 5.9f * scale, .22f, 5.5f * scale, .38f,.31f,.25f)
-        for (floor in 0..2) for (window in -1..1) {
-            drawBox(x + window * 1.55f * scale, (1.35f + floor * 1.15f) * scale, z - 2.64f * scale, .78f * scale, .72f * scale, .07f, .17f,.31f,.37f)
-        }
-        drawBox(x, .55f * scale, z - 2.68f * scale, 1.15f * scale, 1.1f * scale, .1f, .28f,.20f,.15f)
+        drawMesh(buildingFacade, x, 2.2f * scale, z - 2.68f * scale, 5.6f * scale, 4.4f * scale, .08f * scale, .17f,.31f,.37f)
     }
 
     private fun drawStreetLamp(x: Float, z: Float) {
@@ -194,20 +186,11 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
     }
 
     private fun drawRoadEdges() {
-        for (i in 0 until 80 step 2) {
-            val z = -220f + i * 3f
-            val x = roadCenter(z)
-            drawBox(x - 3.75f, .09f, z + travel, .28f, .18f, 2.8f, .72f,.69f,.58f)
-            drawBox(x + 3.75f, .09f, z + travel, .28f, .18f, 2.8f, .72f,.69f,.58f)
-        }
+        drawMesh(roadEdges, 0f, 0f, 0f, 1f, 1f, 1f, floatArrayOf(.72f,.69f,.58f,1f))
     }
 
     private fun drawDashes() {
-        for (i in 0 until 22) {
-            val z = -210f + i * 10f
-            val x = roadCenter(z)
-            drawBox(x, .025f, z + travel, .13f, .025f, 4.1f, .88f,.84f,.69f)
-        }
+        drawMesh(roadDashes, 0f, 0f, 0f, 1f, 1f, 1f, floatArrayOf(.88f,.84f,.69f,1f))
     }
 
     private fun drawCar() {
@@ -234,8 +217,8 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
 
     private fun buildRoad(): FloatBuffer {
         val data = ArrayList<Float>(240 * 6 * 3)
-        var z = -240f
-        while (z < 45f) {
+        var z = -4000f
+        while (z < 4000f) {
             val x1 = roadCenter(z); val x2 = roadCenter(z + 3f)
             val l1 = x1 - 3.5f; val r1 = x1 + 3.5f
             val l2 = x2 - 3.5f; val r2 = x2 + 3.5f
@@ -246,7 +229,70 @@ internal class CoastlineRenderer : GLSurfaceView.Renderer {
         return buffer(data.toFloatArray())
     }
 
-    private fun buildDashes() = cube
+    private fun buildRoadEdges(): FloatBuffer {
+        val out = ArrayList<Float>(90000)
+        var z = -4000f
+        while (z < 4000f) {
+            val x1 = roadCenter(z); val x2 = roadCenter(z + 3f)
+            for (side in listOf(-1f, 1f)) {
+                val a1 = x1 + side * 3.62f; val a2 = x2 + side * 3.62f
+                addQuad(out, a1,.025f,z, a1 + side*.18f,.025f,z, a2 + side*.18f,.025f,z+3f, a2,.025f,z+3f)
+            }
+            z += 3f
+        }
+        return buffer(out.toFloatArray())
+    }
+
+    private fun buildRoadDashes(): FloatBuffer {
+        val out = ArrayList<Float>(24000)
+        var z = -4000f
+        while (z < 4000f) {
+            val x1 = roadCenter(z)
+            addQuad(out, x1-.065f,.026f,z, x1+.065f,.026f,z, x1+.065f,.026f,z+4.1f, x1-.065f,.026f,z+4.1f)
+            z += 10f
+        }
+        return buffer(out.toFloatArray())
+    }
+
+    private fun buildPromenade(): FloatBuffer {
+        val out = ArrayList<Float>(100000)
+        var z = -4000f
+        while (z < 4000f) {
+            val x1 = roadCenter(z) - 9.3f
+            val x2 = roadCenter(z + 4f) - 9.3f
+            addQuad(out, x1,.02f,z, x2,.02f,z+4f, x2,.58f,z+4f, x1,.58f,z)
+            addQuad(out, x1-.10f,.66f,z, x2-.10f,.66f,z+4f, x2+.02f,.66f,z+4f, x1+.02f,.66f,z)
+            z += 4f
+        }
+        return buffer(out.toFloatArray())
+    }
+
+    private fun buildBuildingFacade(): FloatBuffer {
+        val out = ArrayList<Float>(600)
+        for (floor in 0..2) for (column in -1..1) {
+            val x = column * .275f
+            val y = -.18f + floor * .245f
+            addQuad(out, x-.07f,y-.075f,0f, x+.07f,y-.075f,0f, x+.07f,y+.075f,0f, x-.07f,y+.075f,0f)
+        }
+        addQuad(out, -.10f,-.48f,0f, .10f,-.48f,0f, .10f,-.22f,0f, -.10f,-.22f,0f)
+        return buffer(out.toFloatArray())
+    }
+
+    private fun buildPalmFronds(): FloatBuffer {
+        val out = ArrayList<Float>(200)
+        for (i in 0 until 8) {
+            val angle = i * (PI.toFloat() / 4f)
+            val dx = cos(angle); val dz = sin(angle)
+            addTri(out, 0f,0f,0f, dx*2.15f,-.38f*1f,dz*2.15f, dx*.55f-dz*.55f,.02f,dz*.55f+dx*.55f)
+        }
+        return buffer(out.toFloatArray())
+    }
+
+    private fun addQuad(out: MutableList<Float>, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float, dx: Float, dy: Float, dz: Float) {
+        addTri(out, ax,ay,az, bx,by,bz, cx,cy,cz)
+        addTri(out, ax,ay,az, cx,cy,cz, dx,dy,dz)
+    }
+
     private fun roadCenter(z: Float) = sin(z * .025f) * 4.2f + sin(z * .009f) * 2.1f
 
     private fun drawBox(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float, r: Float, g: Float, b: Float) {
