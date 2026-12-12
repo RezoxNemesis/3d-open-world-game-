@@ -24,25 +24,10 @@ s=s[:start]+'''function makePalm(x,z,scale=1) {
     leaf.compose(pos,q,new THREE.Vector3(scale,scale,scale)); palmLeafMatrices.push(leaf);
   }
 }
-function createPalmFrondGeometry(){
-  const positions=[],addTri=(a,b,c)=>positions.push(...a,...b,...c);
-  const stemY0=-3.05,stemY1=3.05;
-  addTri([-.055,stemY0,0],[.055,stemY0,0],[.055,stemY1,0]);
-  addTri([-.055,stemY0,0],[.055,stemY1,0],[-.055,stemY1,0]);
-  for(let i=0;i<13;i++){
-    const t=i/12,y=stemY0+t*(stemY1-stemY0),drop=1.15*t*t;
-    const len=(.42+Math.sin(Math.PI*t)*1.05)*(1-.22*t);
-    const root=[0,y,-drop],left=[-len,y-.48,-drop-.72*len],leftTip=[-len*.86,y-.82,-drop-.95*len];
-    const right=[len,y-.48,-drop-.72*len],rightTip=[len*.86,y-.82,-drop-.95*len];
-    addTri(root,left,leftTip);addTri(root,leftTip,[0,y-.08,-drop-.02]);
-    addTri(root,[0,y-.08,-drop-.02],rightTip);addTri(root,rightTip,right);
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();return g;
-}
 function buildPalmInstances(){
   const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.24,.72,12,8),mat(0x8a6844),palmTrunkMatrices.length);
   palmTrunkMatrices.forEach((m,i)=>trunks.setMatrixAt(i,m)); trunks.castShadow=true; trunks.instanceMatrix.needsUpdate=true; scene.add(trunks);
-  const leaves=new THREE.InstancedMesh(createPalmFrondGeometry(),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,side:THREE.DoubleSide}),palmLeafMatrices.length);
+  const leaves=new THREE.InstancedMesh(new THREE.ConeGeometry(.62,6.2,5),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),palmLeafMatrices.length);
   palmLeafMatrices.forEach((m,i)=>{leaves.setMatrixAt(i,m);leaves.setColorAt(i,new THREE.Color(i%2?0x397b51:0x236346));}); leaves.castShadow=true; leaves.instanceMatrix.needsUpdate=true; scene.add(leaves);
 }
 '''+s[end:]
